@@ -1,1 +1,1 @@
-export * from './lib/ngx-ui/ngx-ui.component';
+export * from './lib/components/patterns/day-night-toggle/day-night-toggle.component';
