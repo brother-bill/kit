@@ -1,12 +1,18 @@
 import { Pipe, PipeTransform } from '@angular/core';
 
-@Pipe({ name: 'money', standalone: true })
+@Pipe({
+    name: 'money',
+    standalone: true,
+})
 export class MoneyPipe implements PipeTransform {
-    transform(cents: number, currency = 'USD'): string {
-        return (cents / 100).toLocaleString('en-US', {
+    transform(value: number | null | undefined, currency = 'USD'): string {
+        if (value == null) {
+            return '$0.00';
+        }
+
+        return new Intl.NumberFormat('en-US', {
             style: 'currency',
-            currency,
-            minimumFractionDigits: 2,
-        });
+            currency: currency,
+        }).format(value);
     }
 }
