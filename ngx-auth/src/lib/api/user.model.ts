@@ -1,9 +1,6 @@
 export interface User {
-  id: string;
-  email: string;
-  firstName?: string;
-  lastName?: string;
-  roles: string[];
-  createdAt: Date;
-  updatedAt: Date;
+    id: number;
+    email: string;
+    name: string;
+    createdAt: Date;
 }
