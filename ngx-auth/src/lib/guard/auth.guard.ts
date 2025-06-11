@@ -1,26 +1,26 @@
-// import { Injectable } from '@angular/core';
-// import { CanActivate, Router } from '@angular/router';
+// import { inject } from '@angular/core';
+// import { Router, UrlTree } from '@angular/router';
+// import { Observable, map, switchMap } from 'rxjs';
 // import { AuthService } from '../service/auth/auth.service';
 //
-// @Injectable({
-//   providedIn: 'root',
-// })
-// export class AuthGuard implements CanActivate {
-//   constructor(private authService: AuthService, private router: Router) {}
+// export const AuthGuard = (): Observable<boolean | UrlTree> => {
+//     const authService = inject(AuthService);
+//     const router = inject(Router);
 //
-//   async canActivate(): Promise<boolean> {
-//     try {
-//       const user = await this.authService.onGetCurrentUser();
-//       if (user) {
-//         return true; // User is authenticated, allow access
-//       } else {
-//         // User is not authenticated, redirect to login
-//         this.router.navigate(['/login']);
-//         return false;
-//       }
-//     } catch {
-//       this.router.navigate(['/login']);
-//       return false;
-//     }
-//   }
-// }
+//     // Wait for auth to be initialized first
+//     return authService.authReady$.pipe(
+//         switchMap(() => authService.isSignedIn$),
+//         map(isSignedIn => {
+//             if (isSignedIn) {
+//                 return true;
+//             }
+//
+//             // Store current URL for redirect after login
+//             const currentUrl =
+//                 window.location.pathname + window.location.search;
+//             return router.createUrlTree(['/'], {
+//                 queryParams: { returnUrl: currentUrl },
+//             });
+//         }),
+//     );
+// };

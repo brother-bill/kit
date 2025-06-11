@@ -1,91 +1,206 @@
-import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, map, tap, catchError, of } from 'rxjs';
+// libs/ngx-auth/src/lib/service/auth/auth.service.ts
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import {
+    BehaviorSubject,
+    Observable,
+    map,
+    tap,
+    catchError,
+    of,
+    shareReplay,
+    distinctUntilChanged,
+    filter,
+    switchMap,
+    timer,
+    EMPTY,
+    take,
+} from 'rxjs';
 import { Router } from '@angular/router';
 import { User } from '../../api/user.model';
+import { AuthConfigService } from '../../config/auth.config.service';
+
+interface AuthState {
+    user: User | null;
+    isLoading: boolean;
+    isInitialized: boolean;
+}
 
 @Injectable({
     providedIn: 'root',
 })
 export class AuthService {
-    private _user$ = new BehaviorSubject<User | null>(null);
-    public user$ = this._user$.asObservable();
+    private readonly http = inject(HttpClient);
+    private readonly router = inject(Router);
+    private readonly config = inject(AuthConfigService);
 
-    public isSignedIn$ = this.user$.pipe(map(user => !!user));
+    // Single source of truth for auth state
+    private readonly state$ = new BehaviorSubject<AuthState>({
+        user: null,
+        isLoading: true,
+        isInitialized: false,
+    });
 
-    constructor(private http: HttpClient, private router: Router) {
-        // Check if user is logged in on app initialization
-        this.checkAuthStatus();
+    // Track if we're currently refreshing
+    private refreshInProgress$ = new BehaviorSubject<boolean>(false);
+
+    // Public observables
+    readonly user$ = this.state$.pipe(
+        map(state => state.user),
+        distinctUntilChanged(),
+    );
+
+    readonly isSignedIn$ = this.user$.pipe(
+        map(user => !!user),
+        distinctUntilChanged(),
+    );
+
+    readonly isLoading$ = this.state$.pipe(
+        map(state => state.isLoading),
+        distinctUntilChanged(),
+    );
+
+    readonly isInitialized$ = this.state$.pipe(
+        map(state => state.isInitialized),
+        distinctUntilChanged(),
+    );
+
+    /**
+     * Initialize authentication - called by APP_INITIALIZER
+     */
+    initializeAuth(): Observable<void> {
+        console.log('INIT AUTH');
+        return this.checkAuthStatus().pipe(
+            tap(user => {
+                this.state$.next({
+                    user,
+                    isLoading: false,
+                    isInitialized: true,
+                });
+
+                // Set up automatic token refresh if user is logged in
+                if (user) {
+                    this.setupTokenRefresh();
+                }
+            }),
+            map(() => void 0),
+            catchError(() => {
+                this.state$.next({
+                    user: null,
+                    isLoading: false,
+                    isInitialized: true,
+                });
+                return of(void 0);
+            }),
+        );
     }
 
     /**
-     * Initiates Google OAuth flow by redirecting to backend
+     * Set up automatic token refresh before expiry
      */
-    loginWithGoogle(): void {
-        // This will redirect to backend which will handle OAuth flow
-        window.location.href = `${this.getApiUrl()}/auth/google`;
+    private setupTokenRefresh(): void {
+        // Refresh token 1 minute before access token expires (14 minutes)
+        timer(14 * 60 * 1000, 14 * 60 * 1000)
+            .pipe(
+                filter(() => this.state$.value.user !== null),
+                switchMap(() => this.refreshToken()),
+            )
+            .subscribe();
     }
 
     /**
-     * Gets current user from backend
+     * Check current auth status
      */
-    async getCurrentUser(): Promise<User | null | undefined> {
+    checkAuthStatus(): Observable<User | null> {
         return this.http
             .get<User>(`${this.getApiUrl()}/auth/current-user`, {
-                withCredentials: true, // Important: sends cookies with request
-            })
-            .pipe(
-                tap(user => this._user$.next(user)),
-                catchError(() => {
-                    this._user$.next(null);
-                    return of(null);
-                }),
-            )
-            .toPromise();
-    }
-
-    /**
-     * Alias for getCurrentUser to match your existing code
-     */
-    async onGetCurrentUser(): Promise<User | null | undefined> {
-        return this.getCurrentUser();
-    }
-
-    /**
-     * Logs out the user
-     */
-    logout(): Observable<any> {
-        return this.http
-            .get(`${this.getApiUrl()}/auth/logout`, {
                 withCredentials: true,
             })
             .pipe(
-                tap(() => {
-                    this._user$.next(null);
-                    this.router.navigate(['/login']);
+                catchError((error: HttpErrorResponse) => {
+                    if (error.status === 401) {
+                        // Try to refresh token
+                        return this.refreshToken().pipe(
+                            // switchMap(() => this.checkAuthStatus()), todo-bt infinite loop
+                            catchError(() => of(null)),
+                        );
+                    }
+                    return of(null);
                 }),
             );
     }
 
     /**
-     * Checks if user is authenticated on app start
+     * Refresh access token using refresh token
      */
-    private checkAuthStatus(): void {
-        this.getCurrentUser();
+    refreshToken(): Observable<any> {
+        // Prevent multiple simultaneous refresh requests
+        if (this.refreshInProgress$.value) {
+            return EMPTY;
+        }
+
+        this.refreshInProgress$.next(true);
+
+        return this.http
+            .post(
+                `${this.getApiUrl()}/auth/refresh`,
+                {},
+                {
+                    withCredentials: true,
+                },
+            )
+            .pipe(
+                tap(() => this.refreshInProgress$.next(false)),
+                catchError(error => {
+                    this.refreshInProgress$.next(false);
+                    // Don't redirect on refresh failure - just update state
+                    this.state$.next({
+                        ...this.state$.value,
+                        user: null,
+                    });
+                    return of(null);
+                }),
+            );
     }
 
     /**
-     * Helper to get API URL
+     * Initiate OAuth login flow
+     */
+    loginWithGoogle(returnUrl?: string): void {
+        const currentUrl = returnUrl || this.router.url;
+        const encodedUrl = encodeURIComponent(currentUrl);
+        // window.location.href = `${this.getApiUrl()}/auth/google?returnUrl=${encodedUrl}`;
+        window.location.href = `${this.getApiUrl()}/auth/google`;
+    }
+
+    /**
+     * Logout user
+     */
+    logout(): Observable<any> {
+        return this.http
+            .post(
+                `${this.getApiUrl()}/auth/logout`,
+                {},
+                {
+                    withCredentials: true,
+                },
+            )
+            .pipe(
+                tap(() => {
+                    this.state$.next({
+                        user: null,
+                        isLoading: false,
+                        isInitialized: true,
+                    });
+                    this.router.navigate(['/']);
+                }),
+            );
+    }
+
+    /**
+     * Get API URL based on environment
      */
     private getApiUrl(): string {
-        // Adjust this based on your environment
-        return 'http://localhost:3000/api';
-    }
-
-    /**
-     * Returns true if user is currently signed in (synchronous)
-     */
-    isSignedIn(): boolean {
-        return !!this._user$.getValue();
+        return this.config.apiBaseUrl;
     }
 }
