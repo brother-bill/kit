@@ -8,22 +8,27 @@ import {
     tap,
     catchError,
     of,
-    shareReplay,
     distinctUntilChanged,
     filter,
     switchMap,
     timer,
     EMPTY,
-    take,
 } from 'rxjs';
 import { Router } from '@angular/router';
-import { User } from '../../api/user.model';
-import { AuthConfigService } from '../../config/auth.config.service';
+import { UserResource } from '@singularity/api-models';
+import { AUTH_CONFIG } from './auth-config.token';
 
 interface AuthState {
-    user: User | null;
+    user: UserResource | null;
     isLoading: boolean;
     isInitialized: boolean;
+}
+
+export function authProvider() {
+    return () => {
+        // trigger constructor init
+        return inject(AuthService).initAuth();
+    };
 }
 
 @Injectable({
@@ -32,7 +37,7 @@ interface AuthState {
 export class AuthService {
     private readonly http = inject(HttpClient);
     private readonly router = inject(Router);
-    private readonly config = inject(AuthConfigService);
+    private readonly config = inject(AUTH_CONFIG);
 
     // Single source of truth for auth state
     private readonly state$ = new BehaviorSubject<AuthState>({
@@ -68,7 +73,7 @@ export class AuthService {
     /**
      * Initialize authentication - called by APP_INITIALIZER
      */
-    initializeAuth(): Observable<void> {
+    initAuth(): Observable<void> {
         console.log('INIT AUTH');
         return this.checkAuthStatus().pipe(
             tap(user => {
@@ -99,6 +104,7 @@ export class AuthService {
      * Set up automatic token refresh before expiry
      */
     private setupTokenRefresh(): void {
+        // todo-bt important use auth interceptor. does timer tick if tabbed away?
         // Refresh token 1 minute before access token expires (14 minutes)
         timer(14 * 60 * 1000, 14 * 60 * 1000)
             .pipe(
@@ -111,9 +117,9 @@ export class AuthService {
     /**
      * Check current auth status
      */
-    checkAuthStatus(): Observable<User | null> {
+    checkAuthStatus(): Observable<UserResource | null> {
         return this.http
-            .get<User>(`${this.getApiUrl()}/auth/current-user`, {
+            .get<UserResource>(`${this.getApiUrl()}/auth/current-user`, {
                 withCredentials: true,
             })
             .pipe(

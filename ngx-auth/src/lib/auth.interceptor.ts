@@ -2,7 +2,7 @@
 import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { AuthService } from '../service/auth/auth.service';
+import { AuthService } from './auth.service';
 import { catchError, switchMap, throwError } from 'rxjs';
 
 // todo-bt important
