@@ -15,11 +15,11 @@ import {
     EMPTY,
 } from 'rxjs';
 import { Router } from '@angular/router';
-import { UserResource } from '@singularity/api-models';
+import { ApiUser } from '@singularity/api-models';
 import { AUTH_CONFIG } from './auth-config.token';
 
 interface AuthState {
-    user: UserResource | null;
+    user: ApiUser | null;
     isLoading: boolean;
     isInitialized: boolean;
 }
@@ -117,9 +117,9 @@ export class AuthService {
     /**
      * Check current auth status
      */
-    checkAuthStatus(): Observable<UserResource | null> {
+    checkAuthStatus(): Observable<ApiUser | null> {
         return this.http
-            .get<UserResource>(`${this.getApiUrl()}/auth/current-user`, {
+            .get<ApiUser>(`${this.getApiUrl()}/auth/current-user`, {
                 withCredentials: true,
             })
             .pipe(
