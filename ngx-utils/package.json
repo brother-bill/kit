@@ -3,7 +3,6 @@
     "version": "1.0.0",
     "private": true,
     "dependencies": {
-        "@singularity/api-models": "*",
         "@singularity/ngx-ui": "*"
     },
     "peerDependencies": {

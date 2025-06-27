@@ -3,6 +3,5 @@
     "dest": "../../dist/libs/ngx-ui",
     "lib": {
         "entryFile": "src/index.ts"
-    },
-    "allowedNonPeerDependencies": ["@singularity/api-models"]
+    }
 }
