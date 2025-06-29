@@ -15,7 +15,7 @@ import {
     EMPTY,
 } from 'rxjs';
 import { Router } from '@angular/router';
-import { AUTH_CONFIG } from './auth-config.token';
+import { BASE_PATH } from '@singularity/ngx-api';
 
 interface AuthState {
     user: any | null;
@@ -36,7 +36,7 @@ export function authProvider() {
 export class AuthService {
     private readonly http = inject(HttpClient);
     private readonly router = inject(Router);
-    private readonly config = inject(AUTH_CONFIG);
+    private readonly baseUrl = inject(BASE_PATH);
 
     // Single source of truth for auth state
     private readonly state$ = new BehaviorSubject<AuthState>({
@@ -206,6 +206,6 @@ export class AuthService {
      * Get API URL based on environment
      */
     private getApiUrl(): string {
-        return this.config.apiBaseUrl;
+        return this.baseUrl;
     }
 }
