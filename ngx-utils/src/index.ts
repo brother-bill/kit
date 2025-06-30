@@ -5,3 +5,4 @@ export * from './lib/services/translation';
 export * from './lib/services/theme/theme.service';
 export * from './lib/services/dialog/dialog.service';
 export * from './lib/services/posthog/posthog.service';
+export * from './lib/pipes/money.pipe';
