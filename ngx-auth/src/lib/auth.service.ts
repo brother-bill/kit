@@ -1,26 +1,16 @@
-// libs/ngx-auth/src/lib/service/auth/auth.service.ts
+// apps/client-time/src/app/core/services/auth.service.ts
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import {
-    BehaviorSubject,
-    Observable,
-    map,
-    tap,
-    catchError,
-    of,
-    distinctUntilChanged,
-    filter,
-    switchMap,
-    timer,
-    EMPTY,
-} from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { BehaviorSubject, Observable, throwError, timer } from 'rxjs';
+import { catchError, map, tap, switchMap, retry } from 'rxjs/operators';
 import { Router } from '@angular/router';
-import { PlaidService as GeneratedPlaidService } from '@singularity/ngx-api';
+import { AuthService as GeneratedAuthService } from '@singularity/ngx-api';
 
-interface AuthState {
-    user: any | null;
-    isLoading: boolean;
-    isInitialized: boolean;
+export interface CurrentUser {
+    id: number;
+    email: string;
+    name: string;
+    createdAt: string;
 }
 
 export function authProvider() {
@@ -30,183 +20,137 @@ export function authProvider() {
     };
 }
 
-@Injectable({
-    providedIn: 'root',
-})
+@Injectable({ providedIn: 'root' })
 export class AuthService {
     private readonly http = inject(HttpClient);
     private readonly router = inject(Router);
-    private readonly baseUrl = inject(GeneratedPlaidService).configuration
-        .basePath;
+    private readonly generatedAuthService = inject(GeneratedAuthService);
 
-    // Single source of truth for auth state
-    private readonly state$ = new BehaviorSubject<AuthState>({
-        user: null,
-        isLoading: true,
-        isInitialized: false,
-    });
+    private readonly currentUserSubject =
+        new BehaviorSubject<CurrentUser | null>(null);
+    private readonly isSignedInSubject = new BehaviorSubject<boolean>(false);
+    public readonly isInitialized$ = new BehaviorSubject(false);
 
-    // Track if we're currently refreshing
-    private refreshInProgress$ = new BehaviorSubject<boolean>(false);
+    // Store access token in memory (not localStorage for security)
+    private accessToken: string | null = null;
+    private tokenRefreshTimer: any;
 
-    // Public observables
-    readonly user$ = this.state$.pipe(
-        map(state => state.user),
-        distinctUntilChanged(),
-    );
+    readonly currentUser$ = this.currentUserSubject.asObservable();
+    readonly isSignedIn$ = this.isSignedInSubject.asObservable();
 
-    readonly isSignedIn$ = this.user$.pipe(
-        map(user => !!user),
-        distinctUntilChanged(),
-    );
+    constructor() {}
 
-    readonly isLoading$ = this.state$.pipe(
-        map(state => state.isLoading),
-        distinctUntilChanged(),
-    );
-
-    readonly isInitialized$ = this.state$.pipe(
-        map(state => state.isInitialized),
-        distinctUntilChanged(),
-    );
-
-    /**
-     * Initialize authentication - called by APP_INITIALIZER
-     */
-    initAuth(): Observable<void> {
-        console.log('INIT AUTH');
-        return this.checkAuthStatus().pipe(
-            tap(user => {
-                this.state$.next({
-                    user,
-                    isLoading: false,
-                    isInitialized: true,
-                });
-
-                // Set up automatic token refresh if user is logged in
-                if (user) {
-                    this.setupTokenRefresh();
-                }
-            }),
-            map(() => void 0),
-            catchError(() => {
-                this.state$.next({
-                    user: null,
-                    isLoading: false,
-                    isInitialized: true,
-                });
-                return of(void 0);
-            }),
-        );
+    initAuth(): void {
+        this.checkAuthStatus();
+        this.setupTokenRefresh();
     }
 
     /**
-     * Set up automatic token refresh before expiry
+     * Get the current access token
+     * Note: This is stored in httpOnly cookie, so we can't access it directly
+     * For SSE, we'll need to use a different approach
      */
-    private setupTokenRefresh(): void {
-        // todo-bt important use auth interceptor. does timer tick if tabbed away?
-        // Refresh token 1 minute before access token expires (14 minutes)
-        timer(14 * 60 * 1000, 14 * 60 * 1000)
-            .pipe(
-                filter(() => this.state$.value.user !== null),
-                switchMap(() => this.refreshToken()),
-            )
-            .subscribe();
+    getAccessToken(): string | null {
+        // Since we use httpOnly cookies, we can't access the token directly
+        // This method is here for compatibility but returns null
+        return null;
     }
 
     /**
-     * Check current auth status
+     * Get SSE auth token - special endpoint that returns a short-lived token for SSE
      */
-    checkAuthStatus(): Observable<any | null> {
-        return this.http
-            .get<any>(`${this.getApiUrl()}/auth/current-user`, {
-                withCredentials: true,
-            })
+    async getSseToken(): Promise<string> {
+        try {
+            const response = await this.http
+                .post<{ token: string }>(
+                    '/api/auth/sse-token',
+                    {},
+                    { withCredentials: true },
+                )
+                .toPromise();
+            return response?.token || '';
+        } catch (error) {
+            console.error('Failed to get SSE token:', error);
+            throw error;
+        }
+    }
+
+    private checkAuthStatus(): void {
+        this.generatedAuthService
+            .authControllerGetCurrentUser()
             .pipe(
-                catchError((error: HttpErrorResponse) => {
-                    if (error.status === 401) {
-                        // Try to refresh token
-                        return this.refreshToken().pipe(
-                            // switchMap(() => this.checkAuthStatus()), todo-bt infinite loop
-                            catchError(() => of(null)),
-                        );
-                    }
-                    return of(null);
+                catchError(error => {
+                    console.error('Auth check failed:', error);
+                    this.currentUserSubject.next(null);
+                    this.isSignedInSubject.next(false);
+                    this.isInitialized$.next(true);
+                    return throwError(() => error);
                 }),
-            );
+            )
+            .subscribe(user => {
+                this.isInitialized$.next(true);
+
+                if (user) {
+                    this.currentUserSubject.next(user);
+                    this.isSignedInSubject.next(true);
+                } else {
+                    this.currentUserSubject.next(null);
+                    this.isSignedInSubject.next(false);
+                }
+            });
     }
 
-    /**
-     * Refresh access token using refresh token
-     */
-    refreshToken(): Observable<any> {
-        // Prevent multiple simultaneous refresh requests
-        if (this.refreshInProgress$.value) {
-            return EMPTY;
+    private setupTokenRefresh(): void {
+        // Refresh token every 10 minutes (before 15 min expiry)
+        this.tokenRefreshTimer = setInterval(() => {
+            if (this.isSignedInSubject.value) {
+                this.refreshToken();
+            }
+        }, 10 * 60 * 1000);
+    }
+
+    private refreshToken(): void {
+        this.generatedAuthService
+            .authControllerRefresh()
+            .pipe(
+                catchError(error => {
+                    console.error('Token refresh failed:', error);
+                    // If refresh fails, user needs to login again
+                    this.logout();
+                    return throwError(() => error);
+                }),
+            )
+            .subscribe(() => {
+                console.log('Token refreshed successfully');
+            });
+    }
+
+    signInWithGoogle(returnUrl?: string): void {
+        // Store return URL in sessionStorage
+        if (returnUrl) {
+            sessionStorage.setItem('authReturnUrl', returnUrl);
         }
 
-        this.refreshInProgress$.next(true);
-
-        return this.http
-            .post(
-                `${this.getApiUrl()}/auth/refresh`,
-                {},
-                {
-                    withCredentials: true,
-                },
-            )
-            .pipe(
-                tap(() => this.refreshInProgress$.next(false)),
-                catchError(error => {
-                    this.refreshInProgress$.next(false);
-                    // Don't redirect on refresh failure - just update state
-                    this.state$.next({
-                        ...this.state$.value,
-                        user: null,
-                    });
-                    return of(null);
-                }),
-            );
+        // Redirect to Google OAuth
+        window.location.href = '/api/auth/google';
     }
 
-    /**
-     * Initiate OAuth login flow
-     */
-    loginWithGoogle(returnUrl?: string): void {
-        const currentUrl = returnUrl || this.router.url;
-        const encodedUrl = encodeURIComponent(currentUrl);
-        // window.location.href = `${this.getApiUrl()}/auth/google?returnUrl=${encodedUrl}`;
-        window.location.href = `${this.getApiUrl()}/auth/google`;
+    logout(): void {
+        this.generatedAuthService.authControllerLogout().subscribe(() => {
+            this.currentUserSubject.next(null);
+            this.isSignedInSubject.next(false);
+            this.router.navigate(['/']);
+
+            // Clear refresh timer
+            if (this.tokenRefreshTimer) {
+                clearInterval(this.tokenRefreshTimer);
+            }
+        });
     }
 
-    /**
-     * Logout user
-     */
-    logout(): Observable<any> {
-        return this.http
-            .post(
-                `${this.getApiUrl()}/auth/logout`,
-                {},
-                {
-                    withCredentials: true,
-                },
-            )
-            .pipe(
-                tap(() => {
-                    this.state$.next({
-                        user: null,
-                        isLoading: false,
-                        isInitialized: true,
-                    });
-                    this.router.navigate(['/']);
-                }),
-            );
-    }
-
-    /**
-     * Get API URL based on environment
-     */
-    private getApiUrl(): string {
-        return this.baseUrl || '';
+    ngOnDestroy(): void {
+        if (this.tokenRefreshTimer) {
+            clearInterval(this.tokenRefreshTimer);
+        }
     }
 }

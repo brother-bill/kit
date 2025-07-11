@@ -1,8 +1,13 @@
+// apps/client-time/src/app/core/guards/unauth.guard.ts
 import { inject } from '@angular/core';
 import { Router, UrlTree } from '@angular/router';
-import { Observable, map, switchMap, filter } from 'rxjs';
+import { Observable, map, take, filter, switchMap } from 'rxjs';
 import { AuthService } from '../auth.service';
 
+/**
+ * Guard that only allows access to unauthenticated users
+ * Redirects authenticated users to the budget page
+ */
 export const UnauthGuard = (): Observable<boolean | UrlTree> => {
     const authService = inject(AuthService);
     const router = inject(Router);
