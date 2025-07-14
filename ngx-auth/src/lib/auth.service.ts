@@ -1,7 +1,7 @@
 // apps/client-time/src/app/core/services/auth.service.ts
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, throwError, timer } from 'rxjs';
+import { BehaviorSubject, EMPTY, Observable, throwError, timer } from 'rxjs';
 import { catchError, map, tap, switchMap, retry } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { AuthService as GeneratedAuthService } from '@singularity/ngx-api';
@@ -80,11 +80,10 @@ export class AuthService {
             .authControllerGetCurrentUser()
             .pipe(
                 catchError(error => {
-                    console.error('Auth check failed:', error);
                     this.currentUserSubject.next(null);
                     this.isSignedInSubject.next(false);
                     this.isInitialized$.next(true);
-                    return throwError(() => error);
+                    return EMPTY;
                 }),
             )
             .subscribe(user => {
@@ -117,7 +116,7 @@ export class AuthService {
                     console.error('Token refresh failed:', error);
                     // If refresh fails, user needs to login again
                     this.logout();
-                    return throwError(() => error);
+                    return EMPTY;
                 }),
             )
             .subscribe(() => {
