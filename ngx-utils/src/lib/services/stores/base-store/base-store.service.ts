@@ -1,5 +1,12 @@
 import { Injectable, OnDestroy } from '@angular/core';
-import { BehaviorSubject, Observable, Subject } from 'rxjs';
+import {
+    BehaviorSubject,
+    Observable,
+    scan,
+    shareReplay,
+    startWith,
+    Subject,
+} from 'rxjs';
 import {
     distinctUntilChanged,
     filter,
@@ -15,19 +22,18 @@ export interface Action<T = unknown> {
 
 @Injectable()
 export abstract class BaseStore<T> implements OnDestroy {
-    private state$: BehaviorSubject<T>;
+    private state$: Observable<T>;
     protected destroy$: Subject<void> = new Subject<void>();
 
     private readonly actions$$ = new Subject<Action>();
     readonly actions$: Observable<Action> = this.actions$$.asObservable();
 
     protected constructor(initialState: T) {
-        this.state$ = new BehaviorSubject<T>(initialState);
-
-        this.actions$$.pipe(takeUntil(this.destroy$)).subscribe(action => {
-            const newState = this.reducer(this.state$.value, action);
-            this.state$.next(newState);
-        });
+        this.state$ = this.actions$$.pipe(
+            scan((state, action) => this.reducer(state, action), initialState),
+            startWith(initialState),
+            shareReplay(1),
+        );
 
         this.setupEffects();
     }
@@ -35,10 +41,6 @@ export abstract class BaseStore<T> implements OnDestroy {
     protected abstract reducer(state: T, action: Action): T;
     protected setupEffects(): void {
         // override
-    }
-
-    protected get currentState(): T {
-        return this.state$.value;
     }
 
     protected createEffect<P = unknown>(
@@ -68,7 +70,7 @@ export abstract class BaseStore<T> implements OnDestroy {
     protected select<K>(selectorFn: (state: T) => K): Observable<K>;
     protected select<K>(selectorFn?: (state: T) => K): Observable<T | K> {
         if (!selectorFn) {
-            return this.state$.asObservable();
+            return this.state$;
         }
         return this.state$.pipe(map(selectorFn), distinctUntilChanged());
     }
