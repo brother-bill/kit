@@ -31,6 +31,10 @@ export class AuthService {
     private readonly isSignedInSubject = new BehaviorSubject<boolean>(false);
     public readonly isInitialized$ = new BehaviorSubject(false);
 
+    // SSE token management
+    private sseToken: string | null = null;
+    private sseTokenExpiry: number | null = null;
+
     // Store access token in memory (not localStorage for security)
     private accessToken: string | null = null;
     private tokenRefreshTimer: any;
@@ -45,35 +49,66 @@ export class AuthService {
         this.setupTokenRefresh();
     }
 
+    async getSseToken(): Promise<string> {
+        // Check if current token is still valid (with 2-minute buffer)
+        if (
+            this.sseToken &&
+            this.sseTokenExpiry &&
+            Date.now() < this.sseTokenExpiry - 120000
+        ) {
+            return this.sseToken;
+        }
+
+        // Refresh the token
+        return this.refreshSseToken();
+    }
+
+    private async refreshSseToken(): Promise<string> {
+        try {
+            // Use your generated service for the refresh endpoint
+            const response = await this.generatedAuthService
+                .authControllerRefreshSseToken()
+                .toPromise();
+
+            this.sseToken = response.sseToken;
+            this.sseTokenExpiry = Date.now() + response.expiresIn * 1000;
+
+            return response.sseToken;
+        } catch (error) {
+            console.error('Failed to refresh SSE token:', error);
+            throw error;
+        }
+    }
+
     /**
      * Get the current access token
      * Note: This is stored in httpOnly cookie, so we can't access it directly
      * For SSE, we'll need to use a different approach
      */
     getAccessToken(): string | null {
-        // Since we use httpOnly cookies, we can't access the token directly
-        // This method is here for compatibility but returns null
-        return null;
+        throw new Error(
+            'Access token not available in httpOnly cookie mode. Use SSE token instead.',
+        );
     }
-
-    /**
-     * Get SSE auth token - special endpoint that returns a short-lived token for SSE
-     */
-    async getSseToken(): Promise<string> {
-        try {
-            const response = await this.http
-                .post<{ token: string }>(
-                    '/api/auth/sse-token',
-                    {},
-                    { withCredentials: true },
-                )
-                .toPromise();
-            return response?.token || '';
-        } catch (error) {
-            console.error('Failed to get SSE token:', error);
-            throw error;
-        }
-    }
+    //
+    // /**
+    //  * Get SSE auth token - special endpoint that returns a short-lived token for SSE
+    //  */
+    // async getSseToken(): Promise<string> {
+    //     try {
+    //         const response = await this.http
+    //             .post<{ token: string }>(
+    //                 '/api/auth/sse-token',
+    //                 {},
+    //                 { withCredentials: true },
+    //             )
+    //             .toPromise();
+    //         return response?.token || '';
+    //     } catch (error) {
+    //         console.error('Failed to get SSE token:', error);
+    //         throw error;
+    //     }
+    // }
 
     private checkAuthStatus(): void {
         this.generatedAuthService
@@ -108,20 +143,8 @@ export class AuthService {
         }, 10 * 60 * 1000);
     }
 
-    private refreshToken(): void {
-        this.generatedAuthService
-            .authControllerRefresh()
-            .pipe(
-                catchError(error => {
-                    console.error('Token refresh failed:', error);
-                    // If refresh fails, user needs to login again
-                    this.logout();
-                    return EMPTY;
-                }),
-            )
-            .subscribe(() => {
-                console.log('Token refreshed successfully');
-            });
+    public refreshToken(): Observable<any> {
+        return this.generatedAuthService.authControllerRefresh();
     }
 
     signInWithGoogle(returnUrl?: string): void {
@@ -138,12 +161,17 @@ export class AuthService {
         this.generatedAuthService.authControllerLogout().subscribe(() => {
             this.currentUserSubject.next(null);
             this.isSignedInSubject.next(false);
-            this.router.navigate(['/']);
+
+            // Clear SSE token
+            this.sseToken = null;
+            this.sseTokenExpiry = null;
 
             // Clear refresh timer
             if (this.tokenRefreshTimer) {
                 clearInterval(this.tokenRefreshTimer);
             }
+
+            this.router.navigate(['/']);
         });
     }
 
