@@ -25,9 +25,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
                     }),
                     catchError(() => {
                         // Refresh failed, redirect to login
-                        const currentUrl = router.url;
+                        // const currentUrl = router.url;
                         router.navigate(['/'], {
-                            queryParams: { returnUrl: currentUrl },
+                            // queryParams: { returnUrl: currentUrl },
                         });
                         return throwError(() => error);
                     }),
