@@ -22,19 +22,24 @@ export interface Action<T = unknown> {
     payload?: T;
 }
 
+// Type-safe action creator
+export type ActionCreator<T = void> = T extends void
+    ? () => Action<void>
+    : (payload: T) => Action<T>;
+
 @Injectable()
 export abstract class BaseStore<T> implements OnDestroy {
     private state$: Observable<T>;
     private currentState$ = new BehaviorSubject<T | null>(null);
     protected destroy$: Subject<void> = new Subject<void>();
-    private readonly actions$$ = new Subject<Action>();
-    readonly actions$: Observable<Action> = this.actions$$.asObservable();
+    private readonly _actions$ = new Subject<Action>();
+    readonly actions$: Observable<Action> = this._actions$.asObservable();
 
     protected constructor(initialState: T) {
         this.state$ = this.actions$.pipe(
             scan((state, action) => this.reducer(state, action), initialState),
             startWith(initialState),
-            tap(state => this.currentState$.next(state)), // Update current state on changes
+            tap(state => this.currentState$.next(state)),
             shareReplay(1),
         );
 
@@ -45,7 +50,7 @@ export abstract class BaseStore<T> implements OnDestroy {
     protected abstract reducer(state: T, action: Action): T;
 
     protected setupEffects(): void {
-        // override
+        // override in derived classes
     }
 
     protected createEffect<P = unknown>(
@@ -64,11 +69,12 @@ export abstract class BaseStore<T> implements OnDestroy {
     }
 
     protected dispatch(action: Action): void {
-        this.actions$$.next(action);
+        this._actions$.next(action);
     }
 
-    protected createAction<P = void>(type: string) {
-        return (payload?: P): Action<P> => ({ type, payload });
+    // Improved type-safe action creator
+    protected createAction<P = void>(type: string): ActionCreator<P> {
+        return ((payload?: P) => ({ type, payload })) as ActionCreator<P>;
     }
 
     protected select(): Observable<T>;
