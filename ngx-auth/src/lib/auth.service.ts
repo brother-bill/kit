@@ -48,30 +48,6 @@ export class AuthService {
     readonly isSignedIn$ = this.isSignedInSubject.asObservable();
 
     async initAuth(): Promise<void> {
-        // ① check for a tempToken param on first load
-        // const params = new URLSearchParams(window.location.search);
-        // const tempToken = params.get('tempToken');
-        // const returnUrl = decodeURIComponent(params.get('returnUrl') ?? '/');
-        //
-        // if (tempToken) {
-        //     try {
-        //         // ② send it to your new exchange endpoint
-        //         await firstValueFrom(
-        //             this.http.post('/api/auth/exchange-token', {
-        //                 token: tempToken,
-        //             }),
-        //         );
-        //
-        //         // ③ remove the tempToken & returnUrl from the URL (so it doesn’t linger)
-        //         window.history.replaceState({}, '', returnUrl);
-        //
-        //         // ④ now that cookies are set on this host, you can initialize auth as usual
-        //     } catch (err) {
-        //         console.error('Token exchange failed', err);
-        //         // optionally redirect to an error page or clear returnUrl
-        //     }
-        // }
-
         this.checkAuthStatus();
         this.setupTokenRefresh();
     }
