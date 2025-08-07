@@ -11,7 +11,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
     // Add credentials to all requests
     const authReq = req.clone({
-        // withCredentials: true,
+        withCredentials: true,
     });
 
     return next(authReq).pipe(

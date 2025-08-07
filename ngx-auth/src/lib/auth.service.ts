@@ -1,16 +1,24 @@
 // apps/client-time/src/app/core/services/auth.service.ts
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, EMPTY, Observable, throwError, timer } from 'rxjs';
+import {
+    BehaviorSubject,
+    EMPTY,
+    firstValueFrom,
+    Observable,
+    throwError,
+    timer,
+} from 'rxjs';
 import { catchError, map, tap, switchMap, retry } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { AuthService as GeneratedAuthService } from '@singularity/ngx-api';
+import { AUTH_CONFIG } from './auth-config.token';
 
 export interface CurrentUser {
     id: number;
     email: string;
     name: string;
-    createdAt: string;
+    created_at: any;
 }
 
 export function authProvider() {
@@ -24,6 +32,7 @@ export function authProvider() {
 export class AuthService {
     private readonly http = inject(HttpClient);
     private readonly router = inject(Router);
+    private readonly authConfig = inject(AUTH_CONFIG);
     private readonly generatedAuthService = inject(GeneratedAuthService);
 
     private readonly currentUserSubject =
@@ -31,20 +40,38 @@ export class AuthService {
     private readonly isSignedInSubject = new BehaviorSubject<boolean>(false);
     public readonly isInitialized$ = new BehaviorSubject(false);
 
-    // SSE token management
     private sseToken: string | null = null;
     private sseTokenExpiry: number | null = null;
-
-    // Store access token in memory (not localStorage for security)
-    private accessToken: string | null = null;
     private tokenRefreshTimer: any;
 
     readonly currentUser$ = this.currentUserSubject.asObservable();
     readonly isSignedIn$ = this.isSignedInSubject.asObservable();
 
-    constructor() {}
+    async initAuth(): Promise<void> {
+        // ① check for a tempToken param on first load
+        // const params = new URLSearchParams(window.location.search);
+        // const tempToken = params.get('tempToken');
+        // const returnUrl = decodeURIComponent(params.get('returnUrl') ?? '/');
+        //
+        // if (tempToken) {
+        //     try {
+        //         // ② send it to your new exchange endpoint
+        //         await firstValueFrom(
+        //             this.http.post('/api/auth/exchange-token', {
+        //                 token: tempToken,
+        //             }),
+        //         );
+        //
+        //         // ③ remove the tempToken & returnUrl from the URL (so it doesn’t linger)
+        //         window.history.replaceState({}, '', returnUrl);
+        //
+        //         // ④ now that cookies are set on this host, you can initialize auth as usual
+        //     } catch (err) {
+        //         console.error('Token exchange failed', err);
+        //         // optionally redirect to an error page or clear returnUrl
+        //     }
+        // }
 
-    initAuth(): void {
         this.checkAuthStatus();
         this.setupTokenRefresh();
     }
@@ -90,25 +117,6 @@ export class AuthService {
             'Access token not available in httpOnly cookie mode. Use SSE token instead.',
         );
     }
-    //
-    // /**
-    //  * Get SSE auth token - special endpoint that returns a short-lived token for SSE
-    //  */
-    // async getSseToken(): Promise<string> {
-    //     try {
-    //         const response = await this.http
-    //             .post<{ token: string }>(
-    //                 '/api/auth/sse-token',
-    //                 {},
-    //                 { withCredentials: true },
-    //             )
-    //             .toPromise();
-    //         return response?.token || '';
-    //     } catch (error) {
-    //         console.error('Failed to get SSE token:', error);
-    //         throw error;
-    //     }
-    // }
 
     private checkAuthStatus(): void {
         this.generatedAuthService
@@ -123,10 +131,16 @@ export class AuthService {
             )
             .subscribe(user => {
                 this.isInitialized$.next(true);
-
                 if (user) {
                     this.currentUserSubject.next(user);
                     this.isSignedInSubject.next(true);
+
+                    // Check if we have a stored return URL
+                    const returnUrl = sessionStorage.getItem('authReturnUrl');
+                    if (returnUrl) {
+                        sessionStorage.removeItem('authReturnUrl');
+                        this.router.navigateByUrl(returnUrl);
+                    }
                 } else {
                     this.currentUserSubject.next(null);
                     this.isSignedInSubject.next(false);
@@ -138,7 +152,7 @@ export class AuthService {
         // Refresh token every 10 minutes (before 15 min expiry)
         this.tokenRefreshTimer = setInterval(() => {
             if (this.isSignedInSubject.value) {
-                this.refreshToken();
+                this.refreshToken().subscribe();
             }
         }, 10 * 60 * 1000);
     }
@@ -147,14 +161,16 @@ export class AuthService {
         return this.generatedAuthService.authControllerRefresh();
     }
 
-    signInWithGoogle(returnUrl?: string): void {
-        // Store return URL in sessionStorage
-        if (returnUrl) {
-            sessionStorage.setItem('authReturnUrl', returnUrl);
-        }
+    signInWithGoogle(): void {
+        const origin = window.location.origin; // e.g. https://local1.ttbudget.com
+        const returnUrl = this.router.url; // e.g. /dashboard
 
-        // Redirect to Google OAuth
-        window.location.href = '/api/auth/google';
+        const params = new URLSearchParams({
+            origin, // NO encodeURIComponent here – URLSearchParams does it
+            returnUrl,
+        });
+
+        window.location.href = `/api/auth/google?${params.toString()}`;
     }
 
     logout(): void {
