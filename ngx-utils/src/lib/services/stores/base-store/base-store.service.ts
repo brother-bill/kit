@@ -1,5 +1,4 @@
 // improved-base-store.service.ts
-import { Injectable, OnDestroy } from '@angular/core';
 import {
     BehaviorSubject,
     Observable,
@@ -16,6 +15,7 @@ import {
     takeUntil,
     tap,
 } from 'rxjs/operators';
+import { Injectable, OnDestroy } from '@angular/core';
 
 export interface Action<T = unknown> {
     type: string;
@@ -28,7 +28,7 @@ export type ActionCreator<T = void> = T extends void
     : (payload: T) => Action<T>;
 
 @Injectable()
-export abstract class BaseStore<T> implements OnDestroy {
+export abstract class BaseStore<T> {
     private state$: Observable<T>;
     private currentState$ = new BehaviorSubject<T | null>(null);
     protected destroy$: Subject<void> = new Subject<void>();

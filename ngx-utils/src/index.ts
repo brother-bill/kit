@@ -7,4 +7,5 @@ export * from './lib/services/posthog/posthog.service';
 export * from './lib/services/sse-connection/sse-manager.service';
 export * from './lib/services/sse-connection/sse-connection.service';
 export * from './lib/services/stores/base-store/base-store.service';
+export * from './lib/services/stores/simple-store/simple-store.service';
 export * from './lib/pipes/money.pipe';
