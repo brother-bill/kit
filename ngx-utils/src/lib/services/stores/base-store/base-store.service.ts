@@ -1,6 +1,9 @@
 // improved-base-store.service.ts
 import {
     BehaviorSubject,
+    concatMap,
+    exhaustMap,
+    mergeMap,
     Observable,
     scan,
     shareReplay,
@@ -27,78 +30,79 @@ export type ActionCreator<T = void> = T extends void
     ? () => Action<void>
     : (payload: T) => Action<T>;
 
+type EffectStrategy = 'switch' | 'merge' | 'concat' | 'exhaust';
+
 @Injectable()
 export abstract class BaseStore<T> {
-    private state$: Observable<T>;
-    private currentState$ = new BehaviorSubject<T | null>(null);
-    protected destroy$: Subject<void> = new Subject<void>();
-    private readonly _actions$ = new Subject<Action>();
-    readonly actions$: Observable<Action> = this._actions$.asObservable();
+    private readonly destroy$ = new Subject<void>();
+    private readonly state$: BehaviorSubject<T>;
+    private readonly actions$ = new Subject<Action>();
 
+    // eslint-disable-next-line @angular-eslint/prefer-inject
     protected constructor(initialState: T) {
-        this.state$ = this.actions$.pipe(
-            scan((state, action) => this.reducer(state, action), initialState),
-            startWith(initialState),
-            tap(state => this.currentState$.next(state)),
-            shareReplay(1),
-        );
+        this.state$ = new BehaviorSubject<T>(initialState);
+        this.actions$
+            .pipe(
+                scan((s, a) => this.reducer(s, a), initialState),
+                takeUntil(this.destroy$),
+            )
+            .subscribe(this.state$);
 
-        this.state$.pipe(takeUntil(this.destroy$)).subscribe();
         this.setupEffects();
     }
 
     protected abstract reducer(state: T, action: Action): T;
-
     protected setupEffects(): void {
-        // override in derived classes
+        //
     }
 
     protected createEffect<P = unknown>(
         actionType: string,
         handler: (action: Action<P>) => Observable<Action>,
+        strategy: EffectStrategy = 'switch',
     ): void {
+        const op =
+            strategy === 'merge'
+                ? mergeMap
+                : strategy === 'concat'
+                ? concatMap
+                : strategy === 'exhaust'
+                ? exhaustMap
+                : switchMap;
+
         this.actions$
             .pipe(
-                filter(
-                    (action): action is Action<P> => action.type === actionType,
-                ),
-                switchMap(handler),
+                filter((a): a is Action<P> => a.type === actionType),
+                op(handler),
                 takeUntil(this.destroy$),
             )
             .subscribe(result => this.dispatch(result));
     }
 
     protected dispatch(action: Action): void {
-        this._actions$.next(action);
+        this.actions$.next(action);
     }
 
-    // Improved type-safe action creator
-    protected createAction<P = void>(type: string): ActionCreator<P> {
-        return ((payload?: P) => ({ type, payload })) as ActionCreator<P>;
+    protected patchState(patch: Partial<T>): void {
+        this.state$.next({ ...this.state$.value, ...patch });
     }
 
     protected select(): Observable<T>;
     protected select<K>(selectorFn: (state: T) => K): Observable<K>;
     protected select<K>(selectorFn?: (state: T) => K): Observable<T | K> {
         if (!selectorFn) {
-            return this.state$;
+            return this.state$.asObservable();
         }
         return this.state$.pipe(map(selectorFn), distinctUntilChanged());
     }
 
-    protected getCurrentState(): T {
-        const current = this.currentState$.value;
-        if (current === null) {
-            throw new Error(
-                'State not initialized. Make sure to subscribe to state$ first.',
-            );
-        }
-        return current;
+    protected state(): T {
+        return this.state$.value;
     }
 
     ngOnDestroy(): void {
         this.destroy$.next();
         this.destroy$.complete();
-        this.currentState$.complete();
+        this.state$.complete();
     }
 }
