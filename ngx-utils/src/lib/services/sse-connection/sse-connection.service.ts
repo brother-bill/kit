@@ -7,11 +7,11 @@ import {
     SseStatus,
 } from './sse-manager.service';
 import { AuthService } from '@singularity/ngx-auth';
-import { PlaidService as GeneratedPlaidService } from '@singularity/ngx-api';
+import { FinancialService as GeneratedFinancialService } from '@singularity/ngx-api';
 
 export class SseConnection {
     private readonly authService = inject(AuthService);
-    private readonly gPlaidService = inject(GeneratedPlaidService);
+    private readonly gFinancialService = inject(GeneratedFinancialService);
     private readonly sseManager = inject(SseManager);
 
     private eventSource: EventSource | null = null;
@@ -164,7 +164,7 @@ export class SseConnection {
     }
 
     private buildUrl(token: string): string {
-        const baseUrl = this.gPlaidService.configuration.basePath;
+        const baseUrl = this.gFinancialService.configuration.basePath;
         let url = `${baseUrl}${this.finalConfig.endpoint}`;
 
         if (this.finalConfig.requiresAuth && token) {
