@@ -15,7 +15,7 @@ import { Observable, Subject } from 'rxjs';
  *
  */
 @Component({
-    selector: 'app-day-night-toggle',
+    selector: 'lib-day-night-toggle',
     standalone: true,
     imports: [CommonModule],
     templateUrl: './day-night-toggle.component.html',
