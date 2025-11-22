@@ -7,6 +7,9 @@
         "lint": "eslint .",
         "test": "jest"
     },
+    "dependencies": {
+        "@singularity/ngx-api": "*"
+    },
     "peerDependencies": {
         "@angular/common": "^21.0.0",
         "@angular/core": "^21.0.0"
