@@ -1,0 +1,71 @@
+:host {
+  display: block;
+}
+
+.lib-tree-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--mat-sys-outline, #79747e);
+  border-radius: 4px;
+  background-color: transparent;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+  min-height: 56px;
+
+  &:hover {
+    border-color: var(--mat-sys-on-surface, #1d1b20);
+  }
+
+  &:focus,
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary, #6750a4);
+    outline-offset: 2px;
+    border-color: var(--mat-sys-primary, #6750a4);
+  }
+}
+
+.lib-tree-select-value {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mat-sys-on-surface, #1d1b20);
+
+  &.lib-tree-select-placeholder {
+    color: var(--mat-sys-on-surface-variant, #49454f);
+  }
+}
+
+.lib-tree-select-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 0.5rem;
+  color: var(--mat-sys-on-surface-variant, #49454f);
+  transition: transform 0.2s ease;
+
+  svg {
+    display: block;
+  }
+
+  :host(.lib-tree-select-focused) & {
+    transform: rotate(180deg);
+  }
+}
+
+:host(.lib-tree-select-disabled) {
+  .lib-tree-select-trigger {
+    opacity: 0.38;
+    cursor: not-allowed;
+    border-color: var(--mat-sys-on-surface, #1d1b20);
+  }
+}
+
+:host(.lib-tree-select-invalid) {
+  .lib-tree-select-trigger {
+    border-color: var(--mat-sys-error, #ba1a1a);
+  }
+}

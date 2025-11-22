@@ -1,0 +1,348 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    input,
+    output,
+    ViewEncapsulation,
+    signal,
+} from '@angular/core';
+import { CommonModule, CurrencyPipe } from '@angular/common';
+import { RouterModule } from '@angular/router';
+import { MatIconModule } from '@angular/material/icon';
+import { MatListModule } from '@angular/material/list';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatExpansionModule } from '@angular/material/expansion';
+import { TranslateModule } from '@ngx-translate/core';
+import {
+    LibSidenavNavSection,
+    LibSidenavNavItem,
+    LibSidenavNavClickEvent,
+} from './lib-sidenav-nav.types';
+
+@Component({
+    selector: 'lib-sidenav-nav',
+    standalone: true,
+    exportAs: 'libSidenavNav',
+    encapsulation: ViewEncapsulation.None,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
+        CommonModule,
+        RouterModule,
+        MatIconModule,
+        MatListModule,
+        MatDividerModule,
+        MatExpansionModule,
+        TranslateModule,
+        CurrencyPipe,
+    ],
+    template: `
+        <div class="lib-sidenav-nav">
+            @for (section of sections(); track $index) {
+                @if (section.isCollapsible) {
+                    <!-- Collapsible section (account types) -->
+                    <mat-expansion-panel class="lib-sidenav-nav-expansion">
+                        <mat-expansion-panel-header class="lib-sidenav-nav-expansion-header">
+                            <mat-panel-title class="lib-sidenav-nav-expansion-title">
+                                @if (section.icon) {
+                                    <mat-icon>{{ section.icon }}</mat-icon>
+                                }
+                                @if (section.title) {
+                                    <span>{{ section.title | translate }}</span>
+                                }
+                                @if (section.totalBalance !== undefined) {
+                                    <span
+                                        class="lib-sidenav-nav-section-balance"
+                                        [class.balance-positive]="section.totalBalance >= 0"
+                                        [class.balance-negative]="section.totalBalance < 0"
+                                        [attr.aria-label]="'Total balance: ' + (section.totalBalance | currency: 'USD':'symbol':'1.0-0')">
+                                        {{ section.totalBalance | currency: 'USD':'symbol':'1.0-0' }}
+                                    </span>
+                                }
+                            </mat-panel-title>
+                        </mat-expansion-panel-header>
+
+                        <!-- Items within collapsible section - use mat-action-list for buttons -->
+                        <mat-action-list class="lib-sidenav-nav-section-items" role="list">
+                            @for (item of section.items; track getItemTrackId(item, $index)) {
+                                @if (item.isSubheader) {
+                                    <!-- Institution divider -->
+                                    @if ($index > 0) {
+                                        <mat-divider />
+                                    }
+                                } @else {
+                                    <!-- Clickable account item -->
+                                    <button
+                                        mat-list-item
+                                        type="button"
+                                        [class]="item.class"
+                                        [disabled]="item.disabled"
+                                        (click)="onItemClick(item)">
+                                        @if (item.icon) {
+                                            <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+                                        }
+                                        <span matListItemTitle class="lib-sidenav-nav-item-label">{{ item.label }}</span>
+                                        @if (item.data && item.data.balance !== undefined) {
+                                            <span
+                                                matListItemMeta
+                                                class="lib-sidenav-nav-item-balance"
+                                                [class.balance-positive]="item.data.balance >= 0"
+                                                [class.balance-negative]="item.data.balance < 0">
+                                                {{ item.data.balance | currency: 'USD':'symbol':'1.0-0' }}
+                                            </span>
+                                        }
+                                    </button>
+                                }
+                            }
+                        </mat-action-list>
+                    </mat-expansion-panel>
+                } @else {
+                    <!-- Non-collapsible section -->
+                    @if (section.title) {
+                        <h3 mat-subheader class="lib-sidenav-nav-section-title">
+                            {{ section.title | translate }}
+                        </h3>
+                    }
+
+                    <!-- Only render lists if section has items -->
+                    @if (section.items.length > 0) {
+                        <!-- Check if section has navigation items (routes) or action items -->
+                        @if (hasRoutes(section)) {
+                            <!-- Use mat-nav-list for navigation -->
+                            <mat-nav-list aria-label="Navigation">
+                                @for (item of section.items; track getItemTrackId(item, $index)) {
+                                    <a
+                                        mat-list-item
+                                        [routerLink]="item.route"
+                                        [routerLinkActive]="'active'"
+                                        [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+                                        [class]="item.class"
+                                        [class.disabled]="item.disabled">
+                                        @if (item.icon) {
+                                            <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+                                        }
+                                        <span matListItemTitle>{{ item.label | translate }}</span>
+                                    </a>
+                                }
+                            </mat-nav-list>
+                        } @else {
+                            <!-- Use mat-action-list for buttons -->
+                            <mat-action-list role="list">
+                                @for (item of section.items; track getItemTrackId(item, $index)) {
+                                    <button
+                                        mat-list-item
+                                        type="button"
+                                        [class]="item.class"
+                                        [disabled]="item.disabled"
+                                        (click)="onItemClick(item)">
+                                        @if (item.icon) {
+                                            <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+                                        }
+                                        <span matListItemTitle>{{ item.label | translate }}</span>
+                                    </button>
+                                }
+                            </mat-action-list>
+                        }
+                    }
+                }
+
+                <!-- Divider after each section except the last -->
+                @if ($index < sections().length - 1) {
+                    <mat-divider />
+                }
+            }
+        </div>
+    `,
+    styles: [
+        `
+            .lib-sidenav-nav {
+                padding: 0;
+            }
+
+            /* Section title styling */
+            .lib-sidenav-nav-section-title {
+                font-size: 0.875rem;
+                font-weight: 500;
+                text-transform: uppercase;
+                opacity: 0.6;
+                padding: 0.75rem 1rem 0.5rem 1rem !important;
+                line-height: 1.5;
+                margin: 0;
+            }
+
+            /* Expansion panel styling */
+            .lib-sidenav-nav-expansion {
+                box-shadow: none !important;
+                background: transparent !important;
+                margin: 0 !important;
+            }
+
+            .lib-sidenav-nav-expansion-header {
+                padding: 0 0.5rem 0 1rem !important;
+                height: 48px !important;
+                min-height: 48px !important;
+            }
+
+            /* Hover effect for expansion panel header */
+            .lib-sidenav-nav-expansion-header:hover {
+                background-color: rgba(0, 0, 0, 0.04);
+            }
+
+            .lib-sidenav-nav-expansion-title {
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                font-size: 1rem;
+                font-weight: 500;
+                width: 100%;
+            }
+
+            .lib-sidenav-nav-expansion-title mat-icon {
+                font-size: 20px;
+                width: 20px;
+                height: 20px;
+            }
+
+            /* Section balance styling */
+            .lib-sidenav-nav-section-balance {
+                margin-left: auto;
+                font-size: 1rem;
+                font-weight: 600;
+                padding-left: 0.5rem;
+            }
+
+            .lib-sidenav-nav-section-balance.balance-positive {
+                color: var(--mat-sys-success);
+            }
+
+            .lib-sidenav-nav-section-balance.balance-negative {
+                color: var(--mat-sys-error);
+            }
+
+            /* Items within expansion panel */
+            .lib-sidenav-nav-section-items {
+                padding: 0 !important;
+                background: transparent;
+            }
+
+            /* Subheader styling within expansion panels */
+            .lib-sidenav-nav-subheader {
+                font-size: 0.75rem;
+                font-weight: 500;
+                text-transform: uppercase;
+                opacity: 0.7;
+                padding: 0.5rem 1rem 0.25rem 1rem !important;
+                line-height: 1.5;
+            }
+
+            /* Cursor pointer for interactive elements */
+            .lib-sidenav-nav a[mat-list-item],
+            .lib-sidenav-nav button[mat-list-item] {
+                cursor: pointer;
+            }
+
+            /* Hover effects for list items */
+            .lib-sidenav-nav a[mat-list-item]:hover:not(.disabled),
+            .lib-sidenav-nav button[mat-list-item]:hover:not(:disabled) {
+                background-color: rgba(0, 0, 0, 0.04);
+            }
+
+            /* Active state for navigation links */
+            .lib-sidenav-nav a[mat-list-item].active {
+                background-color: rgba(var(--mdc-theme-primary-rgb, 98 0 238), 0.12);
+                color: var(--mdc-theme-primary, #6200ee);
+            }
+
+            /* Dot icon styling for accounts */
+            .lib-sidenav-nav button[mat-list-item] mat-icon[matListItemIcon] {
+                font-size: 8px;
+                width: 8px;
+                height: 8px;
+                margin-right: 8px;
+            }
+
+            /* Item label styling */
+            .lib-sidenav-nav-item-label {
+                flex: 1;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                text-align: left;
+            }
+
+            /* Balance styling */
+            .lib-sidenav-nav-item-balance {
+                font-size: 1rem;
+                font-weight: 500;
+                flex-shrink: 0;
+                text-align: right;
+            }
+
+            /* Use higher specificity to override Material's default text color */
+            .lib-sidenav-nav button[mat-list-item] .lib-sidenav-nav-item-balance.balance-positive {
+                color: var(--mat-sys-success) !important;
+            }
+
+            .lib-sidenav-nav button[mat-list-item] .lib-sidenav-nav-item-balance.balance-negative {
+                color: var(--mat-sys-error) !important;
+            }
+
+            /* List item adjustments */
+            .lib-sidenav-nav .mat-mdc-list-item {
+                height: auto;
+                min-height: 48px;
+            }
+
+            .lib-sidenav-nav mat-divider {
+                margin: 0.5rem 0;
+            }
+
+            /* Expansion panel body */
+            .lib-sidenav-nav-expansion .mat-expansion-panel-body {
+                padding: 0 !important;
+            }
+
+            /* Dark mode hover effects */
+            html.dark .lib-sidenav-nav-expansion-header:hover,
+            html.dark .lib-sidenav-nav a[mat-list-item]:hover:not(.disabled),
+            html.dark .lib-sidenav-nav button[mat-list-item]:hover:not(:disabled) {
+                background-color: rgba(255, 255, 255, 0.08);
+            }
+        `,
+    ],
+})
+export class LibSidenavNavComponent {
+    // Navigation sections configuration
+    sections = input.required<LibSidenavNavSection[]>();
+
+    // Event emitted when a nav item is clicked
+    itemClick = output<LibSidenavNavClickEvent>();
+
+    onItemClick(item: LibSidenavNavItem): void {
+        if (item.disabled) return;
+
+        this.itemClick.emit({
+            item,
+            data: item.data,
+        });
+    }
+
+    // Helper to check if section has routes (for determining list type)
+    hasRoutes(section: LibSidenavNavSection): boolean {
+        return section.items.some(item => item.route !== undefined);
+    }
+
+    // Helper to get unique track ID for items
+    getItemTrackId(item: LibSidenavNavItem, index: number): string {
+        // Use accountId from data if available (for account items)
+        if (item.data?.accountId) {
+            return item.data.accountId;
+        }
+        // Use route if available (for navigation items)
+        if (item.route) {
+            return item.route;
+        }
+        // Fallback to label + index
+        return `${item.label}-${index}`;
+    }
+}

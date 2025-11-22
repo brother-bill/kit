@@ -1,0 +1,48 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  .date-range-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .date-range-field {
+    min-width: 200px;
+
+    @media (max-width: 599px) {
+      min-width: 150px;
+
+      .mat-mdc-form-field {
+        font-size: 0.875rem;
+      }
+    }
+  }
+
+  .month-stepper {
+    &:disabled {
+      opacity: 0.5;
+    }
+  }
+
+  .preset-button {
+    margin-left: 0.25rem;
+  }
+}
+
+// Menu styling
+::ng-deep .date-preset-menu {
+  .mat-mdc-menu-content {
+    padding: 0.5rem 0;
+  }
+
+  .mat-mdc-menu-item {
+    min-height: 40px;
+
+    .mat-icon {
+      margin-right: 0.75rem;
+    }
+  }
+}

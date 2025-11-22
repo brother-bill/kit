@@ -1,9 +1,9 @@
 <div class="wrapper">
     <p class="theme-indicator">
-        {{ (isChecked$ | async) ? 'Theme: Light' : 'Theme: Dark' }}
+        {{ (isChecked$() | async) ? 'Theme: Light' : 'Theme: Dark' }}
     </p>
     <input
-        [checked]="isChecked$ | async"
+        [checked]="isChecked$() | async"
         (change)="toggle()"
         #toggleCheckbox
         type="checkbox"

@@ -1,0 +1,102 @@
+/**
+ * Component Styles
+ *
+ * Base component styles that use design tokens.
+ * These work with any theme preset.
+ */
+
+@use '@angular/material' as mat;
+
+// ==========================================
+// BUTTON COMPONENT
+// ==========================================
+@mixin button-theme() {
+  :root {
+    button,
+    a {
+      transition: box-shadow 150ms ease-out;
+
+      &:focus-visible {
+        box-shadow: 0 0 0 2px var(--mat-sys-outline);
+        outline: none;
+      }
+    }
+
+    // Apply token-based overrides to Material buttons
+    @include mat.button-overrides((
+      filled-container-shape: var(--button-radius),
+      outlined-container-shape: var(--button-radius),
+      protected-container-shape: var(--button-radius),
+      text-container-shape: var(--button-radius),
+      tonal-container-shape: var(--button-radius),
+    ));
+
+    @include mat.fab-overrides((
+      container-shape: var(--button-radius),
+      extended-container-shape: var(--button-radius),
+      small-container-shape: var(--button-radius),
+    ));
+
+    @include mat.icon-button-overrides((
+      // Keep icon buttons circular by default
+      // Individual themes can override
+    ));
+  }
+
+  // Custom button styling
+  button[libBtn],
+  button[libIconBtn] {
+    font-family: var(--button-font-family);
+    font-size: var(--button-font-size);
+    font-weight: var(--button-font-weight);
+    text-transform: var(--button-text-transform);
+    letter-spacing: var(--button-letter-spacing);
+    min-height: var(--button-min-height);
+
+    @if var(--button-shadow) != none {
+      box-shadow: var(--button-shadow);
+    }
+  }
+}
+
+// ==========================================
+// SIDENAV COMPONENT
+// ==========================================
+@mixin sidenav-theme() {
+  :root {
+    @include mat.sidenav-overrides((
+      container-width: var(--sidenav-width),
+    ));
+  }
+}
+
+// ==========================================
+// CARD COMPONENT
+// ==========================================
+@mixin card-theme() {
+  mat-card,
+  [mat-card] {
+    border-radius: var(--card-radius);
+    box-shadow: var(--card-shadow);
+  }
+}
+
+// ==========================================
+// DIALOG COMPONENT
+// ==========================================
+@mixin dialog-theme() {
+  .mat-mdc-dialog-container .mdc-dialog__surface {
+    border-radius: var(--dialog-radius);
+    box-shadow: var(--dialog-shadow);
+  }
+}
+
+// ==========================================
+// EXPORT ALL COMPONENT THEMES
+// ==========================================
+@mixin components() {
+  @include button-theme();
+  @include sidenav-theme();
+  @include card-theme();
+  @include dialog-theme();
+}

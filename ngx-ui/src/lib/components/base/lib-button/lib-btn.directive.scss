@@ -1,0 +1,106 @@
+/**
+ * Button directive styles
+ * Provides variant-specific styling for lib-btn directive
+ */
+
+.lib-btn {
+    // Base button styles
+    transition: all 0.2s ease-in-out;
+    position: relative;
+
+    // Primary variant (default)
+    &.lib-btn-primary {
+        // Primary styles are handled by mat-primary class
+        // Additional customization can go here
+    }
+
+    // Secondary variant
+    &.lib-btn-secondary {
+        // Override Material color for secondary
+        --mdc-text-button-label-text-color: var(--mat-sys-secondary, #625b71);
+        --mdc-filled-button-container-color: var(--mat-sys-secondary, #625b71);
+        --mdc-outlined-button-label-text-color: var(--mat-sys-secondary, #625b71);
+
+        &:hover {
+            --mdc-text-button-hover-label-text-color: var(--mat-sys-on-secondary-container, #1d192b);
+            --mdc-filled-button-hover-container-color: var(--mat-sys-secondary-container, #e8def8);
+        }
+    }
+
+    // Tertiary variant
+    &.lib-btn-tertiary {
+        // Override Material color for tertiary
+        --mdc-text-button-label-text-color: var(--mat-sys-tertiary, #7d5260);
+        --mdc-filled-button-container-color: var(--mat-sys-tertiary, #7d5260);
+        --mdc-outlined-button-label-text-color: var(--mat-sys-tertiary, #7d5260);
+
+        &:hover {
+            --mdc-text-button-hover-label-text-color: var(--mat-sys-on-tertiary-container, #31111d);
+            --mdc-filled-button-hover-container-color: var(--mat-sys-tertiary-container, #ffd8e4);
+        }
+    }
+
+    // Loading state
+    &.lib-btn-loading {
+        pointer-events: none;
+
+        // Spinner inside button
+        .lib-btn-spinner {
+            display: inline-flex;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+    }
+
+    // Disabled state enhancements
+    &:disabled {
+        cursor: not-allowed;
+    }
+}
+
+// Icon button specific styles
+button[mat-icon-button].lib-btn,
+a[mat-icon-button].lib-btn {
+    // Icon buttons maintain square shape
+    // Additional icon button customization
+
+    &.lib-btn-loading {
+        .lib-btn-spinner {
+            // Center spinner in icon button when loading (no text)
+            margin: 0;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        // Hide icon when loading
+        mat-icon {
+            opacity: 0;
+        }
+    }
+}
+
+// FAB button specific styles
+button[mat-fab].lib-btn,
+a[mat-fab].lib-btn,
+button[mat-mini-fab].lib-btn,
+a[mat-mini-fab].lib-btn {
+    // FAB specific customization
+
+    &.lib-btn-loading {
+        .lib-btn-spinner {
+            // Center spinner in FAB when loading
+            margin: 0;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        // Hide content when loading
+        mat-icon {
+            opacity: 0;
+        }
+    }
+}

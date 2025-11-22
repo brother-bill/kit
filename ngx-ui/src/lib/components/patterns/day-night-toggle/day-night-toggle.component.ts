@@ -1,12 +1,11 @@
 import {
-    ChangeDetectionStrategy,
-    Component,
-    ElementRef,
-    EventEmitter,
-    Input,
-    OnDestroy,
-    Output,
-    ViewChild,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnDestroy,
+  ViewChild,
+  output,
+  input
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Observable, Subject } from 'rxjs';
@@ -24,8 +23,8 @@ import { Observable, Subject } from 'rxjs';
 })
 export class DayNightToggleComponent implements OnDestroy {
     @ViewChild('toggleCheckbox', { static: true }) toggleCheckbox!: ElementRef;
-    @Input() isChecked$: Observable<boolean> = new Observable();
-    @Output() checked = new EventEmitter<boolean>();
+    readonly isChecked$ = input<Observable<boolean>>(new Observable());
+    readonly checked = output<boolean>();
 
     private destroy$ = new Subject<void>();
 

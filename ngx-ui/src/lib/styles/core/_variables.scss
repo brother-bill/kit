@@ -1,0 +1,106 @@
+// Core Variables
+// Ported from Oblique Design System
+
+@use "./palette";
+@forward "./palette";
+
+// Color Aliases
+$lib-gray-extra-light: palette.$lib-secondary-50 !default;
+$lib-gray-lighter: palette.$lib-secondary-100 !default;
+$lib-gray-light: palette.$lib-secondary-200 !default;
+$lib-gray: palette.$lib-secondary-300 !default;
+$lib-gray-dark: palette.$lib-secondary-500 !default;
+$lib-gray-darker: palette.$lib-secondary-600 !default;
+$lib-default: palette.$lib-secondary-800 !default;
+$lib-accent: palette.$lib-red-500 !default;
+$lib-extra-light: palette.$lib-secondary-50 !default;
+$lib-light: palette.$lib-secondary-200 !default;
+$lib-primary: palette.$lib-secondary-500 !default;
+$lib-dark: palette.$lib-secondary-700 !default;
+
+// Semantic Colors
+$lib-success-light: palette.$lib-green-100 !default;
+$lib-success: palette.$lib-green-700 !default;
+$lib-success-dark: palette.$lib-green-900 !default;
+$lib-warning-light: palette.$lib-orange-100 !default;
+$lib-warning: palette.$lib-orange-600 !default;
+$lib-warning-dark: palette.$lib-orange-700 !default;
+$lib-error-light: palette.$lib-red-100 !default;
+$lib-error: palette.$lib-red-800 !default;
+$lib-error-dark: palette.$lib-red-900 !default;
+
+// Timing/Animation
+$lib-duration-default: 0.6s !default;
+$lib-duration-fast: 0.25s !default;
+
+// Font Size Multipliers
+$lib-smaller: 0.875 !default;
+$lib-smallest: 0.8 !default;
+$lib-big: 1.1 !default;
+$lib-bigger: 1.25 !default;
+$lib-biggest: 1.65 !default;
+
+// Font Sizes (rem-based)
+$lib-font-size-base: 1rem !default;
+$lib-font-size-xl: $lib-font-size-base * $lib-biggest !default;
+$lib-font-size-lg: $lib-font-size-base * $lib-bigger !default;
+$lib-font-size-sm: $lib-font-size-base * $lib-smaller !default;
+$lib-font-size-xs: $lib-font-size-base * $lib-smallest !default;
+
+// Font Sizes (em-based)
+$lib-font-size-normal: 1em !default;
+$lib-font-size-biggest: $lib-font-size-normal * $lib-biggest !default;
+$lib-font-size-bigger: $lib-font-size-normal * $lib-bigger !default;
+$lib-font-size-big: $lib-font-size-normal * $lib-big !default;
+$lib-font-size-smaller: $lib-font-size-normal * $lib-smaller !default;
+$lib-font-size-smallest: $lib-font-size-normal * $lib-smallest !default;
+$lib-font-size-subheading-1: $lib-font-size-base * 0.9375 !default;
+
+// Line Height
+$lib-line-height: 1.5 !default;
+
+// Spacing
+$lib-spacing-xxl: 48px !default;
+$lib-spacing-xl: 32px !default;
+$lib-spacing-lg: 24px !default;
+$lib-spacing-default: 16px !default;
+$lib-spacing-md: 12px !default;
+$lib-spacing-sm: 8px !default;
+$lib-spacing-xs: 4px !default;
+
+// Z-Index
+$lib-z-index-default: 0 !default;
+$lib-z-index-controls: 10 !default;
+$lib-z-index-layout: 101 !default;
+$lib-z-index-widget: 200 !default;
+$lib-z-index-overlay: 1005 !default; // Material overlay is 1000
+$lib-z-index-overlay-top: 1010 !default;
+$lib-z-index-overlay-over-the-top: 1020 !default;
+
+// Borders
+$lib-line-width: 5px !default;
+$lib-line-width-sm: 0.6 * $lib-line-width !default;
+$lib-line-width-xs: 0.2 * $lib-line-width !default;
+$lib-border-radius-base: 4px !default;
+$lib-border-radius-button: 2px !default;
+
+// Component Sizing
+$lib-button-height: 36px !default;
+
+// Breakpoints
+$lib-grid-breakpoints: (
+  xs: 0,
+  sm: 600px,
+  md: 905px,
+  lg: 1240px,
+  xl: 1440px,
+) !default;
+
+// Font Family
+$lib-font:
+  "Noto Sans",
+  Arial,
+  system-ui,
+  -apple-system,
+  BlinkMacSystemFont,
+  sans-serif !default;

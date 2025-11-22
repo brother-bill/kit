@@ -14,7 +14,7 @@
 .toggle:focus {
     outline: 0 none;
     outline-offset: 0;
-    box-shadow: 0 0 0 0.15em rgba(147, 197, 253, 0.5);
+    box-shadow: 0 0 0 2px var(--mat-sys-outline);
 }
 
 #hide-checkbox {
@@ -203,7 +203,7 @@
 }
 
 #hide-checkbox:checked + .toggle {
-    background: var(--primary-color);
+    background: dodgerblue;
 }
 
 #hide-checkbox:checked + .toggle .toggle-button {

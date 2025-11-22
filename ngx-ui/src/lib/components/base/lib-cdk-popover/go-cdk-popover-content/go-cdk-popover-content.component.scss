@@ -1,0 +1,199 @@
+.cdk-overlay-container.popover-high-z {
+	z-index: 1090; // just enough above majority of other overlays
+}
+
+.go-cdk-popover-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	/* Apply full padding since panel has none */
+	padding: var(--pad-y) var(--pad-x);
+	padding-bottom: 0;
+	margin-bottom: 8px;
+	scrollbar-gutter: stable;
+	/* Position above background pseudo-element and arrow */
+	position: relative;
+	z-index: 1;
+	background: var(--go-cdk-popover-bg-runtime); /* Background to cover arrow */
+	border-radius: 4px 4px 0 0;
+}
+
+.go-cdk-popover-title {
+	font-weight: bold;
+	flex: 1;
+	min-width: 0;
+}
+
+.popover-scroll {
+	position: relative;
+	max-height: var(--go-cdk-popover-max-h);
+	overflow-y: auto;
+	-webkit-overflow-scrolling: touch;
+	scrollbar-gutter: stable;
+
+	padding: var(--pad-y) var(--pad-x);
+	/* When header exists, it already has top padding, so remove it from scroll */
+	.go-cdk-popover-header ~ & {
+		padding-top: 0;
+		border-radius: 0 0 4px 4px;
+	}
+	z-index: 1; /* Position above background pseudo-element and arrow */
+	background: var(--go-cdk-popover-bg-runtime);
+	border-radius: 4px; /* Round all corners by default (when no header) */
+
+	/* Ensure smooth font rendering */
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+.go-cdk-popover-panel {
+	--pad-x: 12px;
+	--pad-y: 8px;
+
+	position: relative;
+	overflow: visible; /* Allow arrow to extend outside */
+	max-width: 250px;
+	margin: 0;
+	color: white;
+	font-size: 14px;
+	word-wrap: break-word;
+	border-radius: 4px;
+	/* Don't create stacking context - let children manage their own z-index */
+
+	/* Smooth font rendering during animations */
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+
+	/* Hint to browser about upcoming animations for better performance */
+	will-change: transform, opacity;
+
+	/* Force hardware acceleration to prevent text jitter */
+	backface-visibility: hidden;
+	-webkit-backface-visibility: hidden;
+}
+
+/* Enter/Leave animations - smooth scale and fade */
+@keyframes popoverEnter {
+	from {
+		opacity: 0;
+		transform: scale(0.8);
+	}
+	to {
+		opacity: 1;
+		transform: none; /* Use 'none' instead of scale(1) for crisper final state */
+	}
+}
+
+@keyframes popoverLeave {
+	from {
+		opacity: 1;
+		transform: none;
+	}
+	to {
+		opacity: 0;
+		transform: scale(0.8);
+	}
+}
+
+/* Apply animations - fast and snappy for all triggers */
+.popover-enter {
+	animation: popoverEnter 100ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.popover-leave {
+	animation: popoverLeave 75ms cubic-bezier(0.4, 0, 1, 1);
+}
+
+.go-cdk-popover-panel::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background: var(--go-cdk-popover-bg-runtime);
+	border-radius: 4px;
+	z-index: -1; /* Behind everything so arrow and content can layer on top */
+}
+.go-cdk-popover-content {
+	display: block;
+	outline: none;
+
+	/* Ensure smooth font rendering in content */
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+.go-cdk-popover-content:focus {
+	outline: 2px solid #007acc;
+	outline-offset: 2px;
+}
+.go-cdk-popover-arrow {
+	position: absolute;
+	width: 0;
+	height: 0;
+	border-style: solid;
+	z-index: 0; /* Below content at z-index 1, so shadow on connecting edge is hidden */
+
+	&.with-shadow {
+		filter: drop-shadow(-2px 2px 6px rgba(0, 0, 0, 0.3)) drop-shadow(0px 2px 2px rgba(0, 0, 0, 0.0));
+	}
+}
+
+.go-cdk-popover-arrow.arrow-above {
+	bottom: -11px;
+	left: 50%;
+	transform: translateX(-50%);
+	border-width: 18px 18px 0 18px;
+	border-color: var(--go-cdk-popover-bg-runtime) transparent transparent transparent;
+}
+
+.go-cdk-popover-arrow.arrow-below {
+	top: -11px;
+	left: 50%;
+	transform: translateX(-50%);
+	border-width: 0 18px 18px 18px;
+	border-color: transparent transparent var(--go-cdk-popover-bg-runtime) transparent;
+}
+
+.go-cdk-popover-arrow.arrow-before,
+.go-cdk-popover-arrow.arrow-left {
+	right: -11px;
+	top: 50%;
+	transform: translateY(-50%);
+	border-width: 18px 0 18px 18px;
+	border-color: transparent transparent transparent var(--go-cdk-popover-bg-runtime);
+}
+
+.go-cdk-popover-arrow.arrow-after,
+.go-cdk-popover-arrow.arrow-right {
+	left: -11px;
+	top: 50%;
+	transform: translateY(-50%);
+	border-width: 18px 18px 18px 0;
+	border-color: transparent var(--go-cdk-popover-bg-runtime) transparent transparent;
+}
+.go-cdk-popover-close {
+	background: transparent;
+	border: none;
+	padding: 4px;
+	width: 24px;
+	height: 24px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	cursor: pointer;
+	line-height: 0;
+	transition: background-color 200ms ease;
+	flex-shrink: 0;
+
+	i {
+		color: inherit; // inherit color from resolvedFg
+		line-height: 1;
+		display: block;
+	}
+}
+.go-cdk-popover-close:hover {
+	background-color: rgba(255, 255, 255, 0.1);
+}

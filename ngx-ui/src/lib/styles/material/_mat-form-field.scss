@@ -1,0 +1,633 @@
+// Material Form Field Styles
+// Ported from Oblique Design System
+//
+// Usage: Apply .lib-form-sm or .lib-form-lg wrapper classes to parent elements
+// to control form field sizing across different form elements
+
+@use "sass:selector";
+@use "variables" as material-variables;
+@use "mixins/mat-form-field";
+@use "../core/variables" as core-variables;
+
+.mat-mdc-form-field {
+  width: 100%;
+  color: core-variables.$lib-default;
+
+  & label.mat-mdc-floating-label {
+    text-overflow: ellipsis;
+  }
+
+  // Reserve space for prefixes, suffixes, clear button, and validation icons
+  &:has(.mat-mdc-form-field-text-prefix),
+  &:has(.mat-mdc-form-field-text-suffix),
+  &.mat-mdc-form-field-has-icon-prefix,
+  &.mat-mdc-form-field-has-icon-suffix,
+  &.mat-mdc-form-field-has-icon-suffix.mat-form-field-appearance-outline:has(mat-datepicker-toggle),
+  &:has(.lib-input-clear),
+  &.mat-form-field-invalid {
+    .mdc-notched-outline .mdc-notched-outline__notch {
+      // 60px reserves space for icons (consistent with Material's select icon)
+      max-width: calc(100% - 60px);
+    }
+  }
+
+  // Additional space reservations for various combinations
+  &.mat-mdc-form-field-has-icon-prefix.mat-mdc-form-field-has-icon-suffix
+    .mdc-notched-outline
+    .mdc-notched-outline__notch {
+    max-width: calc(100% - 90px);
+  }
+
+  &:has(.mat-mdc-form-field-text-prefix):has(.mat-mdc-form-field-text-suffix)
+    .mdc-notched-outline
+    .mdc-notched-outline__notch {
+    max-width: calc(100% - 80px);
+  }
+
+  &:has(.mat-mdc-form-field-text-suffix).mat-form-field-invalid
+    .mdc-notched-outline
+    .mdc-notched-outline__notch {
+    max-width: calc(100% - 80px);
+  }
+
+  &.mat-mdc-form-field-type-mat-select.mat-form-field-invalid
+    .mdc-notched-outline
+    .mdc-notched-outline__notch {
+    max-width: calc(100% - 90px);
+  }
+
+  &:has(.mat-mdc-form-field-text-prefix).mat-form-field-invalid,
+  &.mat-mdc-form-field-has-icon-prefix.mat-form-field-invalid,
+  &.mat-mdc-form-field-has-icon-suffix.mat-form-field-invalid {
+    .mdc-notched-outline .mdc-notched-outline__notch {
+      max-width: calc(100% - 90px);
+    }
+  }
+
+  &.mat-mdc-form-field-has-icon-suffix.mat-form-field-appearance-outline:has(
+      mat-datepicker-toggle
+    ).mat-form-field-invalid {
+    .mdc-notched-outline .mdc-notched-outline__notch {
+      max-width: calc(100% - 90px);
+    }
+  }
+
+  &:has(.mat-mdc-form-field-text-prefix):has(
+      .mat-mdc-form-field-text-suffix
+    ).mat-form-field-invalid {
+    .mdc-notched-outline .mdc-notched-outline__notch {
+      max-width: calc(100% - 110px);
+    }
+  }
+
+  &.mat-mdc-form-field-has-icon-prefix.mat-mdc-form-field-has-icon-suffix.mat-form-field-invalid {
+    .mdc-notched-outline .mdc-notched-outline__notch {
+      max-width: calc(100% - 120px);
+    }
+  }
+
+  // Fix for long labels with icon prefix
+  &.mat-mdc-form-field-has-icon-prefix:not(
+      .mat-mdc-form-field-has-icon-suffix,
+      :has(mat-datepicker-toggle),
+      :has(.mdc-text-field--focused)
+    ) {
+    .mat-mdc-floating-label {
+      margin-left: -1px;
+    }
+  }
+
+  // Sizing adjustments for standard inputs (not textareas)
+  &:not(:has(.mat-mdc-form-field-textarea-control)) {
+    .lib-form-sm & {
+      input:not(.mat-datepicker-input) {
+        margin-bottom: 2px;
+      }
+
+      .mat-mdc-form-field-icon-suffix .mat-mdc-icon-button {
+        margin-bottom: 5px;
+      }
+
+      &.mat-form-field-appearance-outline .mdc-notched-outline {
+        top: 0.4em;
+      }
+    }
+
+    .lib-form-lg & {
+      input,
+      .mat-mdc-form-field-icon-suffix .mat-mdc-icon-button {
+        margin-top: 10px;
+      }
+    }
+
+    .mat-mdc-text-field-wrapper {
+      padding-left: 12px;
+      @include mat-form-field.standard-max-height();
+
+      .lib-form-sm & {
+        @include mat-form-field.sm-max-height();
+      }
+
+      .lib-form-lg & {
+        @include mat-form-field.lg-max-height();
+      }
+
+      .mdc-notched-outline {
+        @include mat-form-field.standard-max-height();
+
+        .lib-form-sm & {
+          @include mat-form-field.sm-max-height();
+        }
+
+        .lib-form-lg & {
+          @include mat-form-field.lg-max-height();
+        }
+      }
+
+      .mat-mdc-form-field-flex {
+        align-items: center;
+
+        .mat-mdc-floating-label {
+          top: 19px;
+
+          .lib-form-sm & {
+            top: 16px;
+          }
+
+          .lib-form-lg & {
+            top: 27px;
+          }
+
+          @at-root #{selector.append(":hover:not(.mat-form-field-disabled)", &)} {
+            top: 18px;
+
+            .lib-form-sm & {
+              top: 15px;
+            }
+
+            .lib-form-lg & {
+              top: 26px;
+            }
+          }
+
+          &.mdc-floating-label--float-above {
+            top: 29px !important;
+          }
+        }
+      }
+    }
+  }
+
+  // Textarea-specific adjustments
+  &:has(.mat-mdc-form-field-textarea-control) {
+    .mat-mdc-text-field-wrapper
+      .mat-mdc-form-field-flex
+      .mat-mdc-floating-label:not(.mdc-floating-label--float-above) {
+      top: 19px;
+
+      .lib-form-sm &,
+      .lib-form-lg & {
+        top: 27px;
+      }
+
+      @at-root #{selector.append(":hover:not(.mat-form-field-disabled)", &)} {
+        top: 18px;
+
+        .lib-form-sm &,
+        .lib-form-lg & {
+          top: 26px;
+        }
+      }
+    }
+  }
+
+  // Default colors for non-invalid fields
+  &:not(.mat-form-field-invalid) {
+    @include mat-form-field.lib-form-field-colors(
+      core-variables.$lib-default,
+      core-variables.$lib-white
+    );
+  }
+
+  .mat-mdc-form-field-infix {
+    display: flex;
+    align-items: center;
+
+    .mat-mdc-input-element {
+      margin-top: 2px;
+      z-index: 1;
+    }
+  }
+
+  // Focus states for non-readonly, non-disabled fields
+  &:not([readonly], :has([readonly]), .mat-form-field-disabled) {
+    &.mat-accent {
+      @include mat-form-field.lib-focused-form-field-colors(
+        core-variables.$lib-default,
+        core-variables.$lib-white
+      );
+    }
+
+    &.mat-warn {
+      @include mat-form-field.lib-focused-form-field-colors(
+        core-variables.$lib-red-800,
+        core-variables.$lib-white
+      );
+    }
+
+    // Invalid field styling
+    &.mat-form-field-invalid {
+      @include mat-form-field.lib-focused-form-field-colors(
+        core-variables.$lib-red-800,
+        core-variables.$lib-red-50
+      );
+
+      .mat-mdc-input-element {
+        padding-right: 28px;
+      }
+
+      // Add error icon
+      &:not(.mat-mdc-form-field-type-mat-native-select) .mat-mdc-form-field-infix::after {
+        content: "!";
+        position: absolute;
+        right: 0;
+        padding: 0 core-variables.$lib-font-size-smallest;
+        border-radius: 50%;
+        background-color: core-variables.$lib-red-800;
+        color: core-variables.$lib-white;
+        font-size: core-variables.$lib-font-size-smallest;
+        margin-top: core-variables.$lib-spacing-xs * 0.75;
+        z-index: core-variables.$lib-z-index-controls;
+
+        @at-root #{selector.append(":has(.mat-mdc-form-field-text-suffix)", &)} {
+          right: core-variables.$lib-spacing-xs;
+        }
+
+        .lib-form-lg & {
+          margin-top: core-variables.$lib-spacing-sm;
+        }
+
+        @at-root #{selector.append(":has(.mat-mdc-form-field-textarea-control)", &)} {
+          margin-top: -(core-variables.$lib-spacing-lg) + (core-variables.$lib-spacing-xs * 0.25);
+
+          .lib-form-lg & {
+            margin-top: -(core-variables.$lib-spacing-sm);
+          }
+        }
+
+        @at-root #{selector.append(".mat-mdc-form-field-type-mat-select", &)} {
+          right: 28px;
+        }
+      }
+    }
+
+    &:not(:focus-within) {
+      &.mat-form-field-invalid {
+        @include mat-form-field.lib-form-field-colors(
+          core-variables.$lib-red-800,
+          core-variables.$lib-red-50
+        );
+      }
+
+      &:has([aria-required="true"]) {
+        &.mat-form-field-invalid {
+          @include mat-form-field.lib-form-field-colors(
+            core-variables.$lib-red-800,
+            core-variables.$lib-red-50
+          );
+        }
+      }
+    }
+  }
+
+  // Disabled field styling
+  &.mat-form-field-disabled {
+    @include mat-form-field.lib-form-field-colors(
+      core-variables.$lib-secondary-300,
+      core-variables.$lib-white
+    );
+    cursor: not-allowed;
+    color: core-variables.$lib-secondary-300;
+
+    .mat-mdc-form-field-textarea-control {
+      resize: none;
+    }
+  }
+
+  // Readonly field styling
+  [readonly],
+  &:has([readonly]) {
+    pointer-events: none;
+
+    .mat-mdc-floating-label.mdc-floating-label {
+      pointer-events: none;
+    }
+
+    .mat-mdc-text-field-wrapper .mdc-notched-outline [class*="mdc-notched-outline__"] {
+      border-color: transparent;
+    }
+
+    .mdc-notched-outline,
+    mat-label {
+      background-color: transparent;
+    }
+
+    .mat-mdc-form-field-textarea-control {
+      resize: none;
+    }
+  }
+
+  // Disabled select styling
+  &.mat-mdc-form-field-type-mat-select.mat-form-field-disabled {
+    .mat-mdc-floating-label,
+    .mat-mdc-select-trigger {
+      cursor: not-allowed;
+    }
+  }
+
+  // Select trigger positioning
+  .mat-mdc-select-trigger {
+    margin-top: 3px;
+
+    .lib-form-sm & {
+      margin-top: 0;
+    }
+
+    .lib-form-lg & {
+      margin-top: 4px;
+    }
+  }
+
+  // Input placeholder and disabled styling
+  .mat-mdc-input-element {
+    &::placeholder {
+      color: core-variables.$lib-default;
+    }
+
+    &:disabled {
+      color: core-variables.$lib-secondary-300;
+    }
+  }
+
+  // Hint text styling
+  mat-hint {
+    color: core-variables.$lib-secondary-400;
+  }
+
+  // Focused field label styling
+  &.mat-focused {
+    .mat-mdc-form-field-label {
+      mat-label,
+      .mat-mdc-form-field-required-marker {
+        padding-top: 1px;
+      }
+
+      $padding: 0.5rem;
+
+      :not(.mdc-floating-label--float-above) mat-label,
+      .mat-mdc-form-field-required-marker {
+        padding-right: $padding;
+      }
+
+      mat-label {
+        padding-left: $padding;
+      }
+    }
+
+    &.mat-mdc-form-field-type-mat-select .mdc-floating-label:not(.mdc-floating-label--float-above) {
+      margin-top: -(core-variables.$lib-spacing-xs);
+    }
+  }
+
+  // Border radius for outline
+  .mdc-notched-outline {
+    border-radius: core-variables.$lib-border-radius-base;
+
+    .mdc-notched-outline__leading {
+      border-radius: core-variables.$lib-border-radius-base 0 0 core-variables.$lib-border-radius-base;
+    }
+
+    .mdc-notched-outline__trailing {
+      border-radius: 0 core-variables.$lib-border-radius-base core-variables.$lib-border-radius-base 0;
+    }
+  }
+
+  // Outline appearance specific styles
+  &.mat-form-field-appearance-outline {
+    .mat-mdc-form-field-wrapper {
+      margin: material-variables.$lib-form-field-margin 0;
+      padding-bottom: 1.2em;
+    }
+
+    .mat-mdc-form-field-flex {
+      margin-top: -(material-variables.$lib-form-field-margin);
+    }
+
+    .mdc-notched-outline {
+      top: material-variables.$lib-form-field-margin;
+
+      @at-root #{selector.append(":has(.mat-mdc-form-field-textarea-control)", &)} {
+        .lib-form-sm & {
+          top: 6px;
+        }
+      }
+
+      @at-root #{selector.append(".mat-mdc-form-field-type-mat-select", &)} {
+        .lib-form-lg & {
+          top: -3px;
+        }
+      }
+    }
+
+    .mat-mdc-form-field-label {
+      margin-top: 1px;
+      mat-label {
+        display: inline-block;
+        padding-bottom: 1px;
+      }
+    }
+
+    .mat-mdc-form-field-prefix,
+    .mat-mdc-form-field-suffix {
+      top: 0;
+
+      > .mat-datepicker-toggle {
+        position: relative;
+        top: 0.33em;
+      }
+
+      .mat-icon {
+        position: relative;
+        top: 0.15em;
+      }
+    }
+
+    .mat-mdc-form-field-subscript-wrapper {
+      margin-top: material-variables.$lib-form-field-margin;
+    }
+
+    @include mat-form-field.lib-form-field-size(
+      material-variables.$lib-form-field-padding-top,
+      0.5em,
+      2em
+    );
+
+    .lib-form-sm & {
+      @include mat-form-field.lib-form-field-size(
+        material-variables.$lib-form-field-padding-top-sm,
+        0.25em,
+        1.8em
+      );
+
+      &:has(.mat-mdc-form-field-textarea-control) {
+        padding-bottom: 0;
+
+        .mat-mdc-form-field-textarea-control {
+          position: relative;
+          margin-bottom: core-variables.$lib-spacing-sm;
+        }
+
+        .mdc-floating-label:not(.mdc-floating-label--float-above) {
+          padding-bottom: core-variables.$lib-spacing-default * 1.25;
+        }
+      }
+    }
+
+    .lib-form-lg & {
+      @include mat-form-field.lib-form-field-size(
+        material-variables.$lib-form-field-padding-top-lg,
+        1em,
+        2.5em
+      );
+
+      .mat-mdc-form-field-infix {
+        padding-bottom: 19px;
+
+        @at-root #{selector.append(".mat-mdc-form-field-type-mat-select", &)} {
+          padding-bottom: core-variables.$lib-spacing-sm;
+        }
+      }
+
+      .mat-mdc-form-field-textarea-control {
+        position: relative;
+        top: 7px;
+      }
+    }
+  }
+
+  // Error and hint messages
+  .mat-mdc-form-field-error,
+  .mat-mdc-form-field-hint {
+    line-height: 1.6;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-top: -3px;
+    height: 1.6em;
+
+    .lib-form-sm & {
+      margin-top: 0;
+    }
+  }
+
+  // Hover and focus-within states
+  &:hover,
+  &:focus-within {
+    z-index: 1;
+    &:not([readonly], &.mat-form-field-disabled) {
+      [class*="mdc-notched-outline__"] {
+        border-width: 2px;
+      }
+    }
+
+    .mat-mdc-form-field-subscript-wrapper {
+      overflow: visible;
+      z-index: 1;
+    }
+
+    .mat-mdc-form-field-error,
+    .mat-mdc-form-field-hint {
+      white-space: normal;
+      position: relative;
+      overflow: visible;
+      height: unset;
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 4px -2px 0;
+        background-color: core-variables.$lib-white;
+        opacity: 0.75;
+        z-index: -1;
+      }
+    }
+  }
+
+  &:hover {
+    .mat-mdc-form-field-subscript-wrapper {
+      z-index: 2;
+    }
+  }
+
+  // Prefix and suffix styling
+  .mat-mdc-form-field-icon-prefix,
+  .mat-mdc-form-field-icon-suffix,
+  .mat-mdc-form-field-text-prefix,
+  .mat-mdc-form-field-text-suffix {
+    z-index: 1;
+    margin-bottom: 1.5px;
+  }
+
+  .mat-mdc-form-field-text-suffix {
+    padding-left: core-variables.$lib-spacing-xs;
+  }
+
+  @at-root #{selector.append(".mat-mdc-form-field-type-mat-input", &)} {
+    .mat-mdc-form-field-icon-prefix,
+    .mat-mdc-form-field-icon-suffix {
+      & > .mat-icon {
+        margin-bottom: core-variables.$lib-spacing-xs * 0.75;
+      }
+    }
+  }
+
+  // Padding for text prefix
+  &:has(.mat-mdc-form-field-text-prefix) {
+    .mat-mdc-input-element,
+    .mdc-floating-label:not(.mdc-floating-label--float-above) {
+      padding-left: core-variables.$lib-spacing-default;
+    }
+  }
+
+  // Padding for text suffix
+  &:has(.mat-mdc-form-field-text-suffix) {
+    .mat-mdc-input-element,
+    .mdc-floating-label:not(.mdc-floating-label--float-above) {
+      padding-right: core-variables.$lib-spacing-default;
+    }
+  }
+
+  // Large form select adjustments
+  .lib-form-lg & {
+    &.mat-mdc-form-field-type-mat-select {
+      margin-top: core-variables.$lib-spacing-xs * 1.5;
+      padding-bottom: core-variables.$lib-spacing-sm;
+
+      .mat-mdc-select {
+        &:not(.mat-mdc-select-empty) {
+          padding-bottom: core-variables.$lib-spacing-xs * -0.5;
+        }
+      }
+    }
+  }
+
+  // Clear button positioning
+  .mat-mdc-input-element:not([class*="autocomplete"]) ~ .lib-input-clear {
+    margin-top: core-variables.$lib-spacing-xs * 0.75;
+  }
+
+  // Native select z-index
+  &.mat-mdc-form-field-type-mat-native-select .mat-mdc-form-field-infix::after {
+    z-index: 1;
+  }
+}

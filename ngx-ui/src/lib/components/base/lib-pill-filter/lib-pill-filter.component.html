@@ -1,0 +1,317 @@
+<!-- Base pill filter provides consistent button structure with CDK popover -->
+<lib-pill-filter-base
+    [icon]="icon()"
+    [label]="displayLabel()"
+    [hasSelection]="hasSelection()"
+    [disabled]="disabled()"
+    (cleared)="clearSelection()"
+    #popoverDirective="libCdkPopover"
+    [libCdkPopover]="menuTemplate"
+    a11yMode="none"
+    [showArrow]="false"
+    [forceFocusTrap]="true"
+    [fullscreen]="isFullScreen()"
+    trigger="click"
+    position="below"
+    align="start"
+    [autoFocus]="searchable() ? 'first' : 'none'"
+    bgColor="var(--mat-sys-surface-container, #fff)"
+    [shadow]="true"
+    panelClass="lib-pill-filter-popover"
+    [offsetY]="4"
+    (opened)="onPopoverOpened()"
+    (closed)="onPopoverClosed()"
+    [attr.aria-haspopup]="ariaRole()"
+    [attr.aria-expanded]="menuOpen()"
+    [attr.aria-controls]="listboxId">
+</lib-pill-filter-base>
+
+<!-- Menu Template -->
+<ng-template #menuTemplate>
+    <div
+        class="lib-pill-filter-menu"
+        [class.is-constrained]="isConstrainedHeight()"
+        [class.is-fullscreen]="isFullScreen()"
+        [class.menu-opening]="menuOpen()"
+        [class.is-multi-select]="multiSelect()"
+        [style.max-height]="
+            isConstrainedHeight() && !isFullScreen() ? responsiveMaxHeight() : null
+        ">
+        <!-- Scrollable content (header + body) -->
+        <div class="lib-pill-filter-scrollable">
+            <!-- Search Input -->
+            @if (searchable()) {
+            <div class="lib-pill-filter-search">
+                <mat-form-field appearance="fill" subscriptSizing="dynamic">
+                    <mat-icon matPrefix>search</mat-icon>
+                    <input
+                        #searchInput
+                        matInput
+                        type="search"
+                        role="searchbox"
+                        [placeholder]="searchPlaceholder()"
+                        [(ngModel)]="searchQuery"
+                        (keydown)="onSearchKeydown($event)"
+                        autocomplete="off" />
+                </mat-form-field>
+            </div>
+            }
+
+            <!-- Options Container with dynamic structure (CDK listbox or custom tree) -->
+            <div
+                class="lib-pill-filter-options-wrapper"
+                [style.max-height]="!isConstrainedHeight() ? responsiveMaxHeight() : null">
+
+                @if (filteredOptions().length === 0) {
+                    <div class="lib-pill-filter-empty">
+                        <span>No options found</span>
+                    </div>
+                } @else {
+
+                    <!-- Hierarchical Rendering (Tree with TreeKeyManager) -->
+                    @if (isHierarchical()) {
+                        <div
+                            [id]="listboxId"
+                            class="lib-pill-filter-options"
+                            role="tree"
+                            [attr.aria-label]="label() + ' options'"
+                            [attr.aria-multiselectable]="true">
+                        @for (option of filteredOptions(); track trackByValue($index, option)) {
+                            @if (option.isPrimary && option.children && option.children.length > 0) {
+                                <!-- Primary Category - Expandable -->
+                                <div
+                                    libPillFilterTreeItem
+                                    [option]="option"
+                                    [level]="1"
+                                    class="lib-pill-filter-row lib-pill-filter-row-expandable"
+                                    [class.is-expanded]="isExpanded(option)"
+                                    [class.is-selected]="isSelected(option)"
+                                    [attr.data-option-value]="option.value"
+                                    [attr.role]="itemRole()"
+                                    [attr.aria-level]="1"
+                                    [attr.aria-expanded]="isExpanded(option)"
+                                    [attr.aria-selected]="isSelected(option)"
+                                    [attr.aria-label]="option.label + ' ' + getCategoryCountText(option)"
+                                    (click)="onRowClick(option, $event)"
+                                    (keydown)="onRowKeydown(option, $event)">
+
+                                    <!-- Chevron button for expand/collapse -->
+                                    <button
+                                        type="button"
+                                        mat-icon-button
+                                        class="lib-pill-filter-chevron-btn"
+                                        tabindex="-1"
+                                        [attr.aria-label]="(isExpanded(option) ? 'Collapse' : 'Expand') + ' ' + option.label"
+                                        (click)="onChevronClick(option, $event)"
+                                        (mousedown)="$event.preventDefault()">
+                                        <mat-icon>{{ isExpanded(option) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+                                    </button>
+
+                                    <!-- Checkbox (presentational in tree pattern) -->
+                                    @if (multiSelect()) {
+                                        <mat-checkbox
+                                            [checked]="isSelected(option)"
+                                            [indeterminate]="isIndeterminate(option)"
+                                            [disabled]="option.disabled"
+                                            tabindex="-1"
+                                            [attr.aria-hidden]="true"
+                                            (click)="$event.stopPropagation()"
+                                            (change)="onCheckboxChange(option, $event)">
+                                        </mat-checkbox>
+                                    }
+
+                                    <!-- Label content -->
+                                    <span class="lib-pill-filter-row-content">
+                                        <span class="lib-pill-filter-row-label">
+                                            {{ option.label }}
+                                            <span class="lib-pill-filter-count-text">{{ getCategoryCountText(option) }}</span>
+                                        </span>
+                                    </span>
+                                </div>
+
+                                <!-- Child Options (indented, only shown when expanded) -->
+                                @if (isExpanded(option)) {
+                                    @for (child of option.children; track trackByValue($index, child)) {
+                                        <div
+                                            libPillFilterTreeItem
+                                            [option]="child"
+                                            [level]="2"
+                                            class="lib-pill-filter-row lib-pill-filter-row-child"
+                                            [class.is-selected]="isSelected(child)"
+                                            [attr.data-option-value]="child.value"
+                                            [attr.data-parent-value]="option.value"
+                                            [attr.role]="itemRole()"
+                                            [attr.aria-level]="2"
+                                            [attr.aria-selected]="isSelected(child)"
+                                            [attr.aria-label]="child.label"
+                                            (click)="onRowClick(child, $event)"
+                                            (keydown)="onRowKeydown(child, $event)">
+
+                                            <!-- Spacer for alignment (no chevron for children) -->
+                                            <span class="lib-pill-filter-chevron-spacer"></span>
+
+                                            <!-- Checkbox -->
+                                            @if (multiSelect()) {
+                                                <mat-checkbox
+                                                    [checked]="isSelected(child)"
+                                                    [disabled]="child.disabled"
+                                                    tabindex="-1"
+                                                    [attr.aria-hidden]="true"
+                                                    (click)="$event.stopPropagation()"
+                                                    (change)="onCheckboxChange(child, $event)">
+                                                </mat-checkbox>
+                                            }
+
+                                            <!-- Label -->
+                                            <span class="lib-pill-filter-row-content">
+                                                <span class="lib-pill-filter-row-label">{{ child.label }}</span>
+                                            </span>
+
+                                            <!-- Info Button (if description exists) -->
+                                            @if (child.description) {
+                                                <button
+                                                    type="button"
+                                                    mat-icon-button
+                                                    class="lib-pill-filter-info-btn"
+                                                    tabindex="-1"
+                                                    [attr.aria-label]="'Information about ' + child.label"
+                                                    [libTooltip]="child.description"
+                                                    libTooltipPosition="above"
+                                                    (click)="$event.stopPropagation()"
+                                                    (keydown)="onButtonKeydown(child, $event)">
+                                                    <mat-icon>info_outline</mat-icon>
+                                                </button>
+                                            }
+                                        </div>
+                                    }
+                                }
+                            } @else {
+                                <!-- Regular non-expandable option in tree -->
+                                <div
+                                    libPillFilterTreeItem
+                                    [option]="option"
+                                    [level]="1"
+                                    class="lib-pill-filter-row"
+                                    [class.is-selected]="isSelected(option)"
+                                    [attr.data-option-value]="option.value"
+                                    [attr.role]="itemRole()"
+                                    [attr.aria-level]="1"
+                                    [attr.aria-selected]="isSelected(option)"
+                                    [attr.aria-label]="option.label"
+                                    (click)="onRowClick(option, $event)"
+                                    (keydown)="onRowKeydown(option, $event)">
+
+                                    <span class="lib-pill-filter-chevron-spacer"></span>
+
+                                    @if (multiSelect()) {
+                                        <mat-checkbox
+                                            [checked]="isSelected(option)"
+                                            [disabled]="option.disabled"
+                                            tabindex="-1"
+                                            [attr.aria-hidden]="true"
+                                            (click)="$event.stopPropagation()"
+                                            (change)="onCheckboxChange(option, $event)">
+                                        </mat-checkbox>
+                                    }
+
+                                    <span class="lib-pill-filter-row-content">
+                                        <span class="lib-pill-filter-row-label">{{ option.label }}</span>
+                                    </span>
+
+                                    @if (option.description) {
+                                        <button
+                                            type="button"
+                                            mat-icon-button
+                                            class="lib-pill-filter-info-btn"
+                                            tabindex="-1"
+                                            [attr.aria-label]="'Information about ' + option.label"
+                                            [libTooltip]="option.description"
+                                            libTooltipPosition="above"
+                                            (click)="$event.stopPropagation()"
+                                            (keydown)="onButtonKeydown(option, $event)">
+                                            <mat-icon>info_outline</mat-icon>
+                                        </button>
+                                    }
+                                </div>
+                            }
+                        }
+                        </div>
+                    } @else {
+                        <!-- Flat Rendering (CDK Listbox) -->
+                        <ul
+                            [id]="listboxId"
+                            cdkListbox
+                            [cdkListboxMultiple]="multiSelect()"
+                            [cdkListboxValue]="value()"
+                            (cdkListboxValueChange)="onListboxValueChange($event)"
+                            [attr.aria-label]="label() + ' options'"
+                            class="lib-pill-filter-options">
+                            @for (option of filteredOptions(); track trackByValue($index, option)) {
+                                <li
+                                    [cdkOption]="option.value"
+                                    [cdkOptionDisabled]="option.disabled || false"
+                                    class="lib-pill-filter-row"
+                                    [class.is-selected]="isSelected(option)"
+                                    [attr.data-option-value]="option.value"
+                                    (click)="onListboxOptionClick(option, $event)"
+                                    (keydown)="onListboxOptionKeydown(option, $event)">
+
+                                    @if (option.icon) {
+                                        <mat-icon class="lib-pill-filter-option-icon">{{ option.icon }}</mat-icon>
+                                    }
+
+                                    @if (multiSelect()) {
+                                        <mat-checkbox
+                                            [checked]="isSelected(option)"
+                                            [disabled]="option.disabled"
+                                            tabindex="-1"
+                                            [attr.aria-hidden]="true"
+                                            (click)="$event.stopPropagation()">
+                                        </mat-checkbox>
+                                    }
+
+                                    <span class="lib-pill-filter-row-content">
+                                        <span class="lib-pill-filter-row-label">{{ option.label }}</span>
+                                        @if (option.description) {
+                                            <span class="lib-pill-filter-row-description">{{ option.description }}</span>
+                                        }
+                                    </span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                }
+            </div>
+        </div>
+
+        <!-- Footer Section (fixed at bottom in constrained mode) -->
+        @if (footerTemplate() || showClearButton() || showCloseButton()) {
+            <div class="lib-pill-filter-footer">
+                <!-- Custom footer template -->
+                @if (footerTemplate(); as template) {
+                    <ng-container *ngTemplateOutlet="template"></ng-container>
+                }
+
+                <!-- Default footer buttons -->
+                @if (!footerTemplate()) {
+                    <div class="lib-pill-filter-footer-actions">
+                        @if (showClearButton()) {
+                            <button
+                                type="button"
+                                mat-button
+                                (click)="clearSelection()"
+                                [disabled]="!hasSelection()">
+                                {{ clearButtonLabel() }}
+                            </button>
+                        }
+                        @if (showCloseButton()) {
+                            <button type="button" mat-button (click)="onCloseClick()">
+                                {{ closeButtonLabel() }}
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</ng-template>

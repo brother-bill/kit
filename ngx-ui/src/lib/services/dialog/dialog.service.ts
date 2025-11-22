@@ -1,4 +1,4 @@
-import { Injectable, TemplateRef } from '@angular/core';
+import { Injectable, TemplateRef, inject } from '@angular/core';
 import { Dialog, DialogRef, DialogConfig } from '@angular/cdk/dialog';
 import { ComponentType } from '@angular/cdk/overlay';
 
@@ -6,7 +6,8 @@ import { ComponentType } from '@angular/cdk/overlay';
     providedIn: 'root',
 })
 export class DialogService {
-    constructor(private dialog: Dialog) {}
+    private dialog = inject(Dialog);
+
 
     open<C, D, R>(
         component: ComponentType<C> | TemplateRef<C>,

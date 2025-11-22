@@ -2,6 +2,21 @@
     "name": "@singularity/ngx-ui",
     "version": "1.0.0",
     "private": true,
+    "exports": {
+        ".": {
+            "sass": "./src/index.scss",
+            "default": "./src/index.ts"
+        },
+        "./styles": {
+            "sass": "./src/lib/styles/index.scss"
+        },
+        "./styles/themes/material": {
+            "sass": "./src/lib/styles/themes/_material.scss"
+        },
+        "./styles/themes/retro": {
+            "sass": "./src/lib/styles/themes/_retro.scss"
+        }
+    },
     "peerDependencies": {
         "@angular/common": "^20.0.0",
         "@angular/core": "^20.0.0",

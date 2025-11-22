@@ -1,0 +1,29 @@
+/**
+ * ngx-ui Style System
+ *
+ * Import themes from this library:
+ *
+ * @example Material Theme
+ * ```scss
+ * @use '@singularity/ngx-ui/styles/themes/material' as theme;
+ * @include theme.theme();
+ * ```
+ *
+ * @example Retro Theme
+ * ```scss
+ * @use '@singularity/ngx-ui/styles/themes/retro' as theme;
+ * @include theme.theme();
+ * ```
+ *
+ * @example Custom Theme (override tokens)
+ * ```scss
+ * @use '@singularity/ngx-ui/styles/themes/material' as theme;
+ * @include theme.theme($palette: mat.$blue-palette);
+ * ```
+ */
+
+// Export individual modules for advanced usage
+@forward 'tokens';
+@forward 'components';
+@forward 'themes/material';
+@forward 'themes/retro';

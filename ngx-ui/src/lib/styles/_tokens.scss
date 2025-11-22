@@ -1,0 +1,79 @@
+/**
+ * Design Tokens - Base Values
+ *
+ * These are the default tokens used across all components.
+ * Theme presets override these to create different visual styles.
+ */
+
+@mixin tokens() {
+  :root {
+  // ==========================================
+  // SPACING SCALE
+  // ==========================================
+  --spacing-xs: 0.25rem;   // 4px
+  --spacing-sm: 0.5rem;    // 8px
+  --spacing-md: 1rem;      // 16px
+  --spacing-lg: 1.5rem;    // 24px
+  --spacing-xl: 2rem;      // 32px
+  --spacing-2xl: 3rem;     // 48px
+
+  // ==========================================
+  // BORDER RADIUS SCALE
+  // ==========================================
+  --radius-none: 0;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-full: 9999px;
+
+  // ==========================================
+  // TYPOGRAPHY
+  // ==========================================
+  --font-family-base: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-family-mono: 'Courier New', Consolas, Monaco, monospace;
+
+  // ==========================================
+  // COMPONENT TOKENS
+  // These are overridden by theme presets
+  // ==========================================
+
+  // Buttons
+  --button-radius: var(--radius-md);
+  --button-padding-x: var(--spacing-md);
+  --button-padding-y: var(--spacing-sm);
+  --button-min-height: 40px;
+  --button-font-family: var(--font-family-base);
+  --button-font-size: 0.875rem;
+  --button-font-weight: 500;
+  --button-text-transform: none;
+  --button-letter-spacing: 0;
+  --button-shadow: none;
+
+  // Cards
+  --card-radius: var(--radius-lg);
+  --card-padding: var(--spacing-lg);
+  --card-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+
+  // Inputs
+  --input-radius: var(--radius-md);
+  --input-padding-x: var(--spacing-md);
+  --input-padding-y: var(--spacing-sm);
+  --input-height: 40px;
+  --input-font-family: var(--font-family-base);
+  --input-font-size: 1rem;
+
+  // Dialogs
+  --dialog-radius: var(--radius-xl);
+  --dialog-padding: var(--spacing-xl);
+  --dialog-max-width: 600px;
+  --dialog-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+
+  // Sidenav
+  --sidenav-width: 256px;
+  --sidenav-item-height: 48px;
+  --sidenav-item-radius: var(--radius-sm);
+  --sidenav-item-padding-x: var(--spacing-md);
+  }
+}
