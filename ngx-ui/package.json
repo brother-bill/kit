@@ -2,6 +2,11 @@
     "name": "@singularity/ngx-ui",
     "version": "1.0.0",
     "private": true,
+    "scripts": {
+        "build": "ng-packagr -p ng-package.json",
+        "lint": "eslint .",
+        "test": "jest"
+    },
     "exports": {
         ".": {
             "sass": "./src/index.scss",
@@ -18,10 +23,11 @@
         }
     },
     "peerDependencies": {
-        "@angular/common": "^20.0.0",
-        "@angular/core": "^20.0.0",
-        "@angular/cdk": "^20.0.0",
-        "@angular/material": "^20.0.0"
+        "@angular/aria": "^21.0.0",
+        "@angular/cdk": "^21.0.0",
+        "@angular/common": "^21.0.0",
+        "@angular/core": "^21.0.0",
+        "@angular/material": "^21.0.0"
     },
     "sideEffects": false
 }

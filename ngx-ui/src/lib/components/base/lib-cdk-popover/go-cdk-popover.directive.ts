@@ -154,20 +154,20 @@ export class GoCdkPopoverDirective implements OnDestroy {
     public opened = output<void>();
     public closed = output<void>();
 
-    private onClick(event: MouseEvent) {
+    public onClick(event: MouseEvent) {
         if (this.trigger() === 'click' && !this.disabled()) {
             event.stopPropagation();
             this.toggle();
         }
     }
 
-    private onMouseEnter(): void {
+    public onMouseEnter(): void {
         if (this.trigger() === 'hover' && !this.disabled()) {
             this.show();
         }
     }
 
-    private onMouseLeave(): void {
+    public onMouseLeave(): void {
         if (this.trigger() !== 'hover') return;
 
         // Cancel any pending open timeout immediately
@@ -183,7 +183,7 @@ export class GoCdkPopoverDirective implements OnDestroy {
         }
     }
 
-    private onTouchStart(): void {
+    public onTouchStart(): void {
         if (!this.disabled()) {
             // use a short delay to allow for long press and prevent accidental taps
             this.touchTimeout = this.window.setTimeout(() => {
@@ -192,19 +192,19 @@ export class GoCdkPopoverDirective implements OnDestroy {
         }
     }
 
-    private onTouchEnd(): void {
+    public onTouchEnd(): void {
         this.cancelTouchTimeout();
     }
 
-    private onTouchCancel(): void {
+    public onTouchCancel(): void {
         this.cancelTouchTimeout();
     }
 
-    private onTouchMove(): void {
+    public onTouchMove(): void {
         this.cancelTouchTimeout();
     }
 
-    private onFocus(): void {
+    public onFocus(): void {
         if (this.disabled()) return;
         if (this.trigger() === 'hover') {
             if (this.suppressNextFocusOpen) return;
@@ -212,7 +212,7 @@ export class GoCdkPopoverDirective implements OnDestroy {
         }
     }
 
-    private onBlur(): void {
+    public onBlur(): void {
         this.suppressNextFocusOpen = false;
     }
 

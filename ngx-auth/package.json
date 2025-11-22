@@ -1,9 +1,15 @@
 {
     "name": "@singularity/ngx-auth",
     "version": "0.0.1",
+    "private": true,
+    "scripts": {
+        "build": "ng-packagr -p ng-package.json",
+        "lint": "eslint .",
+        "test": "jest"
+    },
     "peerDependencies": {
-        "@angular/common": "^20.1.3",
-        "@angular/core": "^20.1.3"
+        "@angular/common": "^21.0.0",
+        "@angular/core": "^21.0.0"
     },
     "sideEffects": false
 }

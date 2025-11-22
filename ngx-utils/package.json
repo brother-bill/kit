@@ -2,12 +2,17 @@
     "name": "@singularity/ngx-utils",
     "version": "1.0.0",
     "private": true,
+    "scripts": {
+        "build": "ng-packagr -p ng-package.json",
+        "lint": "eslint .",
+        "test": "jest"
+    },
     "dependencies": {
         "@singularity/ngx-ui": "*"
     },
     "peerDependencies": {
-        "@angular/common": "~20.1.3",
-        "@angular/core": "~20.1.3"
+        "@angular/common": "^21.0.0",
+        "@angular/core": "^21.0.0"
     },
     "sideEffects": false
 }
