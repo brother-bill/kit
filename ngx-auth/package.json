@@ -3,16 +3,13 @@
     "version": "0.0.1",
     "private": true,
     "scripts": {
-        "build": "ng-packagr -p ng-package.json",
         "lint": "eslint .",
         "test": "jest"
     },
-    "dependencies": {
-        "@singularity/ngx-api": "*"
-    },
     "peerDependencies": {
         "@angular/common": "^21.0.0",
-        "@angular/core": "^21.0.0"
+        "@angular/core": "^21.0.0",
+        "@singularity/ngx-api": "*"
     },
     "sideEffects": false
 }
