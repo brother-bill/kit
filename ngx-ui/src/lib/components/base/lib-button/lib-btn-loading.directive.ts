@@ -1,3 +1,4 @@
+import type { ComponentRef, OnDestroy } from '@angular/core';
 import {
     Directive,
     ElementRef,
@@ -7,14 +8,9 @@ import {
     effect,
     ViewContainerRef,
     createComponent,
-    ComponentRef,
     EnvironmentInjector,
-    OnDestroy,
 } from '@angular/core';
-import {
-    MatProgressSpinner,
-    MatProgressSpinnerModule,
-} from '@angular/material/progress-spinner';
+import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { LIB_BUTTON_CONFIG } from './lib-button.config';
 
 /**
@@ -109,10 +105,7 @@ export class LibBtnLoadingDirective implements OnDestroy {
         if (customLabel) {
             const originalLabel = nativeElement.getAttribute('aria-label');
             if (originalLabel) {
-                nativeElement.setAttribute(
-                    'data-original-aria-label',
-                    originalLabel
-                );
+                nativeElement.setAttribute('data-original-aria-label', originalLabel);
             }
             this.renderer.setAttribute(nativeElement, 'aria-label', customLabel);
         }
@@ -137,15 +130,9 @@ export class LibBtnLoadingDirective implements OnDestroy {
         this.renderer.removeAttribute(nativeElement, 'aria-busy');
 
         // Restore original aria-label if it was changed
-        const originalLabel = nativeElement.getAttribute(
-            'data-original-aria-label'
-        );
+        const originalLabel = nativeElement.getAttribute('data-original-aria-label');
         if (originalLabel) {
-            this.renderer.setAttribute(
-                nativeElement,
-                'aria-label',
-                originalLabel
-            );
+            this.renderer.setAttribute(nativeElement, 'aria-label', originalLabel);
             nativeElement.removeAttribute('data-original-aria-label');
         }
 
@@ -161,10 +148,7 @@ export class LibBtnLoadingDirective implements OnDestroy {
         });
 
         // Configure spinner using instance property (required for dynamic components)
-        const diameter =
-            this.loadingDiameter() ??
-            this.config?.loadingDefaults?.diameter ??
-            20;
+        const diameter = this.loadingDiameter() ?? this.config?.loadingDefaults?.diameter ?? 20;
         const strokeWidth = this.config?.loadingDefaults?.strokeWidth ?? 2;
 
         this.spinnerRef.instance.diameter = diameter;
@@ -181,11 +165,7 @@ export class LibBtnLoadingDirective implements OnDestroy {
 
         // Insert spinner as first child
         const nativeElement = this.element.nativeElement;
-        this.renderer.insertBefore(
-            nativeElement,
-            spinnerElement,
-            nativeElement.firstChild
-        );
+        this.renderer.insertBefore(nativeElement, spinnerElement, nativeElement.firstChild);
 
         // Apply loading class to button
         this.renderer.addClass(nativeElement, 'lib-btn-loading');
@@ -197,10 +177,7 @@ export class LibBtnLoadingDirective implements OnDestroy {
             this.spinnerRef = undefined;
 
             // Remove loading class from button
-            this.renderer.removeClass(
-                this.element.nativeElement,
-                'lib-btn-loading'
-            );
+            this.renderer.removeClass(this.element.nativeElement, 'lib-btn-loading');
         }
     }
 

@@ -1,11 +1,10 @@
+import type { OnDestroy } from '@angular/core';
 import {
     Directive,
     ElementRef,
     Renderer2,
     inject,
-    effect,
     isDevMode,
-    OnDestroy,
     afterNextRender,
 } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
@@ -46,12 +45,8 @@ import { LIB_BUTTON_CONFIG } from './lib-button.config';
     standalone: true,
 })
 export class LibIconBtnDirective implements OnDestroy {
-    private readonly isIconButton = Boolean(
-        inject(MatIconButton, { optional: true })
-    );
-    private readonly hasTooltip = Boolean(
-        inject(MatTooltip, { optional: true })
-    );
+    private readonly isIconButton = Boolean(inject(MatIconButton, { optional: true }));
+    private readonly hasTooltip = Boolean(inject(MatTooltip, { optional: true }));
     private readonly renderer = inject(Renderer2);
     private readonly element = inject(ElementRef<HTMLButtonElement>);
     private readonly config = inject(LIB_BUTTON_CONFIG, { optional: true });
@@ -69,8 +64,7 @@ export class LibIconBtnDirective implements OnDestroy {
      * Either through aria-label, aria-labelledby, or tooltip.
      */
     private ensureAccessibleText(button: HTMLButtonElement): void {
-        const enforceTooltips =
-            this.config?.enforceIconButtonTooltips ?? true;
+        const enforceTooltips = this.config?.enforceIconButtonTooltips ?? true;
 
         if (this.hasTooltip) {
             this.observeAriaDescribedbyChange(button);
@@ -78,8 +72,7 @@ export class LibIconBtnDirective implements OnDestroy {
             // Check after render for aria-label/aria-labelledby
             afterNextRender(() => {
                 const hasAriaLabel = button.hasAttribute('aria-label');
-                const hasAriaLabelledby =
-                    button.hasAttribute('aria-labelledby');
+                const hasAriaLabelledby = button.hasAttribute('aria-labelledby');
                 const a11yMode = this.config?.a11yMode ?? 'warn';
 
                 if (!hasAriaLabel && !hasAriaLabelledby && a11yMode !== 'off') {
@@ -89,16 +82,8 @@ export class LibIconBtnDirective implements OnDestroy {
                     if (a11yMode === 'strict') {
                         console.error('[lib-icon-btn]', message, button);
                         // Apply visual indicator
-                        this.renderer.setStyle(
-                            button,
-                            'outline',
-                            '2px solid red'
-                        );
-                        this.renderer.setStyle(
-                            button,
-                            'outline-offset',
-                            '2px'
-                        );
+                        this.renderer.setStyle(button, 'outline', '2px solid red');
+                        this.renderer.setStyle(button, 'outline-offset', '2px');
                     } else {
                         console.warn('[lib-icon-btn]', message, button);
                     }
@@ -115,10 +100,10 @@ export class LibIconBtnDirective implements OnDestroy {
      * tooltips on icon buttons should be used as the primary label.
      */
     private observeAriaDescribedbyChange(button: HTMLButtonElement): void {
-        this.observer = new MutationObserver((mutations) => {
+        this.observer = new MutationObserver(mutations => {
             const mutation = mutations
                 .map(() => button.getAttribute('aria-describedby'))
-                .find((aria) => aria?.includes('cdk-describedby-message'));
+                .find(aria => aria?.includes('cdk-describedby-message'));
 
             if (mutation) {
                 this.observer?.disconnect();
@@ -138,31 +123,22 @@ export class LibIconBtnDirective implements OnDestroy {
      * not just a description.
      */
     private adaptAriaAttributes(ids: string): void {
-        const target = ids
-            .split(' ')
-            .find((id) => id.startsWith('cdk-describedby-message'));
+        const target = ids.split(' ').find(id => id.startsWith('cdk-describedby-message'));
 
         if (!target) return;
 
         // Set aria-labelledby to the tooltip element
-        this.renderer.setAttribute(
-            this.element.nativeElement,
-            'aria-labelledby',
-            target
-        );
+        this.renderer.setAttribute(this.element.nativeElement, 'aria-labelledby', target);
 
         // If target is the only ID, remove aria-describedby
         // Otherwise, keep other IDs in aria-describedby
         if (target === ids) {
-            this.renderer.removeAttribute(
-                this.element.nativeElement,
-                'aria-describedby'
-            );
+            this.renderer.removeAttribute(this.element.nativeElement, 'aria-describedby');
         } else {
             this.renderer.setAttribute(
                 this.element.nativeElement,
                 'aria-describedby',
-                ids.replace(target, '').trim()
+                ids.replace(target, '').trim(),
             );
         }
     }

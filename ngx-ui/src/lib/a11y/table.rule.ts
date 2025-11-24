@@ -1,5 +1,5 @@
 // rules/table.rule.ts (for future use)
-import { ValidationRule } from './lib-a11y-validator.service';
+import type { ValidationRule } from './lib-a11y-validator.service';
 
 export const tableRules: ValidationRule[] = [
     {

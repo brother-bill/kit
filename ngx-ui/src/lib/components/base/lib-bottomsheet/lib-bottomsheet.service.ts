@@ -1,12 +1,9 @@
-import { Injectable, TemplateRef, Type, inject } from '@angular/core';
-import {
-    MatBottomSheet,
-    MatBottomSheetConfig,
-    MatBottomSheetRef,
-} from '@angular/material/bottom-sheet';
-import { ComponentType } from '@angular/cdk/portal';
+import { Injectable, TemplateRef, inject } from '@angular/core';
+import type { MatBottomSheetConfig, MatBottomSheetRef } from '@angular/material/bottom-sheet';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import type { ComponentType } from '@angular/cdk/portal';
 
-export interface LibBottomSheetConfig<D = any> extends MatBottomSheetConfig<D> {
+export interface LibBottomSheetConfig<D = unknown> extends MatBottomSheetConfig<D> {
     // Additional custom configurations can be added here
     showCloseButton?: boolean;
     title?: string;
@@ -21,7 +18,7 @@ export class LibBottomSheetService {
     /**
      * Opens a bottom sheet with the given component or template
      */
-    open<T, D = any, R = any>(
+    open<T, D = unknown, R = unknown>(
         componentOrTemplateRef: ComponentType<T> | TemplateRef<T>,
         config?: LibBottomSheetConfig<D>,
     ): MatBottomSheetRef<T, R> {
@@ -46,7 +43,7 @@ export class LibBottomSheetService {
     /**
      * Dismisses the currently open bottom sheet
      */
-    dismiss<R = any>(result?: R): void {
+    dismiss<R = unknown>(result?: R): void {
         this.bottomSheet.dismiss(result);
     }
 }

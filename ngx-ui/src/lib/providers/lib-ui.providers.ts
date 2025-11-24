@@ -1,9 +1,9 @@
-import { EnvironmentProviders, Provider, importProvidersFrom } from '@angular/core';
-import {
-    LibButtonConfig,
-    provideLibButtonConfig,
-} from '../components/base/lib-button/lib-button.config';
-import { LibA11yConfig, provideLibA11yConfig } from '../config/lib-a11y.config';
+import type { EnvironmentProviders, Provider } from '@angular/core';
+import { importProvidersFrom } from '@angular/core';
+import type { LibButtonConfig } from '../components/base/lib-button/lib-button.config';
+import { provideLibButtonConfig } from '../components/base/lib-button/lib-button.config';
+import type { LibA11yConfig } from '../config/lib-a11y.config';
+import { provideLibA11yConfig } from '../config/lib-a11y.config';
 import { provideLibA11yValidation } from '../a11y/lib-a11y.provider';
 import { MAT_BUTTON_CONFIG } from '@angular/material/button';
 import {
@@ -86,9 +86,7 @@ export interface LibUiConfig {
  * };
  * ```
  */
-export function provideLibUi(
-    config?: LibUiConfig,
-): (Provider | EnvironmentProviders)[] {
+export function provideLibUi(config?: LibUiConfig): (Provider | EnvironmentProviders)[] {
     const providers: (Provider | EnvironmentProviders)[] = [];
 
     // Button configuration
@@ -126,8 +124,7 @@ export function provideLibUi(
                 provide: MAT_PROGRESS_SPINNER_DEFAULT_OPTIONS,
                 useValue: {
                     diameter: config?.button?.loadingDefaults?.diameter ?? 20,
-                    strokeWidth:
-                        config?.button?.loadingDefaults?.strokeWidth ?? 2,
+                    strokeWidth: config?.button?.loadingDefaults?.strokeWidth ?? 2,
                 },
             },
             // Import MatProgressSpinnerModule so it's available for dynamic component creation

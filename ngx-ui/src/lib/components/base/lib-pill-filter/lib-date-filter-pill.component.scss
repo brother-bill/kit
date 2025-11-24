@@ -119,7 +119,8 @@
     &.is-selected:hover {
         background-color: color-mix(
             in srgb,
-            var(--mat-sys-on-secondary-container) calc(var(--mat-sys-hover-state-layer-opacity) * 100%),
+            var(--mat-sys-on-secondary-container)
+                calc(var(--mat-sys-hover-state-layer-opacity) * 100%),
             var(--mat-sys-secondary-container)
         );
     }

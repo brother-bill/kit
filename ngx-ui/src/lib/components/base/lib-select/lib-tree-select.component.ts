@@ -1,10 +1,10 @@
+import type { ComponentRef } from '@angular/core';
 import {
     Component,
     ChangeDetectionStrategy,
     input,
     computed,
     signal,
-    ComponentRef,
     ChangeDetectorRef,
     inject,
     NgZone,
@@ -12,8 +12,10 @@ import {
 import { NG_VALUE_ACCESSOR } from '@angular/forms';
 import { MatFormFieldControl } from '@angular/material/form-field';
 import { ComponentPortal } from '@angular/cdk/portal';
-import { TreeKeyManager, TreeKeyManagerItem } from '@angular/cdk/a11y';
-import { LibSelectBase, TreeSelectOption } from './lib-select-base.component';
+import type { TreeKeyManagerItem } from '@angular/cdk/a11y';
+import { TreeKeyManager } from '@angular/cdk/a11y';
+import type { TreeSelectOption } from './lib-select-base.component';
+import { LibSelectBase } from './lib-select-base.component';
 import { LibTreeSelectPanelComponent } from './lib-tree-select-panel.component';
 
 export interface TreeSelectConfig {
@@ -29,7 +31,7 @@ export interface TreeSelectConfig {
  * Wrapper class for tree select options that implements TreeKeyManagerItem
  * for proper tree keyboard navigation (left/right arrow navigation, parent-child relationships)
  */
-class TreeSelectItemWrapper<T = any> implements TreeKeyManagerItem {
+class TreeSelectItemWrapper<T = unknown> implements TreeKeyManagerItem {
     parent: TreeSelectItemWrapper<T> | null = null;
     children: TreeSelectItemWrapper<T>[] = [];
 
@@ -54,9 +56,7 @@ class TreeSelectItemWrapper<T = any> implements TreeKeyManagerItem {
      * The actual disabled state is checked in the option itself and prevents selection.
      * This improves accessibility by allowing users to discover all options.
      */
-    get isDisabled(): boolean {
-        return false;
-    }
+    readonly isDisabled = false;
 
     activate(): void {
         // Activation is handled by the component's handleSelection method
@@ -140,10 +140,7 @@ class TreeSelectItemWrapper<T = any> implements TreeKeyManagerItem {
     },
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class LibTreeSelectComponent<T = any> extends LibSelectBase<
-    T,
-    TreeSelectOption<T>
-> {
+export class LibTreeSelectComponent<T = unknown> extends LibSelectBase<T, TreeSelectOption<T>> {
     override readonly controlType = 'lib-tree-select';
 
     private cdr = inject(ChangeDetectorRef);
@@ -175,7 +172,9 @@ export class LibTreeSelectComponent<T = any> extends LibSelectBase<
     protected override createOverlayContent(): void {
         if (!this.overlayRef) return;
 
-        const portal = new ComponentPortal(LibTreeSelectPanelComponent);
+        const portal = new ComponentPortal<LibTreeSelectPanelComponent<T>>(
+            LibTreeSelectPanelComponent,
+        );
         this.panelRef = this.overlayRef.attach(portal);
 
         // Initialize expansion state
@@ -202,17 +201,13 @@ export class LibTreeSelectComponent<T = any> extends LibSelectBase<
             this.isNodeExpanded(opt),
         );
 
-        this.panelRef.instance.selectionChange.subscribe(
-            (option: TreeSelectOption<T>) => {
-                this.handleSelection(option);
-            },
-        );
+        this.panelRef.instance.selectionChange.subscribe((option: TreeSelectOption<T>) => {
+            this.handleSelection(option);
+        });
 
-        this.panelRef.instance.expansionToggle.subscribe(
-            (option: TreeSelectOption<T>) => {
-                this.toggleExpansion(option);
-            },
-        );
+        this.panelRef.instance.expansionToggle.subscribe((option: TreeSelectOption<T>) => {
+            this.toggleExpansion(option);
+        });
 
         // Build tree items with parent-child relationships
         this.treeItems = this.buildTreeItems(this.options());
@@ -258,10 +253,7 @@ export class LibTreeSelectComponent<T = any> extends LibSelectBase<
     /**
      * Flatten tree structure for easier value lookups and set levels
      */
-    private flattenTree(
-        options: TreeSelectOption<T>[],
-        level = 0,
-    ): TreeSelectOption<T>[] {
+    private flattenTree(options: TreeSelectOption<T>[], level = 0): TreeSelectOption<T>[] {
         const result: TreeSelectOption<T>[] = [];
 
         for (const option of options) {
@@ -281,9 +273,7 @@ export class LibTreeSelectComponent<T = any> extends LibSelectBase<
      * Build tree item wrappers with parent-child relationships for TreeKeyManager
      * Returns a flat array of ALL items (parents and children) with relationships set up
      */
-    private buildTreeItems(
-        options: TreeSelectOption<T>[],
-    ): TreeSelectItemWrapper<T>[] {
+    private buildTreeItems(options: TreeSelectOption<T>[]): TreeSelectItemWrapper<T>[] {
         const allItems: TreeSelectItemWrapper<T>[] = [];
 
         // First pass: create all wrappers
@@ -357,9 +347,8 @@ export class LibTreeSelectComponent<T = any> extends LibSelectBase<
         if (visibleItems.length === 0) return;
 
         // Remember current active item if there is one
-        const previousActiveItem = this.treeKeyManager?.getActiveItem() as
-            | TreeSelectItemWrapper<T>
-            | null;
+        const previousActiveItem =
+            this.treeKeyManager?.getActiveItem() as TreeSelectItemWrapper<T> | null;
 
         // Destroy old manager
         this.treeKeyManager?.destroy();
@@ -367,44 +356,32 @@ export class LibTreeSelectComponent<T = any> extends LibSelectBase<
         // Create new TreeKeyManager with visible items
         this.treeKeyManager = new TreeKeyManager(visibleItems, {
             horizontalOrientation: 'ltr',
-            skipPredicate: item =>
-                (item as unknown as TreeSelectItemWrapper<T>).isDisabled,
+            skipPredicate: item => (item as unknown as TreeSelectItemWrapper<T>).isDisabled,
             typeAheadDebounceInterval: 200,
-            trackBy: item =>
-                (item as unknown as TreeSelectItemWrapper<T>).option.id,
+            trackBy: item => (item as unknown as TreeSelectItemWrapper<T>).option.id,
         });
 
         // Subscribe to changes
-        this.keyManagerSubscription = this.treeKeyManager.change.subscribe(
-            () => {
-                const activeItem =
-                    this.treeKeyManager?.getActiveItem() as TreeSelectItemWrapper<T> | null;
-                if (activeItem) {
-                    this.activeDescendant.set(activeItem.option.id);
-                    this.panelRef?.setInput(
-                        'activeDescendantId',
-                        activeItem.option.id,
-                    );
-                    this.scrollToOption(activeItem.option.id);
-                }
-            },
-        );
+        this.keyManagerSubscription = this.treeKeyManager.change.subscribe(() => {
+            const activeItem =
+                this.treeKeyManager?.getActiveItem() as TreeSelectItemWrapper<T> | null;
+            if (activeItem) {
+                this.activeDescendant.set(activeItem.option.id);
+                this.panelRef?.setInput('activeDescendantId', activeItem.option.id);
+                this.scrollToOption(activeItem.option.id);
+            }
+        });
 
         // Restore or set initial focus
         if (previousActiveItem) {
             // Try to restore focus to the same item
-            const index = visibleItems.findIndex(
-                item => item === previousActiveItem,
-            );
+            const index = visibleItems.findIndex(item => item === previousActiveItem);
             if (index !== -1) {
                 this.treeKeyManager.focusItem(index, {
                     emitChangeEvent: false,
                 });
                 this.activeDescendant.set(previousActiveItem.option.id);
-                this.panelRef?.setInput(
-                    'activeDescendantId',
-                    previousActiveItem.option.id,
-                );
+                this.panelRef?.setInput('activeDescendantId', previousActiveItem.option.id);
                 return;
             }
         }
@@ -413,9 +390,7 @@ export class LibTreeSelectComponent<T = any> extends LibSelectBase<
         let itemIndexToFocus = 0;
 
         if (this.value !== null) {
-            const selectedIndex = visibleItems.findIndex(
-                item => item.option.value === this.value,
-            );
+            const selectedIndex = visibleItems.findIndex(item => item.option.value === this.value);
             if (selectedIndex !== -1) {
                 itemIndexToFocus = selectedIndex;
             }
@@ -425,10 +400,7 @@ export class LibTreeSelectComponent<T = any> extends LibSelectBase<
             emitChangeEvent: false,
         });
         this.activeDescendant.set(visibleItems[itemIndexToFocus].option.id);
-        this.panelRef?.setInput(
-            'activeDescendantId',
-            visibleItems[itemIndexToFocus].option.id,
-        );
+        this.panelRef?.setInput('activeDescendantId', visibleItems[itemIndexToFocus].option.id);
     }
 
     /**
@@ -499,7 +471,7 @@ export class LibTreeSelectComponent<T = any> extends LibSelectBase<
     /**
      * Collapse all nodes in the tree
      */
-    private collapseAll(options: TreeSelectOption<T>[]): void {
+    private collapseAll(_options: TreeSelectOption<T>[]): void {
         this.expandedNodes.set(new Set());
     }
 
@@ -598,7 +570,11 @@ export class LibTreeSelectComponent<T = any> extends LibSelectBase<
                 if (activeItem.isExpandable && !activeItem.isExpanded) {
                     // Expand the node
                     this.handleExpand(activeItem.option);
-                } else if (activeItem.isExpandable && activeItem.isExpanded && activeItem.children.length > 0) {
+                } else if (
+                    activeItem.isExpandable &&
+                    activeItem.isExpanded &&
+                    activeItem.children.length > 0
+                ) {
                     // Already expanded, move to first child
                     // TreeKeyManager will handle this after rebuild
                     setTimeout(() => {
@@ -633,9 +609,7 @@ export class LibTreeSelectComponent<T = any> extends LibSelectBase<
         if (!this.overlayRef) return;
 
         setTimeout(() => {
-            const optionElement = this.overlayRef?.overlayElement.querySelector(
-                `#${optionId}`,
-            );
+            const optionElement = this.overlayRef?.overlayElement.querySelector(`#${optionId}`);
             if (optionElement) {
                 optionElement.scrollIntoView({
                     block: 'nearest',

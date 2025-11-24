@@ -1,15 +1,7 @@
 // lib-a11y.provider.ts
-import { delay, filter, take } from 'rxjs';
-import {
-    LibA11yValidatorService,
-    ValidationRule,
-} from './lib-a11y-validator.service';
-import {
-    afterNextRender,
-    ApplicationRef,
-    inject,
-    provideAppInitializer,
-} from '@angular/core';
+import type { ValidationRule } from './lib-a11y-validator.service';
+import { LibA11yValidatorService } from './lib-a11y-validator.service';
+import { afterNextRender, inject, provideAppInitializer } from '@angular/core';
 import { iconButtonRule } from './icon-button.rule';
 
 export function provideLibA11yValidation(options?: {
@@ -25,7 +17,7 @@ export function provideLibA11yValidation(options?: {
             const defaultRules = [iconButtonRule];
 
             // Register rules
-            const rulesToRegister = options?.rules || defaultRules;
+            const rulesToRegister = options?.rules ?? defaultRules;
             const filteredRules = rulesToRegister.filter(
                 r => !options?.excludeRules?.includes(r.name),
             );

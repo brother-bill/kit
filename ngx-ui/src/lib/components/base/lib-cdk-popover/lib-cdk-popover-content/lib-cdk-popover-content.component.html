@@ -6,16 +6,12 @@
     [attr.role]="role()"
     [attr.aria-modal]="role() === 'dialog' ? ariaModal() : null"
     [attr.aria-label]="role() === 'dialog' && !title() ? ariaLabel() : null"
-    [attr.aria-labelledby]="
-        role() === 'dialog' && title() ? id() + '-title' : null
-    "
+    [attr.aria-labelledby]="role() === 'dialog' && title() ? id() + '-title' : null"
     [attr.aria-hidden]="!isVisible()"
     [cdkTrapFocus]="shouldTrapFocus()"
     [cdkTrapFocusAutoCapture]="shouldTrapFocus()"
     [style.boxShadow]="
-        shadow()
-            ? '-4px 2px 12px rgba(0,0,0,0.2), 2px 2px 8px rgba(0,0,0,0.1)'
-            : null
+        shadow() ? '-4px 2px 12px rgba(0,0,0,0.2), 2px 2px 8px rgba(0,0,0,0.1)' : null
     ">
     @if (title() || showCloseButton()) {
     <div class="go-cdk-popover-header">
@@ -38,11 +34,7 @@
     <div class="popover-scroll">
         <div class="go-cdk-popover-content">
             @if (contentTemplate()) {
-            <ng-container
-                *ngTemplateOutlet="
-                    contentTemplate();
-                    context: context()
-                "></ng-container>
+            <ng-container *ngTemplateOutlet="contentTemplate(); context: context()"></ng-container>
             } @else if (!contentTemplate() && contentText()) {
             <div [innerHTML]="contentText()"></div>
             } @else if (contentComponent()) {

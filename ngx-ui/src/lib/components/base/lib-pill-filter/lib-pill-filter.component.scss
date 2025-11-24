@@ -3,13 +3,15 @@
 :host {
     display: inline-block;
 
-    @include mat.button-overrides((
-      filled-container-shape: 2rem,
-      outlined-container-shape: 2rem,
-      protected-container-shape: 2rem,
-      text-container-shape: 2rem,
-      tonal-container-shape: 2rem,
-    ));
+    @include mat.button-overrides(
+        (
+            filled-container-shape: 2rem,
+            outlined-container-shape: 2rem,
+            protected-container-shape: 2rem,
+            text-container-shape: 2rem,
+            tonal-container-shape: 2rem,
+        )
+    );
 }
 
 // Menu panel
@@ -107,7 +109,7 @@
     outline: 0;
 
     // Base hover state (for unselected items)
-    &:hover:not([aria-disabled="true"]):not(.is-selected):not([aria-selected="true"]) {
+    &:hover:not([aria-disabled='true']):not(.is-selected):not([aria-selected='true']) {
         background-color: var(
             --mat-option-hover-state-layer-color,
             color-mix(
@@ -119,8 +121,8 @@
     }
 
     // Base focus state (for unselected items)
-    &:focus-visible:not(.is-selected):not([aria-selected="true"]),
-    &.cdk-option-active:not(.is-selected):not([aria-selected="true"]) {
+    &:focus-visible:not(.is-selected):not([aria-selected='true']),
+    &.cdk-option-active:not(.is-selected):not([aria-selected='true']) {
         background-color: var(
             --mat-option-focus-state-layer-color,
             color-mix(
@@ -134,7 +136,7 @@
     // Selected state - keeps secondary-container background
     // This takes precedence over focus/active states
     &.is-selected,
-    &[aria-selected="true"] {
+    &[aria-selected='true'] {
         background-color: var(
             --mat-option-selected-state-layer-color,
             var(--mat-sys-secondary-container)
@@ -144,11 +146,12 @@
 
     // Hover on selected - layer on top of selected background
     // Only apply overlay on hover, not on keyboard focus
-    &.is-selected:hover:not([aria-disabled="true"]),
-    &[aria-selected="true"]:hover:not([aria-disabled="true"]) {
+    &.is-selected:hover:not([aria-disabled='true']),
+    &[aria-selected='true']:hover:not([aria-disabled='true']) {
         background-color: color-mix(
             in srgb,
-            var(--mat-sys-on-secondary-container) calc(var(--mat-sys-hover-state-layer-opacity) * 100%),
+            var(--mat-sys-on-secondary-container)
+                calc(var(--mat-sys-hover-state-layer-opacity) * 100%),
             var(--mat-sys-secondary-container)
         );
     }

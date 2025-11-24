@@ -34,7 +34,7 @@ export * from './lib/components/base/lib-sidenav-nav/lib-sidenav-nav.types';
 export * from './lib/components/base/lib-tooltip/lib-tooltip.directive';
 export * from './lib/components/base/lib-date-range-picker/lib-date-range-picker.component';
 export * from './lib/components/base/lib-bottomsheet/lib-bottomsheet.service';
-export * from './lib/components/base/lib-cdk-popover/go-cdk-popover.directive';
+export * from './lib/components/base/lib-cdk-popover/lib-cdk-popover.directive';
 export * from './lib/components/base/lib-pill-filter/lib-pill-filter-base.component';
 export * from './lib/components/base/lib-pill-filter/lib-pill-filter.component';
 export * from './lib/components/base/lib-pill-filter/lib-pill-filter.types';

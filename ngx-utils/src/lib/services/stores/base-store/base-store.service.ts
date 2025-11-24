@@ -1,24 +1,9 @@
 // improved-base-store.service.ts
-import {
-    BehaviorSubject,
-    concatMap,
-    exhaustMap,
-    mergeMap,
-    Observable,
-    scan,
-    shareReplay,
-    startWith,
-    Subject,
-} from 'rxjs';
-import {
-    distinctUntilChanged,
-    filter,
-    map,
-    switchMap,
-    takeUntil,
-    tap,
-} from 'rxjs/operators';
-import { Injectable, OnDestroy } from '@angular/core';
+import type { OnDestroy } from '@angular/core';
+import { Injectable } from '@angular/core';
+import type { Observable } from 'rxjs';
+import { BehaviorSubject, concatMap, exhaustMap, mergeMap, scan, Subject } from 'rxjs';
+import { distinctUntilChanged, filter, map, switchMap, takeUntil } from 'rxjs/operators';
 
 export interface Action<T = unknown> {
     type: string;
@@ -33,7 +18,7 @@ export type ActionCreator<T = void> = T extends void
 type EffectStrategy = 'switch' | 'merge' | 'concat' | 'exhaust';
 
 @Injectable()
-export abstract class BaseStore<T> {
+export abstract class BaseStore<T> implements OnDestroy {
     private readonly destroy$ = new Subject<void>();
     private readonly state$: BehaviorSubject<T>;
     private readonly actions$ = new Subject<Action>();

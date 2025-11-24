@@ -1,5 +1,5 @@
 // rules/icon-button.rule.ts
-import { ValidationRule } from './lib-a11y-validator.service';
+import type { ValidationRule } from './lib-a11y-validator.service';
 
 export const iconButtonRule: ValidationRule = {
     name: 'icon-button-label',
@@ -21,9 +21,7 @@ export const iconButtonRule: ValidationRule = {
             const hasOnlyIcons =
                 element.querySelector('mat-icon') &&
                 !Array.from(element.childNodes).some(
-                    node =>
-                        node.nodeType === Node.TEXT_NODE &&
-                        node.textContent?.trim(),
+                    node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
                 );
 
             if (hasOnlyIcons) {
@@ -35,10 +33,7 @@ export const iconButtonRule: ValidationRule = {
                         // Auto-fix based on icon name
                         const icon = element.querySelector('mat-icon');
                         if (icon?.textContent) {
-                            element.setAttribute(
-                                'aria-label',
-                                icon.textContent.replace(/_/g, ' '),
-                            );
+                            element.setAttribute('aria-label', icon.textContent.replace(/_/g, ' '));
                         }
                     },
                 };

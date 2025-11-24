@@ -1,12 +1,7 @@
-import { inject, Injectable, OnDestroy } from '@angular/core';
-import {
-    BehaviorSubject,
-    map,
-    Observable,
-    Subject,
-    takeUntil,
-    tap,
-} from 'rxjs';
+import type { OnDestroy } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
+import type { Observable } from 'rxjs';
+import { BehaviorSubject, map, Subject, takeUntil, tap } from 'rxjs';
 import { DOCUMENT } from '@angular/common';
 
 export enum AppTheme {
@@ -50,10 +45,7 @@ export class ThemeService implements OnDestroy {
     }
 
     public toggleTheme(): void {
-        const newTheme =
-            this.theme$$.value === AppTheme.LIGHT
-                ? AppTheme.DARK
-                : AppTheme.LIGHT;
+        const newTheme = this.theme$$.value === AppTheme.LIGHT ? AppTheme.DARK : AppTheme.LIGHT;
         this.theme$$.next(newTheme);
     }
 

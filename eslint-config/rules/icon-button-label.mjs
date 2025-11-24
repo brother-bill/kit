@@ -20,8 +20,7 @@ export default {
     meta: {
         type: 'error',
         docs: {
-            description:
-                'Ensure icon buttons with libIconBtn have accessible labels',
+            description: 'Ensure icon buttons with libIconBtn have accessible labels',
             category: 'Accessibility',
             recommended: true,
         },
@@ -52,21 +51,16 @@ export default {
         return {
             'Element[name="button"]'(node) {
                 const hasLibIconBtn =
-                    node.attributes?.some(attr => attr.name === 'libIconBtn') ??
-                    false;
+                    node.attributes?.some(attr => attr.name === 'libIconBtn') ?? false;
 
                 if (!hasLibIconBtn) return;
 
                 const hasMatTooltip =
-                    node.attributes?.some(attr => attr.name === 'matTooltip') ??
-                    false;
+                    node.attributes?.some(attr => attr.name === 'matTooltip') ?? false;
                 const hasAriaLabel =
-                    node.attributes?.some(attr => attr.name === 'aria-label') ??
-                    false;
+                    node.attributes?.some(attr => attr.name === 'aria-label') ?? false;
                 const hasAriaLabelledby =
-                    node.attributes?.some(
-                        attr => attr.name === 'aria-labelledby',
-                    ) ?? false;
+                    node.attributes?.some(attr => attr.name === 'aria-labelledby') ?? false;
 
                 if (!hasMatTooltip && !hasAriaLabel && !hasAriaLabelledby) {
                     context.report({

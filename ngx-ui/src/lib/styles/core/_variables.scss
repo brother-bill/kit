@@ -1,8 +1,8 @@
 // Core Variables
 // Ported from Oblique Design System
 
-@use "./palette";
-@forward "./palette";
+@use './palette';
+@forward './palette';
 
 // Color Aliases
 $lib-gray-extra-light: palette.$lib-secondary-50 !default;
@@ -89,18 +89,12 @@ $lib-button-height: 36px !default;
 
 // Breakpoints
 $lib-grid-breakpoints: (
-  xs: 0,
-  sm: 600px,
-  md: 905px,
-  lg: 1240px,
-  xl: 1440px,
+    xs: 0,
+    sm: 600px,
+    md: 905px,
+    lg: 1240px,
+    xl: 1440px,
 ) !default;
 
 // Font Family
-$lib-font:
-  "Noto Sans",
-  Arial,
-  system-ui,
-  -apple-system,
-  BlinkMacSystemFont,
-  sans-serif !default;
+$lib-font: 'Noto Sans', Arial, system-ui, -apple-system, BlinkMacSystemFont, sans-serif !default;

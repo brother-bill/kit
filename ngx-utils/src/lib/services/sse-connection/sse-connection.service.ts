@@ -1,11 +1,8 @@
-import { inject, Injectable, InjectionToken, OnDestroy } from '@angular/core';
-import { BehaviorSubject, Observable, Subject } from 'rxjs';
-import {
-    SseConfig,
-    SseEvent,
-    SseManager,
-    SseStatus,
-} from './sse-manager.service';
+import { inject } from '@angular/core';
+import type { Observable } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
+import type { SseConfig, SseEvent, SseStatus } from './sse-manager.service';
+import { SseManager } from './sse-manager.service';
 import { AuthService } from '@singularity/ngx-auth';
 import { FinancialService as GeneratedFinancialService } from '@singularity/ngx-api';
 
@@ -16,12 +13,10 @@ export class SseConnection {
 
     private eventSource: EventSource | null = null;
     private reconnectAttempts = 0;
-    private reconnectTimer: any = null;
+    private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     private isStarted = false;
 
-    private readonly statusSubject = new BehaviorSubject<SseStatus>(
-        'disconnected',
-    );
+    private readonly statusSubject = new BehaviorSubject<SseStatus>('disconnected');
     private readonly eventsSubject = new Subject<SseEvent>();
     private readonly destroySubject = new Subject<void>();
 
@@ -66,7 +61,7 @@ export class SseConnection {
 
         this.isStarted = true;
         this.statusSubject.next('connecting');
-        this.startConnection();
+        void this.startConnection();
         return this.events$;
     }
 
@@ -77,7 +72,7 @@ export class SseConnection {
     }
 
     reconnect(): void {
-        console.log(`Manual reconnection requested for ${this.connectionId}`);
+        console.info(`Manual reconnection requested for ${this.connectionId}`);
         this.reconnectAttempts = 0;
         this.stop();
         setTimeout(() => this.start().subscribe(), 100);
@@ -97,10 +92,7 @@ export class SseConnection {
             const token = await this.getAuthToken();
             this.createEventSource(token);
         } catch (error) {
-            console.error(
-                `Failed to get auth token for ${this.connectionId}:`,
-                error,
-            );
+            console.error(`Failed to get auth token for ${this.connectionId}:`, error);
             this.handleConnectionError(error);
         }
     }
@@ -128,7 +120,7 @@ export class SseConnection {
         this.eventSource = new EventSource(url, { withCredentials: true });
 
         this.eventSource.onopen = () => {
-            console.log(`SSE connected: ${this.connectionId}`);
+            console.info(`SSE connected: ${this.connectionId}`);
             this.statusSubject.next('connected');
             this.reconnectAttempts = 0;
             this.clearReconnectTimer();
@@ -138,7 +130,7 @@ export class SseConnection {
             try {
                 const data = JSON.parse(event.data);
                 const sseEvent: SseEvent = {
-                    type: data.type || 'message',
+                    type: data.type ?? 'message',
                     data: data,
                     timestamp: new Date(),
                     raw: event,
@@ -146,19 +138,12 @@ export class SseConnection {
 
                 this.eventsSubject.next(sseEvent);
             } catch (error) {
-                console.error(
-                    `SSE parse error for ${this.connectionId}:`,
-                    error,
-                );
+                console.error(`SSE parse error for ${this.connectionId}:`, error);
             }
         };
 
         this.eventSource.onerror = error => {
-            console.warn(
-                `SSE error for ${this.connectionId}:`,
-                error,
-                new Date().toISOString(),
-            );
+            console.warn(`SSE error for ${this.connectionId}:`, error, new Date().toISOString());
             this.handleConnectionError(error);
         };
     }
@@ -175,7 +160,7 @@ export class SseConnection {
         return url;
     }
 
-    private handleConnectionError(error: any): void {
+    private handleConnectionError(_error: unknown): void {
         this.statusSubject.next('error');
 
         if (this.eventSource?.readyState === EventSource.CLOSED) {
@@ -187,26 +172,23 @@ export class SseConnection {
         if (!this.isStarted) return; // Don't reconnect if stopped
 
         if (this.reconnectAttempts >= this.finalConfig.maxRetries) {
-            console.error(
-                `Max reconnection attempts reached for ${this.connectionId}`,
-            );
+            console.error(`Max reconnection attempts reached for ${this.connectionId}`);
             this.statusSubject.next('error');
             return;
         }
 
         const delay = Math.min(
-            this.finalConfig.baseRetryDelay *
-                Math.pow(2, this.reconnectAttempts),
+            this.finalConfig.baseRetryDelay * Math.pow(2, this.reconnectAttempts),
             this.finalConfig.maxRetryDelay,
         );
 
         this.reconnectAttempts++;
-        console.log(
+        console.info(
             `Scheduling reconnect for ${this.connectionId} in ${delay}ms (attempt ${this.reconnectAttempts})`,
         );
 
         this.reconnectTimer = setTimeout(() => {
-            this.startConnection();
+            void this.startConnection();
         }, delay);
     }
 

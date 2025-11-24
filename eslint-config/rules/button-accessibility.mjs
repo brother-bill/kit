@@ -32,7 +32,8 @@ export default {
         messages: {
             missingLabel:
                 'Icon button is missing an accessible label. Add aria-label, aria-labelledby, or matTooltip.',
-            missingType: 'Button is missing type attribute. Add type="button", type="submit", or type="reset".',
+            missingType:
+                'Button is missing type attribute. Add type="button", type="submit", or type="reset".',
         },
         schema: [],
     },
@@ -43,24 +44,16 @@ export default {
             'Element[name="button"]'(node) {
                 const hasIconButton =
                     node.attributes?.some(
-                        (attr) =>
-                            attr.name === 'mat-icon-button' ||
-                            attr.name === 'matIconButton'
+                        attr => attr.name === 'mat-icon-button' || attr.name === 'matIconButton',
                     ) ?? false;
 
                 if (hasIconButton) {
                     const hasAriaLabel =
-                        node.attributes?.some(
-                            (attr) => attr.name === 'aria-label'
-                        ) ?? false;
+                        node.attributes?.some(attr => attr.name === 'aria-label') ?? false;
                     const hasAriaLabelledby =
-                        node.attributes?.some(
-                            (attr) => attr.name === 'aria-labelledby'
-                        ) ?? false;
+                        node.attributes?.some(attr => attr.name === 'aria-labelledby') ?? false;
                     const hasTooltip =
-                        node.attributes?.some(
-                            (attr) => attr.name === 'matTooltip'
-                        ) ?? false;
+                        node.attributes?.some(attr => attr.name === 'matTooltip') ?? false;
 
                     if (!hasAriaLabel && !hasAriaLabelledby && !hasTooltip) {
                         context.report({
@@ -72,12 +65,8 @@ export default {
 
                 // Check for type attribute on regular buttons
                 const hasMatButton =
-                    node.attributes?.some(
-                        (attr) => attr.name === 'mat-button'
-                    ) ?? false;
-                const hasType =
-                    node.attributes?.some((attr) => attr.name === 'type') ??
-                    false;
+                    node.attributes?.some(attr => attr.name === 'mat-button') ?? false;
+                const hasType = node.attributes?.some(attr => attr.name === 'type') ?? false;
 
                 if (hasMatButton && !hasType) {
                     context.report({

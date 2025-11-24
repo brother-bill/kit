@@ -1,3 +1,4 @@
+import type { QueryList, TemplateRef, AfterViewInit, OnDestroy } from '@angular/core';
 import {
     Component,
     ChangeDetectionStrategy,
@@ -9,15 +10,11 @@ import {
     effect,
     ViewChild,
     ViewChildren,
-    QueryList,
     ElementRef,
-    TemplateRef,
     inject,
     HostListener,
     Directive,
     Input,
-    AfterViewInit,
-    OnDestroy,
     ViewEncapsulation,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -27,15 +24,13 @@ import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { TreeKeyManager, TreeKeyManagerItem } from '@angular/cdk/a11y';
+import type { TreeKeyManagerItem } from '@angular/cdk/a11y';
+import { TreeKeyManager } from '@angular/cdk/a11y';
 import { CdkListboxModule } from '@angular/cdk/listbox';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import {
-    PillFilterOption,
-    PillFilterChangeEvent,
-} from './lib-pill-filter.types';
-import { GoCdkPopoverDirective } from '../lib-cdk-popover/go-cdk-popover.directive';
+import type { PillFilterOption, PillFilterChangeEvent } from './lib-pill-filter.types';
+import { LibCdkPopoverDirective } from '../lib-cdk-popover/lib-cdk-popover.directive';
 import { LibToolTipDirective } from '../lib-tooltip/lib-tooltip.directive';
 import { BreakpointService } from '../../../services/breakpoint/breakpoint.service';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -55,7 +50,7 @@ export class LibPillFilterTreeItemDirective implements TreeKeyManagerItem {
     private elementRef = inject(ElementRef<HTMLElement>);
     private cdr = inject(ChangeDetectorRef);
 
-    @Input() option!: PillFilterOption;
+    @Input({ required: true }) option!: PillFilterOption;
     @Input() level = 1;
     @Input() parent: LibPillFilterTreeItemDirective | null = null;
 
@@ -69,45 +64,31 @@ export class LibPillFilterTreeItemDirective implements TreeKeyManagerItem {
     _tabIndex = -1;
 
     get isExpandable(): boolean {
-        return (
-            !!this.option?.isPrimary &&
-            !!this.option?.children &&
-            this.option.children.length > 0
-        );
+        return !!this.option.isPrimary && !!this.option.children && this.option.children.length > 0;
     }
 
     get isDisabled(): boolean {
-        return this.option?.disabled || false;
+        return this.option.disabled ?? false;
     }
 
     get isExpanded(): boolean {
-        return this.isExpandedFn ? this.isExpandedFn(this.option) : false;
+        return this.isExpandedFn(this.option);
     }
 
     activate(): void {
-        if (!this.isDisabled && this.onSelect) {
+        if (!this.isDisabled) {
             this.onSelect(this.option);
         }
     }
 
     collapse(): void {
-        if (
-            this.isExpandable &&
-            this.isExpandedFn &&
-            this.isExpandedFn(this.option) &&
-            this.onCollapse
-        ) {
+        if (this.isExpandable && this.isExpandedFn(this.option)) {
             this.onCollapse(this.option);
         }
     }
 
     expand(): void {
-        if (
-            this.isExpandable &&
-            this.isExpandedFn &&
-            !this.isExpandedFn(this.option) &&
-            this.onExpand
-        ) {
+        if (this.isExpandable && !this.isExpandedFn(this.option)) {
             this.onExpand(this.option);
         }
     }
@@ -118,14 +99,14 @@ export class LibPillFilterTreeItemDirective implements TreeKeyManagerItem {
     }
 
     getChildren(): TreeKeyManagerItem[] {
-        if (this.isExpandedFn && this.isExpandedFn(this.option)) {
+        if (this.isExpandedFn(this.option)) {
             return this.children;
         }
         return [];
     }
 
     getLabel(): string {
-        return this.option?.label || '';
+        return this.option.label || '';
     }
 
     getParent(): TreeKeyManagerItem | null {
@@ -172,7 +153,7 @@ export class LibPillFilterTreeItemDirective implements TreeKeyManagerItem {
         MatButtonModule,
         MatCheckboxModule,
         CdkListboxModule,
-        GoCdkPopoverDirective,
+        LibCdkPopoverDirective,
         LibToolTipDirective,
         LibPillFilterTreeItemDirective,
         LibPillFilterBaseComponent,
@@ -193,7 +174,7 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
     @ViewChild('menuTemplate', { static: true })
     menuTemplate?: TemplateRef<unknown>;
     @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
-    @ViewChild('popoverDirective') popoverDirective?: GoCdkPopoverDirective;
+    @ViewChild('popoverDirective') popoverDirective?: LibCdkPopoverDirective;
 
     @ViewChildren(LibPillFilterTreeItemDirective)
     treeItems?: QueryList<LibPillFilterTreeItemDirective>;
@@ -246,7 +227,7 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
     valueChange = output<string[]>();
 
     /** Emitted with detailed change information */
-    onChange = output<PillFilterChangeEvent>();
+    filterChange = output<PillFilterChangeEvent>();
 
     /** Emitted when the close button is clicked */
     closeClicked = output<void>();
@@ -289,25 +270,17 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
 
     /** Auto-detect if options are hierarchical */
     protected isHierarchical = computed(() =>
-        this.options().some(
-            opt => opt.isPrimary && opt.children && opt.children.length > 0,
-        ),
+        this.options().some(opt => opt.isPrimary && opt.children && opt.children.length > 0),
     );
 
     /** Determine appropriate ARIA role for the container */
-    protected ariaRole = computed(() =>
-        this.isHierarchical() ? 'tree' : 'listbox',
-    );
+    protected ariaRole = computed(() => (this.isHierarchical() ? 'tree' : 'listbox'));
 
     /** Determine appropriate ARIA role for items */
-    protected itemRole = computed(() =>
-        this.isHierarchical() ? 'treeitem' : 'option',
-    );
+    protected itemRole = computed(() => (this.isHierarchical() ? 'treeitem' : 'option'));
 
     /** Unique ID for ARIA relationships */
-    protected listboxId = `pill-filter-${Math.random()
-        .toString(36)
-        .substring(2, 11)}`;
+    protected listboxId = `pill-filter-${Math.random().toString(36).substring(2, 11)}`;
 
     // === Computed Values ===
 
@@ -324,11 +297,7 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
         const height = this.viewportHeight();
         const isHandset = this.responsive().isHandset;
 
-        return (
-            width < 480 ||
-            height < 400 ||
-            (isHandset && (width < 600 || height < 500))
-        );
+        return width < 480 || height < 400 || (isHandset && (width < 600 || height < 500));
     });
 
     protected responsiveMaxHeight = computed(() => {
@@ -355,14 +324,14 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
         const leafSelections = selectedValues.filter(value => {
             const option = this.findOption(value);
             // Include if not a primary parent, or if it is but has no selected children
-            return !option?.isPrimary || !option?.children?.length;
+            return !option?.isPrimary || !option.children?.length;
         });
 
         const count = leafSelections.length;
         if (count === 0) return this.label();
         if (count === 1) {
             const option = this.findOption(leafSelections[0]);
-            return option?.label || this.label();
+            return option?.label ?? this.label();
         }
         // Multi-select: show label prefix for clarity
         return `${this.label()}: ${count} selected`;
@@ -386,11 +355,9 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
         // Flat lists use CDK listbox which handles focus management automatically
         if (this.isHierarchical()) {
             this.setupTreeKeyManager();
-            this.treeItems?.changes
-                .pipe(takeUntil(this.destroy$))
-                .subscribe(() => {
-                    this.setupTreeKeyManager();
-                });
+            this.treeItems?.changes.pipe(takeUntil(this.destroy$)).subscribe(() => {
+                this.setupTreeKeyManager();
+            });
         }
     }
 
@@ -417,9 +384,7 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
         });
 
         // Build parent-child relationships
-        const primaryItems = items.filter(
-            item => item.level === 1 && item.option.isPrimary,
-        );
+        const primaryItems = items.filter(item => item.level === 1 && item.option.isPrimary);
         const childItems = items.filter(item => item.level === 2);
 
         primaryItems.forEach(parentItem => {
@@ -467,24 +432,39 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
 
     private handleItemSelect(option: PillFilterOption): void {
         const syntheticEvent = {
-            stopPropagation: () => {},
-            preventDefault: () => {},
+            // Synthetic event stubs for keyboard navigation
+            stopPropagation: () => {
+                /* noop */
+            },
+            preventDefault: () => {
+                /* noop */
+            },
         } as Event;
         this.toggleOption(option, syntheticEvent);
     }
 
     private handleItemExpand(option: PillFilterOption): void {
         const syntheticEvent = {
-            stopPropagation: () => {},
-            preventDefault: () => {},
+            // Synthetic event stubs for keyboard navigation
+            stopPropagation: () => {
+                /* noop */
+            },
+            preventDefault: () => {
+                /* noop */
+            },
         } as Event;
         this.toggleExpansion(option, syntheticEvent);
     }
 
     private handleItemCollapse(option: PillFilterOption): void {
         const syntheticEvent = {
-            stopPropagation: () => {},
-            preventDefault: () => {},
+            // Synthetic event stubs for keyboard navigation
+            stopPropagation: () => {
+                /* noop */
+            },
+            preventDefault: () => {
+                /* noop */
+            },
         } as Event;
         this.toggleExpansion(option, syntheticEvent);
     }
@@ -495,18 +475,6 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
             this.viewportHeight.set(window.innerHeight);
             this.viewportWidth.set(window.innerWidth);
         }
-    }
-
-    protected toggleMenu(): void {
-        if (this.menuOpen()) {
-            this.closeMenu();
-        } else {
-            this.openMenu();
-        }
-    }
-
-    protected openMenu(): void {
-        this.popoverDirective?.show();
     }
 
     protected closeMenu(): void {
@@ -554,10 +522,7 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
         }
     }
 
-    protected onListboxOptionClick(
-        option: PillFilterOption,
-        event: MouseEvent,
-    ): void {
+    protected onListboxOptionClick(option: PillFilterOption, _event: MouseEvent): void {
         // For single-select: close overlay even when clicking already selected option
         // CDK listbox won't emit value change if value didn't change, so we handle it here
         if (!this.multiSelect() && this.isSelected(option)) {
@@ -565,10 +530,7 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
         }
     }
 
-    protected onListboxOptionKeydown(
-        option: PillFilterOption,
-        event: KeyboardEvent,
-    ): void {
+    protected onListboxOptionKeydown(option: PillFilterOption, event: KeyboardEvent): void {
         // For single-select: close overlay when pressing space/enter on already selected option
         // CDK listbox won't emit value change if value didn't change, so we handle it here
         if (!this.multiSelect() && this.isSelected(option)) {
@@ -604,14 +566,10 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
         if (option.isPrimary && option.children) {
             // Toggle parent option
             const isParentSelected = newSelected.has(option.value);
-            const anyChildSelected = option.children.some(child =>
-                newSelected.has(child.value),
-            );
+            const anyChildSelected = option.children.some(child => newSelected.has(child.value));
 
             if (isParentSelected || anyChildSelected) {
-                option.children.forEach(child =>
-                    newSelected.delete(child.value),
-                );
+                option.children.forEach(child => newSelected.delete(child.value));
                 newSelected.delete(option.value);
             } else {
                 option.children.forEach(child => newSelected.add(child.value));
@@ -630,9 +588,7 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
                     const parentOption = this.findOption(option.parent);
                     if (parentOption?.children) {
                         const allSiblingsSelected = parentOption.children.every(
-                            child =>
-                                child.value === option.value ||
-                                newSelected.has(child.value),
+                            child => child.value === option.value || newSelected.has(child.value),
                         );
                         if (allSiblingsSelected) {
                             newSelected.add(option.parent);
@@ -654,14 +610,9 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
         if (!option.isPrimary || !option.children) return false;
 
         const selected = this.selectedSet();
-        const selectedChildren = option.children.filter(child =>
-            selected.has(child.value),
-        );
+        const selectedChildren = option.children.filter(child => selected.has(child.value));
 
-        return (
-            selectedChildren.length > 0 &&
-            selectedChildren.length < option.children.length
-        );
+        return selectedChildren.length > 0 && selectedChildren.length < option.children.length;
     }
 
     protected isExpanded(option: PillFilterOption): boolean {
@@ -686,9 +637,7 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
         setTimeout(() => {
             if (this.treeItems && this.treeKeyManager) {
                 const items = this.treeItems.toArray();
-                const itemIndex = items.findIndex(
-                    item => item.option.value === option.value,
-                );
+                const itemIndex = items.findIndex(item => item.option.value === option.value);
                 if (itemIndex !== -1) {
                     this.treeKeyManager.focusItem(itemIndex, {
                         emitChangeEvent: false,
@@ -702,9 +651,7 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
         if (!option.isPrimary || !option.children) return '';
 
         const selected = this.selectedSet();
-        const selectedCount = option.children.filter(child =>
-            selected.has(child.value),
-        ).length;
+        const selectedCount = option.children.filter(child => selected.has(child.value)).length;
 
         if (selectedCount === 0) {
             return '';
@@ -715,13 +662,11 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
     private emitChange(toggledOption?: PillFilterOption): void {
         const value = Array.from(this.selectedSet());
         this.valueChange.emit(value);
-        this.onChange.emit({ value, toggledOption });
+        this.filterChange.emit({ value, toggledOption });
     }
 
     private findOption(value: string): PillFilterOption | undefined {
-        const find = (
-            options: PillFilterOption[],
-        ): PillFilterOption | undefined => {
+        const find = (options: PillFilterOption[]): PillFilterOption | undefined => {
             for (const option of options) {
                 if (option.value === value) return option;
                 if (option.children) {
@@ -734,10 +679,7 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
         return find(this.options());
     }
 
-    private filterOptions(
-        options: PillFilterOption[],
-        query: string,
-    ): PillFilterOption[] {
+    private filterOptions(options: PillFilterOption[], query: string): PillFilterOption[] {
         const filtered: PillFilterOption[] = [];
 
         for (const option of options) {
@@ -753,10 +695,7 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
             if (matchesQuery || filteredChildren.length > 0) {
                 filtered.push({
                     ...option,
-                    children:
-                        filteredChildren.length > 0
-                            ? filteredChildren
-                            : option.children,
+                    children: filteredChildren.length > 0 ? filteredChildren : option.children,
                 });
             }
         }
@@ -764,7 +703,7 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
         return filtered;
     }
 
-    protected onSearchKeydown(event: KeyboardEvent): void {
+    protected onSearchKeydown(_event: KeyboardEvent): void {
         // Search input keyboard handling - Tab moves to options
     }
 
@@ -785,14 +724,19 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
         this.toggleExpansion(option, event);
     }
 
-    protected onCheckboxChange(option: PillFilterOption, event: any): void {
+    protected onCheckboxChange(option: PillFilterOption, _event: unknown): void {
         if (option.disabled) return;
 
         this.focusedOptionValue.set(option.value);
 
         const syntheticEvent = {
-            stopPropagation: () => {},
-            preventDefault: () => {},
+            // Synthetic event stubs for checkbox interaction
+            stopPropagation: () => {
+                /* noop */
+            },
+            preventDefault: () => {
+                /* noop */
+            },
         } as Event;
 
         this.toggleOption(option, syntheticEvent);
@@ -802,9 +746,7 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
             setTimeout(() => {
                 if (this.treeItems && this.treeKeyManager) {
                     const items = this.treeItems.toArray();
-                    const itemIndex = items.findIndex(
-                        item => item.option.value === option.value,
-                    );
+                    const itemIndex = items.findIndex(item => item.option.value === option.value);
                     if (itemIndex !== -1) {
                         this.treeKeyManager.focusItem(itemIndex);
                     }
@@ -813,10 +755,7 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
         }
     }
 
-    protected onRowKeydown(
-        option: PillFilterOption,
-        event: KeyboardEvent,
-    ): void {
+    protected onRowKeydown(option: PillFilterOption, event: KeyboardEvent): void {
         // For hierarchical (tree), handle keyboard nav with TreeKeyManager
         // For flat (listbox), CDK listbox handles keyboard nav automatically
         if (this.isHierarchical()) {
@@ -834,10 +773,7 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
         // For flat listbox: no manual handling needed, CDK does it all
     }
 
-    protected onButtonKeydown(
-        option: PillFilterOption,
-        event: KeyboardEvent,
-    ): void {
+    protected onButtonKeydown(option: PillFilterOption, event: KeyboardEvent): void {
         const key = event.key;
 
         if (key === ' ' || key === 'Enter') {
@@ -859,12 +795,7 @@ export class LibPillFilterComponent implements AfterViewInit, OnDestroy {
         }
     }
 
-    protected trackByValue(_index: number, option: PillFilterOption): string {
-        return option.value;
-    }
-
-    protected getTabIndex(option: PillFilterOption): number {
-        // Tabindex is managed by the key managers via directives
-        return -1;
+    protected trackByValue(_index: number, _option: PillFilterOption): string {
+        return _option.value;
     }
 }

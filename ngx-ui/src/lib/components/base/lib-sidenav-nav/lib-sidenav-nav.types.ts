@@ -35,7 +35,7 @@ export interface LibSidenavNavItem {
     children?: LibSidenavNavItem[];
 
     /** Custom data to pass to click event */
-    data?: any;
+    data?: unknown;
 
     /** CSS class to apply to the item */
     class?: string;
@@ -47,7 +47,7 @@ export interface LibSidenavNavItem {
     isSubheader?: boolean;
 }
 
-export interface LibSidenavNavClickEvent<T = any> {
+export interface LibSidenavNavClickEvent<T = unknown> {
     /** The nav item that was clicked */
     item: LibSidenavNavItem;
 

@@ -1,5 +1,5 @@
 import { InjectionToken } from '@angular/core';
-import { ValidationRule } from '../a11y/lib-a11y-validator.service';
+import type { ValidationRule } from '../a11y/lib-a11y-validator.service';
 
 /**
  * Configuration interface for accessibility validation
@@ -74,13 +74,10 @@ export const DEFAULT_LIB_A11Y_CONFIG: Required<LibA11yConfig> = {
  * ]
  * ```
  */
-export const LIB_A11Y_CONFIG = new InjectionToken<LibA11yConfig>(
-    'LIB_A11Y_CONFIG',
-    {
-        providedIn: 'root',
-        factory: () => DEFAULT_LIB_A11Y_CONFIG,
-    }
-);
+export const LIB_A11Y_CONFIG = new InjectionToken<LibA11yConfig>('LIB_A11Y_CONFIG', {
+    providedIn: 'root',
+    factory: () => DEFAULT_LIB_A11Y_CONFIG,
+});
 
 /**
  * Helper function to provide accessibility configuration

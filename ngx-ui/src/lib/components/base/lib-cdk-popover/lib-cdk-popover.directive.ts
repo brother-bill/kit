@@ -1,43 +1,35 @@
+import type { ComponentRef, OnDestroy, Type } from '@angular/core';
 import {
-    ComponentRef,
     Directive,
     ElementRef,
-    EventEmitter,
     HostListener,
-    Inject,
     inject,
-    OnDestroy,
     TemplateRef,
-    Type,
     ViewContainerRef,
     input,
     output,
     signal,
     computed,
 } from '@angular/core';
-import {
+import type {
     ConnectedPosition,
-    FlexibleConnectedPositionStrategy,
     GlobalPositionStrategy,
-    Overlay,
     OverlayRef,
     ScrollStrategy,
 } from '@angular/cdk/overlay';
-import { ComponentPortal, TemplatePortal } from '@angular/cdk/portal';
+import { FlexibleConnectedPositionStrategy, Overlay } from '@angular/cdk/overlay';
+import type { TemplatePortal } from '@angular/cdk/portal';
+import { ComponentPortal } from '@angular/cdk/portal';
 import { filter, fromEvent, Subject } from 'rxjs';
-import {
-    BooleanInput,
-    coerceBooleanProperty,
-    coerceNumberProperty,
-    NumberInput,
-} from '@angular/cdk/coercion';
+import type { BooleanInput, NumberInput } from '@angular/cdk/coercion';
+import { coerceBooleanProperty, coerceNumberProperty } from '@angular/cdk/coercion';
 import { takeUntil } from 'rxjs/operators';
-import {
-    GoCdkPopoverContentComponent,
+import type {
     PopoverPosition,
     PopoverTrigger,
     PopoverScrollStrategy,
-} from './go-cdk-popover-content/go-cdk-popover-content.component';
+} from './lib-cdk-popover-content/lib-cdk-popover-content.component';
+import { LibCdkPopoverContentComponent } from './lib-cdk-popover-content/lib-cdk-popover-content.component';
 
 export const TABBABLE_SELECTOR =
     'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]):not([disabled])';
@@ -63,7 +55,7 @@ type AutoFocus = 'none' | 'first' | 'panel';
         '[attr.aria-describedby]': 'hostAriaDescribedBy',
     },
 })
-export class GoCdkPopoverDirective implements OnDestroy {
+export class LibCdkPopoverDirective implements OnDestroy {
     private overlay = inject(Overlay);
     private elementRef = inject(ElementRef);
     private viewContainerRef = inject(ViewContainerRef);
@@ -72,9 +64,7 @@ export class GoCdkPopoverDirective implements OnDestroy {
 
     private positionStrategy!: FlexibleConnectedPositionStrategy | GlobalPositionStrategy;
     private previousFullscreenState = false;
-    private portal?:
-        | ComponentPortal<GoCdkPopoverContentComponent>
-        | TemplatePortal;
+    private portal?: ComponentPortal<LibCdkPopoverContentComponent> | TemplatePortal;
     private touchTimeout?: number;
     private closeTimeout?: number;
     private openTimeout?: number;
@@ -82,10 +72,8 @@ export class GoCdkPopoverDirective implements OnDestroy {
     private tabbableElements?: HTMLElement[];
     private suppressNextFocusOpen = false;
 
-    public overlayId = `go-cdk-popover-${Math.random()
-        .toString(36)
-        .substring(2, 11)}`;
-    public contentComponentRef?: ComponentRef<GoCdkPopoverContentComponent>;
+    public overlayId = `go-cdk-popover-${Math.random().toString(36).substring(2, 11)}`;
+    public contentComponentRef?: ComponentRef<LibCdkPopoverContentComponent>;
     public overlayRef?: OverlayRef;
     public touchTimeoutDelay = 250;
     public hoverTimeoutDelay = 100;
@@ -113,7 +101,7 @@ export class GoCdkPopoverDirective implements OnDestroy {
     public closeButtonAriaLabel = input<string>('Close popover');
     public bgColor = input<string | undefined>(undefined);
     public maxHeight = input<number | string | undefined>(undefined);
-    public context = input<any>({});
+    public context = input<unknown>({});
     /**
      * Accessibility mode for the popover.
      * - 'auto': String content → tooltip, template content → none (component handles ARIA)
@@ -242,14 +230,10 @@ export class GoCdkPopoverDirective implements OnDestroy {
         }
         return 'none';
     });
-    private isModal = computed<boolean>(
-        () => this.forceFocusTrap() && this.trigger() === 'click',
-    );
+    private isModal = computed<boolean>(() => this.forceFocusTrap() && this.trigger() === 'click');
 
     get hostAriaControls() {
-        return this.resolvedRole() === 'dialog' && this.isOpenSig()
-            ? this.overlayId
-            : null;
+        return this.resolvedRole() === 'dialog' && this.isOpenSig() ? this.overlayId : null;
     }
     get hostAriaExpanded() {
         if (this.resolvedRole() === 'dialog' && this.trigger() !== 'hover') {
@@ -261,15 +245,13 @@ export class GoCdkPopoverDirective implements OnDestroy {
         return this.resolvedRole() === 'dialog' ? 'dialog' : null;
     }
     get hostAriaDescribedBy() {
-        return this.resolvedRole() === 'tooltip' && this.isOpenSig()
-            ? this.overlayId
-            : null;
+        return this.resolvedRole() === 'tooltip' && this.isOpenSig() ? this.overlayId : null;
     }
 
     public ngOnDestroy(): void {
         this.destroy$.next();
         this.destroy$.complete();
-        this.close();
+        void this.close();
         this.clearAllTimeouts();
     }
 
@@ -292,9 +274,7 @@ export class GoCdkPopoverDirective implements OnDestroy {
         this.portal = this.createPortal();
 
         // set z-index to be higher than legacy 1050 z-index overlays
-        const overlayContainer = document.querySelector(
-            '.cdk-overlay-container',
-        );
+        const overlayContainer = document.querySelector('.cdk-overlay-container');
         overlayContainer?.classList.add('popover-high-z');
 
         this.contentComponentRef = this.overlayRef.attach(this.portal);
@@ -330,7 +310,7 @@ export class GoCdkPopoverDirective implements OnDestroy {
             return;
         }
 
-        this.close();
+        void this.close();
     }
 
     public toggle(): void {
@@ -368,9 +348,7 @@ export class GoCdkPopoverDirective implements OnDestroy {
     }
 
     private async close(): Promise<void> {
-        const overlayContainer = document.querySelector(
-            '.cdk-overlay-container',
-        );
+        const overlayContainer = document.querySelector('.cdk-overlay-container');
         overlayContainer?.classList.remove('popover-high-z');
 
         // Trigger leave animation if component exists
@@ -428,10 +406,7 @@ export class GoCdkPopoverDirective implements OnDestroy {
 
         this.hoverCheckTimeout = this.window.setTimeout(() => {
             this.hoverCheckTimeout = undefined;
-            if (
-                !contentEl.matches(':hover') &&
-                !this.elementRef.nativeElement.matches(':hover')
-            ) {
+            if (!contentEl.matches(':hover') && !this.elementRef.nativeElement.matches(':hover')) {
                 this.hide();
             }
         }, this.hoverTimeoutDelay);
@@ -439,10 +414,7 @@ export class GoCdkPopoverDirective implements OnDestroy {
 
     private isTopmostFocusedContainer(): boolean {
         const activeElement = this.window.document.activeElement;
-        return !!(
-            activeElement &&
-            this.overlayRef?.overlayElement.contains(activeElement)
-        );
+        return !!(activeElement && this.overlayRef?.overlayElement.contains(activeElement));
     }
 
     private getTabbableElements(overlayRef: OverlayRef): HTMLElement[] {
@@ -492,10 +464,7 @@ export class GoCdkPopoverDirective implements OnDestroy {
         } else {
             overlayRef
                 .backdropClick()
-                .pipe(
-                    takeUntil(this.destroy$),
-                    takeUntil(overlayRef.detachments()),
-                )
+                .pipe(takeUntil(this.destroy$), takeUntil(overlayRef.detachments()))
                 .subscribe(() => this.hide());
         }
 
@@ -520,10 +489,7 @@ export class GoCdkPopoverDirective implements OnDestroy {
             });
     }
 
-    private handleTriggerKeyboardEvent(
-        event: KeyboardEvent,
-        overlayRef: OverlayRef,
-    ): void {
+    private handleTriggerKeyboardEvent(event: KeyboardEvent, overlayRef: OverlayRef): void {
         if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
@@ -542,10 +508,8 @@ export class GoCdkPopoverDirective implements OnDestroy {
             // Forward Tab:
             if (tabbables.length > 0) {
                 const first = tabbables[0];
-                if (first) {
-                    event.preventDefault(); // don't skip past the overlay
-                    first.focus();
-                }
+                event.preventDefault(); // don't skip past the overlay
+                first.focus();
             } else {
                 // No interactive content -> close and let Tab proceed
                 this.hide(0);
@@ -553,10 +517,7 @@ export class GoCdkPopoverDirective implements OnDestroy {
         }
     }
 
-    private handleOverlayKeyboardEvent(
-        event: KeyboardEvent,
-        overlayRef: OverlayRef,
-    ): void {
+    private handleOverlayKeyboardEvent(event: KeyboardEvent, overlayRef: OverlayRef): void {
         if (event.key === 'Escape') {
             if (this.isTopmostFocusedContainer()) {
                 event.preventDefault();
@@ -569,18 +530,14 @@ export class GoCdkPopoverDirective implements OnDestroy {
 
         if (event.key === 'Tab') {
             const focusedElement = this.window.document.activeElement;
-            if (
-                !focusedElement ||
-                !this.overlayRef?.overlayElement.contains(focusedElement)
-            ) {
+            if (!focusedElement || !this.overlayRef?.overlayElement.contains(focusedElement)) {
                 return;
             }
 
             this.tabbableElements = this.getTabbableElements(overlayRef);
             const isShiftTab = event.shiftKey;
             const firstTabbable = this.tabbableElements[0];
-            const lastTabbable =
-                this.tabbableElements[this.tabbableElements.length - 1];
+            const lastTabbable = this.tabbableElements[this.tabbableElements.length - 1];
 
             if (isShiftTab && focusedElement === firstTabbable) {
                 // Shift+Tab on first element - close and focus previous element
@@ -606,15 +563,10 @@ export class GoCdkPopoverDirective implements OnDestroy {
         const tabbableElements = Array.from(
             this.window.document.querySelectorAll(TABBABLE_SELECTOR),
         ) as HTMLElement[];
-        const visibleTabbableElements = tabbableElements.filter(el =>
-            this.isElementVisible(el),
-        );
-        const triggerIndex = visibleTabbableElements.indexOf(
-            this.elementRef.nativeElement,
-        );
+        const visibleTabbableElements = tabbableElements.filter(el => this.isElementVisible(el));
+        const triggerIndex = visibleTabbableElements.indexOf(this.elementRef.nativeElement);
 
-        return triggerIndex >= 0 &&
-            triggerIndex < visibleTabbableElements.length - 1
+        return triggerIndex >= 0 && triggerIndex < visibleTabbableElements.length - 1
             ? visibleTabbableElements[triggerIndex + 1]
             : null;
     }
@@ -623,16 +575,10 @@ export class GoCdkPopoverDirective implements OnDestroy {
         const tabbableElements = Array.from(
             this.window.document.querySelectorAll(TABBABLE_SELECTOR),
         ) as HTMLElement[];
-        const visibleTabbableElements = tabbableElements.filter(el =>
-            this.isElementVisible(el),
-        );
-        const triggerIndex = visibleTabbableElements.indexOf(
-            this.elementRef.nativeElement,
-        );
+        const visibleTabbableElements = tabbableElements.filter(el => this.isElementVisible(el));
+        const triggerIndex = visibleTabbableElements.indexOf(this.elementRef.nativeElement);
 
-        return triggerIndex > 0
-            ? visibleTabbableElements[triggerIndex - 1]
-            : null;
+        return triggerIndex > 0 ? visibleTabbableElements[triggerIndex - 1] : null;
     }
 
     private isElementVisible(el: HTMLElement): boolean {
@@ -645,41 +591,24 @@ export class GoCdkPopoverDirective implements OnDestroy {
         );
     }
 
-    private createPortal():
-        | ComponentPortal<GoCdkPopoverContentComponent>
-        | TemplatePortal {
-        return this.portal
-            ? this.portal
-            : new ComponentPortal(
-                  GoCdkPopoverContentComponent,
-                  this.viewContainerRef,
-              );
+    private createPortal(): ComponentPortal<LibCdkPopoverContentComponent> | TemplatePortal {
+        return (
+            this.portal ?? new ComponentPortal(LibCdkPopoverContentComponent, this.viewContainerRef)
+        );
     }
 
     private configureContent(
-        contentComponentRef: ComponentRef<GoCdkPopoverContentComponent>,
+        contentComponentRef: ComponentRef<LibCdkPopoverContentComponent>,
     ): void {
         const instance = contentComponentRef.instance;
         contentComponentRef.setInput('id', this.overlayId);
         contentComponentRef.setInput('context', this.context());
-        contentComponentRef.setInput(
-            'panelClass',
-            (this.panelClass() as string) ?? '',
-        );
+        contentComponentRef.setInput('panelClass', this.panelClass() as string);
         contentComponentRef.setInput('showCloseButton', this.showCloseButton());
-        contentComponentRef.setInput(
-            'closeButtonAriaLabel',
-            this.closeButtonAriaLabel(),
-        );
+        contentComponentRef.setInput('closeButtonAriaLabel', this.closeButtonAriaLabel());
         contentComponentRef.setInput('showArrow', this.showArrow());
-        contentComponentRef.setInput(
-            'arrowPosition',
-            `arrow-${this.position()}`,
-        );
-        contentComponentRef.setInput(
-            'isClickTriggered',
-            this.trigger() === 'click',
-        );
+        contentComponentRef.setInput('arrowPosition', `arrow-${this.position()}`);
+        contentComponentRef.setInput('isClickTriggered', this.trigger() === 'click');
         contentComponentRef.setInput('isInteractive', this.isInteractive());
         contentComponentRef.setInput('shouldTrapFocus', this.isModal());
         contentComponentRef.setInput('bgColor', this.bgColor());
@@ -702,20 +631,14 @@ export class GoCdkPopoverDirective implements OnDestroy {
         } else if (typeof c === 'string') {
             contentComponentRef.setInput('contentText', c);
         } else {
-            contentComponentRef.setInput(
-                'contentComponent',
-                c as Type<unknown>,
-            );
+            contentComponentRef.setInput('contentComponent', c as Type<unknown>);
         }
 
         instance.updateContent();
 
         if (this.showCloseButton()) {
             instance.closed
-                .pipe(
-                    takeUntil(this.destroy$),
-                    takeUntil(this.overlayRef!.detachments()),
-                )
+                .pipe(takeUntil(this.destroy$), takeUntil(this.overlayRef!.detachments()))
                 .subscribe(() => {
                     this.hide();
                     this.suppressNextFocusOpen = true;
@@ -731,18 +654,10 @@ export class GoCdkPopoverDirective implements OnDestroy {
         // Global strategy doesn't emit position changes
         if (this.positionStrategy instanceof FlexibleConnectedPositionStrategy) {
             this.positionStrategy.positionChanges
-                .pipe(
-                    takeUntil(this.destroy$),
-                    takeUntil(this.overlayRef!.detachments()),
-                )
+                .pipe(takeUntil(this.destroy$), takeUntil(this.overlayRef!.detachments()))
                 .subscribe(change => {
-                    const newArrow = this.connectionPairToArrow(
-                        change.connectionPair,
-                    );
-                    if (
-                        contentComponentRef &&
-                        contentComponentRef.instance.arrowPosition() !== newArrow
-                    ) {
+                    const newArrow = this.connectionPairToArrow(change.connectionPair);
+                    if (contentComponentRef.instance.arrowPosition() !== newArrow) {
                         contentComponentRef.setInput('arrowPosition', newArrow);
                         contentComponentRef.instance.updateContent();
                     }
@@ -771,13 +686,10 @@ export class GoCdkPopoverDirective implements OnDestroy {
 
     private connectionPairToArrow(pair: ConnectedPosition): string {
         // Horizontal
-        if (pair.overlayX === 'start' && pair.originX === 'end')
-            return 'arrow-after';
-        if (pair.overlayX === 'end' && pair.originX === 'start')
-            return 'arrow-before';
+        if (pair.overlayX === 'start' && pair.originX === 'end') return 'arrow-after';
+        if (pair.overlayX === 'end' && pair.originX === 'start') return 'arrow-before';
         // Vertical
-        if (pair.overlayY === 'top' && pair.originY === 'bottom')
-            return 'arrow-below';
+        if (pair.overlayY === 'top' && pair.originY === 'bottom') return 'arrow-below';
         return 'arrow-above';
     }
 
@@ -786,7 +698,9 @@ export class GoCdkPopoverDirective implements OnDestroy {
 
         const triggerRect = this.elementRef.nativeElement.getBoundingClientRect();
         const overlayRect = this.overlayRef.overlayElement.getBoundingClientRect();
-        const arrowElement = this.overlayRef.overlayElement.querySelector('.go-cdk-popover-arrow') as HTMLElement;
+        const arrowElement = this.overlayRef.overlayElement.querySelector(
+            '.go-cdk-popover-arrow',
+        ) as HTMLElement | null;
 
         if (!arrowElement) return;
 
@@ -813,15 +727,12 @@ export class GoCdkPopoverDirective implements OnDestroy {
     }
 
     private setupContentHoverEvents(
-        contentComponentRef: ComponentRef<GoCdkPopoverContentComponent>,
+        contentComponentRef: ComponentRef<LibCdkPopoverContentComponent>,
     ): void {
         const contentEl = contentComponentRef.location.nativeElement;
 
         fromEvent<MouseEvent>(contentEl, 'mouseenter')
-            .pipe(
-                takeUntil(this.destroy$),
-                takeUntil(this.overlayRef!.detachments()),
-            )
+            .pipe(takeUntil(this.destroy$), takeUntil(this.overlayRef!.detachments()))
             .subscribe(() => {
                 if (this.closeTimeout) {
                     this.window.clearTimeout(this.closeTimeout);
@@ -834,10 +745,7 @@ export class GoCdkPopoverDirective implements OnDestroy {
             });
 
         fromEvent<MouseEvent>(contentEl, 'mouseleave')
-            .pipe(
-                takeUntil(this.destroy$),
-                takeUntil(this.overlayRef!.detachments()),
-            )
+            .pipe(takeUntil(this.destroy$), takeUntil(this.overlayRef!.detachments()))
             .subscribe(() => {
                 if (!this.elementRef.nativeElement.matches(':hover')) {
                     this.hide();
@@ -848,11 +756,7 @@ export class GoCdkPopoverDirective implements OnDestroy {
     private getPositionStrategy(): FlexibleConnectedPositionStrategy | GlobalPositionStrategy {
         // Use global position strategy for fullscreen mode
         if (this.fullscreen()) {
-            return this.overlay
-                .position()
-                .global()
-                .centerHorizontally()
-                .centerVertically();
+            return this.overlay.position().global().centerHorizontally().centerVertically();
         }
 
         // Use flexible connected position strategy for normal mode
@@ -875,9 +779,6 @@ export class GoCdkPopoverDirective implements OnDestroy {
 
         // For vertical positions (above/below), determine horizontal alignment
         const horizontalAlign = align === 'center' ? 'center' : align;
-
-        // For horizontal positions (left/right/before/after), always center vertically
-        const verticalAlign = 'center';
 
         const positions: Record<PopoverPosition, ConnectedPosition[]> = {
             above: [
@@ -982,7 +883,7 @@ export class GoCdkPopoverDirective implements OnDestroy {
             ],
         };
 
-        return positions[this.position()] || positions.below;
+        return positions[this.position()];
     }
 
     private getScrollStrategy(): ScrollStrategy {

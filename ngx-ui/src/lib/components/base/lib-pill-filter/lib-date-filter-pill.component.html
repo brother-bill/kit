@@ -32,25 +32,28 @@
             <!-- Preset Options Section -->
             <div class="lib-date-filter-section">
                 <div class="lib-date-filter-section-label">Quick Select</div>
-                <div class="lib-date-filter-presets" role="radiogroup" [attr.aria-label]="'Quick date presets'">
+                <div
+                    class="lib-date-filter-presets"
+                    role="radiogroup"
+                    [attr.aria-label]="'Quick date presets'">
                     @for (preset of presetOptions; track preset.value) {
-                        <button
-                            type="button"
-                            class="lib-date-filter-preset-option"
-                            [class.is-selected]="selectedPreset() === preset.value"
-                            [attr.role]="'radio'"
-                            [attr.aria-checked]="selectedPreset() === preset.value"
-                            [attr.aria-label]="preset.label"
-                            (click)="onPresetClick(preset.value)">
-                            <span class="lib-date-filter-radio-indicator">
-                                @if (selectedPreset() === preset.value) {
-                                    <mat-icon>radio_button_checked</mat-icon>
-                                } @else {
-                                    <mat-icon>radio_button_unchecked</mat-icon>
-                                }
-                            </span>
-                            <span class="lib-date-filter-preset-label">{{ preset.label }}</span>
-                        </button>
+                    <button
+                        type="button"
+                        class="lib-date-filter-preset-option"
+                        [class.is-selected]="selectedPreset() === preset.value"
+                        [attr.role]="'radio'"
+                        [attr.aria-checked]="selectedPreset() === preset.value"
+                        [attr.aria-label]="preset.label"
+                        (click)="onPresetClick(preset.value)">
+                        <span class="lib-date-filter-radio-indicator">
+                            @if (selectedPreset() === preset.value) {
+                            <mat-icon>radio_button_checked</mat-icon>
+                            } @else {
+                            <mat-icon>radio_button_unchecked</mat-icon>
+                            }
+                        </span>
+                        <span class="lib-date-filter-preset-label">{{ preset.label }}</span>
+                    </button>
                     }
                 </div>
             </div>
@@ -69,7 +72,9 @@
                             (dateChange)="onCustomDateChange()"
                             placeholder="Select date"
                             autocomplete="off" />
-                        <mat-datepicker-toggle matIconSuffix [for]="afterPicker"></mat-datepicker-toggle>
+                        <mat-datepicker-toggle
+                            matIconSuffix
+                            [for]="afterPicker"></mat-datepicker-toggle>
                         <mat-datepicker #afterPicker></mat-datepicker>
                     </mat-form-field>
 
@@ -83,7 +88,9 @@
                             (dateChange)="onCustomDateChange()"
                             placeholder="Select date"
                             autocomplete="off" />
-                        <mat-datepicker-toggle matIconSuffix [for]="beforePicker"></mat-datepicker-toggle>
+                        <mat-datepicker-toggle
+                            matIconSuffix
+                            [for]="beforePicker"></mat-datepicker-toggle>
                         <mat-datepicker #beforePicker></mat-datepicker>
                     </mat-form-field>
                 </form>

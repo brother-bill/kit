@@ -1,17 +1,19 @@
-import {
+import type {
     OnDestroy,
     TemplateRef,
+    Type,
+    ComponentRef,
+    AfterViewInit,
+    ElementRef,
+} from '@angular/core';
+import {
     ViewContainerRef,
     Component,
     ViewChild,
     ChangeDetectionStrategy,
     ViewEncapsulation,
     ChangeDetectorRef,
-    Type,
-    ComponentRef,
     Injector,
-    AfterViewInit,
-    ElementRef,
     input,
     inject,
 } from '@angular/core';
@@ -22,33 +24,19 @@ import { OverlayModule } from '@angular/cdk/overlay';
 import { PortalModule } from '@angular/cdk/portal';
 import { TranslatePipe } from '@ngx-translate/core';
 
-export type PopoverPosition =
-    | 'above'
-    | 'below'
-    | 'before'
-    | 'after'
-    | 'left'
-    | 'right';
+export type PopoverPosition = 'above' | 'below' | 'before' | 'after' | 'left' | 'right';
 export type PopoverTrigger = 'hover' | 'click' | 'manual';
 export type PopoverScrollStrategy = 'close' | 'reposition' | 'noop' | 'block';
 
 @Component({
     selector: 'lib-cdk-popover-content',
-    imports: [
-        NgTemplateOutlet,
-        A11yModule,
-        OverlayModule,
-        PortalModule,
-        TranslatePipe,
-    ],
-    templateUrl: 'go-cdk-popover-content.component.html',
-    styleUrls: ['go-cdk-popover-content.component.scss'],
+    imports: [NgTemplateOutlet, A11yModule, OverlayModule, PortalModule, TranslatePipe],
+    templateUrl: 'lib-cdk-popover-content.component.html',
+    styleUrls: ['lib-cdk-popover-content.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
 })
-export class GoCdkPopoverContentComponent<T = unknown>
-    implements AfterViewInit, OnDestroy
-{
+export class LibCdkPopoverContentComponent<T = unknown> implements AfterViewInit, OnDestroy {
     @ViewChild('componentTemplate', { read: ViewContainerRef, static: true })
     private componentViewContainer!: ViewContainerRef;
     @ViewChild('popoverPanel', { static: true })
@@ -117,7 +105,7 @@ export class GoCdkPopoverContentComponent<T = unknown>
         const isTooltipStyle = this.role() === 'tooltip';
         const bgColorToUse = isTooltipStyle
             ? 'var(--mat-sys-inverse-surface, #2d3131)'
-            : (this.bgColor() ?? 'var(--mat-sys-surface-container-high, #e6e9e7)');
+            : this.bgColor() ?? 'var(--mat-sys-surface-container-high, #e6e9e7)';
 
         this.resolvedBg = this.resolveCssColor(bgColorToUse);
         this.resolvedFg = isTooltipStyle
@@ -216,9 +204,7 @@ export class GoCdkPopoverContentComponent<T = unknown>
     /**
      * Parse a CSS color string to RGB values
      */
-    private parseColor(
-        color: string,
-    ): { r: number; g: number; b: number } | null {
+    private parseColor(color: string): { r: number; g: number; b: number } | null {
         // Create a temporary element to let the browser parse the color
         const temp = document.createElement('div');
         temp.style.color = color;
@@ -245,9 +231,7 @@ export class GoCdkPopoverContentComponent<T = unknown>
     private getLuminance(r: number, g: number, b: number): number {
         const [rs, gs, bs] = [r, g, b].map(c => {
             const val = c / 255;
-            return val <= 0.03928
-                ? val / 12.92
-                : Math.pow((val + 0.055) / 1.055, 2.4);
+            return val <= 0.03928 ? val / 12.92 : Math.pow((val + 0.055) / 1.055, 2.4);
         });
         return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
     }
@@ -281,9 +265,8 @@ export class GoCdkPopoverContentComponent<T = unknown>
                 .getPropertyValue('--color-off-white')
                 .trim() || '#f7f7f7';
         const darkText =
-            getComputedStyle(document.documentElement)
-                .getPropertyValue('--color-emperor')
-                .trim() || '#545454';
+            getComputedStyle(document.documentElement).getPropertyValue('--color-emperor').trim() ||
+            '#545454';
 
         const bgColor = this.parseColor(bg);
         const lightColor = this.parseColor(lightText);
@@ -300,8 +283,6 @@ export class GoCdkPopoverContentComponent<T = unknown>
 
         // Pick the color with better contrast
         const best = lightContrast >= darkContrast ? lightText : darkText;
-        const bestColor =
-            lightContrast >= darkContrast ? lightColor : darkColor;
         const bestContrast = Math.max(lightContrast, darkContrast);
 
         // Ensure AA compliance (≥ 4.5:1 for normal text)

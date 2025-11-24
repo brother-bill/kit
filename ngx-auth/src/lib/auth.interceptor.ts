@@ -1,5 +1,5 @@
 // libs/ngx-auth/src/lib/interceptors/auth.interceptor.ts
-import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
+import type { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
@@ -26,7 +26,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
                     catchError(() => {
                         // Refresh failed, redirect to login
                         // const currentUrl = router.url;
-                        router.navigate(['/'], {
+                        void router.navigate(['/'], {
                             // queryParams: { returnUrl: currentUrl },
                         });
                         return throwError(() => error);

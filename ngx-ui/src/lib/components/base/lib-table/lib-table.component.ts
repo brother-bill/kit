@@ -1,12 +1,10 @@
+import type { AfterContentInit, QueryList, TrackByFunction } from '@angular/core';
 import {
-    AfterContentInit,
     ChangeDetectionStrategy,
     Component,
     ContentChild,
     ContentChildren,
-    QueryList,
     ViewChild,
-    TrackByFunction,
     input,
     computed,
     signal,
@@ -14,7 +12,7 @@ import {
     inject,
     DestroyRef,
 } from '@angular/core';
-import { CdkTableDataSourceInput } from '@angular/cdk/table';
+import type { CdkTableDataSourceInput } from '@angular/cdk/table';
 import {
     MatTable,
     MatTableModule,
@@ -29,7 +27,7 @@ import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { UxGridKeyboardDirective } from './ux-grid-keyboard.directive';
 import { UxSortAnnouncer } from './ux-sort-announcer.service';
-import { SortLabelMap, UxTableRole } from './types';
+import type { SortLabelMap, UxTableRole } from './types';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibProgressBarComponent } from '../lib-progress-bar/lib-progress-bar.component';
 
@@ -48,9 +46,7 @@ import { LibProgressBarComponent } from '../lib-progress-bar/lib-progress-bar.co
     // Keep the order exactly as MatTable expects.
     template: `
         @if (loading()) {
-        <lib-progress-bar
-            mode="indeterminate"
-            color="primary"></lib-progress-bar>
+        <lib-progress-bar mode="indeterminate" color="primary"></lib-progress-bar>
         }
 
         <table
@@ -62,9 +58,7 @@ import { LibProgressBarComponent } from '../lib-progress-bar/lib-progress-bar.co
             [attr.role]="tableRole()"
             [attr.aria-label]="ariaLabel() ?? null"
             [attr.aria-labelledby]="ariaLabelledby() ?? null"
-            [attr.aria-rowcount]="
-                tableRole() !== 'table' ? ariaRowCount() : null
-            "
+            [attr.aria-rowcount]="tableRole() !== 'table' ? ariaRowCount() : null"
             [attr.aria-colcount]="ariaColCount()"
             libGridKeyboard
             [enabled]="tableRole() !== 'table'">
@@ -153,7 +147,7 @@ export class UxTable<T> implements AfterContentInit {
     @ContentChildren(MatRowDef) private rowDefs!: QueryList<MatRowDef<T>>;
     @ContentChildren(MatFooterRowDef)
     private footerRowDefs!: QueryList<MatFooterRowDef>;
-    @ContentChild(MatNoDataRow) private noDataRow!: MatNoDataRow;
+    @ContentChild(MatNoDataRow) private noDataRow?: MatNoDataRow;
 
     // ——— View children ———
     @ViewChild(MatTable, { static: true }) private table!: MatTable<T>;
@@ -168,18 +162,19 @@ export class UxTable<T> implements AfterContentInit {
     protected hasProjectedRow = signal(false);
     protected hasProjectedFooter = signal(false);
 
-    readonly ariaColCount = computed(() => this.columns()?.length ?? null);
+    readonly ariaColCount = computed(() => this.columns().length);
     readonly ariaRowCount = computed(() => {
         const ds = this.dataSource();
         return Array.isArray(ds) ? ds.length : null; // for Observable/DataSource, count is unknown
     });
 
-    defaultTrackBy: TrackByFunction<T> = (i, row: any) => row?.id ?? i;
+    defaultTrackBy: TrackByFunction<T> = (i, row: unknown) => (row as { id?: unknown }).id ?? i;
 
     constructor() {
         // Hook paginator/sort in constructor to have proper injection context
         effect(() => {
-            const ds: any = this.table?.dataSource as any;
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const ds = this.table.dataSource as any;
             if (this.paginates() && this.paginator && ds && 'paginator' in ds) {
                 ds.paginator = this.paginator;
             }
@@ -191,41 +186,30 @@ export class UxTable<T> implements AfterContentInit {
 
     ngAfterContentInit(): void {
         // Register projected defs with the underlying MatTable
-        this.columnDefs?.forEach(def => this.table.addColumnDef(def));
-        this.headerRowDefs?.forEach(def => this.table.addHeaderRowDef(def));
-        this.rowDefs?.forEach(def => this.table.addRowDef(def));
+        this.columnDefs.forEach(def => this.table.addColumnDef(def));
+        this.headerRowDefs.forEach(def => this.table.addHeaderRowDef(def));
+        this.rowDefs.forEach(def => this.table.addRowDef(def));
         if (this.noDataRow) this.table.setNoDataRow(this.noDataRow);
-        this.footerRowDefs?.forEach(def => this.table.addFooterRowDef(def));
+        this.footerRowDefs.forEach(def => this.table.addFooterRowDef(def));
 
         // Track presence of projected rows/headers/footers
         const updateFlags = () => {
-            this.hasProjectedHeader.set(this.headerRowDefs?.length > 0);
-            this.hasProjectedRow.set(this.rowDefs?.length > 0);
-            this.hasProjectedFooter.set(this.footerRowDefs?.length > 0);
+            this.hasProjectedHeader.set(this.headerRowDefs.length > 0);
+            this.hasProjectedRow.set(this.rowDefs.length > 0);
+            this.hasProjectedFooter.set(this.footerRowDefs.length > 0);
         };
         updateFlags();
-        this.headerRowDefs?.changes
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(updateFlags);
-        this.rowDefs?.changes
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(updateFlags);
-        this.footerRowDefs?.changes
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(updateFlags);
+        this.headerRowDefs.changes.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(updateFlags);
+        this.rowDefs.changes.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(updateFlags);
+        this.footerRowDefs.changes.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(updateFlags);
 
         // Announce sort changes for SR users (polite)
         if (this.sort) {
-            this.sort.sortChange
-                .pipe(takeUntilDestroyed(this.destroyRef))
-                .subscribe(ev => {
-                    if (this.announceSort()) {
-                        this.sorter.announceSort(
-                            ev,
-                            this.sortLabelMap() ?? undefined,
-                        );
-                    }
-                });
+            this.sort.sortChange.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(ev => {
+                if (this.announceSort()) {
+                    this.sorter.announceSort(ev, this.sortLabelMap() ?? undefined);
+                }
+            });
         }
     }
 }

@@ -4,8 +4,7 @@
     "private": true,
     "scripts": {
         "build": "ng-packagr -p ng-package.json",
-        "lint": "eslint .",
-        "test": "jest"
+        "lint": "eslint ."
     },
     "exports": {
         ".": {

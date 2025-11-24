@@ -13,123 +13,118 @@
 @use '../components';
 
 @mixin theme() {
-  // Apply base tokens
-  @include tokens.tokens();
+    // Apply base tokens
+    @include tokens.tokens();
 
-  // Override tokens for retro style
-  :root {
-    // Typography - Pixel/monospace fonts
-    --font-family-base: 'Press Start 2P', 'Courier New', monospace;
-    --font-family-mono: 'Courier New', monospace;
+    // Override tokens for retro style
+    :root {
+        // Typography - Pixel/monospace fonts
+        --font-family-base: 'Press Start 2P', 'Courier New', monospace;
+        --font-family-mono: 'Courier New', monospace;
 
-    // Buttons - Sharp edges, pixelated
-    --button-radius: 0px;
-    --button-font-family: var(--font-family-base);
-    --button-font-size: 0.625rem;  // Smaller for pixel font
-    --button-font-weight: 400;
-    --button-min-height: 32px;
-    --button-text-transform: uppercase;
-    --button-letter-spacing: 0.05em;
-    --button-shadow:
-      4px 0px 0px 0px rgba(0, 0, 0, 0.5),
-      0px 4px 0px 0px rgba(0, 0, 0, 0.5),
-      -4px 0px 0px 0px rgba(0, 0, 0, 0.5),
-      0px -4px 0px 0px rgba(0, 0, 0, 0.5);
+        // Buttons - Sharp edges, pixelated
+        --button-radius: 0px;
+        --button-font-family: var(--font-family-base);
+        --button-font-size: 0.625rem; // Smaller for pixel font
+        --button-font-weight: 400;
+        --button-min-height: 32px;
+        --button-text-transform: uppercase;
+        --button-letter-spacing: 0.05em;
+        --button-shadow: 4px 0px 0px 0px rgba(0, 0, 0, 0.5), 0px 4px 0px 0px rgba(0, 0, 0, 0.5),
+            -4px 0px 0px 0px rgba(0, 0, 0, 0.5), 0px -4px 0px 0px rgba(0, 0, 0, 0.5);
 
-    // Cards - Sharp edges, flat shadow
-    --card-radius: 0px;
-    --card-shadow: 8px 8px 0px rgba(0, 0, 0, 0.5);
-    --card-padding: var(--spacing-lg);
+        // Cards - Sharp edges, flat shadow
+        --card-radius: 0px;
+        --card-shadow: 8px 8px 0px rgba(0, 0, 0, 0.5);
+        --card-padding: var(--spacing-lg);
 
-    // Inputs - Sharp edges
-    --input-radius: 0px;
-    --input-font-family: var(--font-family-base);
-    --input-font-size: 0.75rem;
-    --input-height: 32px;
+        // Inputs - Sharp edges
+        --input-radius: 0px;
+        --input-font-family: var(--font-family-base);
+        --input-font-size: 0.75rem;
+        --input-height: 32px;
 
-    // Dialogs - Sharp edges, flat shadow
-    --dialog-radius: 0px;
-    --dialog-shadow: 12px 12px 0px rgba(0, 0, 0, 0.5);
-    --dialog-max-width: 600px;
+        // Dialogs - Sharp edges, flat shadow
+        --dialog-radius: 0px;
+        --dialog-shadow: 12px 12px 0px rgba(0, 0, 0, 0.5);
+        --dialog-max-width: 600px;
 
-    // Sidenav
-    --sidenav-width: 200px;
-    --sidenav-item-height: 40px;
-    --sidenav-item-radius: 0px;
+        // Sidenav
+        --sidenav-width: 200px;
+        --sidenav-item-height: 40px;
+        --sidenav-item-radius: 0px;
 
-    // Spacing - Grid-based (8px)
-    --spacing-xs: 0.125rem;  // 2px
-    --spacing-sm: 0.5rem;    // 8px
-    --spacing-md: 1rem;      // 16px
-    --spacing-lg: 1.5rem;    // 24px
-    --spacing-xl: 2rem;      // 32px
+        // Spacing - Grid-based (8px)
+        --spacing-xs: 0.125rem; // 2px
+        --spacing-sm: 0.5rem; // 8px
+        --spacing-md: 1rem; // 16px
+        --spacing-lg: 1.5rem; // 24px
+        --spacing-xl: 2rem; // 32px
 
-    // Retro color palette (customize as needed)
-    --color-primary: #ff0066;
-    --color-secondary: #00ffff;
-    --color-tertiary: #ffff00;
-    --color-surface: #000000;
-    --color-on-surface: #00ff00;
-    --color-background: #000033;
-    --color-error: #ff0000;
-  }
-
-  // Base styles
-  html {
-    font-family: var(--font-family-base);
-    font-size: 0.875rem;  // Smaller base for pixel fonts
-    background-color: var(--color-background);
-    color: var(--color-on-surface);
-    image-rendering: pixelated;  // Pixelated images
-    image-rendering: -moz-crisp-edges;
-    image-rendering: crisp-edges;
-  }
-
-  body {
-    line-height: 1.6;
-    -webkit-font-smoothing: none;  // Disable anti-aliasing for pixel fonts
-    -moz-osx-font-smoothing: unset;
-  }
-
-  // Apply component styles
-  @include components.components();
-
-  // Retro-specific component overrides
-  button[libBtn],
-  button[libIconBtn] {
-    border: 2px solid var(--color-on-surface);
-    image-rendering: pixelated;
-
-    &:hover {
-      border-color: var(--color-primary);
-      color: var(--color-primary);
+        // Retro color palette (customize as needed)
+        --color-primary: #ff0066;
+        --color-secondary: #00ffff;
+        --color-tertiary: #ffff00;
+        --color-surface: #000000;
+        --color-on-surface: #00ff00;
+        --color-background: #000033;
+        --color-error: #ff0000;
     }
 
-    &:active {
-      transform: translate(2px, 2px);
-      box-shadow:
-        2px 0px 0px 0px rgba(0, 0, 0, 0.5),
-        0px 2px 0px 0px rgba(0, 0, 0, 0.5);
+    // Base styles
+    html {
+        font-family: var(--font-family-base);
+        font-size: 0.875rem; // Smaller base for pixel fonts
+        background-color: var(--color-background);
+        color: var(--color-on-surface);
+        image-rendering: pixelated; // Pixelated images
+        image-rendering: -moz-crisp-edges;
+        image-rendering: crisp-edges;
     }
-  }
 
-  // Retro scrollbars
-  ::-webkit-scrollbar {
-    width: 16px;
-    height: 16px;
-  }
-
-  ::-webkit-scrollbar-track {
-    background: var(--color-background);
-    border: 2px solid var(--color-on-surface);
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background: var(--color-primary);
-    border: 2px solid var(--color-on-surface);
-
-    &:hover {
-      background: var(--color-secondary);
+    body {
+        line-height: 1.6;
+        -webkit-font-smoothing: none; // Disable anti-aliasing for pixel fonts
+        -moz-osx-font-smoothing: unset;
     }
-  }
+
+    // Apply component styles
+    @include components.components();
+
+    // Retro-specific component overrides
+    button[libBtn],
+    button[libIconBtn] {
+        border: 2px solid var(--color-on-surface);
+        image-rendering: pixelated;
+
+        &:hover {
+            border-color: var(--color-primary);
+            color: var(--color-primary);
+        }
+
+        &:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 0px 0px 0px rgba(0, 0, 0, 0.5), 0px 2px 0px 0px rgba(0, 0, 0, 0.5);
+        }
+    }
+
+    // Retro scrollbars
+    ::-webkit-scrollbar {
+        width: 16px;
+        height: 16px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: var(--color-background);
+        border: 2px solid var(--color-on-surface);
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: var(--color-primary);
+        border: 2px solid var(--color-on-surface);
+
+        &:hover {
+            background: var(--color-secondary);
+        }
+    }
 }

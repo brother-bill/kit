@@ -1,10 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import {
-    BreakpointObserver,
-    Breakpoints,
-    BreakpointState,
-} from '@angular/cdk/layout';
-import { Observable, map, shareReplay } from 'rxjs';
+import type { BreakpointState } from '@angular/cdk/layout';
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
+import type { Observable } from 'rxjs';
+import { map, shareReplay } from 'rxjs';
 
 export interface ResponsiveState {
     isXSmall: boolean;
@@ -31,28 +29,25 @@ export class BreakpointService {
     /**
      * Observable that emits responsive state changes
      */
-    public readonly responsive$: Observable<ResponsiveState> =
-        this.breakpointObserver
-            .observe([
-                Breakpoints.XSmall,
-                Breakpoints.Small,
-                Breakpoints.Medium,
-                Breakpoints.Large,
-                Breakpoints.XLarge,
-                Breakpoints.Handset,
-                Breakpoints.Tablet,
-                Breakpoints.Web,
-                Breakpoints.HandsetPortrait,
-                Breakpoints.HandsetLandscape,
-                Breakpoints.TabletPortrait,
-                Breakpoints.TabletLandscape,
-            ])
-            .pipe(
-                map((state: BreakpointState) =>
-                    this.mapToResponsiveState(state),
-                ),
-                shareReplay({ bufferSize: 1, refCount: true }),
-            );
+    public readonly responsive$: Observable<ResponsiveState> = this.breakpointObserver
+        .observe([
+            Breakpoints.XSmall,
+            Breakpoints.Small,
+            Breakpoints.Medium,
+            Breakpoints.Large,
+            Breakpoints.XLarge,
+            Breakpoints.Handset,
+            Breakpoints.Tablet,
+            Breakpoints.Web,
+            Breakpoints.HandsetPortrait,
+            Breakpoints.HandsetLandscape,
+            Breakpoints.TabletPortrait,
+            Breakpoints.TabletLandscape,
+        ])
+        .pipe(
+            map((state: BreakpointState) => this.mapToResponsiveState(state)),
+            shareReplay({ bufferSize: 1, refCount: true }),
+        );
 
     public readonly isSmall$: Observable<boolean> = this.breakpointObserver
         .observe([Breakpoints.Small])
@@ -74,8 +69,9 @@ export class BreakpointService {
     /**
      * Check if currently matching handset portrait breakpoint
      */
-    public readonly isHandsetPortrait$: Observable<boolean> =
-        this.breakpointObserver.observe([Breakpoints.HandsetPortrait]).pipe(
+    public readonly isHandsetPortrait$: Observable<boolean> = this.breakpointObserver
+        .observe([Breakpoints.HandsetPortrait])
+        .pipe(
             map(result => result.matches),
             shareReplay({ bufferSize: 1, refCount: true }),
         );
@@ -116,22 +112,18 @@ export class BreakpointService {
 
     private mapToResponsiveState(state: BreakpointState): ResponsiveState {
         return {
-            isXSmall: state.breakpoints[Breakpoints.XSmall] || false,
-            isSmall: state.breakpoints[Breakpoints.Small] || false,
-            isMedium: state.breakpoints[Breakpoints.Medium] || false,
-            isLarge: state.breakpoints[Breakpoints.Large] || false,
-            isXLarge: state.breakpoints[Breakpoints.XLarge] || false,
-            isHandset: state.breakpoints[Breakpoints.Handset] || false,
-            isTablet: state.breakpoints[Breakpoints.Tablet] || false,
-            isWeb: state.breakpoints[Breakpoints.Web] || false,
-            isHandsetPortrait:
-                state.breakpoints[Breakpoints.HandsetPortrait] || false,
-            isHandsetLandscape:
-                state.breakpoints[Breakpoints.HandsetLandscape] || false,
-            isTabletPortrait:
-                state.breakpoints[Breakpoints.TabletPortrait] || false,
-            isTabletLandscape:
-                state.breakpoints[Breakpoints.TabletLandscape] || false,
+            isXSmall: state.breakpoints[Breakpoints.XSmall] ?? false,
+            isSmall: state.breakpoints[Breakpoints.Small] ?? false,
+            isMedium: state.breakpoints[Breakpoints.Medium] ?? false,
+            isLarge: state.breakpoints[Breakpoints.Large] ?? false,
+            isXLarge: state.breakpoints[Breakpoints.XLarge] ?? false,
+            isHandset: state.breakpoints[Breakpoints.Handset] ?? false,
+            isTablet: state.breakpoints[Breakpoints.Tablet] ?? false,
+            isWeb: state.breakpoints[Breakpoints.Web] ?? false,
+            isHandsetPortrait: state.breakpoints[Breakpoints.HandsetPortrait] ?? false,
+            isHandsetLandscape: state.breakpoints[Breakpoints.HandsetLandscape] ?? false,
+            isTabletPortrait: state.breakpoints[Breakpoints.TabletPortrait] ?? false,
+            isTabletLandscape: state.breakpoints[Breakpoints.TabletLandscape] ?? false,
             currentBreakpoint: this.getCurrentBreakpoint(state),
         };
     }

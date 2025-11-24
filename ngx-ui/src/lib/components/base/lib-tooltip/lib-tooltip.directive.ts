@@ -1,8 +1,4 @@
-import {
-    ChangeDetectionStrategy,
-    Directive,
-    ViewEncapsulation,
-} from '@angular/core';
+import { Directive } from '@angular/core';
 import { MatTooltip } from '@angular/material/tooltip';
 
 @Directive({

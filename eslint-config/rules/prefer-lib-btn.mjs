@@ -16,8 +16,7 @@ export default {
     meta: {
         type: 'suggestion',
         docs: {
-            description:
-                'Prefer libBtn directive for consistent button styling',
+            description: 'Prefer libBtn directive for consistent button styling',
             category: 'Best Practices',
             recommended: false, // Optional rule
         },
@@ -34,13 +33,9 @@ export default {
             'Element[name="button"]'(node) {
                 const hasMatButton =
                     node.attributes?.some(
-                        (attr) =>
-                            attr.name === 'mat-button' ||
-                            attr.name === 'mat-icon-button'
+                        attr => attr.name === 'mat-button' || attr.name === 'mat-icon-button',
                     ) ?? false;
-                const hasLibBtn =
-                    node.attributes?.some((attr) => attr.name === 'libBtn') ??
-                    false;
+                const hasLibBtn = node.attributes?.some(attr => attr.name === 'libBtn') ?? false;
 
                 if (hasMatButton && !hasLibBtn) {
                     context.report({

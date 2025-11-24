@@ -9,10 +9,8 @@ import {
 } from '@angular/core';
 import { LibIconBtnDirective } from './lib-icon-btn.directive';
 import { LibBtnLoadingDirective } from './lib-btn-loading.directive';
-import {
-    LIB_BUTTON_CONFIG,
-    LibButtonVariant,
-} from './lib-button.config';
+import type { LibButtonVariant } from './lib-button.config';
+import { LIB_BUTTON_CONFIG } from './lib-button.config';
 
 /**
  * Directive that applies functionality and styling to Material buttons.
@@ -116,9 +114,7 @@ export class LibBtnDirective {
      * Computed variant that respects global configuration defaults
      */
     protected readonly variant = computed(() => {
-        const value = this.libBtn();
-        // If no value or empty string, use config default
-        return value || this.config?.defaultVariant || 'primary';
+        return this.libBtn();
     });
 
     /**
@@ -142,9 +138,7 @@ export class LibBtnDirective {
      */
     private hasMaterialVariantStyling(): boolean {
         const nativeElement = this.element.nativeElement;
-        return this.forbiddenVariants.some(variant =>
-            nativeElement.hasAttribute(variant)
-        );
+        return this.forbiddenVariants.some(variant => nativeElement.hasAttribute(variant));
     }
 
     constructor() {

@@ -1,12 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  OnDestroy,
-  ViewChild,
-  output,
-  input
-} from '@angular/core';
+import type { ElementRef, OnDestroy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewChild, output, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Observable, Subject } from 'rxjs';
 

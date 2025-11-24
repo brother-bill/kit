@@ -1,10 +1,9 @@
-import { Injectable, OnDestroy } from '@angular/core';
-import {
-    TranslateService,
-    Translation,
-    TranslationObject,
-} from '@ngx-translate/core';
-import { BehaviorSubject, Observable, Subject } from 'rxjs';
+import type { OnDestroy } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import type { Translation, TranslationObject } from '@ngx-translate/core';
+import { TranslateService } from '@ngx-translate/core';
+import type { Observable } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 
 /**
  * Wrapper service around NGX Translate
@@ -15,8 +14,7 @@ import { BehaviorSubject, Observable, Subject } from 'rxjs';
 export class TranslationService implements OnDestroy {
     private destroy$ = new Subject<void>();
     private initialized$ = new BehaviorSubject(false);
-
-    constructor(private translate: TranslateService) {}
+    private translate = inject(TranslateService);
 
     get loaded$() {
         return this.initialized$.asObservable();
@@ -28,9 +26,7 @@ export class TranslationService implements OnDestroy {
         this.translate.setDefaultLang(defaultLang);
         const browserLang = this.translate.getBrowserLang();
         const useLang =
-            browserLang && supportedLangs.includes(browserLang)
-                ? browserLang
-                : defaultLang;
+            browserLang && supportedLangs.includes(browserLang) ? browserLang : defaultLang;
         this.translate.use(useLang);
         this.initialized$.next(true);
     }
@@ -43,10 +39,7 @@ export class TranslationService implements OnDestroy {
         this.translate.use(lang);
     }
 
-    public instant(
-        key: string,
-        params?: object,
-    ): Translation | TranslationObject {
+    public instant(key: string, params?: object): Translation | TranslationObject {
         return this.translate.instant(key, params);
     }
 

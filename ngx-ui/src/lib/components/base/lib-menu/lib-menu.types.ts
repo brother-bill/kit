@@ -9,6 +9,7 @@ export interface LibMenuItem {
     disabled?: boolean;
 
     /** Custom data to be passed in the click event */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     data?: any;
 
     /** Nested submenu items */
@@ -18,6 +19,7 @@ export interface LibMenuItem {
     class?: string;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export interface LibMenuClickEvent<T = any> {
     /** The menu item that was clicked */
     item: LibMenuItem;

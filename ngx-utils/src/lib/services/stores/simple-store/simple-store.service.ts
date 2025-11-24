@@ -1,12 +1,13 @@
-import { Injectable, OnDestroy } from '@angular/core';
-import { Observable, BehaviorSubject } from 'rxjs';
+import type { OnDestroy } from '@angular/core';
+import { Injectable } from '@angular/core';
+import type { Observable } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { map, distinctUntilChanged } from 'rxjs/operators';
 
 // Fix: Constrain T to be an object
 @Injectable()
-export abstract class SimpleStore<T extends Record<string, any>>
-    implements OnDestroy
-{
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export abstract class SimpleStore<T extends Record<string, any>> implements OnDestroy {
     private readonly state$: BehaviorSubject<T>;
 
     // eslint-disable-next-line @angular-eslint/prefer-inject

@@ -11,7 +11,8 @@ import { CommonModule } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
-import { MatMenuModule, MatMenu } from '@angular/material/menu';
+import type { MatMenu } from '@angular/material/menu';
+import { MatMenuModule } from '@angular/material/menu';
 
 /**
  * Base pill filter component that provides consistent button structure
@@ -37,17 +38,9 @@ import { MatMenuModule, MatMenu } from '@angular/material/menu';
 @Component({
     selector: 'lib-pill-filter-base',
     standalone: true,
-    imports: [
-        CommonModule,
-        MatButtonModule,
-        MatIconModule,
-        MatDividerModule,
-        MatMenuModule,
-    ],
+    imports: [CommonModule, MatButtonModule, MatIconModule, MatDividerModule, MatMenuModule],
     template: `
-        <div
-            class="lib-pill-filter-trigger-group"
-            [class.has-selection]="hasSelection()">
+        <div class="lib-pill-filter-trigger-group" [class.has-selection]="hasSelection()">
             <!-- Main trigger button -->
             <button
                 #triggerButton
@@ -58,15 +51,11 @@ import { MatMenuModule, MatMenu } from '@angular/material/menu';
                 [matMenuTriggerFor]="menu()"
                 (click)="onTriggerClick()"
                 [attr.aria-label]="
-                    hasSelection()
-                        ? label() + ' filter applied'
-                        : label() + ' filter'
+                    hasSelection() ? label() + ' filter applied' : label() + ' filter'
                 ">
                 <mat-icon inline>{{ icon() }}</mat-icon>
                 <span>{{ label() }}</span>
-                <mat-icon inline iconPositionEnd class="arrow-dropdown"
-                    >arrow_drop_down</mat-icon
-                >
+                <mat-icon inline iconPositionEnd class="arrow-dropdown">arrow_drop_down</mat-icon>
             </button>
 
             <!-- Vertical divider + Clear button -->

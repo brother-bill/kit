@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, output, input } from '@angular/core';
+import type { OnInit } from '@angular/core';
+import { Component, output, input } from '@angular/core';
 
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -65,8 +66,8 @@ export class LibDateRangePickerComponent implements OnInit {
         this.dateRangeForm.valueChanges.subscribe(value => {
             if (value.start || value.end) {
                 this.dateRangeChange.emit({
-                    start: value.start || null,
-                    end: value.end || null,
+                    start: value.start ?? null,
+                    end: value.end ?? null,
                 });
             }
         });
@@ -74,19 +75,11 @@ export class LibDateRangePickerComponent implements OnInit {
 
     previousMonth() {
         const currentRange = this.dateRangeForm.value;
-        const baseDate = currentRange.start || currentRange.end || new Date();
+        const baseDate = currentRange.start ?? currentRange.end ?? new Date();
 
         // Move to first day of previous month
-        const newDate = new Date(
-            baseDate.getFullYear(),
-            baseDate.getMonth() - 1,
-            1,
-        );
-        const lastDay = new Date(
-            newDate.getFullYear(),
-            newDate.getMonth() + 1,
-            0,
-        );
+        const newDate = new Date(baseDate.getFullYear(), baseDate.getMonth() - 1, 1);
+        const lastDay = new Date(newDate.getFullYear(), newDate.getMonth() + 1, 0);
 
         this.dateRangeForm.patchValue({
             start: newDate,
@@ -98,19 +91,11 @@ export class LibDateRangePickerComponent implements OnInit {
 
     nextMonth() {
         const currentRange = this.dateRangeForm.value;
-        const baseDate = currentRange.start || currentRange.end || new Date();
+        const baseDate = currentRange.start ?? currentRange.end ?? new Date();
 
         // Move to first day of next month
-        const newDate = new Date(
-            baseDate.getFullYear(),
-            baseDate.getMonth() + 1,
-            1,
-        );
-        const lastDay = new Date(
-            newDate.getFullYear(),
-            newDate.getMonth() + 1,
-            0,
-        );
+        const newDate = new Date(baseDate.getFullYear(), baseDate.getMonth() + 1, 1);
+        const lastDay = new Date(newDate.getFullYear(), newDate.getMonth() + 1, 0);
 
         this.dateRangeForm.patchValue({
             start: newDate,
@@ -219,16 +204,8 @@ export class LibDateRangePickerComponent implements OnInit {
             case 'thisQuarter': {
                 const currentMonth = new Date().getMonth();
                 const currentYear = new Date().getFullYear();
-                const quarterStart = new Date(
-                    currentYear,
-                    Math.floor(currentMonth / 3) * 3,
-                    1,
-                );
-                const quarterEnd = new Date(
-                    currentYear,
-                    Math.floor(currentMonth / 3) * 3 + 3,
-                    0,
-                );
+                const quarterStart = new Date(currentYear, Math.floor(currentMonth / 3) * 3, 1);
+                const quarterEnd = new Date(currentYear, Math.floor(currentMonth / 3) * 3 + 3, 0);
                 this.dateRangeForm.patchValue({
                     start: quarterStart,
                     end: quarterEnd,
@@ -238,13 +215,9 @@ export class LibDateRangePickerComponent implements OnInit {
             case 'lastQuarter': {
                 const lastQuarterMonth = new Date().getMonth() - 3;
                 const lastQuarterYear =
-                    lastQuarterMonth < 0
-                        ? new Date().getFullYear() - 1
-                        : new Date().getFullYear();
+                    lastQuarterMonth < 0 ? new Date().getFullYear() - 1 : new Date().getFullYear();
                 const lastQuarterStartMonth =
-                    lastQuarterMonth < 0
-                        ? lastQuarterMonth + 12
-                        : lastQuarterMonth;
+                    lastQuarterMonth < 0 ? lastQuarterMonth + 12 : lastQuarterMonth;
                 const lastQStart = new Date(
                     lastQuarterYear,
                     Math.floor(lastQuarterStartMonth / 3) * 3,

@@ -111,13 +111,10 @@ export const DEFAULT_LIB_BUTTON_CONFIG: Required<LibButtonConfig> = {
  * ]
  * ```
  */
-export const LIB_BUTTON_CONFIG = new InjectionToken<LibButtonConfig>(
-    'LIB_BUTTON_CONFIG',
-    {
-        providedIn: 'root',
-        factory: () => DEFAULT_LIB_BUTTON_CONFIG,
-    }
-);
+export const LIB_BUTTON_CONFIG = new InjectionToken<LibButtonConfig>('LIB_BUTTON_CONFIG', {
+    providedIn: 'root',
+    factory: () => DEFAULT_LIB_BUTTON_CONFIG,
+});
 
 /**
  * Helper function to provide button configuration

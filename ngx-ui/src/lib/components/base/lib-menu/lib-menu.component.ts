@@ -5,12 +5,11 @@ import {
     output,
     ViewEncapsulation,
     ViewChild,
-    AfterViewInit,
 } from '@angular/core';
 import { MatMenu, MatMenuModule } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
-import { LibMenuItem, LibMenuClickEvent } from './lib-menu.types';
+import type { LibMenuItem, LibMenuClickEvent } from './lib-menu.types';
 
 @Component({
     selector: 'lib-menu',
@@ -26,8 +25,7 @@ import { LibMenuItem, LibMenuClickEvent } from './lib-menu.types';
             [yPosition]="yPosition()"
             [overlapTrigger]="overlapTrigger()"
             [hasBackdrop]="hasBackdrop()">
-            @for (item of items(); track $index) { @if (item.submenu &&
-            item.submenu.length > 0) {
+            @for (item of items(); track $index) { @if (item.submenu && item.submenu.length > 0) {
             <!-- Item with submenu -->
             <button
                 mat-menu-item
@@ -40,10 +38,7 @@ import { LibMenuItem, LibMenuClickEvent } from './lib-menu.types';
                 <span>{{ item.label | translate }}</span>
             </button>
             <!-- Recursive submenu -->
-            <lib-menu
-                #submenu
-                [items]="item.submenu"
-                (itemClick)="itemClick.emit($event)" />
+            <lib-menu #submenu [items]="item.submenu" (itemClick)="itemClick.emit($event)" />
             } @else {
             <!-- Regular item -->
             <button
@@ -61,7 +56,7 @@ import { LibMenuItem, LibMenuClickEvent } from './lib-menu.types';
     `,
     styles: [],
 })
-export class LibMenuComponent implements AfterViewInit {
+export class LibMenuComponent {
     @ViewChild('innerMenu', { read: MatMenu, static: true })
     private innerMenuRef!: MatMenu;
 
@@ -87,9 +82,5 @@ export class LibMenuComponent implements AfterViewInit {
             item,
             data: item.data,
         });
-    }
-
-    ngAfterViewInit() {
-        // MatMenu is now available
     }
 }

@@ -22,7 +22,10 @@
         --mdc-outlined-button-label-text-color: var(--mat-sys-secondary, #625b71);
 
         &:hover {
-            --mdc-text-button-hover-label-text-color: var(--mat-sys-on-secondary-container, #1d192b);
+            --mdc-text-button-hover-label-text-color: var(
+                --mat-sys-on-secondary-container,
+                #1d192b
+            );
             --mdc-filled-button-hover-container-color: var(--mat-sys-secondary-container, #e8def8);
         }
     }

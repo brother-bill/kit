@@ -19,7 +19,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { LibPillFilterBaseComponent } from './lib-pill-filter-base.component';
-import { GoCdkPopoverDirective } from '../lib-cdk-popover/go-cdk-popover.directive';
+import { LibCdkPopoverDirective } from '../lib-cdk-popover/lib-cdk-popover.directive';
 
 export interface DateFilterValue {
     preset?: 'today' | 'last7days' | 'last30days' | 'thisYear' | 'lastYear';
@@ -45,7 +45,7 @@ export interface DateFilterChangeEvent {
         MatFormFieldModule,
         MatInputModule,
         LibPillFilterBaseComponent,
-        GoCdkPopoverDirective,
+        LibCdkPopoverDirective,
     ],
     providers: [provideNativeDateAdapter()],
     templateUrl: './lib-date-filter-pill.component.html',
@@ -61,10 +61,10 @@ export class LibDateFilterPillComponent {
     readonly value = input<DateFilterValue | null>(null);
 
     // Outputs
-    readonly onChange = output<DateFilterChangeEvent>();
+    readonly dateChange = output<DateFilterChangeEvent>();
 
     // Popover reference
-    readonly popoverDirective = viewChild<GoCdkPopoverDirective>('popoverDirective');
+    readonly popoverDirective = viewChild<LibCdkPopoverDirective>('popoverDirective');
 
     // Internal state
     readonly menuOpen = signal(false);
@@ -98,7 +98,7 @@ export class LibDateFilterPillComponent {
         // If preset is selected, show its label
         if (preset) {
             const option = this.presetOptions.find(opt => opt.value === preset);
-            return option?.label || this.label();
+            return option?.label ?? this.label();
         }
 
         // If custom dates are set, show date range with hyphen
@@ -129,15 +129,15 @@ export class LibDateFilterPillComponent {
         effect(() => {
             const val = this.value();
             if (val) {
-                this.selectedPreset.set(val.preset || null);
-                this.afterDate.set(val.after || null);
-                this.beforeDate.set(val.before || null);
+                this.selectedPreset.set(val.preset ?? null);
+                this.afterDate.set(val.after ?? null);
+                this.beforeDate.set(val.before ?? null);
                 this.dateForm.patchValue(
                     {
-                        after: val.after || null,
-                        before: val.before || null,
+                        after: val.after ?? null,
+                        before: val.before ?? null,
                     },
-                    { emitEvent: false }
+                    { emitEvent: false },
                 );
             }
         });
@@ -198,10 +198,7 @@ export class LibDateFilterPillComponent {
         // Update custom date inputs to match preset (one-way sync)
         this.afterDate.set(after);
         this.beforeDate.set(before);
-        this.dateForm.patchValue(
-            { after, before },
-            { emitEvent: false }
-        );
+        this.dateForm.patchValue({ after, before }, { emitEvent: false });
 
         // Immediately emit change and close (like single-select behavior)
         this.emitChange();
@@ -213,8 +210,8 @@ export class LibDateFilterPillComponent {
         this.selectedPreset.set(null);
 
         // Update signals from form values
-        this.afterDate.set(this.dateForm.value.after || null);
-        this.beforeDate.set(this.dateForm.value.before || null);
+        this.afterDate.set(this.dateForm.value.after ?? null);
+        this.beforeDate.set(this.dateForm.value.before ?? null);
 
         // Immediately emit change (but keep menu open so user can adjust both dates)
         this.emitChange();
@@ -224,10 +221,7 @@ export class LibDateFilterPillComponent {
         this.selectedPreset.set(null);
         this.afterDate.set(null);
         this.beforeDate.set(null);
-        this.dateForm.patchValue(
-            { after: null, before: null },
-            { emitEvent: false }
-        );
+        this.dateForm.patchValue({ after: null, before: null }, { emitEvent: false });
         this.emitChange();
         this.closeMenu();
     }
@@ -239,12 +233,12 @@ export class LibDateFilterPillComponent {
     private emitChange(): void {
         const preset = this.selectedPreset();
         const value: DateFilterValue = {
-            preset: preset as any,
+            preset: preset as never,
             after: this.afterDate(),
             before: this.beforeDate(),
         };
 
-        this.onChange.emit({
+        this.dateChange.emit({
             value,
             label: this.displayLabel(),
         });

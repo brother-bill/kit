@@ -1,23 +1,7 @@
-import { Injectable, inject, OnDestroy } from '@angular/core';
-import {
-    Observable,
-    BehaviorSubject,
-    defer,
-    from,
-    switchMap,
-    retryWhen,
-    delay,
-    take,
-    catchError,
-    tap,
-    share,
-    EMPTY,
-    filter,
-    map,
-    Subject,
-} from 'rxjs';
-import { AuthService } from '@singularity/ngx-auth';
-import { SseConnection } from './sse-connection.service';
+import { Injectable } from '@angular/core';
+import type { Observable } from 'rxjs';
+import { BehaviorSubject, filter, map, Subject } from 'rxjs';
+import type { SseConnection } from './sse-connection.service';
 
 export interface SseConfig {
     endpoint: string;
@@ -28,7 +12,7 @@ export interface SseConfig {
     maxRetryDelay?: number;
 }
 
-export interface SseEvent<T = any> {
+export interface SseEvent<T = unknown> {
     type: string;
     data: T;
     timestamp: Date;
@@ -63,9 +47,7 @@ export class SseManager {
 
     getConnectionStatus(connectionId: string): Observable<SseStatus> {
         const connection = this.activeConnections.get(connectionId);
-        return connection
-            ? connection.status$
-            : new BehaviorSubject<SseStatus>('disconnected');
+        return connection ? connection.status$ : new BehaviorSubject<SseStatus>('disconnected');
     }
 
     getAllConnections(): Map<string, SseConnection> {
@@ -80,10 +62,7 @@ export class SseManager {
     }
 
     // Get events from specific connection
-    getEventsFor(
-        connectionId: string,
-        eventType?: string,
-    ): Observable<SseEvent> {
+    getEventsFor(connectionId: string, eventType?: string): Observable<SseEvent> {
         return this.allEvents$.pipe(
             filter(({ connectionId: id }) => id === connectionId),
             map(({ event }) => event),

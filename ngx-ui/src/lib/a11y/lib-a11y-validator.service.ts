@@ -126,10 +126,8 @@ export class LibA11yValidatorService {
                             ? 'color: orange; font-weight: bold'
                             : 'color: blue';
 
-                    console.log(
-                        `%c[A11y ${result.severity.toUpperCase()}]%c ${
-                            result.message
-                        }`,
+                    console.info(
+                        `%c[A11y ${result.severity.toUpperCase()}]%c ${result.message}`,
                         style,
                         'color: inherit',
                         element,
@@ -137,13 +135,9 @@ export class LibA11yValidatorService {
                 }
 
                 // Apply visual indicator if enabled
-                const showVisualIndicators =
-                    this.config?.showVisualIndicators ?? true;
+                const showVisualIndicators = this.config?.showVisualIndicators ?? true;
                 if (showVisualIndicators) {
-                    if (
-                        result.severity === 'error' &&
-                        !this.elementsWithOutline.has(element)
-                    ) {
+                    if (result.severity === 'error' && !this.elementsWithOutline.has(element)) {
                         this.applyOutline(element as HTMLElement, 'red');
                     } else if (
                         result.severity === 'warning' &&
@@ -185,7 +179,7 @@ export class LibA11yValidatorService {
 
         // Log that violation was fixed
         if (this.elementsWithOutline.has(element)) {
-            console.log(
+            console.info(
                 '%c[A11y FIXED]%c Violation resolved',
                 'color: green; font-weight: bold',
                 'color: inherit',

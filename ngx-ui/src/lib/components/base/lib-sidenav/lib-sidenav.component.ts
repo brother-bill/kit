@@ -5,12 +5,11 @@ import {
     output,
     ViewEncapsulation,
     ViewChild,
-    AfterViewInit,
 } from '@angular/core';
 
 import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
 import { LibSidenavNavComponent } from '../lib-sidenav-nav/lib-sidenav-nav.component';
-import {
+import type {
     LibSidenavNavSection,
     LibSidenavNavClickEvent,
 } from '../lib-sidenav-nav/lib-sidenav-nav.types';
@@ -23,9 +22,7 @@ import {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [MatSidenavModule, LibSidenavNavComponent],
     template: `
-        <mat-sidenav-container
-            class="lib-sidenav-container"
-            [hasBackdrop]="hasBackdrop()">
+        <mat-sidenav-container class="lib-sidenav-container" [hasBackdrop]="hasBackdrop()">
             <mat-sidenav
                 #innerSidenav
                 class="lib-sidenav"
@@ -49,7 +46,8 @@ import {
                     <!-- Navigation sections from config -->
                     @if (sections() && sections()!.length > 0) {
                     <div class="lib-sidenav-nav-wrapper">
-                        <lib-sidenav-nav [sections]="sections()!"
+                        <lib-sidenav-nav
+                            [sections]="sections()!"
                             (itemClick)="navItemClick.emit($event)" />
                     </div>
                     }
@@ -108,7 +106,7 @@ import {
         `,
     ],
 })
-export class LibSidenavComponent implements AfterViewInit {
+export class LibSidenavComponent {
     @ViewChild('innerSidenav', { read: MatSidenav, static: false })
     private innerSidenavRef!: MatSidenav;
 
@@ -150,9 +148,5 @@ export class LibSidenavComponent implements AfterViewInit {
 
     toggle() {
         return this.innerSidenavRef.toggle();
-    }
-
-    ngAfterViewInit() {
-        // MatSidenav is now available
     }
 }

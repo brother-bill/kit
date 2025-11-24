@@ -11,21 +11,16 @@
 //   <mat-error />  <!-- Will auto-populate with translated error -->
 // </mat-form-field>
 
-import {
-    Directive,
-    ElementRef,
-    OnDestroy,
-    OnInit,
-    inject,
-} from '@angular/core';
-import { ValidationErrors } from '@angular/forms';
+import type { OnDestroy, OnInit } from '@angular/core';
+import { Directive, ElementRef, inject } from '@angular/core';
+import type { ValidationErrors } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
 import { filter, takeUntil } from 'rxjs/operators';
 import { Subject } from 'rxjs';
 import { LibErrorMessagesDirective } from './lib-error-messages.directive';
 
 @Directive({
-    selector: 'mat-error',
+    selector: '[libMatError]',
 })
 export class LibMatErrorDirective implements OnInit, OnDestroy {
     private readonly control = inject(LibErrorMessagesDirective, {
@@ -40,7 +35,7 @@ export class LibMatErrorDirective implements OnInit, OnDestroy {
         if (this.control) {
             this.translate.onLangChange
                 .pipe(takeUntil(this.unsubscribe))
-                .subscribe(() => this.showErrors(this.errors || {}));
+                .subscribe(() => this.showErrors(this.errors ?? {}));
         }
     }
 
@@ -69,7 +64,7 @@ export class LibMatErrorDirective implements OnInit, OnDestroy {
             .join('\n');
     }
 
-    private translateError(key: string, params: any): string {
+    private translateError(key: string, params: unknown): string {
         const translationKey = `i18n.validation.${key}`;
 
         // Get the translation
@@ -84,36 +79,35 @@ export class LibMatErrorDirective implements OnInit, OnDestroy {
         return this.replaceParams(translation, params);
     }
 
-    private replaceParams(text: string, params: any): string {
+    private replaceParams(text: string, params: unknown): string {
         if (typeof params !== 'object' || params === null) {
             return text;
         }
 
         let result = text;
-        Object.keys(params).forEach(key => {
+        const paramsObj = params as Record<string, unknown>;
+        Object.keys(paramsObj).forEach(key => {
             const regex = new RegExp(`{{\\s*${key}\\s*}}`, 'g');
-            result = result.replace(regex, params[key]);
+            result = result.replace(regex, String(paramsObj[key]));
         });
 
         return result;
     }
 
-    private getDefaultErrorMessage(key: string, params: any): string {
+    private getDefaultErrorMessage(key: string, params: unknown): string {
+        const paramsObj =
+            params && typeof params === 'object' ? (params as Record<string, unknown>) : {};
         // Default error messages for common validation errors
         const defaults: Record<string, string> = {
             required: 'This field is required',
             email: 'Please enter a valid email address',
-            min: `Value must be at least ${params?.min ?? ''}`,
-            max: `Value must be at most ${params?.max ?? ''}`,
-            minlength: `Minimum length is ${
-                params?.requiredLength ?? ''
-            } characters`,
-            maxlength: `Maximum length is ${
-                params?.requiredLength ?? ''
-            } characters`,
+            min: `Value must be at least ${paramsObj['min'] ?? ''}`,
+            max: `Value must be at most ${paramsObj['max'] ?? ''}`,
+            minlength: `Minimum length is ${paramsObj['requiredLength'] ?? ''} characters`,
+            maxlength: `Maximum length is ${paramsObj['requiredLength'] ?? ''} characters`,
             pattern: 'Invalid format',
         };
 
-        return defaults[key] || `Validation error: ${key}`;
+        return defaults[key] ?? `Validation error: ${key}`;
     }
 }

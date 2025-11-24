@@ -1,15 +1,10 @@
 // apps/client-time/src/app/core/services/auth.service.ts
+import type { OnDestroy } from '@angular/core';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import {
-    BehaviorSubject,
-    EMPTY,
-    firstValueFrom,
-    Observable,
-    throwError,
-    timer,
-} from 'rxjs';
-import { catchError, map, tap, switchMap, retry } from 'rxjs/operators';
+import type { Observable } from 'rxjs';
+import { BehaviorSubject, EMPTY } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { AuthService as GeneratedAuthService } from '@singularity/ngx-api';
 import { AUTH_CONFIG } from './auth-config.token';
@@ -18,7 +13,7 @@ export interface CurrentUser {
     id: number;
     email: string;
     name: string;
-    created_at: any;
+    created_at: string;
 }
 
 export function authProvider() {
@@ -29,20 +24,19 @@ export function authProvider() {
 }
 
 @Injectable({ providedIn: 'root' })
-export class AuthService {
+export class AuthService implements OnDestroy {
     private readonly http = inject(HttpClient);
     private readonly router = inject(Router);
     private readonly authConfig = inject(AUTH_CONFIG);
     private readonly generatedAuthService = inject(GeneratedAuthService);
 
-    private readonly currentUserSubject =
-        new BehaviorSubject<CurrentUser | null>(null);
+    private readonly currentUserSubject = new BehaviorSubject<CurrentUser | null>(null);
     private readonly isSignedInSubject = new BehaviorSubject<boolean>(false);
     public readonly isInitialized$ = new BehaviorSubject(false);
 
     private sseToken: string | null = null;
     private sseTokenExpiry: number | null = null;
-    private tokenRefreshTimer: any;
+    private tokenRefreshTimer: ReturnType<typeof setInterval> | null = null;
 
     readonly currentUser$ = this.currentUserSubject.asObservable();
     readonly isSignedIn$ = this.isSignedInSubject.asObservable();
@@ -54,11 +48,7 @@ export class AuthService {
 
     async getSseToken(): Promise<string> {
         // Check if current token is still valid (with 2-minute buffer)
-        if (
-            this.sseToken &&
-            this.sseTokenExpiry &&
-            Date.now() < this.sseTokenExpiry - 120000
-        ) {
+        if (this.sseToken && this.sseTokenExpiry && Date.now() < this.sseTokenExpiry - 120000) {
             return this.sseToken;
         }
 
@@ -98,7 +88,7 @@ export class AuthService {
         this.generatedAuthService
             .authControllerGetCurrentUser()
             .pipe(
-                catchError(error => {
+                catchError(_error => {
                     this.currentUserSubject.next(null);
                     this.isSignedInSubject.next(false);
                     this.isInitialized$.next(true);
@@ -107,19 +97,14 @@ export class AuthService {
             )
             .subscribe(user => {
                 this.isInitialized$.next(true);
-                if (user) {
-                    this.currentUserSubject.next(user);
-                    this.isSignedInSubject.next(true);
+                this.currentUserSubject.next(user);
+                this.isSignedInSubject.next(!!user);
 
-                    // Check if we have a stored return URL
-                    const returnUrl = sessionStorage.getItem('authReturnUrl');
-                    if (returnUrl) {
-                        sessionStorage.removeItem('authReturnUrl');
-                        this.router.navigateByUrl(returnUrl);
-                    }
-                } else {
-                    this.currentUserSubject.next(null);
-                    this.isSignedInSubject.next(false);
+                // Check if we have a stored return URL
+                const returnUrl = sessionStorage.getItem('authReturnUrl');
+                if (returnUrl) {
+                    sessionStorage.removeItem('authReturnUrl');
+                    void this.router.navigateByUrl(returnUrl);
                 }
             });
     }
@@ -133,7 +118,7 @@ export class AuthService {
         }, 10 * 60 * 1000);
     }
 
-    public refreshToken(): Observable<any> {
+    public refreshToken(): Observable<unknown> {
         return this.generatedAuthService.authControllerRefresh();
     }
 
@@ -163,7 +148,7 @@ export class AuthService {
                 clearInterval(this.tokenRefreshTimer);
             }
 
-            this.router.navigate(['/']);
+            void this.router.navigate(['/']);
         });
     }
 
