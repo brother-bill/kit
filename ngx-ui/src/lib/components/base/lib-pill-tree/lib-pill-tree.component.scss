@@ -1,0 +1,477 @@
+// lib-pill-tree - Hierarchical tree select with Angular Aria
+// Using Material Design theme variables
+
+// ============================================================================
+// HOST STYLES
+// ============================================================================
+.lib-pill-tree-host {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+
+    // Focus styling for host (grid widget pattern)
+    &:focus {
+        outline: none;
+
+        .trigger {
+            outline: 2px solid var(--mat-sys-primary);
+            outline-offset: 1px;
+        }
+    }
+
+    // When has-clear class is present (set by parent for grid pattern), flatten right edge
+    &.has-clear .lib-pill-tree .trigger {
+        border-radius: 0.5rem 0 0 0.5rem;
+    }
+
+    // External clear button (for grid pattern)
+    > .clear-button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        align-self: stretch;
+        width: 2.3rem;
+        padding: 0;
+        border: none;
+        background-color: color-mix(in srgb, var(--mat-sys-primary) 5%, transparent);
+        border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 80%, transparent);
+        color: color-mix(in srgb, var(--mat-sys-primary) 90%, var(--mat-sys-on-primary));
+        cursor: pointer;
+        border-radius: 0 0.5rem 0.5rem 0;
+
+        &:hover {
+            background-color: color-mix(in srgb, var(--mat-sys-primary) 15%, transparent);
+        }
+
+        &:focus-visible {
+            outline: 1px solid var(--mat-sys-primary);
+        }
+
+        mat-icon {
+            font-size: 1.125rem;
+            width: 1.125rem;
+            height: 1.125rem;
+            line-height: 1;
+        }
+    }
+}
+
+// ============================================================================
+// TRIGGER BUTTON STYLES (standalone trigger directive)
+// ============================================================================
+.lib-pill-tree-trigger {
+    display: flex;
+    position: relative;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    color: color-mix(in srgb, var(--mat-sys-primary) 90%, var(--mat-sys-on-primary));
+    background-color: color-mix(in srgb, var(--mat-sys-primary) 5%, transparent);
+    border-radius: 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 80%, transparent);
+    cursor: pointer;
+
+    &:hover {
+        background-color: color-mix(in srgb, var(--mat-sys-primary) 15%, transparent);
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: default;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--mat-sys-primary);
+        outline-offset: 1px;
+    }
+
+    // Icon styling
+    .trigger-icon {
+        font-size: 1.25rem;
+        width: 1.25rem;
+        height: 1.25rem;
+        line-height: 1;
+
+        &.placeholder {
+            visibility: hidden;
+            width: 0;
+            margin: 0;
+        }
+    }
+
+    // Arrow styling
+    .trigger-arrow {
+        pointer-events: none;
+        transition: transform 150ms ease-in-out;
+        font-size: 1.5rem;
+        width: 1.5rem;
+        height: 1.5rem;
+        line-height: 1;
+    }
+
+    // Rotate arrow when expanded
+    &[aria-expanded='true'] .trigger-arrow {
+        transform: rotate(180deg);
+    }
+}
+
+// ============================================================================
+// TRIGGER BUTTON STYLES (inside component - legacy)
+// ============================================================================
+.lib-pill-tree {
+    display: inline-block;
+    position: relative;
+
+    .trigger {
+        display: flex;
+        position: relative;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem;
+        color: color-mix(in srgb, var(--mat-sys-primary) 90%, var(--mat-sys-on-primary));
+        background-color: color-mix(in srgb, var(--mat-sys-primary) 5%, transparent);
+        border-radius: 0.5rem;
+        border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 80%, transparent);
+        cursor: pointer;
+
+        &:hover {
+            background-color: color-mix(in srgb, var(--mat-sys-primary) 15%, transparent);
+        }
+
+        &:disabled {
+            opacity: 0.6;
+            cursor: default;
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--mat-sys-primary);
+            outline-offset: 1px;
+        }
+    }
+
+    .trigger-icon {
+        font-size: 1.25rem;
+        width: 1.25rem;
+        height: 1.25rem;
+        line-height: 1;
+
+        &.placeholder {
+            visibility: hidden;
+            width: 0;
+            margin: 0;
+        }
+    }
+
+    .trigger-label {
+        gap: 0.5rem;
+        display: flex;
+        align-items: center;
+        pointer-events: none;
+    }
+
+    .trigger-arrow {
+        pointer-events: none;
+        transition: transform 150ms ease-in-out;
+        font-size: 1.5rem;
+        width: 1.5rem;
+        height: 1.5rem;
+        line-height: 1;
+    }
+
+    // Rotate arrow when expanded
+    .trigger[aria-expanded='true'] .trigger-arrow {
+        transform: rotate(180deg);
+    }
+}
+
+// ============================================================================
+// POPUP CONTAINER (rendered via CDK inline popover, controlled by CSS)
+// ============================================================================
+.lib-pill-tree-popup {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    margin-top: 4px;
+    border-radius: 0.5rem;
+    background-color: var(--mat-sys-surface-container);
+    border: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+    box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.3);
+    font-size: 0.9rem;
+    overflow: hidden;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: 200px;
+    max-height: 24rem;
+
+    // Default: collapsed state - use clip-path instead of max-height to avoid scrollbar flicker
+    clip-path: inset(0 0 100% 0);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+        clip-path 150ms ease-in,
+        opacity 150ms ease-in,
+        visibility 0s 150ms;
+
+    // Expanded state when parent has .is-open (original component)
+    .lib-pill-tree.is-open & {
+        clip-path: inset(0);
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transition:
+            clip-path 150ms ease-out,
+            opacity 25ms ease-out,
+            visibility 0s;
+    }
+
+    // Expanded state for panel component (uses .is-open on popup itself)
+    &.is-open {
+        clip-path: inset(0);
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transition:
+            clip-path 150ms ease-out,
+            opacity 25ms ease-out,
+            visibility 0s;
+    }
+}
+
+// ============================================================================
+// SEARCH HEADER STYLES (in popup)
+// ============================================================================
+.lib-pill-tree-popup {
+    .search-header {
+        padding: 0;
+
+        mat-form-field {
+            width: 100%;
+
+            // Compact form field sizing
+            --mat-form-field-container-height: 2.5rem;
+            --mat-form-field-container-vertical-padding: 0.5rem;
+        }
+    }
+}
+
+// ============================================================================
+// TREE BODY & LIST STYLES (in popup)
+// ============================================================================
+.lib-pill-tree-popup {
+    .tree-body {
+        flex: 1;
+        overflow-y: auto;
+        overflow-x: hidden;
+        scrollbar-gutter: stable; // Reserve space for scrollbar to prevent layout shift/flicker
+        padding: 0.25rem 0;
+
+        &:focus,
+        &:focus-visible {
+            outline: none;
+        }
+    }
+
+    .empty-state {
+        padding: 1.5rem;
+        text-align: center;
+        color: var(--mat-sys-on-surface-variant);
+        font-size: 0.9rem;
+    }
+
+    .tree-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+
+        &:focus,
+        &:focus-visible {
+            outline: none;
+        }
+    }
+
+    // Nested groups - visibility-based show/hide for accessibility
+    .tree-group {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+
+        // Hidden state - use visibility for accessibility
+        max-height: 0;
+        overflow: hidden;
+        visibility: hidden;
+        opacity: 0;
+        transition:
+            max-height 200ms ease-in,
+            visibility 0s 200ms,
+            opacity 150ms ease-in;
+
+        // Expanded state
+        &.is-expanded {
+            max-height: 1000px; // Large enough for content
+            visibility: visible;
+            opacity: 1;
+            transition:
+                max-height 200ms ease-out,
+                visibility 0s,
+                opacity 150ms ease-out;
+        }
+    }
+}
+
+// ============================================================================
+// TREE ITEM STYLES (in popup)
+// ============================================================================
+.lib-pill-tree-popup {
+    .tree-item {
+        cursor: pointer;
+        list-style: none;
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.25rem 0.75rem;
+        border-radius: 0.25rem;
+        min-height: 2rem;
+        margin: 0 0.25rem;
+
+        &:hover {
+            background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+        }
+
+        &:focus,
+        &:focus-visible {
+            outline: none;
+            background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+        }
+
+        // Active state (keyboard focus) - indicated by Angular Aria's data-active
+        &[data-active='true'] {
+            outline: 2px solid var(--mat-sys-primary);
+            outline-offset: -2px;
+        }
+
+        // Disabled state
+        &[aria-disabled='true'] {
+            opacity: 0.5;
+            cursor: default;
+        }
+
+        // Selected state styling
+        &.is-selected,
+        &[aria-selected='true'] {
+            background-color: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+        }
+
+        // Parent nodes (with children) - slightly bolder
+        &.has-children {
+            font-weight: 500;
+        }
+    }
+
+    // Child items - indented under parents
+    .tree-group .tree-item {
+        padding-left: 2rem;
+    }
+}
+
+// ============================================================================
+// CHEVRON & SPACER STYLES (in popup)
+// ============================================================================
+.lib-pill-tree-popup {
+    // Chevron - purely visual expansion indicator
+    .chevron {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.25rem;
+        height: 1.25rem;
+        color: var(--mat-sys-on-surface-variant);
+        flex-shrink: 0;
+        pointer-events: none;
+
+        mat-icon {
+            font-size: 1.125rem;
+            width: 1.125rem;
+            height: 1.125rem;
+            line-height: 1;
+            transition: transform 0.2s ease;
+        }
+    }
+
+    // Spacer for leaf nodes (no chevron)
+    .chevron-spacer {
+        width: 1.25rem;
+        flex-shrink: 0;
+    }
+}
+
+// ============================================================================
+// CHECKBOX STYLES (in popup)
+// ============================================================================
+.lib-pill-tree-popup {
+    .tree-item mat-checkbox {
+        flex-shrink: 0;
+
+        // Compact checkbox sizing using Material tokens
+        --mdc-checkbox-state-layer-size: 1.25rem;
+        --mat-checkbox-state-layer-size: 1.25rem;
+        --mat-checkbox-touch-target-display: none;
+
+        // Checkbox is purely visual - clicks pass through to tree item
+        &.no-pointer-events {
+            pointer-events: none;
+        }
+    }
+}
+
+// ============================================================================
+// NODE ICON & LABEL STYLES (in popup)
+// ============================================================================
+.lib-pill-tree-popup {
+    .node-icon {
+        font-size: 1.25rem;
+        width: 1.25rem;
+        height: 1.25rem;
+        line-height: 1;
+        flex-shrink: 0;
+        color: var(--mat-sys-on-surface-variant);
+    }
+
+    .tree-item.is-selected .node-icon,
+    .tree-item[aria-selected='true'] .node-icon {
+        color: var(--mat-sys-primary);
+    }
+
+    .node-label {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        user-select: none;
+    }
+
+    // Check icon for single-select mode
+    .check-icon {
+        font-size: 1.125rem;
+        width: 1.125rem;
+        height: 1.125rem;
+        line-height: 1;
+        flex-shrink: 0;
+        color: var(--mat-sys-primary);
+        margin-left: auto;
+    }
+
+    // Parent nodes that can't be selected in leaf-only mode
+    .tree-item.is-parent-non-selectable {
+        // Visual indication that clicking won't select
+        .node-label {
+            color: var(--mat-sys-on-surface-variant);
+        }
+
+        // Lighter hover - just for expand/collapse feedback
+        &:hover {
+            background-color: color-mix(in srgb, var(--mat-sys-on-surface) 4%, transparent);
+        }
+    }
+}

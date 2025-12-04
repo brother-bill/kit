@@ -48,12 +48,33 @@ export default {
                     ) ?? false;
 
                 if (hasIconButton) {
-                    const hasAriaLabel =
+                    // Check for static aria-label attributes
+                    const hasStaticAriaLabel =
                         node.attributes?.some(attr => attr.name === 'aria-label') ?? false;
-                    const hasAriaLabelledby =
+                    const hasStaticAriaLabelledby =
                         node.attributes?.some(attr => attr.name === 'aria-labelledby') ?? false;
-                    const hasTooltip =
+                    const hasStaticTooltip =
                         node.attributes?.some(attr => attr.name === 'matTooltip') ?? false;
+
+                    // Check for Angular bound attributes (inputs)
+                    // BoundAttribute nodes have a different structure in @angular-eslint
+                    const hasBoundAriaLabel =
+                        node.inputs?.some(
+                            input =>
+                                input.name === 'aria-label' || input.name === 'attr.aria-label',
+                        ) ?? false;
+                    const hasBoundAriaLabelledby =
+                        node.inputs?.some(
+                            input =>
+                                input.name === 'aria-labelledby' ||
+                                input.name === 'attr.aria-labelledby',
+                        ) ?? false;
+                    const hasBoundTooltip =
+                        node.inputs?.some(input => input.name === 'matTooltip') ?? false;
+
+                    const hasAriaLabel = hasStaticAriaLabel || hasBoundAriaLabel;
+                    const hasAriaLabelledby = hasStaticAriaLabelledby || hasBoundAriaLabelledby;
+                    const hasTooltip = hasStaticTooltip || hasBoundTooltip;
 
                     if (!hasAriaLabel && !hasAriaLabelledby && !hasTooltip) {
                         context.report({

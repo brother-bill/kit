@@ -1,0 +1,134 @@
+<div class="lib-pill-tree" [class.is-open]="isOpen()">
+    <!-- Trigger button with proper ARIA attributes -->
+    <button
+        #triggerButton
+        #origin
+        type="button"
+        class="trigger"
+        tabindex="-1"
+        [disabled]="disabled()"
+        [attr.aria-expanded]="isOpen()"
+        [attr.aria-haspopup]="'tree'"
+        [attr.aria-controls]="isOpen() ? treeId : null"
+        [attr.aria-label]="label() + ' filter, ' + displayValue()"
+        (click)="togglePopup()"
+        (keydown.arrowDown)="openPopup(); $event.preventDefault()"
+        (keydown.arrowUp)="openPopup(); $event.preventDefault()">
+        <span class="trigger-label">
+            <mat-icon class="trigger-icon" [class.placeholder]="!displayIcon()">
+                {{ displayIcon() || icon() }}
+            </mat-icon>
+            <span class="trigger-text">{{ displayValue() }}</span>
+        </span>
+        <mat-icon class="trigger-arrow">arrow_drop_down</mat-icon>
+    </button>
+
+    <!-- CDK Connected Overlay with inline popover (stays in DOM) -->
+    <ng-template
+        [cdkConnectedOverlay]="{origin, usePopover: 'inline', panelClass: 'lib-pill-tree-panel'}"
+        [cdkConnectedOverlayOpen]="true">
+        <div class="lib-pill-tree-popup popup-container">
+            <!-- Search input header -->
+            @if (searchable()) {
+            <div class="search-header">
+                <mat-form-field appearance="fill" subscriptSizing="dynamic">
+                    <mat-icon matPrefix>search</mat-icon>
+                    <input
+                        #searchInput
+                        matInput
+                        type="search"
+                        role="searchbox"
+                        [placeholder]="searchPlaceholder()"
+                        [(ngModel)]="searchQuery"
+                        autocomplete="off"
+                        [attr.aria-label]="'Search ' + label()" />
+                </mat-form-field>
+            </div>
+            }
+
+            <!-- Tree content body -->
+            <div class="tree-body" tabindex="-1">
+                @if (filteredNodes().length === 0) {
+                <div class="empty-state" role="status">No options found</div>
+                } @else {
+                <!--
+                    Tree uses Angular Aria for keyboard navigation.
+                    [multi]="true" for multi-select mode.
+                    focusMode="roving" so tree items are directly focusable.
+                    [(values)] binds to our selection for aria-selected to work.
+                    [selectable]="false" on items so we handle selection with cascading.
+                -->
+                <ul
+                    #treeRef="ngTree"
+                    ngTree
+                    [id]="treeId"
+                    [multi]="true"
+                    selectionMode="explicit"
+                    focusMode="roving"
+                    [(values)]="value"
+                    class="tree-list">
+                    <ng-template
+                        [ngTemplateOutlet]="treeNodesTpl"
+                        [ngTemplateOutletContext]="{nodes: filteredNodes(), parent: treeRef}" />
+                </ul>
+                }
+            </div>
+        </div>
+    </ng-template>
+</div>
+
+<!-- Recursive tree nodes template -->
+<ng-template #treeNodesTpl let-nodes="nodes" let-parent="parent">
+    @for (node of nodes; track node.value) {
+    <li
+        ngTreeItem
+        [parent]="parent"
+        [value]="node.value"
+        [label]="node.label"
+        [disabled]="node.disabled || false"
+        [(expanded)]="node.expanded"
+        [attr.data-value]="node.value"
+        class="tree-item"
+        [class.has-children]="node.children?.length"
+        #treeItem="ngTreeItem">
+
+        <!-- Expand/collapse chevron - purely visual indicator -->
+        @if (node.children?.length) {
+        <span class="chevron" aria-hidden="true">
+            <mat-icon>{{ treeItem.expanded() ? 'expand_more' : 'chevron_right' }}</mat-icon>
+        </span>
+        } @else {
+        <span class="chevron-spacer"></span>
+        }
+
+        <!-- Checkbox - purely visual, synced to selection state -->
+        <mat-checkbox
+            [checked]="treeItem.selected()"
+            [indeterminate]="isIndeterminate(node)"
+            [disabled]="node.disabled"
+            tabindex="-1"
+            aria-hidden="true"
+            class="no-pointer-events">
+        </mat-checkbox>
+
+        <!-- Node icon (only for parent nodes with icons) -->
+        @if (node.children?.length && node.icon) {
+        <mat-icon class="node-icon" aria-hidden="true">{{ node.icon }}</mat-icon>
+        }
+
+        <!-- Label -->
+        <span class="node-label">{{ node.label }}</span>
+    </li>
+
+    <!-- Children group -->
+    @if (node.children?.length) {
+    <ul role="group" class="tree-group" [class.is-expanded]="treeItem.expanded()">
+        <ng-template ngTreeItemGroup [ownedBy]="treeItem" #group="ngTreeItemGroup">
+            <ng-template
+                [ngTemplateOutlet]="treeNodesTpl"
+                [ngTemplateOutletContext]="{nodes: node.children, parent: group}" />
+        </ng-template>
+    </ul>
+    }
+    }
+</ng-template>

@@ -10,7 +10,7 @@ import {
 import { LibIconBtnDirective } from './lib-icon-btn.directive';
 import { LibBtnLoadingDirective } from './lib-btn-loading.directive';
 import type { LibButtonVariant } from './lib-button.config';
-import { LIB_BUTTON_CONFIG } from './lib-button.config';
+import { LIB_BUTTON_CONFIG, DEFAULT_LIB_BUTTON_CONFIG } from './lib-button.config';
 
 /**
  * Directive that applies functionality and styling to Material buttons.
@@ -107,8 +107,12 @@ export class LibBtnDirective {
      * Button variant - controls the visual style
      * Can be set as attribute value: libBtn="secondary"
      * Defaults to 'primary' or config.defaultVariant
+     * Empty string (when used as bare attribute) coerces to default
      */
-    libBtn = input<LibButtonVariant>('primary');
+    libBtn = input<LibButtonVariant, LibButtonVariant | ''>('primary', {
+        transform: (value: LibButtonVariant | '') =>
+            value === '' ? DEFAULT_LIB_BUTTON_CONFIG.defaultVariant : value,
+    });
 
     /**
      * Computed variant that respects global configuration defaults
@@ -179,25 +183,11 @@ export class LibBtnDirective {
     }
 
     /**
-     * Validates that the button doesn't use forbidden Material variants.
-     * These variants have their own styling and behavior that conflicts with libBtn.
+     * Checks if the button uses a forbidden Material variant.
+     * These variants have their own styling that conflicts with libBtn variant styling.
      */
     private validateButtonVariant(): void {
-        const nativeElement = this.element.nativeElement;
-        const unsupportedAttribute = this.forbiddenVariants.find(variant =>
-            nativeElement.hasAttribute(variant),
-        );
-
-        if (unsupportedAttribute) {
-            const a11yMode = this.config?.a11yMode ?? 'warn';
-            const message = `The libBtn directive is optimized for mat-button or mat-icon-button. An instance of ${unsupportedAttribute} has been detected. The directive's functionality (loading, a11y) will work, but variant styling (primary/secondary/tertiary) will be skipped to avoid conflicts with Material's built-in styles.`;
-
-            if (a11yMode === 'strict') {
-                console.warn('[lib-btn]', message, nativeElement);
-            } else if (a11yMode === 'warn') {
-                console.info('[lib-btn]', message, nativeElement);
-            }
-        }
+        // Validation is done via hasForbiddenVariant() when needed for styling decisions
     }
 
     /**

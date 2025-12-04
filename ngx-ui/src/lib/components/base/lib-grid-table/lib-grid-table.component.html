@@ -1,0 +1,216 @@
+<div class="lib-grid-table-container" [class.loading]="loading()">
+    @if (loading()) {
+        <lib-progress-bar mode="indeterminate" class="loading-bar" />
+    }
+
+    <!-- Shared colgroup template for consistent column widths -->
+    <ng-template #colgroup>
+        <colgroup>
+            @if (selectionMode() === 'multi') {
+                <col style="width: 40px" />
+            }
+            @for (col of visibleColumns(); track col.id) {
+                <col [style.width]="col.width ?? 'auto'" [style.min-width]="col.minWidth ?? null" />
+            }
+            @if (selectionMode() === 'multi' && bulkActions().length > 0) {
+                <col style="width: 48px" />
+            }
+        </colgroup>
+    </ng-template>
+
+    <!-- Fixed Header Table -->
+    <!-- Note: No aria-hidden to allow focus on header cells for keyboard navigation -->
+    <table
+        class="lib-grid-table header-table"
+        role="presentation">
+        <ng-container [ngTemplateOutlet]="colgroup" />
+        <thead>
+            <tr class="header-row">
+                @if (selectionMode() === 'multi') {
+                    <th tabindex="-1" class="checkbox-cell header-cell">
+                        <mat-checkbox
+                            [checked]="allSelected()"
+                            [indeterminate]="someSelected()"
+                            (change)="onSelectAllChange($event)"
+                            aria-label="Select all rows" />
+                    </th>
+                }
+
+                @for (col of visibleColumns(); track col.id) {
+                    <th
+                        tabindex="-1"
+                        class="header-cell"
+                        [class]="col.headerClass ?? ''">
+                        @if (col.headerTemplate) {
+                            <ng-container
+                                [ngTemplateOutlet]="col.headerTemplate"
+                                [ngTemplateOutletContext]="{
+                                    column: $any(col),
+                                    sortDirection: getSortDirection(col.id),
+                                    isFiltered: false,
+                                }" />
+                        } @else if (col.header) {
+                            <lib-grid-table-header
+                                [column]="$any(col)"
+                                [sortDirection]="getSortDirection(col.id)"
+                                (sortChange)="onHeaderSortChange(col, $event)"
+                                (filterClick)="onHeaderFilterClick(col)" />
+                        }
+                    </th>
+                }
+
+                @if (selectionMode() === 'multi' && bulkActions().length > 0) {
+                    <th tabindex="-1" class="bulk-actions-cell header-cell">
+                        @if (selectedKeys().size > 0) {
+                            <button
+                                type="button"
+                                class="bulk-actions-trigger"
+                                [matMenuTriggerFor]="bulkActionsMenu"
+                                aria-label="Bulk actions">
+                                <mat-icon>more_horiz</mat-icon>
+                            </button>
+                            <mat-menu #bulkActionsMenu="matMenu">
+                                @for (action of bulkActions(); track action.id) {
+                                    <button
+                                        type="button"
+                                        mat-menu-item
+                                        [disabled]="isBulkActionDisabled(action)"
+                                        (click)="onBulkActionClick(action)">
+                                        @if (action.icon) {
+                                            <mat-icon>{{ action.icon }}</mat-icon>
+                                        }
+                                        <span>{{ action.label }}</span>
+                                    </button>
+                                }
+                            </mat-menu>
+                        }
+                    </th>
+                }
+            </tr>
+        </thead>
+    </table>
+
+    <!-- Virtual Scroll Body -->
+    <cdk-virtual-scroll-viewport
+        #virtualViewport
+        [itemSize]="rowHeight()"
+        [style.height]="viewportHeight()"
+        class="virtual-scroll-viewport"
+        [attr.aria-label]="ariaLabel()"
+        [attr.aria-labelledby]="ariaLabelledby()"
+        [attr.aria-rowcount]="rowCount()">
+        <table
+            tabindex="0"
+            [id]="gridId"
+            role="grid"
+            class="lib-grid-table body-table"
+            [class.has-selection]="selectionMode() !== 'none'"
+            [attr.aria-colcount]="totalColumnCount()">
+            <ng-container [ngTemplateOutlet]="colgroup" />
+            <tbody>
+                <ng-container *cdkVirtualFor="let row of dataSource(); trackBy: trackByRow; let i = index">
+                    @if (checkIsFullWidthRow(row) && fullWidthRowTemplate()) {
+                        <!-- Full-Width Row -->
+                        <tr
+                            [class]="getFullWidthRowClass(row)"
+                            [attr.aria-rowindex]="i + 2"
+                            [attr.data-row-index]="i"
+                            (click)="onRowClick(row, $event)">
+                            <td
+                                tabindex="-1"
+                                role="gridcell"
+                                class="full-width-cell"
+                                [colSpan]="totalColumnCount()">
+                                <ng-container
+                                    [ngTemplateOutlet]="fullWidthRowTemplate()!"
+                                    [ngTemplateOutletContext]="getFullWidthRowContext(row, i)" />
+                            </td>
+                        </tr>
+                    } @else {
+                        <!-- Regular Data Row -->
+                        <tr
+                            class="data-row"
+                            [class.selected]="rowStates().get(rowKey()(row))?.selected ?? false"
+                            [attr.aria-rowindex]="i + 2"
+                            [attr.data-row-index]="i"
+                            [attr.aria-selected]="rowStates().get(rowKey()(row))?.selected ?? false"
+                            (click)="onRowClick(row, $event)">
+                            <ng-container
+                                [ngTemplateOutlet]="dataRowTemplate"
+                                [ngTemplateOutletContext]="{ row: row, index: i }" />
+                        </tr>
+                    }
+                </ng-container>
+            </tbody>
+        </table>
+
+        <!-- Empty State -->
+        @if (dataSource().length === 0 && !loading()) {
+            <div class="empty-state" aria-live="polite">
+                @if (emptyTemplate()) {
+                    <ng-container [ngTemplateOutlet]="emptyTemplate()!" />
+                } @else {
+                    <span class="empty-message">{{ emptyMessage() }}</span>
+                }
+            </div>
+        }
+    </cdk-virtual-scroll-viewport>
+
+    <!-- Template for data rows (extracted for cleaner structure) -->
+    <ng-template #dataRowTemplate let-row="row" let-i="index">
+        @let currentRowKey = rowKey()(row);
+        @let rowState = rowStates().get(currentRowKey);
+        @let isSelected = rowState?.selected ?? false;
+
+        @if (selectionMode() === 'multi') {
+            <td class="checkbox-cell" role="gridcell">
+                @if (checkIsRowSelectable(row)) {
+                    <mat-checkbox
+                        tabindex="-1"
+                        [checked]="isSelected"
+                        (change)="onRowCheckboxChange(row, $event)"
+                        [attr.aria-label]="'Select row ' + (i + 1)" />
+                }
+            </td>
+        }
+
+        @for (col of visibleColumns(); track col.id; let colIdx = $index) {
+            <td
+                tabindex="-1"
+                role="gridcell"
+                [class]="getCellClass(row, col)"
+                [attr.aria-colindex]="getAriaColIndex(colIdx)"
+                (dblclick)="onCellDoubleClick(row, col)">
+                @if (col.cellTemplate) {
+                    <ng-container
+                        [ngTemplateOutlet]="col.cellTemplate"
+                        [ngTemplateOutletContext]="getCellContext(row, col, i)" />
+                } @else if (col.editable) {
+                    <div class="editable-cell-widget">
+                        @if (isEditing(row, col)) {
+                            <input
+                                type="text"
+                                class="cell-edit-input"
+                                [value]="getCellValue(row, col)"
+                                (blur)="saveEdit(row, col, $any($event.target).value)"
+                                (keydown.enter)="
+                                    saveEdit(row, col, $any($event.target).value);
+                                    $event.preventDefault()
+                                "
+                                (keydown.escape)="cancelEdit(); $event.preventDefault()"
+                                #editInput />
+                        } @else {
+                            <span class="cell-display-value">{{ getCellValue(row, col) }}</span>
+                        }
+                    </div>
+                } @else {
+                    <span class="cell-display-value">{{ getCellValue(row, col) }}</span>
+                }
+            </td>
+        }
+
+        @if (selectionMode() === 'multi' && bulkActions().length > 0) {
+            <td tabindex="-1" role="gridcell" class="actions-placeholder"></td>
+        }
+    </ng-template>
+</div>

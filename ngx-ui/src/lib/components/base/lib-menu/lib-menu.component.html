@@ -1,0 +1,24 @@
+<div
+    ngMenu
+    #menu="ngMenu"
+    #menuElement
+    (onSelect)="onItemSelect($event)"
+    class="lib-menu-panel"
+    cdkTrapFocus
+    [cdkTrapFocusAutoCapture]="focusTrapEnabled()">
+    @for (item of items(); track item.label) {
+        <div
+            ngMenuItem
+            [value]="item"
+            [disabled]="item.disabled ?? false"
+            class="lib-menu-item"
+            (click)="onItemClick($event, item)"
+            (keydown.enter)="onItemKeydown($event, item)"
+            (keydown.space)="onItemKeydown($event, item)">
+            @if (item.icon) {
+                <mat-icon class="lib-menu-item-icon">{{ item.icon }}</mat-icon>
+            }
+            <span class="lib-menu-item-label">{{ item.label | translate }}</span>
+        </div>
+    }
+</div>

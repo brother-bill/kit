@@ -1,0 +1,297 @@
+import type { TemplateRef } from '@angular/core';
+
+/**
+ * Selection mode for the grid table
+ */
+export type SelectionMode = 'none' | 'single' | 'multi';
+
+/**
+ * Sort direction for columns
+ */
+export type ColumnSortDirection = 'asc' | 'desc' | null;
+
+/**
+ * Column definition for the grid table
+ */
+export interface GridTableColumnDef<T = unknown> {
+    /** Unique identifier for the column */
+    id: string;
+
+    /** Header text displayed in the column header */
+    header: string;
+
+    /** Whether the column is sortable */
+    sortable?: boolean;
+
+    /** Whether the column has filtering capabilities */
+    filterable?: boolean;
+
+    /** Custom template for the filter overlay */
+    filterTemplate?: TemplateRef<GridTableFilterContext>;
+
+    /** Whether cells in this column are editable */
+    editable?: boolean;
+
+    /** Custom template for rendering cells */
+    cellTemplate?: TemplateRef<GridTableCellContext<T>>;
+
+    /** Custom template for rendering the header */
+    headerTemplate?: TemplateRef<GridTableHeaderContext>;
+
+    /** Fixed width for the column (e.g., '56px', '100px') */
+    width?: string;
+
+    /** Minimum width for the column */
+    minWidth?: string;
+
+    /** Maximum width for the column */
+    maxWidth?: string;
+
+    /** Sticky positioning for the column */
+    sticky?: 'start' | 'end' | false;
+
+    /** CSS class(es) applied to cells in this column */
+    cellClass?: string | ((row: T) => string);
+
+    /** CSS class(es) applied to the header cell */
+    headerClass?: string;
+
+    /** ARIA label for the column (for accessibility) */
+    ariaLabel?: string;
+
+    /** Whether the column is hidden */
+    hidden?: boolean;
+
+    /** Accessor function to get cell value from row data */
+    valueAccessor?: (row: T) => unknown;
+}
+
+/**
+ * Context provided to cell templates
+ */
+export interface GridTableCellContext<T> {
+    /** The row data (same as row property) */
+    $implicit: T;
+
+    /** The row data */
+    row: T;
+
+    /** Index of the row in the data source */
+    rowIndex: number;
+
+    /** Column definition for this cell */
+    column: GridTableColumnDef<T>;
+
+    /** Whether the cell is currently in edit mode */
+    isEditing: boolean;
+
+    /** Whether the cell currently has focus */
+    hasFocus: boolean;
+
+    /** Whether the row is selected */
+    isSelected: boolean;
+
+    /** Function to start editing this cell */
+    startEdit: () => void;
+
+    /** Function to cancel editing and revert changes */
+    cancelEdit: () => void;
+
+    /** Function to save the edit with a new value */
+    saveEdit: (value: unknown) => void;
+}
+
+/**
+ * Context provided to header templates
+ */
+export interface GridTableHeaderContext {
+    /** Column definition */
+    column: GridTableColumnDef;
+
+    /** Current sort direction for this column */
+    sortDirection: ColumnSortDirection;
+
+    /** Whether a filter is active on this column */
+    isFiltered: boolean;
+}
+
+/**
+ * Context provided to filter templates
+ */
+export interface GridTableFilterContext {
+    /** Column definition */
+    column: GridTableColumnDef;
+
+    /** Function to close the filter overlay */
+    close: () => void;
+
+    /** Function to apply filter and close */
+    apply: (filterValue: unknown) => void;
+}
+
+/**
+ * Event emitted when selection changes
+ */
+export interface GridTableSelectionChange<T> {
+    /** Array of selected row data */
+    selected: T[];
+
+    /** Set of selected row keys */
+    selectedKeys: Set<string | number>;
+
+    /** The row that triggered the change (if applicable) */
+    source?: T;
+
+    /** The action that caused the selection change */
+    action: 'select' | 'deselect' | 'toggle' | 'range' | 'all' | 'none';
+}
+
+/**
+ * Event emitted when sort changes
+ */
+export interface GridTableSortChange {
+    /** Column ID being sorted */
+    active: string;
+
+    /** Sort direction */
+    direction: ColumnSortDirection;
+}
+
+/**
+ * Event emitted when a cell is edited
+ */
+export interface GridTableEditEvent<T> {
+    /** The row data */
+    row: T;
+
+    /** Key of the row */
+    rowKey: string | number;
+
+    /** Column ID that was edited */
+    columnId: string;
+
+    /** New value after edit */
+    value: unknown;
+
+    /** Previous value before edit */
+    previousValue: unknown;
+}
+
+/**
+ * Definition for a bulk action
+ */
+export interface GridTableBulkAction<T = unknown> {
+    /** Unique identifier for the action */
+    id: string;
+
+    /** Display label for the action */
+    label: string;
+
+    /** Optional icon name */
+    icon?: string;
+
+    /** Whether the action is disabled (can be a function) */
+    disabled?: boolean | ((selected: T[]) => boolean);
+
+    /** Function to execute when action is triggered */
+    action: (selected: T[]) => void;
+}
+
+/**
+ * State for tracking which cell is being edited
+ */
+export interface GridTableEditState {
+    /** Key of the row being edited */
+    rowKey: string | number | null;
+
+    /** Column ID being edited */
+    columnId: string | null;
+
+    /** Whether edit mode is active */
+    isActive: boolean;
+
+    /** Original value before editing */
+    originalValue?: unknown;
+}
+
+/**
+ * State for tracking focus position in the grid
+ */
+export interface GridTableFocusState {
+    /** Key of the focused row */
+    rowKey: string | number | null;
+
+    /** Index of the focused column */
+    columnIndex: number;
+}
+
+/**
+ * Event emitted when focus changes within the grid
+ */
+export interface GridTableFocusChange {
+    /** Previous focus state */
+    from: GridTableFocusState | null;
+
+    /** New focus state */
+    to: GridTableFocusState;
+
+    /** Key that triggered the navigation */
+    key?: string;
+}
+
+/**
+ * Configuration options for the grid table
+ */
+export interface GridTableConfig {
+    /** Default selection mode */
+    selectionMode: SelectionMode;
+
+    /** Whether range selection is enabled */
+    enableRangeSelection: boolean;
+
+    /** Whether headers are sticky */
+    stickyHeader: boolean;
+
+    /** Message shown when data is empty */
+    emptyMessage: string;
+
+    /** Focus mode for keyboard navigation */
+    focusMode: 'roving' | 'activedescendant';
+
+    /** Row wrap behavior for keyboard navigation */
+    rowWrap: 'wrap' | 'nowrap' | 'continuous';
+
+    /** Column wrap behavior for keyboard navigation */
+    colWrap: 'wrap' | 'nowrap' | 'continuous';
+}
+
+/**
+ * Default configuration values
+ */
+export const DEFAULT_GRID_TABLE_CONFIG: GridTableConfig = {
+    selectionMode: 'none',
+    enableRangeSelection: true,
+    stickyHeader: false,
+    emptyMessage: 'No data',
+    focusMode: 'roving',
+    rowWrap: 'nowrap',
+    colWrap: 'wrap',
+};
+
+/**
+ * Context provided to full-width row templates.
+ * These rows span all columns and render a single cell.
+ */
+export interface GridTableFullWidthRowContext<T> {
+    /** The row data (same as row property) */
+    $implicit: T;
+
+    /** The row data */
+    row: T;
+
+    /** Index of the row in the data source */
+    rowIndex: number;
+
+    /** Total number of columns the row spans */
+    colSpan: number;
+}

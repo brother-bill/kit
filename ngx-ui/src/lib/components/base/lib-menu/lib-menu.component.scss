@@ -1,0 +1,124 @@
+// ============================================================================
+// LIB-MENU COMPONENT STYLES
+// Uses Angular Aria Menu pattern with DOM portal for proper positioning
+// ============================================================================
+
+// ============================================================================
+// HOST STYLES
+// ============================================================================
+lib-menu {
+    display: contents;
+}
+
+// ============================================================================
+// MENU PANEL (ngMenu directive)
+// Hidden by default when inline, shown when portaled to body
+// The component adds .lib-menu-portaled class when visible and at body level
+// ============================================================================
+.lib-menu-panel {
+    // Hidden by default when inline (not portaled)
+    display: none;
+
+    // Base panel styles (apply when portaled)
+    &.lib-menu-portaled {
+        display: block;
+        position: fixed; // Ensure fixed positioning
+        min-width: 160px;
+        max-width: 280px; // Reasonable max width for menus
+        width: max-content; // Size to content, not parent
+        margin: 0;
+        padding: 0.25rem;
+        border-radius: 0.5rem;
+        background-color: var(--mat-sys-surface-container);
+        border: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+        box-shadow:
+            0 3px 5px -1px rgba(0, 0, 0, 0.2),
+            0 6px 10px 0 rgba(0, 0, 0, 0.14),
+            0 1px 18px 0 rgba(0, 0, 0, 0.12);
+        outline: none;
+        list-style: none;
+    }
+}
+
+// ============================================================================
+// MENU ITEM (ngMenuItem directive)
+// Styles only apply when menu is portaled (visible)
+// ============================================================================
+.lib-menu-panel.lib-menu-portaled .lib-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    cursor: pointer;
+    font-size: 0.875rem;
+    color: var(--mat-sys-on-surface);
+    border-radius: 0.25rem;
+    outline: none;
+    transition: background-color 0.1s ease;
+    white-space: nowrap; // Prevent text wrapping
+
+    // Hover state
+    &:hover {
+        background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+    }
+
+    // Active/focused state (keyboard navigation - Angular Aria sets data-active)
+    &[data-active='true'] {
+        background-color: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+    }
+
+    // Focus visible state
+    &:focus-visible {
+        outline: 2px solid var(--mat-sys-primary);
+        outline-offset: -2px;
+    }
+
+    // Disabled state
+    &[aria-disabled='true'] {
+        opacity: 0.5;
+        cursor: not-allowed;
+        pointer-events: none;
+    }
+
+    // Icon within menu item
+    .lib-menu-item-icon {
+        font-size: 1.25rem;
+        width: 1.25rem;
+        height: 1.25rem;
+        line-height: 1;
+        color: var(--mat-sys-on-surface-variant);
+        opacity: 0.875;
+        flex-shrink: 0;
+    }
+
+    // Label within menu item
+    .lib-menu-item-label {
+        flex: 1;
+        opacity: 0.875;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
+// ============================================================================
+// ACCESSIBILITY: Reduced motion
+// ============================================================================
+@media (prefers-reduced-motion: reduce) {
+    .lib-menu-item {
+        transition: none;
+    }
+}
+
+// ============================================================================
+// ACCESSIBILITY: High contrast mode
+// ============================================================================
+@media (prefers-contrast: more) {
+    .lib-menu-panel {
+        border-width: 2px;
+    }
+
+    .lib-menu-item:focus-visible {
+        outline-width: 3px;
+    }
+}

@@ -1,0 +1,552 @@
+import { Tree, TreeItem, TreeItemGroup } from '@angular/aria/tree';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+    afterRenderEffect,
+    ChangeDetectionStrategy,
+    ChangeDetectorRef,
+    Component,
+    computed,
+    ElementRef,
+    inject,
+    input,
+    model,
+    output,
+    signal,
+    viewChild,
+    ViewEncapsulation,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { _IdGenerator } from '@angular/cdk/a11y';
+import type { PillTreeNode } from '../lib-pill-tree/lib-pill-tree.component';
+
+/**
+ * Internal node type with mutable expanded state
+ */
+interface InternalTreeNode extends PillTreeNode {
+    expanded: boolean;
+    children?: InternalTreeNode[];
+}
+
+/**
+ * Inline tree select component for single-select scenarios.
+ * Used within the object cell editor panel.
+ *
+ * Features:
+ * - Single selection mode
+ * - Search filtering
+ * - Keyboard navigation
+ * - No footer (parent panel handles actions)
+ *
+ * Usage:
+ * ```html
+ * <lib-tree-select-inline
+ *   [options]="categoryOptions"
+ *   [(value)]="selectedCategory"
+ *   [searchable]="true" />
+ * ```
+ */
+@Component({
+    selector: 'lib-tree-select-inline',
+    imports: [
+        FormsModule,
+        NgTemplateOutlet,
+        Tree,
+        TreeItem,
+        TreeItemGroup,
+        MatIconModule,
+        MatFormFieldModule,
+        MatInputModule,
+    ],
+    template: `
+        @if (searchable()) {
+            <div class="search-header">
+                <mat-form-field appearance="fill" subscriptSizing="dynamic" class="search-field">
+                    <mat-icon matPrefix>search</mat-icon>
+                    <input
+                        #searchInput
+                        matInput
+                        type="text"
+                        [placeholder]="searchPlaceholder()"
+                        [ngModel]="searchQuery()"
+                        (ngModelChange)="searchQuery.set($event)"
+                        (keydown)="onSearchKeydown($event)" />
+                </mat-form-field>
+            </div>
+        }
+
+        <div class="tree-body">
+            @if (filteredNodes().length === 0) {
+                <div class="empty-state" role="status">No options found</div>
+            } @else {
+                <ul
+                    #treeRef="ngTree"
+                    ngTree
+                    [id]="treeId"
+                    [multi]="false"
+                    selectionMode="explicit"
+                    focusMode="roving"
+                    [(values)]="selectedValues"
+                    class="tree-list">
+                    <ng-template
+                        [ngTemplateOutlet]="treeNodesTpl"
+                        [ngTemplateOutletContext]="{nodes: filteredNodes(), parent: treeRef}" />
+                </ul>
+            }
+        </div>
+
+        <!-- Recursive tree nodes template -->
+        <ng-template #treeNodesTpl let-nodes="nodes" let-parent="parent">
+            @for (node of nodes; track node.value) {
+                <li
+                    ngTreeItem
+                    [parent]="parent"
+                    [value]="node.value"
+                    [label]="node.label"
+                    [disabled]="node.disabled"
+                    [(expanded)]="node.expanded"
+                    [attr.data-value]="node.value"
+                    class="tree-item"
+                    [class.has-children]="node.children?.length"
+                    [class.is-selected]="isSelected(node.value)"
+                    [class.is-parent-non-selectable]="leafOnlySelection() && node.children?.length"
+                    #treeItem="ngTreeItem">
+                    <!-- Expand/collapse chevron -->
+                    @if (node.children?.length) {
+                        <span class="chevron" aria-hidden="true">
+                            <mat-icon>{{ treeItem.expanded() ? 'expand_more' : 'chevron_right' }}</mat-icon>
+                        </span>
+                    } @else {
+                        <span class="chevron-spacer"></span>
+                    }
+
+                    <!-- Node icon -->
+                    @if (node.icon) {
+                        <mat-icon class="node-icon" aria-hidden="true">{{ node.icon }}</mat-icon>
+                    }
+
+                    <!-- Label -->
+                    <span class="node-label">{{ node.label }}</span>
+
+                    <!-- Selected indicator -->
+                    @if (isSelected(node.value)) {
+                        <mat-icon class="check-icon" aria-hidden="true">check</mat-icon>
+                    }
+                </li>
+
+                <!-- Children group -->
+                @if (node.children?.length) {
+                    <ul role="group" class="tree-group" [class.is-expanded]="treeItem.expanded()">
+                        <ng-template ngTreeItemGroup [ownedBy]="treeItem" #group="ngTreeItemGroup">
+                            <ng-template
+                                [ngTemplateOutlet]="treeNodesTpl"
+                                [ngTemplateOutletContext]="{nodes: node.children, parent: group}" />
+                        </ng-template>
+                    </ul>
+                }
+            }
+        </ng-template>
+    `,
+    styles: [`
+        :host {
+            display: block;
+            font-size: 0.9rem;
+        }
+
+        .search-header {
+            /* No padding - matches pill-tree-popup search-header */
+            padding: 0;
+
+            mat-form-field {
+                width: 100%;
+                --mat-form-field-container-height: 2.5rem;
+                --mat-form-field-container-vertical-padding: 0.5rem;
+            }
+        }
+
+        .tree-body {
+            /* Explicit max-height for scrolling - this is the scroll container */
+            max-height: 260px;
+            overflow-y: auto;
+            /* Match pill-tree-popup tree-body padding */
+            padding: 0.25rem 0;
+
+            &:focus,
+            &:focus-visible {
+                outline: none;
+            }
+        }
+
+        .tree-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+
+            &:focus,
+            &:focus-visible {
+                outline: none;
+            }
+        }
+
+        /* Animated tree group - matches pill-tree-panel */
+        .tree-group {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+
+            /* Hidden state - animated */
+            max-height: 0;
+            overflow: hidden;
+            visibility: hidden;
+            opacity: 0;
+            transition:
+                max-height 200ms ease-in,
+                visibility 0s 200ms,
+                opacity 150ms ease-in;
+
+            /* Expanded state */
+            &.is-expanded {
+                max-height: 1000px;
+                visibility: visible;
+                opacity: 1;
+                transition:
+                    max-height 200ms ease-out,
+                    visibility 0s,
+                    opacity 150ms ease-out;
+            }
+        }
+
+        .tree-item {
+            cursor: pointer;
+            list-style: none;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.25rem 0.75rem;
+            border-radius: 0.25rem;
+            min-height: 2rem;
+            margin: 0 0.25rem;
+
+            &:hover {
+                background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+            }
+
+            &:focus,
+            &:focus-visible {
+                outline: none;
+                background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+            }
+
+            &[data-active='true'] {
+                outline: 2px solid var(--mat-sys-primary);
+                outline-offset: -2px;
+            }
+
+            &.is-selected,
+            &[aria-selected='true'] {
+                background-color: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+            }
+
+            &[aria-disabled='true'] {
+                opacity: 0.5;
+                cursor: default;
+            }
+
+            &.has-children {
+                font-weight: 500;
+            }
+
+            /* Parent nodes that can't be selected (leaf-only mode) */
+            &.is-parent-non-selectable {
+                .node-label {
+                    color: var(--mat-sys-on-surface-variant);
+                }
+
+                &:hover {
+                    background-color: color-mix(in srgb, var(--mat-sys-on-surface) 4%, transparent);
+                }
+            }
+        }
+
+        /* Child items indentation */
+        .tree-group .tree-item {
+            padding-left: 2rem;
+        }
+
+        .chevron {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 1.25rem;
+            height: 1.25rem;
+            color: var(--mat-sys-on-surface-variant);
+            flex-shrink: 0;
+            pointer-events: none;
+
+            mat-icon {
+                font-size: 1.125rem;
+                width: 1.125rem;
+                height: 1.125rem;
+                line-height: 1;
+                transition: transform 0.2s ease;
+            }
+        }
+
+        .chevron-spacer {
+            width: 1.25rem;
+            flex-shrink: 0;
+        }
+
+        .node-icon {
+            font-size: 1.25rem;
+            width: 1.25rem;
+            height: 1.25rem;
+            line-height: 1;
+            flex-shrink: 0;
+            color: var(--mat-sys-on-surface-variant);
+        }
+
+        .tree-item.is-selected .node-icon,
+        .tree-item[aria-selected='true'] .node-icon {
+            color: var(--mat-sys-primary);
+        }
+
+        .node-label {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            user-select: none;
+        }
+
+        .check-icon {
+            font-size: 1.125rem;
+            width: 1.125rem;
+            height: 1.125rem;
+            line-height: 1;
+            flex-shrink: 0;
+            color: var(--mat-sys-primary);
+            margin-left: auto;
+        }
+
+        .empty-state {
+            padding: 1.5rem;
+            text-align: center;
+            color: var(--mat-sys-on-surface-variant);
+            font-size: 0.9rem;
+        }
+    `],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    encapsulation: ViewEncapsulation.None,
+})
+export class LibTreeSelectInlineComponent {
+    /** Tree options */
+    options = input<PillTreeNode[]>([]);
+
+    /** Currently selected value (single select) */
+    value = model<string | null>(null);
+
+    /** Whether to show search input */
+    searchable = input<boolean>(true);
+
+    /** Search placeholder text */
+    searchPlaceholder = input<string>('Search...');
+
+    /** Whether only leaf nodes (without children) can be selected */
+    leafOnlySelection = input<boolean>(false);
+
+    /** Whether the panel is open (used to trigger scroll to selection on open) */
+    isOpen = input<boolean>(false);
+
+    /** Emitted when selection changes */
+    valueChange = output<string | null>();
+
+    /** Reference to the tree */
+    treeRef = viewChild<Tree<string>>(Tree);
+
+    /** Reference to the search input */
+    searchInputEl = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+
+    /** ID generator */
+    private idGenerator = inject(_IdGenerator);
+
+    /** Change detector ref */
+    private cdr = inject(ChangeDetectorRef);
+
+    /** Unique ID for the tree */
+    readonly treeId = this.idGenerator.getId('lib-tree-select-inline-');
+
+    /** Search query */
+    searchQuery = signal<string>('');
+
+    /** Internal mutable tree nodes */
+    protected treeNodes = signal<InternalTreeNode[]>([]);
+
+    /** Internal selected values array (tree expects array for multi=false too) */
+    selectedValues = signal<string[]>([]);
+
+    /** Filtered tree nodes based on search query */
+    protected filteredNodes = computed(() => {
+        const query = this.searchQuery().toLowerCase().trim();
+        const nodes = this.treeNodes();
+        if (!query) return nodes;
+        return this.filterNodesRecursive(nodes, query);
+    });
+
+    /** Track previous isOpen state for change detection */
+    private wasOpen = false;
+
+    constructor() {
+        // Initialize internal nodes from options input
+        afterRenderEffect(() => {
+            const options = this.options();
+            const nodes = this.createInternalNodes(options);
+            this.treeNodes.set(nodes);
+        });
+
+        // Sync value to selectedValues array
+        afterRenderEffect(() => {
+            const val = this.value();
+            this.selectedValues.set(val ? [val] : []);
+        });
+
+        // Watch isOpen changes to expand and scroll to selection when panel opens
+        afterRenderEffect(() => {
+            const open = this.isOpen();
+            const val = this.value();
+            const nodes = this.treeNodes();
+
+            if (open && !this.wasOpen && val && nodes.length > 0) {
+                // Panel just opened - expand to selection and scroll immediately
+                this.expandToSelection(val, nodes);
+                this.treeNodes.set([...nodes]); // Trigger re-render
+                // Use requestAnimationFrame for smoother scroll without jitter
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => {
+                        this.scrollToSelection(val);
+                    });
+                });
+            }
+
+            this.wasOpen = open;
+        });
+
+        // Watch selectedValues changes and emit (filtering out parent nodes if needed)
+        afterRenderEffect(() => {
+            const values = this.selectedValues();
+            const newValue = values.length > 0 ? values[0] : null;
+            const currentValue = this.value();
+
+            // If leafOnlySelection is enabled, reject parent node selections
+            if (newValue && this.leafOnlySelection() && this.isParentNode(newValue)) {
+                // Reset to previous value - parent nodes can't be selected
+                this.selectedValues.set(currentValue ? [currentValue] : []);
+                return;
+            }
+
+            if (newValue !== currentValue) {
+                this.value.set(newValue);
+                this.valueChange.emit(newValue);
+            }
+        });
+    }
+
+    /** Expand parent nodes to reveal a selected value */
+    private expandToSelection(value: string, nodes: InternalTreeNode[]): boolean {
+        for (const node of nodes) {
+            if (node.value === value) {
+                return true; // Found it
+            }
+            if (node.children) {
+                const found = this.expandToSelection(value, node.children);
+                if (found) {
+                    node.expanded = true; // Expand this parent
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Scroll to the selected item in the tree */
+    private scrollToSelection(value: string): void {
+        // The tree-body is the scrollable container
+        const treeBody = this.treeRef()?.element?.closest('.tree-body');
+        if (!treeBody) return;
+
+        const selectedItem = treeBody.querySelector(`[data-value="${value}"]`) as HTMLElement;
+        if (selectedItem) {
+            selectedItem.scrollIntoView({ block: 'center', behavior: 'auto' });
+        }
+    }
+
+    /** Check if a value corresponds to a parent node (has children) */
+    private isParentNode(value: string): boolean {
+        return this.findNodeHasChildren(this.treeNodes(), value);
+    }
+
+    /** Recursively find if a node with given value has children */
+    private findNodeHasChildren(nodes: InternalTreeNode[], value: string): boolean {
+        for (const node of nodes) {
+            if (node.value === value) {
+                return !!(node.children && node.children.length > 0);
+            }
+            if (node.children) {
+                const found = this.findNodeHasChildren(node.children, value);
+                if (found) return true;
+            }
+        }
+        return false;
+    }
+
+    /** Check if a value is selected */
+    protected isSelected(value: string): boolean {
+        return this.value() === value;
+    }
+
+    /** Handle search keydown */
+    protected onSearchKeydown(event: KeyboardEvent): void {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            this.treeRef()?.element.focus();
+        }
+    }
+
+    /** Create internal nodes with mutable expanded state */
+    private createInternalNodes(options: PillTreeNode[]): InternalTreeNode[] {
+        return options.map(opt => ({
+            ...opt,
+            expanded: opt.expanded ?? false,
+            children: opt.children ? this.createInternalNodes(opt.children) : undefined,
+        }));
+    }
+
+    /** Filter nodes recursively */
+    private filterNodesRecursive(nodes: InternalTreeNode[], query: string): InternalTreeNode[] {
+        const filtered: InternalTreeNode[] = [];
+
+        for (const node of nodes) {
+            const matchesQuery = node.label.toLowerCase().includes(query);
+            const filteredChildren = node.children
+                ? this.filterNodesRecursive(node.children, query)
+                : undefined;
+
+            if (matchesQuery || (filteredChildren && filteredChildren.length > 0)) {
+                if (filteredChildren && filteredChildren.length > 0) {
+                    filtered.push({
+                        ...node,
+                        expanded: true,
+                        children: filteredChildren,
+                    });
+                } else {
+                    filtered.push(node);
+                }
+            }
+        }
+
+        return filtered;
+    }
+}

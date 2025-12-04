@@ -1,0 +1,40 @@
+<div class="lib-date-range-select-popup" [class.is-open]="isOpen()">
+    <!-- Preset Options -->
+    <div
+        ngListbox
+        selectionMode="explicit"
+        focusMode="roving"
+        [(values)]="selectedPreset"
+        (valuesChange)="onPresetChange()"
+        class="presets-list">
+        @for (preset of presetOptions(); track preset.value) {
+        <div
+            ngOption
+            [value]="preset.value"
+            [label]="preset.label"
+            class="preset-option">
+            <span class="preset-label">{{ preset.label }}</span>
+            @if (selectedPreset()[0] === preset.value) {
+            <mat-icon class="option-check">check</mat-icon>
+            }
+        </div>
+        }
+    </div>
+
+    <!-- Inline Calendar for Custom Range -->
+    <div class="custom-calendar-section">
+        <div class="calendar-header">
+            <span class="calendar-label">Custom range</span>
+            @if (selectingEnd) {
+                <span class="calendar-hint">Select end date</span>
+            } @else if (calendarRange().start) {
+                <span class="calendar-hint">Select end date</span>
+            }
+        </div>
+        <mat-calendar
+            [selected]="calendarRange()"
+            (selectedChange)="onCalendarDateSelected($event)"
+            [startAt]="calendarRange().start ?? null"
+            class="inline-calendar" />
+    </div>
+</div>

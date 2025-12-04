@@ -1,0 +1,393 @@
+@use '@angular/material' as mat;
+
+.lib-grid-table-host {
+    display: block;
+    width: 100%;
+    height: 100%; // Required for virtual scroll to fill container
+}
+
+.lib-grid-table-container {
+    position: relative;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+
+    &.loading {
+        pointer-events: none;
+        opacity: 0.7;
+    }
+
+    .loading-bar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 20;
+    }
+
+    // Fixed header table - needs padding for scrollbar alignment
+    .header-table {
+        flex-shrink: 0;
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+        border-spacing: 0;
+        background: var(--mat-sys-surface, #fff);
+        // Reserve space for body's scrollbar to keep columns aligned
+        padding-right: var(--scrollbar-width, 0px);
+
+        th {
+            padding: 0; // Let header component handle padding
+            height: 44px;
+            vertical-align: middle;
+            box-sizing: border-box;
+            overflow: hidden;
+            outline: none;
+            font-weight: 500;
+            background: var(--mat-sys-surface-container, #f5f5f5);
+            border-bottom: 1px solid var(--mat-sys-outline-variant, #e0e0e0);
+            text-align: left;
+
+            // Focus outline for keyboard navigation
+            &:focus {
+                outline: 2px solid var(--mat-sys-primary, #6750a4);
+                outline-offset: -2px;
+                z-index: 1;
+                position: relative;
+            }
+        }
+    }
+
+    // Virtual scroll viewport takes remaining space
+    .virtual-scroll-viewport {
+        flex: 1;
+        min-height: 0; // Allow shrinking
+        width: 100%;
+
+        // The body table inside viewport
+        .body-table {
+            width: 100%;
+            table-layout: fixed;
+            border-collapse: collapse;
+            border-spacing: 0;
+            background: var(--mat-sys-surface, #fff);
+
+            // Row styling
+            tbody tr {
+                height: 52px;
+                box-sizing: border-box;
+                background: transparent;
+
+                &:hover {
+                    background: var(--mat-sys-surface-container-low, #fafafa);
+                }
+
+                &.selected {
+                    background: color-mix(
+                        in srgb,
+                        var(--mat-sys-primary, #6750a4) 12%,
+                        transparent
+                    );
+                }
+            }
+
+            // Cell styling
+            tbody tr td {
+                padding: 8px 12px;
+                height: 52px;
+                max-height: 52px;
+                vertical-align: middle;
+                box-sizing: border-box;
+                overflow: hidden;
+                border-bottom: 1px solid var(--mat-sys-outline-variant, #e0e0e0);
+                outline: none;
+                font-weight: 500;
+                background: inherit;
+
+                // Focus outline for keyboard navigation
+                &:focus {
+                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline-offset: -2px;
+                    border-radius: 4px;
+                    z-index: 1;
+                    position: relative;
+                }
+
+                // Editable cells - remove padding so button fills entire cell
+                &:has(.lib-currency-cell-host),
+                &:has(.lib-text-cell-host),
+                &:has(.lib-date-cell-host),
+                &:has(.lib-object-cell-host) {
+                    padding: 0;
+                    overflow: visible;
+                }
+
+                // Icon cells (actions, expand, etc.) - square sizing
+                &.icon-cell {
+                    width: 48px;
+                    min-width: 48px;
+                    max-width: 48px;
+                    padding: 0;
+                    text-align: center;
+
+                    > * {
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        height: 100%;
+                    }
+                }
+            }
+
+            // Checkbox cells need special sizing
+            tbody tr td.checkbox-cell {
+                width: 40px;
+                min-width: 40px;
+                max-width: 40px;
+                padding: 0;
+                text-align: center;
+
+                > * {
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    height: 100%;
+                }
+
+                // Compact checkbox sizing to fit in 52px row
+                mat-checkbox {
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    width: 100%;
+                    height: 100%;
+                    --mdc-checkbox-state-layer-size: 1.5rem;
+                    --mat-checkbox-state-layer-size: 1.5rem;
+                    --mat-checkbox-touch-target-display: none;
+
+                    // Match cell focus outline when checkbox input is focused
+                    &:focus-within {
+                        outline: 2px solid var(--mat-sys-primary, #6750a4);
+                        outline-offset: -2px;
+                        border-radius: 4px;
+                    }
+
+                    // Hide the default input focus ring
+                    input:focus {
+                        outline: none;
+                    }
+                }
+            }
+
+            // Icon cells - match focus outline on buttons
+            tbody tr td.icon-cell {
+                button:focus,
+                button:focus-visible {
+                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline-offset: -2px;
+                    border-radius: 4px;
+                }
+            }
+
+            // Full-width cells (for expansion rows, headers, etc.)
+            tbody tr td.full-width-cell {
+                padding: 0;
+                height: 52px;
+
+                > * {
+                    max-height: 52px;
+                    height: 52px;
+                    width: 100%;
+                    overflow: hidden;
+                }
+            }
+
+            // Actions placeholder (in data rows)
+            tbody tr td.actions-placeholder {
+                width: 48px;
+                min-width: 48px;
+                max-width: 48px;
+                padding: 0;
+            }
+        }
+
+        // Empty state inside viewport
+        .empty-state {
+            padding: 2rem;
+            text-align: center;
+            color: var(--mat-sys-on-surface-variant, #666);
+        }
+    }
+}
+
+// Full-width row styling (for expansion rows, group headers)
+tr.full-width-row {
+    background: transparent;
+    height: 52px;
+
+    &:hover {
+        background: var(--mat-sys-surface-container-low, #fafafa);
+    }
+
+    &.clickable {
+        cursor: pointer;
+    }
+}
+
+// Header cells - let the header component handle all padding
+.header-cell {
+    user-select: none;
+    padding: 0 !important;
+    overflow: hidden;
+    outline: none;
+
+    &:focus {
+        outline: 2px solid var(--mat-sys-primary, #6750a4);
+        outline-offset: -2px;
+        z-index: 1;
+        position: relative;
+    }
+}
+
+// Bulk actions header cell
+.bulk-actions-cell {
+    width: 48px;
+    min-width: 48px;
+    max-width: 48px;
+    text-align: center;
+    padding: 0 !important;
+    vertical-align: middle;
+}
+
+// Editable cell widget (default inline editing)
+.editable-cell-widget {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 24px;
+    outline: none;
+
+    .cell-display-value {
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .cell-edit-input {
+        flex: 1;
+        width: 100%;
+        padding: 0.5rem;
+        border: 1px solid var(--mat-sys-primary, #6750a4);
+        border-radius: 4px;
+        font: inherit;
+        color: inherit;
+        background: var(--mat-sys-surface, #fff);
+        outline: none;
+
+        &:focus {
+            border-color: var(--mat-sys-primary, #6750a4);
+            box-shadow: 0 0 0 2px
+                color-mix(in srgb, var(--mat-sys-primary, #6750a4) 20%, transparent);
+        }
+    }
+}
+
+// Cell display value (non-editable) - supports up to 2 lines
+.cell-display-value {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.4;
+    max-height: calc(1.4em * 2);
+    word-break: break-word;
+}
+
+// Bulk actions trigger button
+.bulk-actions-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+
+    &:hover,
+    &:focus-visible {
+        background: var(--mat-sys-surface-container-highest, rgba(0, 0, 0, 0.08));
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--mat-sys-primary, #6750a4);
+        outline-offset: 2px;
+    }
+
+    mat-icon {
+        font-size: 20px;
+        width: 20px;
+        height: 20px;
+    }
+}
+
+// Empty state message
+.empty-message {
+    display: block;
+    padding: 2rem;
+    text-align: center;
+    color: var(--mat-sys-on-surface-variant, #666);
+    font-style: italic;
+}
+
+// Accessibility: Reduced motion
+@media (prefers-reduced-motion: reduce) {
+    .editable-cell-widget,
+    .cell-edit-input,
+    .bulk-actions-trigger {
+        transition: none;
+    }
+}
+
+// Accessibility: High contrast mode
+@media (prefers-contrast: more) {
+    .lib-grid-table {
+        border: 2px solid;
+    }
+
+    tbody tr td {
+        border-bottom: 2px solid;
+    }
+
+    td:focus {
+        outline-width: 3px;
+    }
+}
+
+// Print styles
+@media print {
+    .lib-grid-table {
+        border: 1px solid #000;
+    }
+
+    td {
+        border: 1px solid #000;
+    }
+
+    .checkbox-cell,
+    .bulk-actions-cell,
+    .actions-placeholder {
+        display: none !important;
+    }
+
+    .loading-bar {
+        display: none;
+    }
+}

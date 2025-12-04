@@ -1,0 +1,155 @@
+.lib-date-range-select-popup {
+    margin-top: 4px;
+    border-radius: 0.5rem;
+    background-color: var(--mat-sys-surface-container);
+    border: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+    box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.3);
+    font-size: 0.9rem;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-gutter: stable;
+    box-sizing: border-box;
+    width: 320px;
+    max-height: min(700px, calc(100vh - 200px));
+
+    /* Hidden state - use clip-path instead of max-height to avoid scrollbar flicker */
+    clip-path: inset(0 0 100% 0);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+        clip-path 150ms ease-in,
+        opacity 150ms ease-in,
+        visibility 0s 150ms;
+
+    &.is-open {
+        clip-path: inset(0);
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transition:
+            clip-path 150ms ease-out,
+            opacity 25ms ease-out,
+            visibility 0s;
+    }
+
+    .presets-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 0.5rem;
+
+        &:focus,
+        &:focus-visible {
+            outline: none;
+        }
+    }
+
+    .preset-option {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: 0.5rem;
+        cursor: pointer;
+        color: var(--mat-sys-on-surface);
+
+        &:hover {
+            background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+        }
+
+        &[data-active='true'] {
+            outline-offset: -2px;
+            outline: 2px solid var(--mat-sys-primary);
+        }
+
+        &[aria-selected='true'] {
+            color: var(--mat-sys-primary);
+            background-color: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+        }
+    }
+
+    .preset-label {
+        flex: 1;
+    }
+
+    .option-check {
+        font-size: 1.125rem;
+        width: 1.125rem;
+        height: 1.125rem;
+        line-height: 1;
+        margin-left: auto;
+        color: var(--mat-sys-primary);
+    }
+
+    // Custom calendar section
+    .custom-calendar-section {
+        padding: 0 0.5rem 0.5rem;
+        border-top: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+
+        .calendar-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.5rem 0.25rem;
+        }
+
+        .calendar-label {
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--mat-sys-on-surface-variant);
+        }
+
+        .calendar-hint {
+            font-size: 0.75rem;
+            color: var(--mat-sys-primary);
+        }
+
+        .inline-calendar {
+            width: 100%;
+
+            // Override mat-calendar sizing to fit our popup width
+            ::ng-deep {
+                .mat-calendar {
+                    width: 100%;
+                }
+
+                .mat-calendar-header {
+                    padding: 0 0.5rem;
+                }
+
+                .mat-calendar-content {
+                    padding: 0;
+                }
+
+                .mat-calendar-table-header th {
+                    font-size: 0.75rem;
+                    padding-bottom: 0.25rem;
+                }
+
+                .mat-calendar-body-cell {
+                    font-size: 0.875rem;
+                }
+
+                // Range selection styling
+                .mat-calendar-body-in-range::before {
+                    background: color-mix(in srgb, var(--mat-sys-primary) 20%, transparent);
+                }
+
+                .mat-calendar-body-range-start:not(.mat-calendar-body-in-comparison-range)::before,
+                .mat-calendar-body-range-start::after,
+                .mat-calendar-body-comparison-start:not(.mat-calendar-body-comparison-bridge-start)::before,
+                .mat-calendar-body-comparison-start::after {
+                    border-radius: 999px 0 0 999px;
+                }
+
+                .mat-calendar-body-range-end:not(.mat-calendar-body-in-comparison-range)::before,
+                .mat-calendar-body-range-end::after,
+                .mat-calendar-body-comparison-end:not(.mat-calendar-body-comparison-bridge-end)::before,
+                .mat-calendar-body-comparison-end::after {
+                    border-radius: 0 999px 999px 0;
+                }
+            }
+        }
+    }
+}

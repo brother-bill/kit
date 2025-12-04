@@ -1,0 +1,29 @@
+<div ngCombobox readonly class="lib-pill-select">
+    <div #origin class="select">
+        <span class="combobox-label">
+            <mat-icon class="selected-label-icon" [class.placeholder]="!displayIcon()">
+                {{ displayIcon() || 'label' }}
+            </mat-icon>
+            <span class="selected-label-text">{{ displayValue() }}</span>
+        </span>
+        <input #comboboxInput aria-label="Label dropdown" placeholder="Select a label" ngComboboxInput tabindex="-1" />
+        <mat-icon class="example-arrow">arrow_drop_down</mat-icon>
+    </div>
+    <ng-template ngComboboxPopupContainer>
+        <ng-template
+            [cdkConnectedOverlay]="{origin, usePopover: 'inline', panelClass: 'lib-pill-select-panel'}"
+            [cdkConnectedOverlayOpen]="true">
+            <div class="example-popup-container">
+                <div ngListbox [(values)]="selectedValues">
+                    @for (label of labels; track label.value) {
+                    <div ngOption [value]="label.value" [label]="label.value">
+                        <mat-icon class="example-option-icon">{{ label.icon }}</mat-icon>
+                        <span class="example-option-text">{{ label.value }}</span>
+                        <mat-icon class="example-option-check">check</mat-icon>
+                    </div>
+                    }
+                </div>
+            </div>
+        </ng-template>
+    </ng-template>
+</div>
