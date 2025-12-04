@@ -1,0 +1,477 @@
+// ============================================
+// lib-grid-calendar Component Styles
+// ============================================
+// Uses Material Design 3 tokens for theming.
+// Supports both material and retro themes via CSS custom properties.
+
+// Accessibility utility
+.visually-hidden {
+    clip: rect(1px, 1px, 1px, 1px);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+}
+
+// ============================================
+// Host Styles
+// ============================================
+.lib-grid-calendar {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background-color: var(--mat-sys-surface);
+    color: var(--mat-sys-on-surface);
+    font-family: var(--mat-sys-body-medium-font, inherit);
+
+    // CSS Custom Properties for theming
+    --calendar-header-height: 48px;
+    --calendar-weekday-height: 40px;
+    --calendar-cell-gap: 2px;
+    --calendar-month-gap: var(--spacing-xl, 2rem);
+    --calendar-border-radius: var(--radius-md, 6px);
+    --calendar-scrollbar-width: 8px;
+
+    // Color tokens (can be overridden for retro theme)
+    --calendar-today-bg: var(--mat-sys-primary);
+    --calendar-today-color: var(--mat-sys-on-primary);
+    --calendar-selected-bg: var(--mat-sys-secondary-container);
+    --calendar-selected-color: var(--mat-sys-on-secondary-container);
+    --calendar-hover-bg: var(--mat-sys-surface-container-high);
+    --calendar-disabled-color: var(--mat-sys-outline);
+    --calendar-inflow-color: var(--mat-sys-success, #2e7d32);
+    --calendar-outflow-color: var(--mat-sys-error, #f44336);
+    --calendar-border-color: var(--mat-sys-outline-variant);
+}
+
+// ============================================
+// Header Styles
+// ============================================
+.lib-grid-calendar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--calendar-header-height);
+    padding: 0 var(--spacing-md, 1rem);
+    padding-right: calc(var(--spacing-md, 1rem) + var(--calendar-scrollbar-width));
+    background-color: var(--mat-sys-surface-container);
+    border-bottom: 1px solid var(--calendar-border-color);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.calendar-month-label {
+    margin: 0;
+    font-size: var(--mat-sys-title-medium-size, 1rem);
+    font-weight: var(--mat-sys-title-medium-weight, 500);
+    letter-spacing: var(--mat-sys-title-medium-tracking, 0.15px);
+    flex: 1;
+    text-align: center;
+}
+
+.calendar-nav-btn,
+.calendar-today-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: var(--calendar-border-radius);
+    background: transparent;
+    color: var(--mat-sys-on-surface-variant);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+
+    &:hover:not(:disabled) {
+        background-color: var(--calendar-hover-bg);
+        color: var(--mat-sys-on-surface);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--mat-sys-primary);
+        outline-offset: 2px;
+    }
+
+    &:disabled {
+        opacity: 0.38;
+        cursor: default;
+    }
+
+    mat-icon {
+        font-size: 24px;
+        width: 24px;
+        height: 24px;
+    }
+}
+
+.calendar-today-btn {
+    margin-left: var(--spacing-sm, 0.5rem);
+}
+
+// ============================================
+// Weekday Headers
+// ============================================
+.lib-grid-calendar-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    height: var(--calendar-weekday-height);
+    background-color: var(--mat-sys-surface-container);
+    border-bottom: 1px solid var(--calendar-border-color);
+    position: sticky;
+    top: var(--calendar-header-height);
+    z-index: 9;
+    // Match content wrapper padding + scrollbar + cell padding (1px each side)
+    padding-left: calc(var(--spacing-md, 1rem) + calc(var(--calendar-cell-gap) / 2));
+    padding-right: calc(var(--spacing-sm, 0.5rem) + var(--calendar-scrollbar-width) + calc(var(--calendar-cell-gap) / 2));
+}
+
+.weekday-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--mat-sys-on-surface-variant);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+// ============================================
+// Scroll Container (CDK Virtual Scroll Viewport)
+// ============================================
+.lib-grid-calendar-scroll-container {
+    flex: 1;
+    height: 100%; // Required for CDK virtual scroll
+    overflow-x: hidden; // Prevent horizontal scrollbar
+
+    // Hide content until initial scroll is complete (prevents flicker)
+    opacity: 0;
+    transition: opacity 0.15s ease;
+
+    &.is-ready {
+        opacity: 1;
+    }
+
+    // Custom scrollbar styling
+    &::-webkit-scrollbar {
+        width: var(--calendar-scrollbar-width);
+    }
+
+    &::-webkit-scrollbar-track {
+        background: var(--mat-sys-surface-container);
+    }
+
+    &::-webkit-scrollbar-thumb {
+        background: var(--mat-sys-outline);
+        border-radius: 4px;
+
+        &:hover {
+            background: var(--mat-sys-outline-variant);
+        }
+    }
+
+    // CDK virtual scroll content wrapper
+    .cdk-virtual-scroll-content-wrapper {
+        padding: var(--spacing-md, 1rem);
+        padding-right: var(--spacing-sm, 0.5rem); // Less padding on right since scrollbar is there
+        box-sizing: border-box;
+    }
+}
+
+// ============================================
+// Month Block
+// ============================================
+.month-block {
+    margin-bottom: var(--calendar-month-gap);
+
+    &:last-child {
+        margin-bottom: 0;
+    }
+}
+
+.month-block-header {
+    padding: var(--spacing-sm, 0.5rem) 0;
+    margin-bottom: var(--spacing-sm, 0.5rem);
+}
+
+.month-year {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--mat-sys-on-surface-variant);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+}
+
+.month-name {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 500;
+    color: var(--mat-sys-on-surface);
+}
+
+// ============================================
+// Buffer Month (outside date range filter)
+// ============================================
+.month-buffer {
+    opacity: 0.4;
+    pointer-events: none;
+
+    .month-block-header {
+        color: var(--mat-sys-on-surface-variant);
+    }
+
+    .month-name {
+        color: var(--mat-sys-on-surface-variant);
+    }
+
+    .day-button {
+        cursor: default;
+        background-color: var(--mat-sys-surface-container);
+
+        &:hover {
+            background-color: var(--mat-sys-surface-container);
+        }
+    }
+}
+
+// Buffer day cells (individual day styling)
+.day-buffer {
+    .day-button {
+        cursor: not-allowed;
+    }
+}
+
+// ============================================
+// Calendar Grid (Month)
+// ============================================
+.month-grid {
+    width: 100%;
+    max-width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    box-sizing: border-box;
+}
+
+// ============================================
+// Day Cells
+// ============================================
+.day-cell {
+    vertical-align: top;
+    box-sizing: border-box;
+    // Use padding on cell to create gaps (instead of border-spacing which causes overflow)
+    padding: calc(var(--calendar-cell-gap) / 2);
+
+    &.day-empty,
+    &.day-previous-month,
+    &.day-next-month {
+        .day-placeholder {
+            background-color: transparent;
+        }
+    }
+}
+
+.day-button {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    box-sizing: border-box;
+    aspect-ratio: 1; // Make cells square
+    min-height: 80px;
+    padding: var(--spacing-sm, 0.5rem);
+    border: none;
+    border-radius: var(--calendar-border-radius);
+    background-color: var(--mat-sys-surface-container-lowest);
+    color: var(--mat-sys-on-surface);
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease;
+
+    &:hover {
+        background-color: var(--calendar-hover-bg);
+    }
+
+    &:focus-visible {
+        outline: none;
+        box-shadow: inset 0 0 0 2px var(--mat-sys-primary);
+    }
+
+    // Today styling
+    .day-today & {
+        background-color: var(--calendar-today-bg);
+        color: var(--calendar-today-color);
+
+        &:hover {
+            background-color: color-mix(in srgb, var(--calendar-today-bg) 90%, black);
+        }
+
+        .day-inflow {
+            color: var(--calendar-today-color);
+            opacity: 0.9;
+        }
+
+        .day-outflow {
+            color: var(--calendar-today-color);
+            opacity: 0.9;
+        }
+    }
+
+    // Selected styling
+    .day-selected:not(.day-today) & {
+        background-color: var(--calendar-selected-bg);
+        color: var(--calendar-selected-color);
+    }
+}
+
+// ============================================
+// Multi-Select Checkbox (using mat-checkbox)
+// ============================================
+.day-checkbox {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    z-index: 1;
+
+    // Compact checkbox sizing
+    --mdc-checkbox-state-layer-size: 1.25rem;
+    --mat-checkbox-state-layer-size: 1.25rem;
+    --mat-checkbox-touch-target-display: none;
+}
+
+// Make day-button relative for checkbox positioning
+.day-multi-select .day-button {
+    position: relative;
+
+    // Add padding to top-right to avoid day number overlapping checkbox
+    padding-right: 28px;
+}
+
+.day-placeholder {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    aspect-ratio: 1;
+    min-height: 80px;
+    padding: var(--spacing-sm, 0.5rem);
+    color: var(--calendar-disabled-color);
+    font-size: 1rem;
+}
+
+.day-number {
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1;
+}
+
+// ============================================
+// Day Data (Inflow/Outflow)
+// ============================================
+.day-data {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-top: auto;
+    padding-top: var(--spacing-xs, 0.25rem);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.day-inflow {
+    color: var(--calendar-inflow-color);
+}
+
+.day-outflow {
+    color: var(--calendar-outflow-color);
+}
+
+// ============================================
+// Responsive Adjustments
+// ============================================
+@media (max-width: 600px) {
+    .lib-grid-calendar {
+        --calendar-scrollbar-width: 6px;
+    }
+
+    .day-button,
+    .day-placeholder {
+        min-height: 60px;
+        padding: var(--spacing-xs, 0.25rem);
+    }
+
+    .month-name {
+        font-size: 1.25rem;
+    }
+
+    .day-number {
+        font-size: 1.25rem;
+    }
+
+    .day-data {
+        font-size: 0.8125rem;
+    }
+
+    .calendar-month-label {
+        font-size: 0.875rem;
+    }
+
+    .weekday-cell {
+        font-size: 0.75rem;
+    }
+}
+
+@media (max-width: 400px) {
+    .day-button,
+    .day-placeholder {
+        min-height: 50px;
+        padding: 2px;
+    }
+
+    .day-number {
+        font-size: 1rem;
+    }
+
+    .day-data {
+        font-size: 0.6875rem;
+    }
+}
+
+// ============================================
+// Retro Theme Overrides
+// ============================================
+:host-context(.retro-theme) {
+    .lib-grid-calendar {
+        --calendar-today-bg: var(--electric-violet, #7c3aed);
+        --calendar-today-color: #fff;
+        --calendar-selected-bg: var(--senary-contrast, #e5e7eb);
+        --calendar-inflow-color: var(--hot-pink, #ec4899);
+        --calendar-outflow-color: var(--electric-violet, #7c3aed);
+    }
+
+    .lib-grid-calendar-weekdays {
+        background-image: var(--pink-to-purple-horizontal-gradient);
+        background-clip: text;
+        -webkit-background-clip: text;
+
+        .weekday-cell {
+            color: transparent;
+        }
+    }
+}
+
+// ============================================
+// Dark Mode Adjustments
+// ============================================
+@media (prefers-color-scheme: dark) {
+    .lib-grid-calendar {
+        // Use higher elevation surface for visible hover effect
+        --calendar-hover-bg: var(--mat-sys-surface-container-high);
+    }
+
+    .day-button {
+        background-color: var(--mat-sys-surface-container);
+    }
+}

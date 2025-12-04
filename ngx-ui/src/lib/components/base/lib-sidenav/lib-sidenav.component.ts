@@ -98,10 +98,17 @@ import type {
                 flex-shrink: 0;
             }
 
-            .lib-sidenav-main-content {
+            /* Override Material's display: block to enable flex layout */
+            .lib-sidenav-main-content.mat-drawer-content {
                 display: flex;
                 flex-direction: column;
                 height: 100%;
+            }
+
+            /* Allow direct children to fill available space */
+            .lib-sidenav-main-content > * {
+                flex: 1;
+                min-height: 0;
             }
         `,
     ],

@@ -49,6 +49,7 @@ export * from './lib/components/base/lib-pill-tree/lib-pill-tree-panel.component
 export * from './lib/components/base/lib-pill-tree/lib-pill-tree-trigger.directive';
 export * from './lib/components/base/lib-date-range-select/lib-date-range-select-panel.component';
 export * from './lib/components/base/lib-date-range-select/lib-date-range-select-trigger.directive';
+export * from './lib/components/base/lib-date-paginator';
 export * from './lib/components/base/lib-table/lib-table.component';
 export * from './lib/components/base/lib-table/types';
 export * from './lib/components/base/lib-grid-table';
@@ -60,12 +61,15 @@ export * from './lib/components/base/lib-select/lib-tree-select.component';
 export * from './lib/components/base/lib-select/lib-tree-select-panel.component';
 export * from './lib/components/base/lib-card/lib-card.component';
 export * from './lib/components/base/lib-editable-cell';
+export * from './lib/components/base/lib-grid-calendar';
 
 // ========================================
 // Services
 // ========================================
 export * from './lib/services/dialog/dialog.service';
 export * from './lib/services/breakpoint/breakpoint.service';
+export * from './lib/services/date/date.service';
+export * from './lib/services/virtual-scroll';
 
 // ========================================
 // Form Components and Directives

@@ -1,5 +1,5 @@
 import { _IdGenerator } from '@angular/cdk/a11y';
-import { CdkFixedSizeVirtualScroll, CdkVirtualForOf, CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
+import { CdkVirtualForOf, CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { NgTemplateOutlet } from '@angular/common';
 import {
     afterRenderEffect,
@@ -25,6 +25,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { LibProgressBarComponent } from '../lib-progress-bar/lib-progress-bar.component';
 import { LibGridTableHeaderComponent } from './lib-grid-table-header.component';
+import {
+    LibGridTableVirtualScrollDirective,
+    type RowHeightEstimator,
+} from './lib-grid-table-scroll-strategy';
 import { LibGridTableSelectionService } from './lib-grid-table-selection.service';
 import type {
     ColumnSortDirection,
@@ -78,8 +82,8 @@ import type {
         LibProgressBarComponent,
         LibGridTableHeaderComponent,
         CdkVirtualScrollViewport,
-        CdkFixedSizeVirtualScroll,
         CdkVirtualForOf,
+        LibGridTableVirtualScrollDirective,
     ],
     templateUrl: './lib-grid-table.component.html',
     styleUrls: ['./lib-grid-table.component.scss'],
@@ -121,8 +125,37 @@ export class LibGridTableComponent<T> {
     /** Message shown when there is no data */
     readonly emptyMessage = input<string>('No data');
 
-    /** Row height in pixels (must match CSS, default 52px) */
+    /** Default row height in pixels (used for fixed-height rows, default 52px) */
     readonly rowHeight = input<number>(52);
+
+    /**
+     * Function to estimate row height based on row data.
+     * Return null or undefined to use the default rowHeight.
+     * Use this for variable-height rows (e.g., multi-line content, expandable rows).
+     *
+     * @example
+     * ```ts
+     * rowHeightEstimator = (row: Transaction, index: number) => {
+     *   if (row.hasExpandedContent) return 120;
+     *   if (row.description?.length > 100) return 72; // Two-line row
+     *   return null; // Use default
+     * };
+     * ```
+     */
+    readonly rowHeightEstimator = input<RowHeightEstimator<T> | null>(null);
+
+    /** Buffer size in pixels beyond the viewport for virtual scrolling */
+    readonly virtualScrollBuffer = input<number>(1000);
+
+    /** Enable debug logging for virtual scroll performance */
+    readonly virtualScrollDebug = input<boolean>(false);
+
+    /**
+     * Size of the template cache for virtual scrolling.
+     * Higher values improve scroll performance but use more memory.
+     * Default is 100 (CDK default is 20).
+     */
+    readonly templateCacheSize = input<number>(100);
 
     /** Viewport height for virtual scrolling (e.g., '400px', '100%', 'calc(100vh - 200px)') */
     readonly viewportHeight = input<string>('400px');
@@ -170,6 +203,9 @@ export class LibGridTableComponent<T> {
 
     /** Reference to CDK virtual scroll viewport for programmatic scrolling */
     private readonly viewport = viewChild<CdkVirtualScrollViewport>('virtualViewport');
+
+    /** Reference to the virtual scroll directive for height cache management */
+    private readonly virtualScrollDirective = viewChild<LibGridTableVirtualScrollDirective<T>>('virtualScroll');
 
     /** Emitted when focus changes within the grid */
     readonly focusChange = output<GridTableFocusChange>();
@@ -1824,6 +1860,54 @@ export class LibGridTableComponent<T> {
         });
 
         this.cancelEdit();
+    }
+
+    // ==================== Virtual Scroll Methods ====================
+
+    /**
+     * Clears the virtual scroll height cache.
+     * Call this after window resize or major layout changes.
+     */
+    clearHeightCache(): void {
+        this.virtualScrollDirective()?.clearHeightCache();
+    }
+
+    /**
+     * Invalidates the height cache for specific rows.
+     * Call this when row content has changed (e.g., after expansion/collapse).
+     *
+     * @param keys Row keys to invalidate
+     */
+    invalidateRowHeights(keys: (string | number)[]): void {
+        this.virtualScrollDirective()?.invalidateRowHeights(keys);
+    }
+
+    /**
+     * Manually set the height for a specific row.
+     * Useful for expandable rows where the expanded height is known.
+     *
+     * @param key Row key
+     * @param height Height in pixels
+     */
+    setRowHeight(key: string | number, height: number): void {
+        this.virtualScrollDirective()?.setRowHeight(key, height);
+    }
+
+    /**
+     * Scroll to a specific row index.
+     *
+     * @param index Row index to scroll to
+     * @param behavior Scroll behavior ('auto' or 'smooth')
+     */
+    scrollToRowIndex(index: number, behavior: ScrollBehavior = 'auto'): void {
+        this.virtualScrollDirective()?.scrollToIndex(index, behavior);
+    }
+
+    /**
+     * Get the currently visible row index.
+     */
+    getVisibleRowIndex(): number {
+        return this.virtualScrollDirective()?.getVisibleRowIndex() ?? 0;
     }
 
     // ==================== Private Methods ====================

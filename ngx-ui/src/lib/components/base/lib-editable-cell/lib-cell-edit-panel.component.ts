@@ -426,10 +426,33 @@ export class LibCellEditPanelComponent {
             }
         };
 
+        // Handle focus moving outside panel and origin (e.g., arrow key navigation)
+        const focusHandler = (event: FocusEvent) => {
+            // Use setTimeout to let the focus settle on the new element
+            setTimeout(() => {
+                const panel = this.panelElement()?.nativeElement;
+                const origin = this.origin()?.elementRef?.nativeElement;
+                const activeElement = document.activeElement;
+
+                // If focus moved outside both panel and origin, close the panel
+                if (panel && origin && activeElement) {
+                    const focusInPanel = panel.contains(activeElement);
+                    const focusInOrigin = origin.contains(activeElement);
+
+                    if (!focusInPanel && !focusInOrigin && !this.isSaving()) {
+                        this.cancel.emit();
+                        this.closed.emit();
+                    }
+                }
+            }, 0);
+        };
+
         document.addEventListener('click', clickHandler, { capture: true });
+        document.addEventListener('focusin', focusHandler, { capture: true });
 
         this.cleanupListeners = () => {
             document.removeEventListener('click', clickHandler, { capture: true });
+            document.removeEventListener('focusin', focusHandler, { capture: true });
         };
     }
 

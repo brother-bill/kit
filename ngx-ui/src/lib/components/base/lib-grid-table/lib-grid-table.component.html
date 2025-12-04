@@ -93,7 +93,14 @@
     <!-- Virtual Scroll Body -->
     <cdk-virtual-scroll-viewport
         #virtualViewport
-        [itemSize]="rowHeight()"
+        #virtualScroll="libGridTableVirtualScroll"
+        libGridTableVirtualScroll
+        [rows]="dataSource()"
+        [rowKey]="rowKey()"
+        [rowHeightEstimator]="rowHeightEstimator()"
+        [defaultRowHeight]="rowHeight()"
+        [bufferPx]="virtualScrollBuffer()"
+        [debug]="virtualScrollDebug()"
         [style.height]="viewportHeight()"
         class="virtual-scroll-viewport"
         [attr.aria-label]="ariaLabel()"
@@ -108,13 +115,14 @@
             [attr.aria-colcount]="totalColumnCount()">
             <ng-container [ngTemplateOutlet]="colgroup" />
             <tbody>
-                <ng-container *cdkVirtualFor="let row of dataSource(); trackBy: trackByRow; let i = index">
+                <ng-container *cdkVirtualFor="let row of dataSource(); trackBy: trackByRow; let i = index; templateCacheSize: templateCacheSize()">
                     @if (checkIsFullWidthRow(row) && fullWidthRowTemplate()) {
                         <!-- Full-Width Row -->
                         <tr
                             [class]="getFullWidthRowClass(row)"
                             [attr.aria-rowindex]="i + 2"
                             [attr.data-row-index]="i"
+                            [attr.data-row-key]="rowKey()(row)"
                             (click)="onRowClick(row, $event)">
                             <td
                                 tabindex="-1"
@@ -133,6 +141,7 @@
                             [class.selected]="rowStates().get(rowKey()(row))?.selected ?? false"
                             [attr.aria-rowindex]="i + 2"
                             [attr.data-row-index]="i"
+                            [attr.data-row-key]="rowKey()(row)"
                             [attr.aria-selected]="rowStates().get(rowKey()(row))?.selected ?? false"
                             (click)="onRowClick(row, $event)">
                             <ng-container

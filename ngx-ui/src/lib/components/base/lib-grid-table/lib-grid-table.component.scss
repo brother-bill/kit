@@ -51,7 +51,7 @@
 
             // Focus outline for keyboard navigation
             &:focus {
-                outline: 2px solid var(--mat-sys-primary, #6750a4);
+                outline: 2px solid var(--mat-sys-outline, #79747e);
                 outline-offset: -2px;
                 z-index: 1;
                 position: relative;
@@ -107,7 +107,7 @@
 
                 // Focus outline for keyboard navigation
                 &:focus {
-                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline: 2px solid var(--mat-sys-outline, #79747e);
                     outline-offset: -2px;
                     border-radius: 4px;
                     z-index: 1;
@@ -168,7 +168,7 @@
 
                     // Match cell focus outline when checkbox input is focused
                     &:focus-within {
-                        outline: 2px solid var(--mat-sys-primary, #6750a4);
+                        outline: 2px solid var(--mat-sys-outline, #79747e);
                         outline-offset: -2px;
                         border-radius: 4px;
                     }
@@ -184,7 +184,7 @@
             tbody tr td.icon-cell {
                 button:focus,
                 button:focus-visible {
-                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline: 2px solid var(--mat-sys-outline, #79747e);
                     outline-offset: -2px;
                     border-radius: 4px;
                 }
@@ -243,7 +243,7 @@ tr.full-width-row {
     outline: none;
 
     &:focus {
-        outline: 2px solid var(--mat-sys-primary, #6750a4);
+        outline: 2px solid var(--mat-sys-outline, #79747e);
         outline-offset: -2px;
         z-index: 1;
         position: relative;
@@ -327,7 +327,7 @@ tr.full-width-row {
     }
 
     &:focus-visible {
-        outline: 2px solid var(--mat-sys-primary, #6750a4);
+        outline: 2px solid var(--mat-sys-outline, #79747e);
         outline-offset: 2px;
     }
 

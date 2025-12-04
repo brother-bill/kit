@@ -226,10 +226,7 @@ export class LibGridTableSelectionService<T = unknown> {
         rowKey: string | number,
         event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean },
     ): void {
-        console.log('[selection-service] handleClick', { rowKey, event, selectionMode: this.selectionMode });
-
         if (this.selectionMode === 'none') {
-            console.log('[selection-service] skipping - selectionMode is none');
             return;
         }
 
@@ -238,9 +235,7 @@ export class LibGridTableSelectionService<T = unknown> {
 
         // Shift+Click: Range selection
         if (event.shiftKey && this.selectionMode === 'multi') {
-            console.log('[selection-service] calling selectRangeExclusive');
             this.selectRangeExclusive(rowKey);
-            console.log('[selection-service] after selectRangeExclusive, selectedKeys:', Array.from(this.selectedKeys()));
             return;
         }
 
@@ -249,18 +244,14 @@ export class LibGridTableSelectionService<T = unknown> {
             (event.ctrlKey || event.metaKey) &&
             this.selectionMode === 'multi'
         ) {
-            console.log('[selection-service] calling toggle');
             this.toggle(rowKey);
             this.anchorKey.set(rowKey);
-            console.log('[selection-service] after toggle, selectedKeys:', Array.from(this.selectedKeys()));
             return;
         }
 
         // Regular click: Select only this row
-        console.log('[selection-service] regular click - selecting single row');
         this.selectedKeys.set(new Set([rowKey]));
         this.anchorKey.set(rowKey);
-        console.log('[selection-service] after set, selectedKeys:', Array.from(this.selectedKeys()));
     }
 
     /**

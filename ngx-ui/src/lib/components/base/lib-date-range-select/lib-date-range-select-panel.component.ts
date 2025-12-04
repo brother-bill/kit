@@ -129,11 +129,9 @@ export class LibDateRangeSelectPanelComponent {
         const today = new Date();
         const currentYear = today.getFullYear();
         const lastYear = currentYear - 1;
-
-        // Get abbreviated month names
-        const currentMonth = today.toLocaleString('en-US', { month: 'short' });
-        const lastMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-        const lastMonth = lastMonthDate.toLocaleString('en-US', { month: 'short' });
+        const currentMonth = today.toLocaleString('en-US', { month: 'long' });
+        const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1)
+            .toLocaleString('en-US', { month: 'long' });
 
         return [
             { value: 'thisMonth', label: `This month (${currentMonth})` },

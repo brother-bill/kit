@@ -1,0 +1,163 @@
+<!-- Calendar Header -->
+<div class="lib-grid-calendar-header">
+    <button
+        type="button"
+        class="calendar-nav-btn"
+        [disabled]="!canNavigatePrevious()"
+        aria-label="Previous month"
+        (click)="previousMonth()">
+        <mat-icon>chevron_left</mat-icon>
+    </button>
+
+    <h2 class="calendar-month-label">{{ currentMonthLabel() }}</h2>
+
+    <button
+        type="button"
+        class="calendar-nav-btn"
+        [disabled]="!canNavigateNext()"
+        aria-label="Next month"
+        (click)="nextMonth()">
+        <mat-icon>chevron_right</mat-icon>
+    </button>
+
+    <button
+        type="button"
+        class="calendar-today-btn"
+        aria-label="Go to today"
+        (click)="scrollToToday()">
+        <mat-icon>today</mat-icon>
+    </button>
+</div>
+
+<!-- Weekday Headers (sticky) -->
+<div class="lib-grid-calendar-weekdays" role="row">
+    @for (day of weekdays(); track day.long) {
+        <div class="weekday-cell" role="columnheader">
+            <span class="visually-hidden">{{ day.long }}</span>
+            <span aria-hidden="true">{{ day.narrow }}</span>
+        </div>
+    }
+</div>
+
+<!-- Virtual Scrolling Month Grid -->
+<cdk-virtual-scroll-viewport
+    #virtualViewport
+    libCalendarVirtualScroll
+    [months]="monthBlocks()"
+    [weekRowHeight]="weekRowHeight()"
+    [monthHeaderHeight]="monthHeaderHeight()"
+    [debug]="debugMode()"
+    class="lib-grid-calendar-scroll-container"
+    [class.is-ready]="isReady()"
+    role="application"
+    [attr.aria-label]="ariaLabel()">
+
+    <div
+        *cdkVirtualFor="let month of monthBlocks(); trackBy: trackMonth; templateCacheSize: 12"
+        class="month-block"
+        [class.month-buffer]="month.isBuffer"
+        [attr.data-month-key]="month.monthKey"
+        [attr.aria-label]="month.label">
+
+        <!-- Month Header -->
+        <div class="month-block-header">
+            <span class="month-year">{{ month.year }}</span>
+            <h3 class="month-name">{{ month.label }}</h3>
+        </div>
+
+        <!-- Calendar Grid for this month -->
+        <table
+            ngGrid
+            colWrap="continuous"
+            rowWrap="nowrap"
+            [enableSelection]="!month.isBuffer"
+            [softDisabled]="month.isBuffer"
+            selectionMode="explicit"
+            (keydown)="onGridKeydown($event, month)"
+            class="month-grid"
+            [attr.aria-label]="month.label + ' calendar'"
+            [attr.aria-disabled]="month.isBuffer || null">
+
+            <tbody>
+                @for (week of month.weeks; track trackWeek($index, week)) {
+                    <tr ngGridRow>
+                        @for (cell of week; track trackDay($index, cell)) {
+                            <td
+                                ngGridCell
+                                [disabled]="cell.isEmpty || month.isBuffer"
+                                [ngClass]="{
+                                    'day-cell': true,
+                                    'day-empty': cell.isEmpty,
+                                    'day-today': cell.isToday,
+                                    'day-selected': isSelectedDay(cell) || isDaySelected(cell),
+                                    'day-has-data': hasData(cell),
+                                    'day-previous-month': cell.isPreviousMonth,
+                                    'day-next-month': cell.isNextMonth,
+                                    'day-multi-select': selectionMode() === 'multi',
+                                    'day-buffer': month.isBuffer
+                                }">
+                                @if (!cell.isEmpty) {
+                                    <button
+                                        ngGridCellWidget
+                                        type="button"
+                                        class="day-button"
+                                        [attr.aria-label]="cell.ariaLabel"
+                                        [attr.data-day]="cell.day"
+                                        [attr.data-date-key]="cell.dateKey"
+                                        [attr.aria-pressed]="isSelectedDay(cell) || isDaySelected(cell)"
+                                        [disabled]="month.isBuffer"
+                                        (click)="!month.isBuffer && onDayCellInteraction(cell, $event)"
+                                        (keydown.enter)="!month.isBuffer && onDayCellInteraction(cell, $event)"
+                                        (keydown.space)="!month.isBuffer && onDayCellInteraction(cell, $event); $event.preventDefault()">
+
+                                        <!-- Checkbox for multi-select mode -->
+                                        @if (selectionMode() === 'multi') {
+                                            <mat-checkbox
+                                                class="day-checkbox"
+                                                [checked]="isDaySelected(cell)"
+                                                (click)="onCheckboxChange(cell, $event)"
+                                                tabindex="-1">
+                                            </mat-checkbox>
+                                        }
+
+                                        <span class="day-number">{{ cell.day }}</span>
+
+                                        @if (hasData(cell)) {
+                                            @if (getDayData(cell); as data) {
+                                                <div class="day-data">
+                                                    @if (showInflow() && data.inflow !== 0) {
+                                                        <span class="day-inflow">
+                                                            +{{ data.inflow | currency:currencyCode():'symbol':'1.0-0' }}
+                                                        </span>
+                                                    }
+                                                    @if (showOutflow() && data.outflow !== 0) {
+                                                        <span class="day-outflow">
+                                                            -{{ data.outflow | currency:currencyCode():'symbol':'1.0-0' }}
+                                                        </span>
+                                                    }
+                                                </div>
+                                            }
+                                        }
+                                    </button>
+                                } @else {
+                                    <span class="day-placeholder" aria-hidden="true">
+                                        {{ cell.day }}
+                                    </span>
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</cdk-virtual-scroll-viewport>
+
+<!-- Screen reader announcements -->
+<div
+    class="visually-hidden"
+    role="status"
+    aria-live="polite"
+    aria-atomic="true">
+    Viewing {{ currentMonthLabel() }}
+</div>
