@@ -31,26 +31,25 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
     template: `
         <span class="header-text">{{ column().header }}</span>
         @if (column().sortable) {
-            <mat-icon class="sort-icon" [class.active]="sortDirection() !== null">
-                {{
-                    sortDirection() === 'asc'
-                        ? 'arrow_upward'
-                        : sortDirection() === 'desc'
-                          ? 'arrow_downward'
-                          : 'unfold_more'
-                }}
-            </mat-icon>
-        }
-        @if (column().filterable) {
-            <button
-                type="button"
-                class="header-filter-button"
-                [class.filtered]="isFiltered()"
-                (click)="onFilterClick($event)"
-                [attr.aria-label]="'Filter by ' + column().header"
-                tabindex="0">
-                <mat-icon>{{ isFiltered() ? 'filter_alt' : 'filter_alt_off' }}</mat-icon>
-            </button>
+        <mat-icon class="sort-icon" [class.active]="sortDirection() !== null">
+            {{
+                sortDirection() === 'asc'
+                    ? 'arrow_upward'
+                    : sortDirection() === 'desc'
+                    ? 'arrow_downward'
+                    : 'unfold_more'
+            }}
+        </mat-icon>
+        } @if (column().filterable) {
+        <button
+            type="button"
+            class="header-filter-button"
+            [class.filtered]="isFiltered()"
+            (click)="onFilterClick($event)"
+            [attr.aria-label]="'Filter by ' + column().header"
+            tabindex="0">
+            <mat-icon>{{ isFiltered() ? 'filter_alt' : 'filter_alt_off' }}</mat-icon>
+        </button>
         }
     `,
     styles: `

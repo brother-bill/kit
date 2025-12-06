@@ -5,132 +5,132 @@
 // HOST & CLEAR BUTTON STYLES
 // ============================================================================
 lib-pill-select {
-  gap: 2px;
+    gap: 2px;
 
-  // Focus styling for host (grid widget pattern)
-  &:focus {
-    outline: none;
+    // Focus styling for host (grid widget pattern)
+    &:focus {
+        outline: none;
 
-    .select {
-      outline: 2px solid var(--mat-sys-primary);
-      outline-offset: 1px;
-    }
-  }
-
-  // When has-clear class is present (set by parent for grid pattern), flatten right edge
-  &.has-clear .lib-pill-select .select {
-    border-radius: 0.5rem 0 0 0.5rem;
-  }
-
-  > .clear-button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    align-self: stretch;
-    // Width matches the select's height for a square button
-    width: 2.3rem;
-    padding: 0;
-    border: none;
-    background-color: color-mix(in srgb, var(--mat-sys-primary) 5%, transparent);
-    border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 80%, transparent);
-    color: color-mix(in srgb, var(--mat-sys-primary) 90%, var(--mat-sys-on-primary));
-    cursor: pointer;
-    border-radius: 0 0.5rem 0.5rem 0;
-
-    &:hover {
-      background-color: color-mix(in srgb, var(--mat-sys-primary) 15%, transparent);
+        .select {
+            outline: 2px solid var(--mat-sys-primary);
+            outline-offset: 1px;
+        }
     }
 
-    &:focus-visible {
-      outline: 2px solid var(--mat-sys-primary);
-      outline-offset: 2px;
+    // When has-clear class is present (set by parent for grid pattern), flatten right edge
+    &.has-clear .lib-pill-select .select {
+        border-radius: 0.5rem 0 0 0.5rem;
     }
 
-    mat-icon {
-      font-size: 1.125rem;
-      width: 1.125rem;
-      height: 1.125rem;
-      line-height: 1;
+    > .clear-button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        align-self: stretch;
+        // Width matches the select's height for a square button
+        width: 2.3rem;
+        padding: 0;
+        border: none;
+        background-color: color-mix(in srgb, var(--mat-sys-primary) 5%, transparent);
+        border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 80%, transparent);
+        color: color-mix(in srgb, var(--mat-sys-primary) 90%, var(--mat-sys-on-primary));
+        cursor: pointer;
+        border-radius: 0 0.5rem 0.5rem 0;
+
+        &:hover {
+            background-color: color-mix(in srgb, var(--mat-sys-primary) 15%, transparent);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--mat-sys-primary);
+            outline-offset: 2px;
+        }
+
+        mat-icon {
+            font-size: 1.125rem;
+            width: 1.125rem;
+            height: 1.125rem;
+            line-height: 1;
+        }
     }
-  }
 }
 
 // ============================================================================
 // COMBOBOX STYLES (trigger/combobox - stays inside component DOM)
 // ============================================================================
 .lib-pill-select {
-  display: inline-block;
-  position: relative;
-
-  .select {
-    display: flex;
+    display: inline-block;
     position: relative;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
-    color: color-mix(in srgb, var(--mat-sys-primary) 90%, var(--mat-sys-on-primary));
-    background-color: color-mix(in srgb, var(--mat-sys-primary) 5%, transparent);
-    border-radius: 0.5rem;
-    border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 80%, transparent);
-    cursor: pointer;
 
-    &:hover {
-      background-color: color-mix(in srgb, var(--mat-sys-primary) 15%, transparent);
+    .select {
+        display: flex;
+        position: relative;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem;
+        color: color-mix(in srgb, var(--mat-sys-primary) 90%, var(--mat-sys-on-primary));
+        background-color: color-mix(in srgb, var(--mat-sys-primary) 5%, transparent);
+        border-radius: 0.5rem;
+        border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 80%, transparent);
+        cursor: pointer;
+
+        &:hover {
+            background-color: color-mix(in srgb, var(--mat-sys-primary) 15%, transparent);
+        }
+
+        &:has([ngComboboxInput][aria-disabled='true']) {
+            opacity: 0.6;
+            cursor: default;
+        }
     }
 
-    &:has([ngComboboxInput][aria-disabled='true']) {
-      opacity: 0.6;
-      cursor: default;
+    .selected-label-icon {
+        font-size: 1.25rem;
+        width: 1.25rem;
+        height: 1.25rem;
+        line-height: 1;
+
+        &.placeholder {
+            visibility: hidden;
+            width: 0;
+            margin: 0;
+        }
     }
-  }
 
-  .selected-label-icon {
-    font-size: 1.25rem;
-    width: 1.25rem;
-    height: 1.25rem;
-    line-height: 1;
-
-    &.placeholder {
-      visibility: hidden;
-      width: 0;
-      margin: 0;
+    [ngComboboxInput] {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+        border: none;
+        background: transparent;
+        width: 100%;
+        height: 100%;
     }
-  }
 
-  [ngComboboxInput] {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-    cursor: pointer;
-    border: none;
-    background: transparent;
-    width: 100%;
-    height: 100%;
-  }
+    &:focus-within .select {
+        outline: 1px solid var(--mat-sys-primary);
+    }
 
-  &:focus-within .select {
-    outline: 1px solid var(--mat-sys-primary);
-  }
+    .combobox-label {
+        gap: 0.5rem;
+        display: flex;
+        align-items: center;
+        pointer-events: none;
+    }
 
-  .combobox-label {
-    gap: 0.5rem;
-    display: flex;
-    align-items: center;
-    pointer-events: none;
-  }
+    .example-arrow {
+        pointer-events: none;
+        transition: transform 150ms ease-in-out;
+        font-size: 1.5rem;
+        width: 1.5rem;
+        height: 1.5rem;
+        line-height: 1;
+    }
 
-  .example-arrow {
-    pointer-events: none;
-    transition: transform 150ms ease-in-out;
-    font-size: 1.5rem;
-    width: 1.5rem;
-    height: 1.5rem;
-    line-height: 1;
-  }
-
-  [ngComboboxInput][aria-expanded='true'] ~ .example-arrow {
-    transform: rotate(180deg);
-  }
+    [ngComboboxInput][aria-expanded='true'] ~ .example-arrow {
+        transform: rotate(180deg);
+    }
 }
 
 // ============================================================================
@@ -138,111 +138,105 @@ lib-pill-select {
 // Visibility controlled by aria-expanded state
 // ============================================================================
 .lib-pill-select {
-  // Popup container - visible when expanded, positioned absolutely
-  .example-popup-container {
-    padding: 0.5rem;
-    margin-top: 4px;
-    border-radius: 0.5rem;
-    background-color: var(--mat-sys-surface-container);
-    border: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
-    box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.3);
-    font-size: 0.9rem;
-    max-height: 11rem;
-    overflow: hidden;
-    box-sizing: border-box;
-    // Allow dropdown to expand to fit content
-    width: max-content;
-    min-width: 100%;
-    // Use clip-path instead of max-height animation to avoid scrollbar flicker
-    clip-path: inset(0);
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-    transition:
-      clip-path 150ms ease-out,
-      opacity 25ms ease-out,
-      visibility 0s;
-  }
-
-  // Hide popup when combobox is collapsed
-  &:has([ngComboboxInput][aria-expanded='false']) .example-popup-container {
-    clip-path: inset(0 0 100% 0);
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition:
-      clip-path 150ms ease-in,
-      opacity 150ms ease-in,
-      visibility 0s 150ms;
-  }
-
-  // Show listbox only when expanded
-  &:has([ngComboboxInput][aria-expanded='true']) [ngListbox] {
-    display: flex;
-  }
-
-  [ngListbox] {
-    gap: 2px;
-    display: flex;
-    flex-direction: column;
-    max-height: calc(11rem - 1rem);
-    overflow-y: auto;
-    overflow-x: hidden;
-    scrollbar-gutter: stable; // Reserve space for scrollbar to prevent layout shift/flicker
-
-    &:focus,
-    &:focus-visible {
-      outline: none;
-    }
-  }
-
-  [ngOption] {
-    display: flex;
-    cursor: pointer;
-    align-items: center;
-    margin: 1px;
-    padding: 0 1rem;
-    min-height: 2.25rem;
-    border-radius: 0.5rem;
-    gap: 0.5rem;
-
-    &:hover {
-      background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+    // Popup container - visible when expanded, positioned absolutely
+    .example-popup-container {
+        padding: 0.5rem;
+        margin-top: 4px;
+        border-radius: 0.5rem;
+        background-color: var(--mat-sys-surface-container);
+        border: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+        box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.3);
+        font-size: 0.9rem;
+        max-height: 11rem;
+        overflow: hidden;
+        box-sizing: border-box;
+        // Allow dropdown to expand to fit content
+        width: max-content;
+        min-width: 100%;
+        // Use clip-path instead of max-height animation to avoid scrollbar flicker
+        clip-path: inset(0);
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transition: clip-path 150ms ease-out, opacity 25ms ease-out, visibility 0s;
     }
 
-    &[data-active='true'] {
-      outline-offset: -2px;
-      outline: 2px solid var(--mat-sys-primary);
+    // Hide popup when combobox is collapsed
+    &:has([ngComboboxInput][aria-expanded='false']) .example-popup-container {
+        clip-path: inset(0 0 100% 0);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: clip-path 150ms ease-in, opacity 150ms ease-in, visibility 0s 150ms;
     }
 
-    &[aria-selected='true'] {
-      color: var(--mat-sys-primary);
-      background-color: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+    // Show listbox only when expanded
+    &:has([ngComboboxInput][aria-expanded='true']) [ngListbox] {
+        display: flex;
     }
 
-    &:not([aria-selected='true']) .example-option-check {
-      display: none;
+    [ngListbox] {
+        gap: 2px;
+        display: flex;
+        flex-direction: column;
+        max-height: calc(11rem - 1rem);
+        overflow-y: auto;
+        overflow-x: hidden;
+        scrollbar-gutter: stable; // Reserve space for scrollbar to prevent layout shift/flicker
+
+        &:focus,
+        &:focus-visible {
+            outline: none;
+        }
     }
-  }
 
-  .example-option-icon {
-    font-size: 1.25rem;
-    width: 1.25rem;
-    height: 1.25rem;
-    line-height: 1;
-    color: var(--mat-sys-on-surface-variant);
-  }
+    [ngOption] {
+        display: flex;
+        cursor: pointer;
+        align-items: center;
+        margin: 1px;
+        padding: 0 1rem;
+        min-height: 2.25rem;
+        border-radius: 0.5rem;
+        gap: 0.5rem;
 
-  .example-option-check {
-    font-size: 1.125rem;
-    width: 1.125rem;
-    height: 1.125rem;
-    line-height: 1;
-    margin-left: auto;
-    color: var(--mat-sys-primary);
-  }
+        &:hover {
+            background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+        }
 
-  .example-option-text {
-    flex: 1;
-  }
+        &[data-active='true'] {
+            outline-offset: -2px;
+            outline: 2px solid var(--mat-sys-primary);
+        }
+
+        &[aria-selected='true'] {
+            color: var(--mat-sys-primary);
+            background-color: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+        }
+
+        &:not([aria-selected='true']) .example-option-check {
+            display: none;
+        }
+    }
+
+    .example-option-icon {
+        font-size: 1.25rem;
+        width: 1.25rem;
+        height: 1.25rem;
+        line-height: 1;
+        color: var(--mat-sys-on-surface-variant);
+    }
+
+    .example-option-check {
+        font-size: 1.125rem;
+        width: 1.125rem;
+        height: 1.125rem;
+        line-height: 1;
+        margin-left: auto;
+        color: var(--mat-sys-primary);
+    }
+
+    .example-option-text {
+        flex: 1;
+    }
 }

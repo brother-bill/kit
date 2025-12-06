@@ -17,20 +17,14 @@
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition:
-        clip-path 150ms ease-in,
-        opacity 150ms ease-in,
-        visibility 0s 150ms;
+    transition: clip-path 150ms ease-in, opacity 150ms ease-in, visibility 0s 150ms;
 
     &.is-open {
         clip-path: inset(0);
         opacity: 1;
         visibility: visible;
         pointer-events: auto;
-        transition:
-            clip-path 150ms ease-out,
-            opacity 25ms ease-out,
-            visibility 0s;
+        transition: clip-path 150ms ease-out, opacity 25ms ease-out, visibility 0s;
     }
 
     .presets-list {
@@ -138,14 +132,18 @@
 
                 .mat-calendar-body-range-start:not(.mat-calendar-body-in-comparison-range)::before,
                 .mat-calendar-body-range-start::after,
-                .mat-calendar-body-comparison-start:not(.mat-calendar-body-comparison-bridge-start)::before,
+                .mat-calendar-body-comparison-start:not(
+                        .mat-calendar-body-comparison-bridge-start
+                    )::before,
                 .mat-calendar-body-comparison-start::after {
                     border-radius: 999px 0 0 999px;
                 }
 
                 .mat-calendar-body-range-end:not(.mat-calendar-body-in-comparison-range)::before,
                 .mat-calendar-body-range-end::after,
-                .mat-calendar-body-comparison-end:not(.mat-calendar-body-comparison-bridge-end)::before,
+                .mat-calendar-body-comparison-end:not(
+                        .mat-calendar-body-comparison-bridge-end
+                    )::before,
                 .mat-calendar-body-comparison-end::after {
                     border-radius: 0 999px 999px 0;
                 }

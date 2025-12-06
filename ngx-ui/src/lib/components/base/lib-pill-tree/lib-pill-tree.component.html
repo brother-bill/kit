@@ -69,7 +69,7 @@
                     class="tree-list">
                     <ng-template
                         [ngTemplateOutlet]="treeNodesTpl"
-                        [ngTemplateOutletContext]="{nodes: filteredNodes(), parent: treeRef}" />
+                        [ngTemplateOutletContext]="{ nodes: filteredNodes(), parent: treeRef }" />
                 </ul>
                 }
             </div>
@@ -91,7 +91,6 @@
         class="tree-item"
         [class.has-children]="node.children?.length"
         #treeItem="ngTreeItem">
-
         <!-- Expand/collapse chevron - purely visual indicator -->
         @if (node.children?.length) {
         <span class="chevron" aria-hidden="true">
@@ -126,9 +125,8 @@
         <ng-template ngTreeItemGroup [ownedBy]="treeItem" #group="ngTreeItemGroup">
             <ng-template
                 [ngTemplateOutlet]="treeNodesTpl"
-                [ngTemplateOutletContext]="{nodes: node.children, parent: group}" />
+                [ngTemplateOutletContext]="{ nodes: node.children, parent: group }" />
         </ng-template>
     </ul>
-    }
-    }
+    } }
 </ng-template>

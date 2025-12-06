@@ -8,7 +8,7 @@ import {
     model,
     output,
     signal,
-    TemplateRef,
+    type TemplateRef,
     ViewEncapsulation,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -94,21 +94,18 @@ export interface ObjectCellEditorContext<T> {
             [attr.aria-label]="ariaLabel()"
             (click)="onCellClick($event)"
             (keydown)="onCellKeydown($event)">
-            <lib-override-indicator
-                [show]="hasOverride()"
-                [tooltip]="overrideTooltip()" />
+            <lib-override-indicator [show]="hasOverride()" [tooltip]="overrideTooltip()" />
 
             @if (displayTemplate(); as template) {
-                <ng-container
-                    [ngTemplateOutlet]="template"
-                    [ngTemplateOutletContext]="displayContext()" />
-            } @else {
-                @if (icon()) {
-                    <mat-icon class="cell-icon">{{ icon() }}</mat-icon>
-                }
-                <span class="cell-value">
-                    {{ displayText() || placeholder() }}
-                </span>
+            <ng-container
+                [ngTemplateOutlet]="template"
+                [ngTemplateOutletContext]="displayContext()" />
+            } @else { @if (icon()) {
+            <mat-icon class="cell-icon">{{ icon() }}</mat-icon>
+            }
+            <span class="cell-value">
+                {{ displayText() || placeholder() }}
+            </span>
             }
         </button>
 
@@ -125,88 +122,98 @@ export interface ObjectCellEditorContext<T> {
             (undo)="onUndo()"
             (closed)="onPanelClosed()">
             @if (editorTemplate(); as template) {
-                <ng-container
-                    [ngTemplateOutlet]="template"
-                    [ngTemplateOutletContext]="editorContext()" />
+            <ng-container
+                [ngTemplateOutlet]="template"
+                [ngTemplateOutletContext]="editorContext()" />
             }
         </lib-cell-edit-panel>
     `,
-    styles: [`
-        :host {
-            display: contents;
-        }
-
-        .lib-object-cell {
-            /* Reset button defaults */
-            appearance: none;
-            border: none;
-            background: transparent;
-            font: inherit;
-            color: inherit;
-            text-align: left;
-
-            /* Cell layout */
-            position: relative;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            /* Fill entire td (td has no padding when containing editable cell) */
-            width: 100%;
-            height: 100%;
-            padding: 8px 12px;
-            cursor: pointer;
-            transition: background-color 0.15s ease;
-            box-sizing: border-box;
-
-            &:hover:not(:disabled) {
-                background-color: color-mix(in srgb, var(--mat-sys-primary, #6750a4) 8%, transparent);
+    styles: [
+        `
+            :host {
+                display: contents;
             }
 
-            &:focus-visible {
-                outline: 2px solid var(--mat-sys-primary, #6750a4);
-                outline-offset: -2px;
-            }
+            .lib-object-cell {
+                /* Reset button defaults */
+                appearance: none;
+                border: none;
+                background: transparent;
+                font: inherit;
+                color: inherit;
+                text-align: left;
 
-            &.is-editing {
-                background-color: color-mix(in srgb, var(--mat-sys-primary, #6750a4) 12%, transparent);
-                outline: 2px solid var(--mat-sys-primary, #6750a4);
-                outline-offset: -2px;
-            }
+                /* Cell layout */
+                position: relative;
+                display: flex;
+                align-items: center;
+                gap: 0.5rem;
+                /* Fill entire td (td has no padding when containing editable cell) */
+                width: 100%;
+                height: 100%;
+                padding: 8px 12px;
+                cursor: pointer;
+                transition: background-color 0.15s ease;
+                box-sizing: border-box;
 
-            &:disabled {
-                cursor: default;
-                opacity: 0.6;
-            }
+                &:hover:not(:disabled) {
+                    background-color: color-mix(
+                        in srgb,
+                        var(--mat-sys-primary, #6750a4) 8%,
+                        transparent
+                    );
+                }
 
-            &.is-placeholder .cell-value {
-                color: var(--mat-sys-on-surface-variant, #49454e);
-                font-style: italic;
-            }
+                &:focus-visible {
+                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline-offset: -2px;
+                }
 
-            &.has-override .cell-value {
-                font-weight: 500;
-            }
+                &.is-editing {
+                    background-color: color-mix(
+                        in srgb,
+                        var(--mat-sys-primary, #6750a4) 12%,
+                        transparent
+                    );
+                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline-offset: -2px;
+                }
 
-            .cell-icon {
-                font-size: 1.125rem;
-                width: 1.125rem;
-                height: 1.125rem;
-                color: var(--mat-sys-on-surface-variant, #49454e);
-                flex-shrink: 0;
-            }
+                &:disabled {
+                    cursor: default;
+                    opacity: 0.6;
+                }
 
-            .cell-value {
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                flex: 1;
+                &.is-placeholder .cell-value {
+                    color: var(--mat-sys-on-surface-variant, #49454e);
+                    font-style: italic;
+                }
+
+                &.has-override .cell-value {
+                    font-weight: 500;
+                }
+
+                .cell-icon {
+                    font-size: 1.125rem;
+                    width: 1.125rem;
+                    height: 1.125rem;
+                    color: var(--mat-sys-on-surface-variant, #49454e);
+                    flex-shrink: 0;
+                }
+
+                .cell-value {
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    flex: 1;
+                }
             }
-        }
-    `],
+        `,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
     host: {
-        'class': 'lib-object-cell-host',
+        class: 'lib-object-cell-host',
     },
 })
 export class LibObjectCellComponent<T = unknown> {

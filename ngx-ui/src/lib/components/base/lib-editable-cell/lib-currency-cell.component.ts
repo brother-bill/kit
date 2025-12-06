@@ -5,7 +5,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    ElementRef,
+    type ElementRef,
     input,
     model,
     output,
@@ -47,25 +47,22 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
             [attr.aria-label]="ariaLabel()"
             (click)="onCellClick($event)"
             (keydown)="onCellKeydown($event)">
-
-            <lib-override-indicator
-                [show]="hasOverride()"
-                [tooltip]="'Amount has been modified'" />
+            <lib-override-indicator [show]="hasOverride()" [tooltip]="'Amount has been modified'" />
 
             @if (isEditing()) {
-                <input
-                    #inputElement
-                    type="number"
-                    step="0.01"
-                    class="cell-input"
-                    [ngModel]="editedValue()"
-                    (ngModelChange)="onInputChange($event)"
-                    (keydown)="onInputKeydown($event)"
-                    [attr.aria-label]="'Enter amount'" />
+            <input
+                #inputElement
+                type="number"
+                step="0.01"
+                class="cell-input"
+                [ngModel]="editedValue()"
+                (ngModelChange)="onInputChange($event)"
+                (keydown)="onInputKeydown($event)"
+                [attr.aria-label]="'Enter amount'" />
             } @else {
-                <span class="cell-value">
-                    {{ displayValue() | currency:currencyCode():'symbol':'1.2-2' }}
-                </span>
+            <span class="cell-value">
+                {{ displayValue() | currency : currencyCode() : 'symbol' : '1.2-2' }}
+            </span>
             }
         </button>
 
@@ -89,97 +86,107 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
             <!-- No body content - inline editing in cell -->
         </lib-cell-edit-panel>
     `,
-    styles: [`
-        :host {
-            display: contents;
-        }
-
-        .lib-currency-cell {
-            /* Reset button defaults */
-            appearance: none;
-            border: none;
-            background: transparent;
-            font: inherit;
-            color: inherit;
-            text-align: inherit;
-
-            /* Cell layout */
-            position: relative;
-            display: flex;
-            align-items: center;
-            justify-content: flex-start;
-            width: 100%;
-            height: 100%;
-            padding: 8px 12px;
-            cursor: pointer;
-            transition: background-color 0.15s ease;
-            font-variant-numeric: tabular-nums;
-            box-sizing: border-box;
-
-            &:hover:not(:disabled):not(.is-editing) {
-                background-color: color-mix(in srgb, var(--mat-sys-primary, #6750a4) 8%, transparent);
+    styles: [
+        `
+            :host {
+                display: contents;
             }
 
-            &:focus-visible:not(.is-editing) {
-                outline: 2px solid var(--mat-sys-primary, #6750a4);
-                outline-offset: -2px;
-            }
-
-            &.is-editing {
-                background-color: color-mix(in srgb, var(--mat-sys-primary, #6750a4) 12%, transparent);
-                outline: 2px solid var(--mat-sys-primary, #6750a4);
-                outline-offset: -2px;
-            }
-
-            &:disabled {
-                cursor: default;
-                opacity: 0.6;
-            }
-
-            &.is-negative .cell-value {
-                color: var(--mat-sys-error, #f44336);
-            }
-
-            &.is-positive .cell-value {
-                color: var(--mat-sys-success, #4caf50);
-            }
-
-            &.has-override .cell-value {
-                font-weight: 500;
-            }
-
-            .cell-value {
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
-
-            .cell-input {
-                width: 100%;
-                height: 100%;
+            .lib-currency-cell {
+                /* Reset button defaults */
+                appearance: none;
                 border: none;
                 background: transparent;
                 font: inherit;
-                font-variant-numeric: tabular-nums;
-                text-align: left;
                 color: inherit;
-                outline: none;
-                padding: 0;
+                text-align: inherit;
 
-                /* Hide spinner buttons */
-                &::-webkit-outer-spin-button,
-                &::-webkit-inner-spin-button {
-                    -webkit-appearance: none;
-                    margin: 0;
+                /* Cell layout */
+                position: relative;
+                display: flex;
+                align-items: center;
+                justify-content: flex-start;
+                width: 100%;
+                height: 100%;
+                padding: 8px 12px;
+                cursor: pointer;
+                transition: background-color 0.15s ease;
+                font-variant-numeric: tabular-nums;
+                box-sizing: border-box;
+
+                &:hover:not(:disabled):not(.is-editing) {
+                    background-color: color-mix(
+                        in srgb,
+                        var(--mat-sys-primary, #6750a4) 8%,
+                        transparent
+                    );
                 }
-                -moz-appearance: textfield;
+
+                &:focus-visible:not(.is-editing) {
+                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline-offset: -2px;
+                }
+
+                &.is-editing {
+                    background-color: color-mix(
+                        in srgb,
+                        var(--mat-sys-primary, #6750a4) 12%,
+                        transparent
+                    );
+                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline-offset: -2px;
+                }
+
+                &:disabled {
+                    cursor: default;
+                    opacity: 0.6;
+                }
+
+                &.is-negative .cell-value {
+                    color: var(--mat-sys-error, #f44336);
+                }
+
+                &.is-positive .cell-value {
+                    color: var(--mat-sys-success, #4caf50);
+                }
+
+                &.has-override .cell-value {
+                    font-weight: 500;
+                }
+
+                .cell-value {
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+
+                .cell-input {
+                    width: 100%;
+                    height: 100%;
+                    border: none;
+                    background: transparent;
+                    font: inherit;
+                    font-variant-numeric: tabular-nums;
+                    text-align: left;
+                    color: inherit;
+                    outline: none;
+                    padding: 0;
+
+                    /* Hide spinner buttons */
+                    &::-webkit-outer-spin-button,
+                    &::-webkit-inner-spin-button {
+                        -webkit-appearance: none;
+                        margin: 0;
+                    }
+                    -moz-appearance: textfield;
+                }
             }
-        }
-    `],
+        `,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
     host: {
-        'class': 'lib-currency-cell-host',
+        class: 'lib-currency-cell-host',
     },
 })
 export class LibCurrencyCellComponent {
@@ -190,6 +197,7 @@ export class LibCurrencyCellComponent {
     originalValue = input<number | null>(null);
 
     /** Whether there is an override (explicit signal from parent) */
+    // eslint-disable-next-line @angular-eslint/no-input-rename
     hasOverrideInput = input<boolean>(false, { alias: 'hasOverride' });
 
     /** Currency code (default: USD) */
@@ -239,11 +247,15 @@ export class LibCurrencyCellComponent {
     currencySymbol = computed(() => {
         const code = this.currencyCode();
         try {
-            return new Intl.NumberFormat('en-US', {
-                style: 'currency',
-                currency: code,
-                currencyDisplay: 'narrowSymbol',
-            }).formatToParts(0).find(p => p.type === 'currency')?.value ?? code;
+            return (
+                new Intl.NumberFormat('en-US', {
+                    style: 'currency',
+                    currency: code,
+                    currencyDisplay: 'narrowSymbol',
+                })
+                    .formatToParts(0)
+                    .find(p => p.type === 'currency')?.value ?? code
+            );
         } catch {
             return code;
         }
@@ -345,7 +357,7 @@ export class LibCurrencyCellComponent {
         // Use setTimeout to ensure focus happens after event handling completes
         // and any focus traps or grid focus handlers have finished
         setTimeout(() => {
-            this.inputElement()?.nativeElement?.focus();
+            this.inputElement()?.nativeElement.focus();
         }, 0);
     }
 
@@ -382,7 +394,7 @@ export class LibCurrencyCellComponent {
     /** Refocus the cell button for keyboard navigation */
     private refocusCell(): void {
         setTimeout(() => {
-            this.cellTriggerRef()?.elementRef?.nativeElement?.focus();
+            this.cellTriggerRef()?.elementRef.nativeElement.focus();
         }, 0);
     }
 

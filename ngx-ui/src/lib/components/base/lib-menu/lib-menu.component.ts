@@ -1,7 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    ElementRef,
+    type ElementRef,
     effect,
     inject,
     input,
@@ -9,7 +9,7 @@ import {
     signal,
     ViewEncapsulation,
     viewChild,
-    OnDestroy,
+    type OnDestroy,
     NgZone,
     untracked,
     computed,
@@ -167,7 +167,7 @@ export class LibMenuComponent implements OnDestroy {
                 const menuEl = this.menuElementRef().nativeElement;
                 const menuDirective = this.menuRef();
 
-                if (!menuEl) return;
+                // menuEl is always defined when viewChild has resolved
 
                 // Get the trigger element from the menu's parent (Angular Aria sets this)
                 // Menu.parent is a WritableSignal<MenuTrigger | MenuItem | undefined>
@@ -177,11 +177,13 @@ export class LibMenuComponent implements OnDestroy {
 
                 // Fallback: use activeElement if it's a menu trigger
                 // (the button was just clicked, so it should have focus)
-                const activeElement = document.activeElement as HTMLElement;
-                if (!triggerEl) {
+                const activeElement = document.activeElement as HTMLElement | null;
+                if (!triggerEl && activeElement) {
                     // Check for ngMenuTrigger attribute or aria-haspopup="menu"
-                    if (activeElement?.hasAttribute('ngmenutrigger') ||
-                        activeElement?.getAttribute('aria-haspopup') === 'menu') {
+                    if (
+                        activeElement.hasAttribute('ngmenutrigger') ||
+                        activeElement.getAttribute('aria-haspopup') === 'menu'
+                    ) {
                         triggerEl = activeElement;
                     }
                 }
@@ -192,7 +194,9 @@ export class LibMenuComponent implements OnDestroy {
                     const hostEl = menuEl.parentElement;
                     if (hostEl) {
                         // Find button with aria-haspopup="menu" in the same container
-                        const siblingTrigger = hostEl.querySelector('button[aria-haspopup="menu"]') as HTMLElement;
+                        const siblingTrigger = hostEl.querySelector(
+                            'button[aria-haspopup="menu"]',
+                        ) as HTMLElement | null;
                         if (siblingTrigger) {
                             triggerEl = siblingTrigger;
                         }
@@ -236,7 +240,10 @@ export class LibMenuComponent implements OnDestroy {
         const menuEl = this.menuElementRef().nativeElement;
 
         // Return to original position
-        if (this.originalNextSibling && this.originalNextSibling.parentNode === this.originalParent) {
+        if (
+            this.originalNextSibling &&
+            this.originalNextSibling.parentNode === this.originalParent
+        ) {
             this.originalParent.insertBefore(menuEl, this.originalNextSibling);
         } else {
             this.originalParent.appendChild(menuEl);
@@ -265,7 +272,7 @@ export class LibMenuComponent implements OnDestroy {
     private updatePosition(triggerEl?: HTMLElement): void {
         const menuEl = this.menuElementRef().nativeElement;
 
-        if (!menuEl || !triggerEl) {
+        if (!triggerEl) {
             return;
         }
 

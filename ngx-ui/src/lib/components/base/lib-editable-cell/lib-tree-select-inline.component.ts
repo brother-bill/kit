@@ -6,7 +6,7 @@ import {
     ChangeDetectorRef,
     Component,
     computed,
-    ElementRef,
+    type ElementRef,
     inject,
     input,
     model,
@@ -62,283 +62,282 @@ interface InternalTreeNode extends PillTreeNode {
     ],
     template: `
         @if (searchable()) {
-            <div class="search-header">
-                <mat-form-field appearance="fill" subscriptSizing="dynamic" class="search-field">
-                    <mat-icon matPrefix>search</mat-icon>
-                    <input
-                        #searchInput
-                        matInput
-                        type="text"
-                        [placeholder]="searchPlaceholder()"
-                        [ngModel]="searchQuery()"
-                        (ngModelChange)="searchQuery.set($event)"
-                        (keydown)="onSearchKeydown($event)" />
-                </mat-form-field>
-            </div>
+        <div class="search-header">
+            <mat-form-field appearance="fill" subscriptSizing="dynamic" class="search-field">
+                <mat-icon matPrefix>search</mat-icon>
+                <input
+                    #searchInput
+                    matInput
+                    type="text"
+                    [placeholder]="searchPlaceholder()"
+                    [ngModel]="searchQuery()"
+                    (ngModelChange)="searchQuery.set($event)"
+                    (keydown)="onSearchKeydown($event)" />
+            </mat-form-field>
+        </div>
         }
 
         <div class="tree-body">
             @if (filteredNodes().length === 0) {
-                <div class="empty-state" role="status">No options found</div>
+            <div class="empty-state" role="status">No options found</div>
             } @else {
-                <ul
-                    #treeRef="ngTree"
-                    ngTree
-                    [id]="treeId"
-                    [multi]="false"
-                    selectionMode="explicit"
-                    focusMode="roving"
-                    [(values)]="selectedValues"
-                    class="tree-list">
-                    <ng-template
-                        [ngTemplateOutlet]="treeNodesTpl"
-                        [ngTemplateOutletContext]="{nodes: filteredNodes(), parent: treeRef}" />
-                </ul>
+            <ul
+                #treeRef="ngTree"
+                ngTree
+                [id]="treeId"
+                [multi]="false"
+                selectionMode="explicit"
+                focusMode="roving"
+                [(values)]="selectedValues"
+                class="tree-list">
+                <ng-template
+                    [ngTemplateOutlet]="treeNodesTpl"
+                    [ngTemplateOutletContext]="{ nodes: filteredNodes(), parent: treeRef }" />
+            </ul>
             }
         </div>
 
         <!-- Recursive tree nodes template -->
         <ng-template #treeNodesTpl let-nodes="nodes" let-parent="parent">
             @for (node of nodes; track node.value) {
-                <li
-                    ngTreeItem
-                    [parent]="parent"
-                    [value]="node.value"
-                    [label]="node.label"
-                    [disabled]="node.disabled"
-                    [(expanded)]="node.expanded"
-                    [attr.data-value]="node.value"
-                    class="tree-item"
-                    [class.has-children]="node.children?.length"
-                    [class.is-selected]="isSelected(node.value)"
-                    [class.is-parent-non-selectable]="leafOnlySelection() && node.children?.length"
-                    #treeItem="ngTreeItem">
-                    <!-- Expand/collapse chevron -->
-                    @if (node.children?.length) {
-                        <span class="chevron" aria-hidden="true">
-                            <mat-icon>{{ treeItem.expanded() ? 'expand_more' : 'chevron_right' }}</mat-icon>
-                        </span>
-                    } @else {
-                        <span class="chevron-spacer"></span>
-                    }
-
-                    <!-- Node icon -->
-                    @if (node.icon) {
-                        <mat-icon class="node-icon" aria-hidden="true">{{ node.icon }}</mat-icon>
-                    }
-
-                    <!-- Label -->
-                    <span class="node-label">{{ node.label }}</span>
-
-                    <!-- Selected indicator -->
-                    @if (isSelected(node.value)) {
-                        <mat-icon class="check-icon" aria-hidden="true">check</mat-icon>
-                    }
-                </li>
-
-                <!-- Children group -->
+            <li
+                ngTreeItem
+                [parent]="parent"
+                [value]="node.value"
+                [label]="node.label"
+                [disabled]="node.disabled"
+                [(expanded)]="node.expanded"
+                [attr.data-value]="node.value"
+                class="tree-item"
+                [class.has-children]="node.children?.length"
+                [class.is-selected]="isSelected(node.value)"
+                [class.is-parent-non-selectable]="leafOnlySelection() && node.children?.length"
+                #treeItem="ngTreeItem">
+                <!-- Expand/collapse chevron -->
                 @if (node.children?.length) {
-                    <ul role="group" class="tree-group" [class.is-expanded]="treeItem.expanded()">
-                        <ng-template ngTreeItemGroup [ownedBy]="treeItem" #group="ngTreeItemGroup">
-                            <ng-template
-                                [ngTemplateOutlet]="treeNodesTpl"
-                                [ngTemplateOutletContext]="{nodes: node.children, parent: group}" />
-                        </ng-template>
-                    </ul>
+                <span class="chevron" aria-hidden="true">
+                    <mat-icon>{{ treeItem.expanded() ? 'expand_more' : 'chevron_right' }}</mat-icon>
+                </span>
+                } @else {
+                <span class="chevron-spacer"></span>
                 }
-            }
+
+                <!-- Node icon -->
+                @if (node.icon) {
+                <mat-icon class="node-icon" aria-hidden="true">{{ node.icon }}</mat-icon>
+                }
+
+                <!-- Label -->
+                <span class="node-label">{{ node.label }}</span>
+
+                <!-- Selected indicator -->
+                @if (isSelected(node.value)) {
+                <mat-icon class="check-icon" aria-hidden="true">check</mat-icon>
+                }
+            </li>
+
+            <!-- Children group -->
+            @if (node.children?.length) {
+            <ul role="group" class="tree-group" [class.is-expanded]="treeItem.expanded()">
+                <ng-template ngTreeItemGroup [ownedBy]="treeItem" #group="ngTreeItemGroup">
+                    <ng-template
+                        [ngTemplateOutlet]="treeNodesTpl"
+                        [ngTemplateOutletContext]="{ nodes: node.children, parent: group }" />
+                </ng-template>
+            </ul>
+            } }
         </ng-template>
     `,
-    styles: [`
-        :host {
-            display: block;
-            font-size: 0.9rem;
-        }
-
-        .search-header {
-            /* No padding - matches pill-tree-popup search-header */
-            padding: 0;
-
-            mat-form-field {
-                width: 100%;
-                --mat-form-field-container-height: 2.5rem;
-                --mat-form-field-container-vertical-padding: 0.5rem;
-            }
-        }
-
-        .tree-body {
-            /* Explicit max-height for scrolling - this is the scroll container */
-            max-height: 260px;
-            overflow-y: auto;
-            /* Match pill-tree-popup tree-body padding */
-            padding: 0.25rem 0;
-
-            &:focus,
-            &:focus-visible {
-                outline: none;
-            }
-        }
-
-        .tree-list {
-            list-style: none;
-            margin: 0;
-            padding: 0;
-
-            &:focus,
-            &:focus-visible {
-                outline: none;
-            }
-        }
-
-        /* Animated tree group - matches pill-tree-panel */
-        .tree-group {
-            list-style: none;
-            margin: 0;
-            padding: 0;
-
-            /* Hidden state - animated */
-            max-height: 0;
-            overflow: hidden;
-            visibility: hidden;
-            opacity: 0;
-            transition:
-                max-height 200ms ease-in,
-                visibility 0s 200ms,
-                opacity 150ms ease-in;
-
-            /* Expanded state */
-            &.is-expanded {
-                max-height: 1000px;
-                visibility: visible;
-                opacity: 1;
-                transition:
-                    max-height 200ms ease-out,
-                    visibility 0s,
-                    opacity 150ms ease-out;
-            }
-        }
-
-        .tree-item {
-            cursor: pointer;
-            list-style: none;
-            display: flex;
-            align-items: center;
-            gap: 0.25rem;
-            padding: 0.25rem 0.75rem;
-            border-radius: 0.25rem;
-            min-height: 2rem;
-            margin: 0 0.25rem;
-
-            &:hover {
-                background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+    styles: [
+        `
+            :host {
+                display: block;
+                font-size: 0.9rem;
             }
 
-            &:focus,
-            &:focus-visible {
-                outline: none;
-                background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
-            }
+            .search-header {
+                /* No padding - matches pill-tree-popup search-header */
+                padding: 0;
 
-            &[data-active='true'] {
-                outline: 2px solid var(--mat-sys-primary);
-                outline-offset: -2px;
-            }
-
-            &.is-selected,
-            &[aria-selected='true'] {
-                background-color: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
-            }
-
-            &[aria-disabled='true'] {
-                opacity: 0.5;
-                cursor: default;
-            }
-
-            &.has-children {
-                font-weight: 500;
-            }
-
-            /* Parent nodes that can't be selected (leaf-only mode) */
-            &.is-parent-non-selectable {
-                .node-label {
-                    color: var(--mat-sys-on-surface-variant);
+                mat-form-field {
+                    width: 100%;
+                    --mat-form-field-container-height: 2.5rem;
+                    --mat-form-field-container-vertical-padding: 0.5rem;
                 }
+            }
+
+            .tree-body {
+                /* Explicit max-height for scrolling - this is the scroll container */
+                max-height: 260px;
+                overflow-y: auto;
+                /* Match pill-tree-popup tree-body padding */
+                padding: 0.25rem 0;
+
+                &:focus,
+                &:focus-visible {
+                    outline: none;
+                }
+            }
+
+            .tree-list {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+
+                &:focus,
+                &:focus-visible {
+                    outline: none;
+                }
+            }
+
+            /* Animated tree group - matches pill-tree-panel */
+            .tree-group {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+
+                /* Hidden state - animated */
+                max-height: 0;
+                overflow: hidden;
+                visibility: hidden;
+                opacity: 0;
+                transition: max-height 200ms ease-in, visibility 0s 200ms, opacity 150ms ease-in;
+
+                /* Expanded state */
+                &.is-expanded {
+                    max-height: 1000px;
+                    visibility: visible;
+                    opacity: 1;
+                    transition: max-height 200ms ease-out, visibility 0s, opacity 150ms ease-out;
+                }
+            }
+
+            .tree-item {
+                cursor: pointer;
+                list-style: none;
+                display: flex;
+                align-items: center;
+                gap: 0.25rem;
+                padding: 0.25rem 0.75rem;
+                border-radius: 0.25rem;
+                min-height: 2rem;
+                margin: 0 0.25rem;
 
                 &:hover {
-                    background-color: color-mix(in srgb, var(--mat-sys-on-surface) 4%, transparent);
+                    background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+                }
+
+                &:focus,
+                &:focus-visible {
+                    outline: none;
+                    background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+                }
+
+                &[data-active='true'] {
+                    outline: 2px solid var(--mat-sys-primary);
+                    outline-offset: -2px;
+                }
+
+                &.is-selected,
+                &[aria-selected='true'] {
+                    background-color: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+                }
+
+                &[aria-disabled='true'] {
+                    opacity: 0.5;
+                    cursor: default;
+                }
+
+                &.has-children {
+                    font-weight: 500;
+                }
+
+                /* Parent nodes that can't be selected (leaf-only mode) */
+                &.is-parent-non-selectable {
+                    .node-label {
+                        color: var(--mat-sys-on-surface-variant);
+                    }
+
+                    &:hover {
+                        background-color: color-mix(
+                            in srgb,
+                            var(--mat-sys-on-surface) 4%,
+                            transparent
+                        );
+                    }
                 }
             }
-        }
 
-        /* Child items indentation */
-        .tree-group .tree-item {
-            padding-left: 2rem;
-        }
+            /* Child items indentation */
+            .tree-group .tree-item {
+                padding-left: 2rem;
+            }
 
-        .chevron {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 1.25rem;
-            height: 1.25rem;
-            color: var(--mat-sys-on-surface-variant);
-            flex-shrink: 0;
-            pointer-events: none;
+            .chevron {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 1.25rem;
+                height: 1.25rem;
+                color: var(--mat-sys-on-surface-variant);
+                flex-shrink: 0;
+                pointer-events: none;
 
-            mat-icon {
+                mat-icon {
+                    font-size: 1.125rem;
+                    width: 1.125rem;
+                    height: 1.125rem;
+                    line-height: 1;
+                    transition: transform 0.2s ease;
+                }
+            }
+
+            .chevron-spacer {
+                width: 1.25rem;
+                flex-shrink: 0;
+            }
+
+            .node-icon {
+                font-size: 1.25rem;
+                width: 1.25rem;
+                height: 1.25rem;
+                line-height: 1;
+                flex-shrink: 0;
+                color: var(--mat-sys-on-surface-variant);
+            }
+
+            .tree-item.is-selected .node-icon,
+            .tree-item[aria-selected='true'] .node-icon {
+                color: var(--mat-sys-primary);
+            }
+
+            .node-label {
+                flex: 1;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                user-select: none;
+            }
+
+            .check-icon {
                 font-size: 1.125rem;
                 width: 1.125rem;
                 height: 1.125rem;
                 line-height: 1;
-                transition: transform 0.2s ease;
+                flex-shrink: 0;
+                color: var(--mat-sys-primary);
+                margin-left: auto;
             }
-        }
 
-        .chevron-spacer {
-            width: 1.25rem;
-            flex-shrink: 0;
-        }
-
-        .node-icon {
-            font-size: 1.25rem;
-            width: 1.25rem;
-            height: 1.25rem;
-            line-height: 1;
-            flex-shrink: 0;
-            color: var(--mat-sys-on-surface-variant);
-        }
-
-        .tree-item.is-selected .node-icon,
-        .tree-item[aria-selected='true'] .node-icon {
-            color: var(--mat-sys-primary);
-        }
-
-        .node-label {
-            flex: 1;
-            min-width: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            user-select: none;
-        }
-
-        .check-icon {
-            font-size: 1.125rem;
-            width: 1.125rem;
-            height: 1.125rem;
-            line-height: 1;
-            flex-shrink: 0;
-            color: var(--mat-sys-primary);
-            margin-left: auto;
-        }
-
-        .empty-state {
-            padding: 1.5rem;
-            text-align: center;
-            color: var(--mat-sys-on-surface-variant);
-            font-size: 0.9rem;
-        }
-    `],
+            .empty-state {
+                padding: 1.5rem;
+                text-align: center;
+                color: var(--mat-sys-on-surface-variant);
+                font-size: 0.9rem;
+            }
+        `,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
 })
@@ -474,13 +473,13 @@ export class LibTreeSelectInlineComponent {
     /** Scroll to the selected item in the tree */
     private scrollToSelection(value: string): void {
         // The tree-body is the scrollable container
-        const treeBody = this.treeRef()?.element?.closest('.tree-body');
+        const treeBody = this.treeRef()?.element.closest('.tree-body');
         if (!treeBody) return;
 
-        const selectedItem = treeBody.querySelector(`[data-value="${value}"]`) as HTMLElement;
-        if (selectedItem) {
-            selectedItem.scrollIntoView({ block: 'center', behavior: 'auto' });
-        }
+        const selectedItem = treeBody.querySelector(
+            `[data-value="${value}"]`,
+        ) as HTMLElement | null;
+        selectedItem?.scrollIntoView({ block: 'center', behavior: 'auto' });
     }
 
     /** Check if a value corresponds to a parent node (has children) */

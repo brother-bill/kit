@@ -140,7 +140,7 @@ export function calculateRenderedRange(
     params: RangeCalculationParams,
     getItemOffset: (index: number) => number,
     getIndexForOffset: (offset: number) => number,
-    getItemsInViewport: (startIndex: number, viewportSize: number) => number
+    getItemsInViewport: (startIndex: number, viewportSize: number) => number,
 ): RangeCalculationResult {
     const { scrollOffset, viewportSize, dataLength, bufferPx, itemBuffer = 0 } = params;
 
@@ -195,7 +195,7 @@ export function applyScrollIndexHysteresis(
     state: HysteresisState,
     getItemOffset: (index: number) => number,
     getItemHeight: (index: number) => number,
-    threshold: number = 0.15
+    threshold = 0.15,
 ): number {
     // On first call, just return the calculated index
     if (state.lastEmittedIndex < 0) {
@@ -276,7 +276,7 @@ export interface DOMHeightMeasurementOptions {
 export function measureDOMHeights(
     wrapper: ChildNode | null,
     cache: VirtualScrollHeightCache,
-    options: DOMHeightMeasurementOptions
+    options: DOMHeightMeasurementOptions,
 ): boolean {
     if (!wrapper) return false;
 
@@ -284,11 +284,11 @@ export function measureDOMHeights(
     const nodes = wrapper.childNodes;
     let cacheUpdated = false;
 
-    for (let i = 0; i < nodes.length; i++) {
-        const node = nodes[i] as HTMLElement;
+    for (const child of nodes) {
+        const node = child as HTMLElement;
 
         // Check if the node matches our item selector
-        if (node?.nodeType === Node.ELEMENT_NODE && node.matches?.(itemSelector)) {
+        if (node.nodeType === Node.ELEMENT_NODE && node.matches(itemSelector)) {
             const key = node.getAttribute(keyAttribute);
 
             if (key !== null) {
@@ -328,7 +328,7 @@ export function isSignificantRangeChange(
     newRange: ListRange,
     currentOffset: number,
     newOffset: number,
-    offsetThreshold: number = 20
+    offsetThreshold = 20,
 ): { shouldUpdateRange: boolean; shouldUpdateOffset: boolean } {
     const rangeStartChanged = newRange.start !== currentRange.start;
     const rangeEndChanged = newRange.end !== currentRange.end;
@@ -350,7 +350,7 @@ export function updateViewportRange(
     viewport: CdkVirtualScrollViewport,
     range: ListRange,
     contentOffset: number,
-    state: HysteresisState
+    state: HysteresisState,
 ): void {
     viewport.setRenderedRange(range);
     viewport.setRenderedContentOffset(contentOffset);

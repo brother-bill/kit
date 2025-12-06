@@ -71,7 +71,11 @@ export class DateService {
      * @param end - End date (inclusive), or null/undefined for no upper bound
      * @returns true if the date is within the range
      */
-    isDateInRange(dateStr: string, start: Date | null | undefined, end: Date | null | undefined): boolean {
+    isDateInRange(
+        dateStr: string,
+        start: Date | null | undefined,
+        end: Date | null | undefined,
+    ): boolean {
         const date = this.parseLocalDate(dateStr);
         if (!date) return false;
 

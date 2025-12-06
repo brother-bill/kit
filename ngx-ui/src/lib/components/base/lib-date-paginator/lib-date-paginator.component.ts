@@ -5,9 +5,8 @@ import {
     Component,
     computed,
     DestroyRef,
-    ElementRef,
+    type ElementRef,
     inject,
-    input,
     model,
     output,
     signal,
@@ -17,17 +16,20 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { provideNativeDateAdapter } from '@angular/material/core';
-import { MatCalendar, MatDatepickerModule } from '@angular/material/datepicker';
-import type { DateRangePresetType, DateRangeValue } from '../lib-date-range-select/lib-date-range-select-panel.component';
+import { type MatCalendar, MatDatepickerModule } from '@angular/material/datepicker';
+import type {
+    DateRangePresetType,
+    DateRangeValue,
+} from '../lib-date-range-select/lib-date-range-select-panel.component';
 
 /**
  * Display mode for the date paginator
  */
 export type DatePaginatorDisplayMode =
-    | 'month'      // Single month: "Dec 2025"
-    | 'preset'     // Preset label: "Last 30 days"
-    | 'range'      // Custom range: "Dec 1 - Dec 15, 2025"
-    | 'allTime';   // No filter: "All Time"
+    | 'month' // Single month: "Dec 2025"
+    | 'preset' // Preset label: "Last 30 days"
+    | 'range' // Custom range: "Dec 1 - Dec 15, 2025"
+    | 'allTime'; // No filter: "All Time"
 
 /**
  * Date paginator component with YNAB-style navigation.
@@ -122,110 +124,112 @@ export type DatePaginatorDisplayMode =
             </div>
         </ng-template>
     `,
-    styles: [`
-        .lib-date-paginator {
-            display: inline-flex;
-            align-items: center;
-            gap: 0;
-        }
-
-        .paginator-nav-btn {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 36px;
-            height: 36px;
-            padding: 0;
-            border: none;
-            border-radius: 50%;
-            background: transparent;
-            color: var(--mat-sys-on-surface);
-            cursor: pointer;
-            transition: background-color 0.15s ease, color 0.15s ease;
-
-            &:hover:not(:disabled) {
-                background-color: var(--mat-sys-surface-container-high);
+    styles: [
+        `
+            .lib-date-paginator {
+                display: inline-flex;
+                align-items: center;
+                gap: 0;
             }
 
-            &:focus-visible {
-                outline: 2px solid var(--mat-sys-primary);
-                outline-offset: 2px;
-            }
+            .paginator-nav-btn {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 36px;
+                height: 36px;
+                padding: 0;
+                border: none;
+                border-radius: 50%;
+                background: transparent;
+                color: var(--mat-sys-on-surface);
+                cursor: pointer;
+                transition: background-color 0.15s ease, color 0.15s ease;
 
-            &:disabled {
-                opacity: 0.38;
-                cursor: default;
-            }
+                &:hover:not(:disabled) {
+                    background-color: var(--mat-sys-surface-container-high);
+                }
 
-            mat-icon {
-                font-size: 28px;
-                width: 28px;
-                height: 28px;
-            }
-        }
+                &:focus-visible {
+                    outline: 2px solid var(--mat-sys-primary);
+                    outline-offset: 2px;
+                }
 
-        .paginator-label-btn {
-            display: flex;
-            align-items: center;
-            gap: 0.125rem;
-            min-width: 100px;
-            height: 40px;
-            padding: 0 0.5rem;
-            border: none;
-            border-radius: 8px;
-            background: transparent;
-            color: var(--mat-sys-on-surface);
-            font-size: 1.375rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background-color 0.15s ease;
+                &:disabled {
+                    opacity: 0.38;
+                    cursor: default;
+                }
 
-            &:hover {
-                background-color: var(--mat-sys-surface-container-high);
-            }
-
-            &:focus-visible {
-                outline: 2px solid var(--mat-sys-primary);
-                outline-offset: 2px;
-            }
-
-            &.is-open {
-                background-color: var(--mat-sys-surface-container);
-
-                .dropdown-icon {
-                    transform: rotate(180deg);
+                mat-icon {
+                    font-size: 28px;
+                    width: 28px;
+                    height: 28px;
                 }
             }
 
-            .label-text {
-                white-space: nowrap;
+            .paginator-label-btn {
+                display: flex;
+                align-items: center;
+                gap: 0.125rem;
+                min-width: 100px;
+                height: 40px;
+                padding: 0 0.5rem;
+                border: none;
+                border-radius: 8px;
+                background: transparent;
+                color: var(--mat-sys-on-surface);
+                font-size: 1.375rem;
+                font-weight: 600;
+                cursor: pointer;
+                transition: background-color 0.15s ease;
+
+                &:hover {
+                    background-color: var(--mat-sys-surface-container-high);
+                }
+
+                &:focus-visible {
+                    outline: 2px solid var(--mat-sys-primary);
+                    outline-offset: 2px;
+                }
+
+                &.is-open {
+                    background-color: var(--mat-sys-surface-container);
+
+                    .dropdown-icon {
+                        transform: rotate(180deg);
+                    }
+                }
+
+                .label-text {
+                    white-space: nowrap;
+                }
+
+                .dropdown-icon {
+                    font-size: 20px;
+                    width: 20px;
+                    height: 20px;
+                    margin-left: -0.125rem;
+                    transition: transform 0.15s ease;
+                    color: var(--mat-sys-on-surface-variant);
+                }
             }
 
-            .dropdown-icon {
-                font-size: 20px;
-                width: 20px;
-                height: 20px;
-                margin-left: -0.125rem;
-                transition: transform 0.15s ease;
-                color: var(--mat-sys-on-surface-variant);
-            }
-        }
+            .date-paginator-panel {
+                background-color: var(--mat-sys-surface-container);
+                border-radius: 12px;
+                box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+                overflow: hidden;
 
-        .date-paginator-panel {
-            background-color: var(--mat-sys-surface-container);
-            border-radius: 12px;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-            overflow: hidden;
-
-            mat-calendar {
-                width: 296px;
+                mat-calendar {
+                    width: 296px;
+                }
             }
-        }
-    `],
+        `,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
     host: {
-        'class': 'lib-date-paginator-host',
+        class: 'lib-date-paginator-host',
     },
 })
 export class LibDatePaginatorComponent {
@@ -252,10 +256,34 @@ export class LibDatePaginatorComponent {
 
     /** Overlay position configuration */
     readonly overlayPositions = [
-        { originX: 'center' as const, originY: 'bottom' as const, overlayX: 'center' as const, overlayY: 'top' as const, offsetY: 4 },
-        { originX: 'center' as const, originY: 'top' as const, overlayX: 'center' as const, overlayY: 'bottom' as const, offsetY: -4 },
-        { originX: 'start' as const, originY: 'bottom' as const, overlayX: 'start' as const, overlayY: 'top' as const, offsetY: 4 },
-        { originX: 'end' as const, originY: 'bottom' as const, overlayX: 'end' as const, overlayY: 'top' as const, offsetY: 4 },
+        {
+            originX: 'center' as const,
+            originY: 'bottom' as const,
+            overlayX: 'center' as const,
+            overlayY: 'top' as const,
+            offsetY: 4,
+        },
+        {
+            originX: 'center' as const,
+            originY: 'top' as const,
+            overlayX: 'center' as const,
+            overlayY: 'bottom' as const,
+            offsetY: -4,
+        },
+        {
+            originX: 'start' as const,
+            originY: 'bottom' as const,
+            overlayX: 'start' as const,
+            overlayY: 'top' as const,
+            offsetY: 4,
+        },
+        {
+            originX: 'end' as const,
+            originY: 'bottom' as const,
+            overlayX: 'end' as const,
+            overlayY: 'top' as const,
+            offsetY: 4,
+        },
     ];
 
     /** Current display mode based on value */
@@ -321,7 +349,7 @@ export class LibDatePaginatorComponent {
 
             case 'range': {
                 // Show date range
-                if (val?.start && val?.end) {
+                if (val?.start && val.end) {
                     return this.formatDateRange(val.start, val.end);
                 }
                 return 'Custom Range';
@@ -433,14 +461,10 @@ export class LibDatePaginatorComponent {
     }
 
     /** Handle year selection (navigate to year view showing months) */
-    onYearSelected(date: Date): void {
+    onYearSelected(_date: Date): void {
         // When year is selected, calendar switches to month view for that year
         // We don't close the panel - wait for month selection
-        const cal = this.calendar();
-        if (cal) {
-            // Force calendar to show month view after year selection
-            // The calendar handles this automatically
-        }
+        // The calendar handles this automatically
     }
 
     /** Select a month and emit the value */
@@ -500,13 +524,30 @@ export class LibDatePaginatorComponent {
 
         if (sameMonth) {
             // Same month: "Dec 1 - 15, 2025"
-            return `${start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - ${end.getDate()}, ${end.getFullYear()}`;
+            return `${start.toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+            })} - ${end.getDate()}, ${end.getFullYear()}`;
         } else if (sameYear) {
             // Same year: "Nov 15 - Dec 15, 2025"
-            return `${start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - ${end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${end.getFullYear()}`;
+            return `${start.toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+            })} - ${end.toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+            })}, ${end.getFullYear()}`;
         } else {
             // Different years
-            return `${start.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} - ${end.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+            return `${start.toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+            })} - ${end.toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+            })}`;
         }
     }
 
@@ -524,7 +565,7 @@ export class LibDatePaginatorComponent {
             lastYear: 'Last Year',
         };
 
-        return labels[preset] ?? 'Custom';
+        return labels[preset];
     }
 
     /** Setup event handlers for outside click and keyboard */

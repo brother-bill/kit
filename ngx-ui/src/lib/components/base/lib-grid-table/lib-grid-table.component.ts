@@ -177,7 +177,9 @@ export class LibGridTableComponent<T> {
     readonly isFullWidthRow = input<((row: T) => boolean) | null>(null);
 
     /** Template for rendering full-width rows */
-    readonly fullWidthRowTemplate = input<TemplateRef<GridTableFullWidthRowContext<T>> | null>(null);
+    readonly fullWidthRowTemplate = input<TemplateRef<GridTableFullWidthRowContext<T>> | null>(
+        null,
+    );
 
     /** CSS class(es) applied to full-width rows */
     readonly fullWidthRowClass = input<string | ((row: T) => string)>('');
@@ -205,7 +207,8 @@ export class LibGridTableComponent<T> {
     private readonly viewport = viewChild<CdkVirtualScrollViewport>('virtualViewport');
 
     /** Reference to the virtual scroll directive for height cache management */
-    private readonly virtualScrollDirective = viewChild<LibGridTableVirtualScrollDirective<T>>('virtualScroll');
+    private readonly virtualScrollDirective =
+        viewChild<LibGridTableVirtualScrollDirective<T>>('virtualScroll');
 
     /** Emitted when focus changes within the grid */
     readonly focusChange = output<GridTableFocusChange>();
@@ -307,7 +310,8 @@ export class LibGridTableComponent<T> {
                     // Check if focus came from a portaled menu (menu items have role="menuitem")
                     // Menus use lib-menu which portals to document.body, so relatedTarget won't be
                     // inside the grid even though the menu was triggered from within the grid.
-                    const cameFromMenu = relatedTarget?.getAttribute('role') === 'menuitem' ||
+                    const cameFromMenu =
+                        relatedTarget?.getAttribute('role') === 'menuitem' ||
                         relatedTarget?.closest('[role="menu"]') !== null;
 
                     if (cameFromMenu && containingCell && hostElement.contains(containingCell)) {
@@ -327,7 +331,9 @@ export class LibGridTableComponent<T> {
                     // use handleGridTableFocusin which has scroll restoration logic and
                     // proper roving tabindex handling.
                     if (cameFromOutside) {
-                        const bodyTable = hostElement.querySelector('table.body-table') ?? hostElement.querySelector('table[role="grid"]');
+                        const bodyTable =
+                            hostElement.querySelector('table.body-table') ??
+                            hostElement.querySelector('table[role="grid"]');
                         if (bodyTable) {
                             this.handleGridTableFocusin(bodyTable as HTMLElement, event);
                         }
@@ -361,8 +367,10 @@ export class LibGridTableComponent<T> {
                 const isMenuOpen = (el: HTMLElement | null) => {
                     if (!el) return false;
                     const hasPopup = el.getAttribute('aria-haspopup');
-                    return el.getAttribute('aria-expanded') === 'true' &&
-                        (hasPopup === 'true' || hasPopup === 'menu');
+                    return (
+                        el.getAttribute('aria-expanded') === 'true' &&
+                        (hasPopup === 'true' || hasPopup === 'menu')
+                    );
                 };
 
                 if (isMenuOpen(target) || isMenuOpen(activeEl)) {
@@ -373,9 +381,10 @@ export class LibGridTableComponent<T> {
                 // This allows editable cells to handle their own input navigation
                 // Exclude checkbox inputs - they should participate in grid navigation
                 const isTextInputFocused =
-                    (activeEl?.tagName === 'INPUT' && activeEl?.getAttribute('type') !== 'checkbox') ||
-                    activeEl?.tagName === 'TEXTAREA' ||
-                    activeEl?.getAttribute('contenteditable') === 'true';
+                    (activeEl.tagName === 'INPUT' &&
+                        activeEl.getAttribute('type') !== 'checkbox') ||
+                    activeEl.tagName === 'TEXTAREA' ||
+                    activeEl.getAttribute('contenteditable') === 'true';
 
                 // Handle Tab - exit grid to next/previous tabbable element
                 if (event.key === 'Tab') {
@@ -423,7 +432,9 @@ export class LibGridTableComponent<T> {
         const headerTable = hostEl.querySelector('table.header-table') as HTMLTableElement | null;
         const thead = headerTable?.querySelector('thead');
         const headerRow = thead?.querySelector('tr') as HTMLElement | null;
-        const headerCells = headerRow ? Array.from(headerRow.querySelectorAll('th[tabindex]')) as HTMLElement[] : [];
+        const headerCells = headerRow
+            ? (Array.from(headerRow.querySelectorAll('th[tabindex]')) as HTMLElement[])
+            : [];
 
         // Check if focus came from inside the grid (header or data)
         const cameFromHeader = relatedTarget && thead?.contains(relatedTarget);
@@ -492,7 +503,8 @@ export class LibGridTableComponent<T> {
                     const viewportHeight = viewport.clientHeight;
                     const firstVisibleRow = Math.floor(scrollTopToRestore / rowH);
                     const lastVisibleRow = Math.ceil((scrollTopToRestore + viewportHeight) / rowH);
-                    const rowShouldBeVisible = this.lastFocusedDataRowIndex >= firstVisibleRow &&
+                    const rowShouldBeVisible =
+                        this.lastFocusedDataRowIndex >= firstVisibleRow &&
                         this.lastFocusedDataRowIndex <= lastVisibleRow;
 
                     if (rowShouldBeVisible) {
@@ -521,8 +533,8 @@ export class LibGridTableComponent<T> {
 
     /** Track the last focused data cell position for restoring focus when tabbing back */
     private lastFocusedDataCell: HTMLElement | null = null;
-    private lastFocusedDataRowIndex: number = -1;
-    private lastFocusedDataColIndex: number = 0;
+    private lastFocusedDataRowIndex = -1;
+    private lastFocusedDataColIndex = 0;
 
     /** Track the last focused header cell for restoring focus */
     private lastFocusedHeaderCell: HTMLElement | null = null;
@@ -578,21 +590,25 @@ export class LibGridTableComponent<T> {
         const thead = headerTable?.querySelector('thead') ?? null;
         const tbody = bodyTable?.querySelector('tbody') ?? null;
         const headerRow = thead?.querySelector('tr') as HTMLElement | null;
-        const headerCells = headerRow ? Array.from(headerRow.querySelectorAll('th[tabindex]')) as HTMLElement[] : [];
+        const headerCells = headerRow
+            ? (Array.from(headerRow.querySelectorAll('th[tabindex]')) as HTMLElement[])
+            : [];
 
         // Detect if current focus is in header area
-        const isInHeader = currentCell?.closest('thead') !== null ||
-            (currentCell?.tagName === 'TH' && headerCells.includes(currentCell as HTMLElement));
+        const isInHeader =
+            currentCell?.closest('thead') !== null ||
+            (currentCell.tagName === 'TH' && headerCells.includes(currentCell));
 
         // Track last focused cells for restoring focus when tabbing back
         if (isInHeader && currentCell) {
             this.lastFocusedHeaderCell = currentCell;
-        } else if (!isInHeader && currentCell) {
+        } else if (currentCell) {
             const row = currentCell.closest('tr') as HTMLElement | null;
             this.updateLastFocusedDataCell(currentCell, row);
         }
 
         // FROM DATA AREA
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- currentCell can be null
         if (!isInHeader && currentCell) {
             if (!event.shiftKey) {
                 // Tab from data → exit grid forward (to element after grid)
@@ -630,7 +646,9 @@ export class LibGridTableComponent<T> {
                 if (!targetDataCell) {
                     const viewport = hostEl.querySelector('cdk-virtual-scroll-viewport');
                     if (viewport) {
-                        targetDataCell = viewport.querySelector('td[tabindex]') as HTMLElement | null;
+                        targetDataCell = viewport.querySelector(
+                            'td[tabindex]',
+                        ) as HTMLElement | null;
                     }
                 }
 
@@ -697,10 +715,16 @@ export class LibGridTableComponent<T> {
 
         // DOM element was recycled or removed - find by stored row/col indices
         if (this.lastFocusedDataRowIndex >= 0 && tbody) {
-            const targetRow = tbody.querySelector(`tr[data-row-index="${this.lastFocusedDataRowIndex}"]`) as HTMLElement | null;
+            const targetRow = tbody.querySelector(
+                `tr[data-row-index="${this.lastFocusedDataRowIndex}"]`,
+            ) as HTMLElement | null;
             if (targetRow) {
-                const cells = Array.from(targetRow.querySelectorAll('td[tabindex]')) as HTMLElement[];
-                const targetCell = cells[Math.min(this.lastFocusedDataColIndex, cells.length - 1)] ?? cells[0];
+                const cells = Array.from(
+                    targetRow.querySelectorAll('td[tabindex]'),
+                ) as HTMLElement[];
+                const targetCell = (cells[
+                    Math.min(this.lastFocusedDataColIndex, cells.length - 1)
+                ] ?? cells[0]) as HTMLElement | undefined;
                 if (targetCell) {
                     // Update the stored reference for future lookups
                     this.lastFocusedDataCell = targetCell;
@@ -728,13 +752,17 @@ export class LibGridTableComponent<T> {
     private focusCellOrWidget(cell: HTMLElement, options?: FocusOptions): void {
         // Check for interactive elements that should receive focus directly
         // Priority: checkbox input > button/menu trigger > cell itself
-        const checkbox = cell.querySelector('mat-checkbox input[type="checkbox"], input[type="checkbox"]') as HTMLElement | null;
+        const checkbox = cell.querySelector(
+            'mat-checkbox input[type="checkbox"], input[type="checkbox"]',
+        ) as HTMLElement | null;
         if (checkbox) {
             checkbox.focus(options);
             return;
         }
 
-        const button = cell.querySelector('button[tabindex="-1"], [ngmenutrigger], [aria-haspopup="menu"]') as HTMLElement | null;
+        const button = cell.querySelector(
+            'button[tabindex="-1"], [ngmenutrigger], [aria-haspopup="menu"]',
+        ) as HTMLElement | null;
         if (button) {
             button.focus(options);
             return;
@@ -760,9 +788,7 @@ export class LibGridTableComponent<T> {
             '[tabindex]:not([tabindex="-1"]):not([disabled])',
         ].join(', ');
 
-        const allFocusable = Array.from(
-            document.querySelectorAll(focusableSelector)
-        ).filter(el => {
+        const allFocusable = Array.from(document.querySelectorAll(focusableSelector)).filter(el => {
             // Must be visible
             const style = window.getComputedStyle(el as HTMLElement);
             if (style.display === 'none' || style.visibility === 'hidden') return false;
@@ -866,8 +892,12 @@ export class LibGridTableComponent<T> {
         }
 
         // Find interactive element within the cell
-        const checkbox = cell.querySelector('mat-checkbox input[type="checkbox"]') as HTMLInputElement | null;
-        const menuTrigger = cell.querySelector('[ngmenutrigger], [aria-haspopup="menu"], [aria-haspopup="true"]') as HTMLElement | null;
+        const checkbox = cell.querySelector(
+            'mat-checkbox input[type="checkbox"]',
+        ) as HTMLInputElement | null;
+        const menuTrigger = cell.querySelector(
+            '[ngmenutrigger], [aria-haspopup="menu"], [aria-haspopup="true"]',
+        ) as HTMLElement | null;
         const button = cell.querySelector('button:not([ngmenutrigger])') as HTMLElement | null;
         const link = cell.querySelector('a') as HTMLElement | null;
 
@@ -983,7 +1013,11 @@ export class LibGridTableComponent<T> {
         });
 
         // Emit selection change
-        const action = event.shiftKey ? 'range' : event.ctrlKey || event.metaKey ? 'toggle' : 'select';
+        const action = event.shiftKey
+            ? 'range'
+            : event.ctrlKey || event.metaKey
+            ? 'toggle'
+            : 'select';
         this.emitSelectionChange(action, rowData);
     }
 
@@ -1018,9 +1052,7 @@ export class LibGridTableComponent<T> {
         const thead = headerTable?.querySelector('thead');
 
         // Get all visible data rows from the body table
-        const allRows = tbody
-            ? (Array.from(tbody.querySelectorAll('tr')) as HTMLElement[])
-            : [];
+        const allRows = tbody ? (Array.from(tbody.querySelectorAll('tr')) as HTMLElement[]) : [];
         const headerRow = thead?.querySelector('tr') as HTMLElement | null;
 
         // DOM index is the position in visible rows (for DOM navigation)
@@ -1033,7 +1065,8 @@ export class LibGridTableComponent<T> {
             return attr !== null ? parseInt(attr, 10) : -1;
         };
 
-        const getCells = (row: HTMLElement) => Array.from(row.querySelectorAll('td, th')) as HTMLElement[];
+        const getCells = (row: HTMLElement) =>
+            Array.from(row.querySelectorAll('td, th')) as HTMLElement[];
         const currentCells = getCells(currentRow);
         const currentCellIndex = currentCells.indexOf(currentCell);
 
@@ -1046,7 +1079,7 @@ export class LibGridTableComponent<T> {
         }
 
         // Track current cell as last focused for Tab recovery (before we navigate away)
-        if (!isInHeader && currentCell) {
+        if (!isInHeader) {
             this.updateLastFocusedDataCell(currentCell, currentRow);
         }
 
@@ -1055,8 +1088,8 @@ export class LibGridTableComponent<T> {
 
         // Check if current cell is a full-width cell with an expandable element
         const isFullWidthCell = currentCell.classList.contains('full-width-cell');
-        const expandableElement = isFullWidthCell
-            ? currentCell.querySelector('[role="button"][aria-expanded]') as HTMLElement | null
+        const _expandableElement = isFullWidthCell
+            ? (currentCell.querySelector('[role="button"][aria-expanded]') as HTMLElement | null)
             : null;
 
         switch (event.key) {
@@ -1098,18 +1131,28 @@ export class LibGridTableComponent<T> {
                         // After scroll, the row should appear - use requestAnimationFrame to wait
                         event.preventDefault();
                         requestAnimationFrame(() => {
-                            const newRows = tbody ? Array.from(tbody.querySelectorAll('tr')) as HTMLElement[] : [];
+                            const newRows = tbody
+                                ? (Array.from(tbody.querySelectorAll('tr')) as HTMLElement[])
+                                : [];
                             const targetRow = newRows.find(r => getDataIndex(r) === nextDataIndex);
                             if (targetRow) {
                                 const cells = getCells(targetRow);
-                                const targetCell = cells.length === 1
-                                    ? cells[0]
-                                    : cells[Math.min(this.desiredColumnIndex, cells.length - 1)] ?? cells[0];
+                                const targetCell =
+                                    cells.length === 1
+                                        ? cells[0]
+                                        : cells[
+                                              Math.min(this.desiredColumnIndex, cells.length - 1)
+                                          ] ?? cells[0];
+                                // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- cells can be empty
                                 if (targetCell) {
                                     currentCell.setAttribute('tabindex', '-1');
                                     targetCell.setAttribute('tabindex', '0');
                                     this.focusCellOrWidget(targetCell);
-                                    this.handleRowSelectionForNavigation(targetRow, event, getDataIndex);
+                                    this.handleRowSelectionForNavigation(
+                                        targetRow,
+                                        event,
+                                        getDataIndex,
+                                    );
                                 }
                             }
                         });
@@ -1121,7 +1164,8 @@ export class LibGridTableComponent<T> {
                     if (cells.length === 1) {
                         nextCell = cells[0];
                     } else {
-                        nextCell = cells[Math.min(this.desiredColumnIndex, cells.length - 1)] ?? cells[0];
+                        nextCell =
+                            cells[Math.min(this.desiredColumnIndex, cells.length - 1)] ?? cells[0];
                     }
                 }
                 break;
@@ -1142,18 +1186,28 @@ export class LibGridTableComponent<T> {
                         this.viewport()?.scrollToIndex(prevDataIndex, 'smooth');
                         event.preventDefault();
                         requestAnimationFrame(() => {
-                            const newRows = tbody ? Array.from(tbody.querySelectorAll('tr')) as HTMLElement[] : [];
+                            const newRows = tbody
+                                ? (Array.from(tbody.querySelectorAll('tr')) as HTMLElement[])
+                                : [];
                             const targetRow = newRows.find(r => getDataIndex(r) === prevDataIndex);
                             if (targetRow) {
                                 const cells = getCells(targetRow);
-                                const targetCell = cells.length === 1
-                                    ? cells[0]
-                                    : cells[Math.min(this.desiredColumnIndex, cells.length - 1)] ?? cells[0];
+                                const targetCell =
+                                    cells.length === 1
+                                        ? cells[0]
+                                        : cells[
+                                              Math.min(this.desiredColumnIndex, cells.length - 1)
+                                          ] ?? cells[0];
+                                // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- cells can be empty
                                 if (targetCell) {
                                     currentCell.setAttribute('tabindex', '-1');
                                     targetCell.setAttribute('tabindex', '0');
                                     this.focusCellOrWidget(targetCell);
-                                    this.handleRowSelectionForNavigation(targetRow, event, getDataIndex);
+                                    this.handleRowSelectionForNavigation(
+                                        targetRow,
+                                        event,
+                                        getDataIndex,
+                                    );
                                 }
                             }
                         });
@@ -1168,7 +1222,8 @@ export class LibGridTableComponent<T> {
                     if (cells.length === 1) {
                         nextCell = cells[0];
                     } else {
-                        nextCell = cells[Math.min(this.desiredColumnIndex, cells.length - 1)] ?? cells[0];
+                        nextCell =
+                            cells[Math.min(this.desiredColumnIndex, cells.length - 1)] ?? cells[0];
                     }
                 }
                 break;
@@ -1261,9 +1316,7 @@ export class LibGridTableComponent<T> {
     });
 
     /** Visible columns (filtered by hidden flag) */
-    protected readonly visibleColumns = computed(() =>
-        this.columns().filter(col => !col.hidden),
-    );
+    protected readonly visibleColumns = computed(() => this.columns().filter(col => !col.hidden));
 
     /** Total column count including checkbox and actions columns */
     protected readonly totalColumnCount = computed(() => {
@@ -1308,11 +1361,7 @@ export class LibGridTableComponent<T> {
     constructor() {
         // Sync selection service with inputs
         effect(() => {
-            this.selectionService.configure(
-                this.selectionMode(),
-                this.rowKey(),
-                this.dataSource(),
-            );
+            this.selectionService.configure(this.selectionMode(), this.rowKey(), this.dataSource());
         });
 
         // Update data source in selection service when data changes
@@ -1394,10 +1443,7 @@ export class LibGridTableComponent<T> {
         document.body.removeChild(outer);
 
         // Set the CSS variable (fallback to 0 if overlay scrollbars)
-        this.elementRef.nativeElement.style.setProperty(
-            '--scrollbar-width',
-            `${scrollbarWidth}px`,
-        );
+        this.elementRef.nativeElement.style.setProperty('--scrollbar-width', `${scrollbarWidth}px`);
     }
 
     // ==================== Template Helpers ====================
@@ -1455,9 +1501,7 @@ export class LibGridTableComponent<T> {
     protected isEditing(row: T, column: GridTableColumnDef<T>): boolean {
         const state = this.editState();
         return (
-            state.isActive &&
-            state.rowKey === this.rowKey()(row) &&
-            state.columnId === column.id
+            state.isActive && state.rowKey === this.rowKey()(row) && state.columnId === column.id
         );
     }
 
@@ -1541,7 +1585,8 @@ export class LibGridTableComponent<T> {
         // Update mutable state properties (these change frequently)
         const editState = this.editState();
         const rowState = this.rowStates().get(rowKey);
-        context.isEditing = editState.isActive && editState.rowKey === rowKey && editState.columnId === column.id;
+        context.isEditing =
+            editState.isActive && editState.rowKey === rowKey && editState.columnId === column.id;
         context.hasFocus = rowState?.focused ?? false;
         context.isSelected = rowState?.selected ?? false;
         context.rowIndex = rowIndex;
@@ -1593,10 +1638,7 @@ export class LibGridTableComponent<T> {
     /**
      * Get the context for a full-width row template.
      */
-    protected getFullWidthRowContext(
-        row: T,
-        rowIndex: number,
-    ): GridTableFullWidthRowContext<T> {
+    protected getFullWidthRowContext(row: T, rowIndex: number): GridTableFullWidthRowContext<T> {
         return {
             $implicit: row,
             row,
@@ -1654,18 +1696,21 @@ export class LibGridTableComponent<T> {
         // buttons/inputs (enables Shift+click and Ctrl+click on editable cells)
         const hasModifier = event.shiftKey || event.ctrlKey || event.metaKey;
 
-        if (!hasModifier && (
-            target.closest('button') ||
-            target.closest('input') ||
-            target.closest('a')
-        )) {
+        if (
+            !hasModifier &&
+            (target.closest('button') || target.closest('input') || target.closest('a'))
+        ) {
             return;
         }
 
         const key = this.rowKey()(row);
         this.selectionService.handleClick(key, event);
 
-        const action = event.shiftKey ? 'range' : event.ctrlKey || event.metaKey ? 'toggle' : 'select';
+        const action = event.shiftKey
+            ? 'range'
+            : event.ctrlKey || event.metaKey
+            ? 'toggle'
+            : 'select';
         this.emitSelectionChange(action, row);
     }
 
@@ -1709,7 +1754,10 @@ export class LibGridTableComponent<T> {
     /**
      * Handle sort change from header.
      */
-    protected onHeaderSortChange(column: GridTableColumnDef<T>, direction: ColumnSortDirection): void {
+    protected onHeaderSortChange(
+        column: GridTableColumnDef<T>,
+        direction: ColumnSortDirection,
+    ): void {
         this.sortState.set({
             active: column.id,
             direction,
@@ -1915,10 +1963,7 @@ export class LibGridTableComponent<T> {
     /**
      * Emit selection change event.
      */
-    private emitSelectionChange(
-        action: GridTableSelectionChange<T>['action'],
-        source?: T,
-    ): void {
+    private emitSelectionChange(action: GridTableSelectionChange<T>['action'], source?: T): void {
         this.selectionChange.emit({
             selected: this.selectionService.getSelectedRows(),
             selectedKeys: this.selectionService.selectedKeys(),

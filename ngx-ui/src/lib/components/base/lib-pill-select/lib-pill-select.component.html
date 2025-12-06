@@ -6,7 +6,12 @@
             </mat-icon>
             <span class="selected-label-text">{{ displayValue() }}</span>
         </span>
-        <input #comboboxInput aria-label="Label dropdown" placeholder="Select a label" ngComboboxInput tabindex="-1" />
+        <input
+            #comboboxInput
+            aria-label="Label dropdown"
+            placeholder="Select a label"
+            ngComboboxInput
+            tabindex="-1" />
         <mat-icon class="example-arrow">arrow_drop_down</mat-icon>
     </div>
     <ng-template ngComboboxPopupContainer>

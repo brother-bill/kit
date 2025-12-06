@@ -4,7 +4,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    ElementRef,
+    type ElementRef,
     input,
     model,
     output,
@@ -54,25 +54,22 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
             [attr.aria-label]="ariaLabel()"
             (click)="onCellClick($event)"
             (keydown)="onCellKeydown($event)">
-
-            <lib-override-indicator
-                [show]="hasOverride()"
-                [tooltip]="overrideTooltip()" />
+            <lib-override-indicator [show]="hasOverride()" [tooltip]="overrideTooltip()" />
 
             @if (isEditing()) {
-                <input
-                    #inputElement
-                    type="text"
-                    class="cell-input"
-                    [ngModel]="editedValue()"
-                    (ngModelChange)="onInputChange($event)"
-                    (keydown)="onInputKeydown($event)"
-                    [placeholder]="placeholder()"
-                    [attr.aria-label]="'Enter ' + label()" />
+            <input
+                #inputElement
+                type="text"
+                class="cell-input"
+                [ngModel]="editedValue()"
+                (ngModelChange)="onInputChange($event)"
+                (keydown)="onInputKeydown($event)"
+                [placeholder]="placeholder()"
+                [attr.aria-label]="'Enter ' + label()" />
             } @else {
-                <span class="cell-value">
-                    {{ displayValue() || placeholder() }}
-                </span>
+            <span class="cell-value">
+                {{ displayValue() || placeholder() }}
+            </span>
             }
         </button>
 
@@ -96,89 +93,99 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
             <!-- No body content - inline editing in cell -->
         </lib-cell-edit-panel>
     `,
-    styles: [`
-        :host {
-            display: contents;
-        }
-
-        .lib-text-cell {
-            /* Reset button defaults */
-            appearance: none;
-            border: none;
-            background: transparent;
-            font: inherit;
-            color: inherit;
-            text-align: left;
-
-            /* Cell layout */
-            position: relative;
-            display: flex;
-            align-items: center;
-            width: 100%;
-            height: 100%;
-            padding: 8px 12px;
-            cursor: pointer;
-            transition: background-color 0.15s ease;
-            box-sizing: border-box;
-
-            &:hover:not(:disabled):not(.is-editing) {
-                background-color: color-mix(in srgb, var(--mat-sys-primary, #6750a4) 8%, transparent);
+    styles: [
+        `
+            :host {
+                display: contents;
             }
 
-            &:focus-visible:not(.is-editing) {
-                outline: 2px solid var(--mat-sys-primary, #6750a4);
-                outline-offset: -2px;
-            }
-
-            &.is-editing {
-                background-color: color-mix(in srgb, var(--mat-sys-primary, #6750a4) 12%, transparent);
-                outline: 2px solid var(--mat-sys-primary, #6750a4);
-                outline-offset: -2px;
-            }
-
-            &:disabled {
-                cursor: default;
-                opacity: 0.6;
-            }
-
-            &.is-placeholder .cell-value {
-                color: var(--mat-sys-on-surface-variant, #49454e);
-                font-style: italic;
-            }
-
-            &.has-override .cell-value {
-                font-weight: 500;
-            }
-
-            .cell-value {
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                flex: 1;
-            }
-
-            .cell-input {
-                width: 100%;
-                height: 100%;
+            .lib-text-cell {
+                /* Reset button defaults */
+                appearance: none;
                 border: none;
                 background: transparent;
                 font: inherit;
                 color: inherit;
-                outline: none;
-                padding: 0;
-                flex: 1;
+                text-align: left;
 
-                &::placeholder {
+                /* Cell layout */
+                position: relative;
+                display: flex;
+                align-items: center;
+                width: 100%;
+                height: 100%;
+                padding: 8px 12px;
+                cursor: pointer;
+                transition: background-color 0.15s ease;
+                box-sizing: border-box;
+
+                &:hover:not(:disabled):not(.is-editing) {
+                    background-color: color-mix(
+                        in srgb,
+                        var(--mat-sys-primary, #6750a4) 8%,
+                        transparent
+                    );
+                }
+
+                &:focus-visible:not(.is-editing) {
+                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline-offset: -2px;
+                }
+
+                &.is-editing {
+                    background-color: color-mix(
+                        in srgb,
+                        var(--mat-sys-primary, #6750a4) 12%,
+                        transparent
+                    );
+                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline-offset: -2px;
+                }
+
+                &:disabled {
+                    cursor: default;
+                    opacity: 0.6;
+                }
+
+                &.is-placeholder .cell-value {
                     color: var(--mat-sys-on-surface-variant, #49454e);
                     font-style: italic;
                 }
+
+                &.has-override .cell-value {
+                    font-weight: 500;
+                }
+
+                .cell-value {
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    flex: 1;
+                }
+
+                .cell-input {
+                    width: 100%;
+                    height: 100%;
+                    border: none;
+                    background: transparent;
+                    font: inherit;
+                    color: inherit;
+                    outline: none;
+                    padding: 0;
+                    flex: 1;
+
+                    &::placeholder {
+                        color: var(--mat-sys-on-surface-variant, #49454e);
+                        font-style: italic;
+                    }
+                }
             }
-        }
-    `],
+        `,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
     host: {
-        'class': 'lib-text-cell-host',
+        class: 'lib-text-cell-host',
     },
 })
 export class LibTextCellComponent {
@@ -189,6 +196,7 @@ export class LibTextCellComponent {
     originalValue = input<string | null | undefined>(undefined);
 
     /** Whether there is an override (explicit signal from parent) */
+    // eslint-disable-next-line @angular-eslint/no-input-rename
     hasOverrideInput = input<boolean>(false, { alias: 'hasOverride' });
 
     /** Label for the field */
@@ -335,7 +343,7 @@ export class LibTextCellComponent {
         // Use setTimeout to ensure focus happens after event handling completes
         // and any focus traps or grid focus handlers have finished
         setTimeout(() => {
-            this.inputElement()?.nativeElement?.focus();
+            this.inputElement()?.nativeElement.focus();
         }, 0);
     }
 
@@ -360,7 +368,7 @@ export class LibTextCellComponent {
     /** Refocus the cell button for keyboard navigation */
     private refocusCell(): void {
         setTimeout(() => {
-            this.cellTriggerRef()?.elementRef?.nativeElement?.focus();
+            this.cellTriggerRef()?.elementRef.nativeElement.focus();
         }, 0);
     }
 

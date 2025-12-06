@@ -59,15 +59,10 @@ export interface DateRangePreset {
 @Component({
     selector: 'lib-date-range-select-panel',
     standalone: true,
-    imports: [
-        Listbox,
-        Option,
-        MatIconModule,
-        MatDatepickerModule,
-    ],
+    imports: [Listbox, Option, MatIconModule, MatDatepickerModule],
     providers: [provideNativeDateAdapter()],
     host: {
-        'class': 'lib-date-range-select-panel-host',
+        class: 'lib-date-range-select-panel-host',
         '[style.position]': '"absolute"',
         '[style.top]': '"100%"',
         '[style.left]': '"0"',
@@ -130,8 +125,10 @@ export class LibDateRangeSelectPanelComponent {
         const currentYear = today.getFullYear();
         const lastYear = currentYear - 1;
         const currentMonth = today.toLocaleString('en-US', { month: 'long' });
-        const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1)
-            .toLocaleString('en-US', { month: 'long' });
+        const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1).toLocaleString(
+            'en-US',
+            { month: 'long' },
+        );
 
         return [
             { value: 'thisMonth', label: `This month (${currentMonth})` },
@@ -314,7 +311,10 @@ export class LibDateRangeSelectPanelComponent {
     }
 
     /** Get date range from preset value */
-    private getDateRangeFromPreset(preset: NonNullable<DateRangeValue['preset']>): { start: Date; end: Date } {
+    private getDateRangeFromPreset(preset: NonNullable<DateRangeValue['preset']>): {
+        start: Date;
+        end: Date;
+    } {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
 
@@ -414,12 +414,14 @@ export class LibDateRangeSelectPanelComponent {
                 const trigger = this.triggerElement();
                 if (trigger) {
                     trigger.focus();
-                    trigger.dispatchEvent(new KeyboardEvent('keydown', {
-                        key: event.key,
-                        code: event.code,
-                        bubbles: true,
-                        cancelable: true,
-                    }));
+                    trigger.dispatchEvent(
+                        new KeyboardEvent('keydown', {
+                            key: event.key,
+                            code: event.code,
+                            bubbles: true,
+                            cancelable: true,
+                        }),
+                    );
                 }
                 return;
             }
@@ -458,9 +460,15 @@ export class LibDateRangeSelectPanelComponent {
             const triggerEl = this.triggerElement();
 
             // Close if focus moves outside panel and trigger
-            if (!relatedTarget || (!hostEl.contains(relatedTarget) && !triggerEl?.contains(relatedTarget))) {
+            if (
+                !relatedTarget ||
+                (!hostEl.contains(relatedTarget) && !triggerEl?.contains(relatedTarget))
+            ) {
                 setTimeout(() => {
-                    if (!hostEl.contains(document.activeElement) && !triggerEl?.contains(document.activeElement)) {
+                    if (
+                        !hostEl.contains(document.activeElement) &&
+                        !triggerEl?.contains(document.activeElement)
+                    ) {
                         this.close(false);
                     }
                 }, 0);

@@ -34,11 +34,7 @@ export class LibGridTableSelectionService<T = unknown> {
      * Configure the selection service with mode, key function, and data.
      * Should be called whenever these values change.
      */
-    configure(
-        mode: SelectionMode,
-        rowKeyFn: (row: T) => string | number,
-        data: T[],
-    ): void {
+    configure(mode: SelectionMode, rowKeyFn: (row: T) => string | number, data: T[]): void {
         this.selectionMode = mode;
         this.rowKeyFn = rowKeyFn;
         this.dataSource = data;
@@ -133,23 +129,15 @@ export class LibGridTableSelectionService<T = unknown> {
         if (this.selectionMode !== 'multi' || !this.rowKeyFn) return;
 
         const anchor = this.anchorKey() ?? toKey;
-        const anchorIndex = this.dataSource.findIndex(
-            row => this.rowKeyFn!(row) === anchor,
-        );
-        const toIndex = this.dataSource.findIndex(
-            row => this.rowKeyFn!(row) === toKey,
-        );
+        const anchorIndex = this.dataSource.findIndex(row => this.rowKeyFn!(row) === anchor);
+        const toIndex = this.dataSource.findIndex(row => this.rowKeyFn!(row) === toKey);
 
         if (anchorIndex === -1 || toIndex === -1) return;
 
         const [start, end] =
-            anchorIndex <= toIndex
-                ? [anchorIndex, toIndex]
-                : [toIndex, anchorIndex];
+            anchorIndex <= toIndex ? [anchorIndex, toIndex] : [toIndex, anchorIndex];
 
-        const rangeKeys = this.dataSource
-            .slice(start, end + 1)
-            .map(row => this.rowKeyFn!(row));
+        const rangeKeys = this.dataSource.slice(start, end + 1).map(row => this.rowKeyFn!(row));
 
         this.selectedKeys.update(keys => {
             const newKeys = new Set(keys);
@@ -166,23 +154,15 @@ export class LibGridTableSelectionService<T = unknown> {
         if (this.selectionMode !== 'multi' || !this.rowKeyFn) return;
 
         const anchor = this.anchorKey() ?? toKey;
-        const anchorIndex = this.dataSource.findIndex(
-            row => this.rowKeyFn!(row) === anchor,
-        );
-        const toIndex = this.dataSource.findIndex(
-            row => this.rowKeyFn!(row) === toKey,
-        );
+        const anchorIndex = this.dataSource.findIndex(row => this.rowKeyFn!(row) === anchor);
+        const toIndex = this.dataSource.findIndex(row => this.rowKeyFn!(row) === toKey);
 
         if (anchorIndex === -1 || toIndex === -1) return;
 
         const [start, end] =
-            anchorIndex <= toIndex
-                ? [anchorIndex, toIndex]
-                : [toIndex, anchorIndex];
+            anchorIndex <= toIndex ? [anchorIndex, toIndex] : [toIndex, anchorIndex];
 
-        const rangeKeys = this.dataSource
-            .slice(start, end + 1)
-            .map(row => this.rowKeyFn!(row));
+        const rangeKeys = this.dataSource.slice(start, end + 1).map(row => this.rowKeyFn!(row));
 
         this.selectedKeys.set(new Set(rangeKeys));
     }
@@ -199,9 +179,7 @@ export class LibGridTableSelectionService<T = unknown> {
      */
     isAllSelected(): boolean {
         if (!this.rowKeyFn || this.dataSource.length === 0) return false;
-        return this.dataSource.every(row =>
-            this.selectedKeys().has(this.rowKeyFn!(row)),
-        );
+        return this.dataSource.every(row => this.selectedKeys().has(this.rowKeyFn!(row)));
     }
 
     /**
@@ -210,9 +188,7 @@ export class LibGridTableSelectionService<T = unknown> {
     isSomeSelected(): boolean {
         if (!this.rowKeyFn || this.dataSource.length === 0) return false;
         const selected = this.selectedKeys();
-        const someSelected = this.dataSource.some(row =>
-            selected.has(this.rowKeyFn!(row)),
-        );
+        const someSelected = this.dataSource.some(row => selected.has(this.rowKeyFn!(row)));
         return someSelected && !this.isAllSelected();
     }
 
@@ -240,10 +216,7 @@ export class LibGridTableSelectionService<T = unknown> {
         }
 
         // Ctrl/Cmd+Click: Toggle selection
-        if (
-            (event.ctrlKey || event.metaKey) &&
-            this.selectionMode === 'multi'
-        ) {
+        if ((event.ctrlKey || event.metaKey) && this.selectionMode === 'multi') {
             this.toggle(rowKey);
             this.anchorKey.set(rowKey);
             return;
@@ -300,9 +273,7 @@ export class LibGridTableSelectionService<T = unknown> {
         if (!this.rowKeyFn) return [];
 
         const selected = this.selectedKeys();
-        return this.dataSource.filter(row =>
-            selected.has(this.rowKeyFn!(row)),
-        );
+        return this.dataSource.filter(row => selected.has(this.rowKeyFn!(row)));
     }
 
     /**
@@ -310,9 +281,7 @@ export class LibGridTableSelectionService<T = unknown> {
      */
     getRowIndex(rowKey: string | number): number {
         if (!this.rowKeyFn) return -1;
-        return this.dataSource.findIndex(
-            row => this.rowKeyFn!(row) === rowKey,
-        );
+        return this.dataSource.findIndex(row => this.rowKeyFn!(row) === rowKey);
     }
 
     /**

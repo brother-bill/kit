@@ -10,18 +10,17 @@
 import { coerceNumberProperty, type NumberInput } from '@angular/cdk/coercion';
 import type { ListRange } from '@angular/cdk/collections';
 import {
-    CdkVirtualScrollViewport,
+    type CdkVirtualScrollViewport,
     VIRTUAL_SCROLL_STRATEGY,
     type VirtualScrollStrategy,
 } from '@angular/cdk/scrolling';
 import { Directive, forwardRef, Input, type OnChanges } from '@angular/core';
-import { Observable, Subject, distinctUntilChanged } from 'rxjs';
+import { type Observable, Subject, distinctUntilChanged } from 'rxjs';
 import {
     applyScrollIndexHysteresis,
     createHysteresisState,
     type HeightCacheEntry,
     type HysteresisState,
-    measureDOMHeights,
     resetHysteresisState,
     VirtualScrollHeightCache,
 } from '../../../services/virtual-scroll/virtual-scroll.utils';
@@ -57,7 +56,7 @@ const ROW_BUFFER = 15;
  * Minimum scroll offset change to trigger a range update.
  * Set to 1 to ensure responsive updates during scrolling.
  */
-const SCROLL_THRESHOLD_PX = 1;
+const _SCROLL_THRESHOLD_PX = 1;
 
 // ============================================
 // Row Height Configuration
@@ -127,7 +126,7 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
 
     /** Emits when the index of the first visible row changes */
     scrolledIndexChange: Observable<number> = this._scrolledIndexChange$.pipe(
-        distinctUntilChanged()
+        distinctUntilChanged(),
     );
 
     // ==================== State ====================
@@ -166,7 +165,7 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
 
     constructor(
         bufferPx: number = DEFAULT_BUFFER_PX,
-        config: GridTableHeightConfig = DEFAULT_HEIGHT_CONFIG
+        config: GridTableHeightConfig = DEFAULT_HEIGHT_CONFIG,
     ) {
         this._bufferPx = bufferPx;
         this._config = config;
@@ -181,9 +180,11 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
     attach(viewport: CdkVirtualScrollViewport): void {
         this._viewport = viewport;
         // The wrapper is the cdk-virtual-scroll-content-wrapper element
-        this._wrapper = viewport.getElementRef().nativeElement.querySelector(
-            '.cdk-virtual-scroll-content-wrapper'
-        ) as HTMLElement | null;
+        this._wrapper = viewport
+            .getElementRef()
+            .nativeElement.querySelector(
+                '.cdk-virtual-scroll-content-wrapper',
+            ) as HTMLElement | null;
 
         this._log('attach', {
             dataLength: this._rows.length,
@@ -387,8 +388,9 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
     invalidateRowHeights(keys: (string | number)[]): void {
         for (const key of keys) {
             // Remove from cache to force re-estimation
-            (this._heightCache as unknown as { cache: Map<string | number, HeightCacheEntry> })
-                .cache?.delete?.(key);
+            (
+                this._heightCache as unknown as { cache: Map<string | number, HeightCacheEntry> }
+            ).cache.delete(key);
         }
 
         if (this._viewport) {
@@ -566,9 +568,10 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
                 range,
                 currentRange,
                 newContentOffset,
-                timeSinceLastUpdate: this._hysteresisState.lastScrollOffset >= 0
-                    ? `${scrollOffset - this._hysteresisState.lastScrollOffset}px`
-                    : 'first',
+                timeSinceLastUpdate:
+                    this._hysteresisState.lastScrollOffset >= 0
+                        ? `${scrollOffset - this._hysteresisState.lastScrollOffset}px`
+                        : 'first',
             });
 
             this._viewport.setRenderedRange(range);
@@ -583,8 +586,8 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
             scrollOffset,
             scrollIndex,
             this._hysteresisState,
-            (idx) => this._getOffsetForIndex(idx),
-            (idx) => this._getHeightAtIndex(idx)
+            idx => this._getOffsetForIndex(idx),
+            idx => this._getHeightAtIndex(idx),
         );
         this._hysteresisState.lastEmittedIndex = indexToEmit;
         this._scrolledIndexChange$.next(indexToEmit);
@@ -592,7 +595,9 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
         if (this._debug && startTime) {
             const elapsed = performance.now() - startTime;
             if (elapsed > 5) {
-                console.warn(`[GridTableVirtualScroll] _updateRenderedRange took ${elapsed.toFixed(2)}ms`);
+                console.warn(
+                    `[GridTableVirtualScroll] _updateRenderedRange took ${elapsed.toFixed(2)}ms`,
+                );
             }
         }
     }
@@ -606,9 +611,9 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
 
         // For table structure, find the tbody first
         // Structure: wrapper (cdk-virtual-scroll-content-wrapper) -> table -> tbody -> tr
-        const table = this._wrapper.querySelector?.('table');
-        const tbody = table?.querySelector?.('tbody');
-        const rows = tbody?.querySelectorAll?.('tr[data-row-key]');
+        const table = this._wrapper.querySelector('table');
+        const tbody = table?.querySelector('tbody');
+        const rows = tbody?.querySelectorAll('tr[data-row-key]');
 
         if (!rows || rows.length === 0) {
             return;
@@ -632,8 +637,12 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
             }
         });
 
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- cacheUpdated is set inside forEach
         if (cacheUpdated) {
-            this._log('heightCacheUpdated', { cacheSize: this._heightCache.size, rowsFound: rows.length });
+            this._log('heightCacheUpdated', {
+                cacheSize: this._heightCache.size,
+                rowsFound: rows.length,
+            });
         }
 
         // Note: We intentionally don't update total content size here during scrolling
@@ -645,7 +654,7 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
      */
     private _log(method: string, data?: unknown): void {
         if (this._debug) {
-            console.log(`[GridTableVirtualScroll] ${method}`, data);
+            console.info(`[GridTableVirtualScroll] ${method}`, data);
         }
     }
 }

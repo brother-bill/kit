@@ -72,7 +72,7 @@ interface InternalTreeNode extends PillTreeNode {
         MatInputModule,
     ],
     host: {
-        'class': 'lib-pill-tree-panel-host',
+        class: 'lib-pill-tree-panel-host',
         '[style.position]': '"absolute"',
         '[style.top]': '"100%"',
         '[style.left]': '"0"',
@@ -438,12 +438,14 @@ export class LibPillTreePanelComponent {
                 const trigger = this.triggerElement();
                 if (trigger) {
                     trigger.focus();
-                    trigger.dispatchEvent(new KeyboardEvent('keydown', {
-                        key: event.key,
-                        code: event.code,
-                        bubbles: true,
-                        cancelable: true,
-                    }));
+                    trigger.dispatchEvent(
+                        new KeyboardEvent('keydown', {
+                            key: event.key,
+                            code: event.code,
+                            bubbles: true,
+                            cancelable: true,
+                        }),
+                    );
                 }
                 return;
             }
@@ -474,7 +476,8 @@ export class LibPillTreePanelComponent {
                 const treeEl = this.treeRef()?.element;
                 if (!treeEl) return;
 
-                const activeItemEl: HTMLElement | null = treeEl.querySelector('[data-active="true"]');
+                const activeItemEl: HTMLElement | null =
+                    treeEl.querySelector('[data-active="true"]');
                 if (!activeItemEl) return;
 
                 const nodeValue = activeItemEl.getAttribute('data-value');
@@ -496,7 +499,12 @@ export class LibPillTreePanelComponent {
 
             // Scroll active item into view during tree navigation (not from search)
             const isInTree = (event.target as HTMLElement).closest('.tree-list') !== null;
-            if (isInTree && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+            if (
+                isInTree &&
+                ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(
+                    event.key,
+                )
+            ) {
                 requestAnimationFrame(() => {
                     this.treeRef()?.scrollActiveItemIntoView({ block: 'nearest' });
                 });
@@ -523,9 +531,15 @@ export class LibPillTreePanelComponent {
             const triggerEl = this.triggerElement();
 
             // Close if focus moves outside panel and trigger
-            if (!relatedTarget || (!hostEl.contains(relatedTarget) && !triggerEl?.contains(relatedTarget))) {
+            if (
+                !relatedTarget ||
+                (!hostEl.contains(relatedTarget) && !triggerEl?.contains(relatedTarget))
+            ) {
                 setTimeout(() => {
-                    if (!hostEl.contains(document.activeElement) && !triggerEl?.contains(document.activeElement)) {
+                    if (
+                        !hostEl.contains(document.activeElement) &&
+                        !triggerEl?.contains(document.activeElement)
+                    ) {
                         this.closePopup(false);
                     }
                 }, 0);

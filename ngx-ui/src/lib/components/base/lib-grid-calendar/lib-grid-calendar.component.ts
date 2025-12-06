@@ -14,7 +14,12 @@ import {
     type AfterViewInit,
     type OnDestroy,
 } from '@angular/core';
-import { DateAdapter, MAT_DATE_FORMATS, type MatDateFormats, provideNativeDateAdapter } from '@angular/material/core';
+import {
+    DateAdapter,
+    MAT_DATE_FORMATS,
+    type MatDateFormats,
+    provideNativeDateAdapter,
+} from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { Grid, GridRow, GridCell, GridCellWidget } from '@angular/aria/grid';
@@ -98,7 +103,7 @@ const DEFAULT_MONTH_HEADER_HEIGHT = 56;
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
     host: {
-        'class': 'lib-grid-calendar',
+        class: 'lib-grid-calendar',
     },
 })
 export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
@@ -224,7 +229,9 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     private readonly virtualViewport = viewChild<CdkVirtualScrollViewport>('virtualViewport');
 
     /** Reference to the virtual scroll directive for imperative control */
-    private readonly virtualScrollDirective = viewChild<LibCalendarVirtualScrollDirective>(LibCalendarVirtualScrollDirective);
+    private readonly virtualScrollDirective = viewChild<LibCalendarVirtualScrollDirective>(
+        LibCalendarVirtualScrollDirective,
+    );
 
     // ==================== Internal State ====================
 
@@ -349,16 +356,15 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
             const end = this.dateRangeEnd();
 
             // Create a key to detect actual changes (not just reference changes)
-            const currentKey = start && end
-                ? `${this.getMonthKey(start)}-${this.getMonthKey(end)}`
-                : 'all-time';
+            const currentKey =
+                start && end ? `${this.getMonthKey(start)}-${this.getMonthKey(end)}` : 'all-time';
 
             // Only react after initial setup is done
             if (this.isReady() && currentKey !== this.previousDateRangeKey) {
                 this.previousDateRangeKey = currentKey;
 
                 if (this.debugMode()) {
-                    console.log('[LibGridCalendar] Date range changed:', {
+                    console.info('[LibGridCalendar] Date range changed:', {
                         start: start?.toISOString(),
                         end: end?.toISOString(),
                         currentKey,
@@ -401,7 +407,11 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
      * @param updateVisibleMonth Whether to update currentVisibleMonth (default true)
      * @returns true if scroll was successful, false if month not found
      */
-    scrollToDate(date: Date, behavior: ScrollBehavior = 'smooth', updateVisibleMonth = true): boolean {
+    scrollToDate(
+        date: Date,
+        behavior: ScrollBehavior = 'smooth',
+        updateVisibleMonth = true,
+    ): boolean {
         const monthKey = this.getMonthKey(date);
         const blocks = this.monthBlocks();
 
@@ -409,7 +419,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         const index = blocks.findIndex(m => m.monthKey === monthKey);
 
         if (this.debugMode()) {
-            console.log('[LibGridCalendar] scrollToDate', {
+            console.info('[LibGridCalendar] scrollToDate', {
                 date: date.toISOString(),
                 monthKey,
                 index,
@@ -614,7 +624,8 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
             // Single mode: just select this day
             newKeys = new Set([dateKey]);
             this.selectionAnchor = dateKey;
-        } else if (mode === 'multi') {
+        } else {
+            // Multi mode
             if (isShift && this.selectionAnchor) {
                 // Shift+click: range selection from anchor to current
                 const range = this.getDateKeyRange(this.selectionAnchor, dateKey);
@@ -640,8 +651,6 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
                 newKeys = new Set([dateKey]);
                 this.selectionAnchor = dateKey;
             }
-        } else {
-            return;
         }
 
         this.selectedKeys.set(newKeys);
@@ -706,7 +715,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         if (!startDate || !endDate) return [startKey];
 
         // Ensure start is before end
-        let [from, to] = startDate <= endDate ? [startDate, endDate] : [endDate, startDate];
+        const [from, to] = startDate <= endDate ? [startDate, endDate] : [endDate, startDate];
 
         const keys: string[] = [];
         const current = new Date(from);
@@ -743,9 +752,10 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         const rangeEnd = this.dateRangeEnd();
 
         // Store initial date range key
-        this.previousDateRangeKey = rangeStart && rangeEnd
-            ? `${this.getMonthKey(rangeStart)}-${this.getMonthKey(rangeEnd)}`
-            : 'all-time';
+        this.previousDateRangeKey =
+            rangeStart && rangeEnd
+                ? `${this.getMonthKey(rangeStart)}-${this.getMonthKey(rangeEnd)}`
+                : 'all-time';
 
         if (rangeStart && rangeEnd) {
             // Filtered mode: only show months in range + buffer
@@ -767,12 +777,12 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         const startMonth = this.dateAdapter.createDate(
             this.dateAdapter.getYear(rangeStart),
             this.dateAdapter.getMonth(rangeStart),
-            1
+            1,
         );
         const endMonth = this.dateAdapter.createDate(
             this.dateAdapter.getYear(rangeEnd),
             this.dateAdapter.getMonth(rangeEnd),
-            1
+            1,
         );
 
         // Calculate total months in range
@@ -801,7 +811,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         this.currentVisibleMonth.set(startMonth);
 
         if (this.debugMode()) {
-            console.log('[LibGridCalendar] initializeMonthsForRange', {
+            console.info('[LibGridCalendar] initializeMonthsForRange', {
                 rangeStart: rangeStart.toISOString(),
                 rangeEnd: rangeEnd.toISOString(),
                 buffer,
@@ -829,7 +839,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         this.currentVisibleMonth.set(centerDate);
 
         if (this.debugMode()) {
-            console.log('[LibGridCalendar] initializeMonthsAllTime', {
+            console.info('[LibGridCalendar] initializeMonthsAllTime', {
                 centerDate: centerDate.toISOString(),
                 centerMonthKey: this.getMonthKey(centerDate),
                 centerIndex: MONTHS_RANGE,
@@ -862,7 +872,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
                         const startMonth = this.dateAdapter.createDate(
                             this.dateAdapter.getYear(rangeStart),
                             this.dateAdapter.getMonth(rangeStart),
-                            1
+                            1,
                         );
                         this.currentVisibleMonth.set(startMonth);
                     }
@@ -894,14 +904,14 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
 
         // Subscribe to scroll index changes to update visible month header
         this.subscriptions.add(
-            viewport.scrolledIndexChange.subscribe((index) => {
+            viewport.scrolledIndexChange.subscribe(index => {
                 const blocks = this.monthBlocks();
                 if (index >= 0 && index < blocks.length) {
                     const visibleMonth = blocks[index];
                     this.currentVisibleMonth.set(visibleMonth.date);
 
                     if (this.debugMode()) {
-                        console.log('[LibGridCalendar] scrolledIndexChange', {
+                        console.info('[LibGridCalendar] scrolledIndexChange', {
                             index,
                             monthKey: visibleMonth.monthKey,
                             totalMonths: blocks.length,
@@ -921,7 +931,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
                         }
                     }
                 }
-            })
+            }),
         );
     }
 
@@ -949,7 +959,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         }
 
         if (this.debugMode()) {
-            console.log('[LibGridCalendar] prependMonths', {
+            console.info('[LibGridCalendar] prependMonths', {
                 count: newMonths.length,
                 firstNew: newMonths[0]?.monthKey,
                 lastNew: newMonths[newMonths.length - 1]?.monthKey,
@@ -1005,7 +1015,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         }
 
         if (this.debugMode()) {
-            console.log('[LibGridCalendar] appendMonths', {
+            console.info('[LibGridCalendar] appendMonths', {
                 count: newMonths.length,
                 firstNew: newMonths[0]?.monthKey,
                 lastNew: newMonths[newMonths.length - 1]?.monthKey,
@@ -1032,9 +1042,8 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
 
         let lastWidth = 0;
 
-        this.resizeObserver = new ResizeObserver((entries) => {
+        this.resizeObserver = new ResizeObserver(entries => {
             const entry = entries[0];
-            if (!entry) return;
 
             const currentWidth = entry.contentRect.width;
 
@@ -1043,7 +1052,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
                 lastWidth = currentWidth;
 
                 if (this.debugMode()) {
-                    console.log('[LibGridCalendar] resize detected, recalculating heights', {
+                    console.info('[LibGridCalendar] resize detected, recalculating heights', {
                         width: currentWidth,
                     });
                 }
@@ -1086,14 +1095,16 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         const firstOfMonth = this.dateAdapter.createDate(
             this.dateAdapter.getYear(date),
             this.dateAdapter.getMonth(date),
-            1
+            1,
         );
 
         const month = this.dateAdapter.getMonth(firstOfMonth);
         const year = this.dateAdapter.getYear(firstOfMonth);
         const daysInMonth = this.dateAdapter.getNumDaysInMonth(firstOfMonth);
         const firstDayOfWeek = this.dateAdapter.getFirstDayOfWeek();
-        const firstDayOffset = (DAYS_PER_WEEK + this.dateAdapter.getDayOfWeek(firstOfMonth) - firstDayOfWeek) % DAYS_PER_WEEK;
+        const firstDayOffset =
+            (DAYS_PER_WEEK + this.dateAdapter.getDayOfWeek(firstOfMonth) - firstDayOfWeek) %
+            DAYS_PER_WEEK;
 
         const weeks: CalendarDayCell[][] = [];
         let currentWeek: CalendarDayCell[] = [];
@@ -1107,7 +1118,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
             const prevDate = this.dateAdapter.createDate(
                 this.dateAdapter.getYear(prevMonth),
                 this.dateAdapter.getMonth(prevMonth),
-                dayNum
+                dayNum,
             );
             currentWeek.push(this.createDayCell(prevDate, true, false));
         }
@@ -1131,7 +1142,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
                 const nextDate = this.dateAdapter.createDate(
                     this.dateAdapter.getYear(nextMonth),
                     this.dateAdapter.getMonth(nextMonth),
-                    nextDay++
+                    nextDay++,
                 );
                 currentWeek.push(this.createDayCell(nextDate, false, true));
             }
@@ -1144,7 +1155,10 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
             year,
             monthKey: this.getMonthKey(firstOfMonth),
             label: this.dateAdapter.format(firstOfMonth, this.dateFormats.display.monthYearLabel),
-            shortLabel: this.dateAdapter.format(firstOfMonth, this.dateFormats.display.monthYearA11yLabel),
+            shortLabel: this.dateAdapter.format(
+                firstOfMonth,
+                this.dateFormats.display.monthYearA11yLabel,
+            ),
             weeks,
             isBuffer,
         };
@@ -1153,7 +1167,11 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     /**
      * Create a day cell for a given date.
      */
-    private createDayCell(date: Date, isPreviousMonth: boolean, isNextMonth: boolean): CalendarDayCell {
+    private createDayCell(
+        date: Date,
+        isPreviousMonth: boolean,
+        isNextMonth: boolean,
+    ): CalendarDayCell {
         const today = this.today();
         const isEmpty = isPreviousMonth || isNextMonth;
 
@@ -1211,7 +1229,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
             targetDate = this.dateAdapter.createDate(
                 this.dateAdapter.getYear(rangeStart),
                 this.dateAdapter.getMonth(rangeStart),
-                1
+                1,
             );
         } else {
             // All Time mode: scroll to center
@@ -1225,7 +1243,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         this.currentVisibleMonth.set(targetDate);
 
         if (this.debugMode()) {
-            console.log('[LibGridCalendar] scrollToInitialDate', {
+            console.info('[LibGridCalendar] scrollToInitialDate', {
                 targetDate: targetDate.toISOString(),
                 monthKey,
                 targetIndex,
@@ -1256,7 +1274,11 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     /**
      * Focus a day in the previous month during keyboard navigation.
      */
-    private focusDayInPreviousMonth(currentMonth: CalendarMonthBlock, currentDay: number, event: KeyboardEvent): void {
+    private focusDayInPreviousMonth(
+        currentMonth: CalendarMonthBlock,
+        currentDay: number,
+        event: KeyboardEvent,
+    ): void {
         const prevMonthDate = this.dateAdapter.addCalendarMonths(currentMonth.date, -1);
         const prevMonthKey = this.getMonthKey(prevMonthDate);
 
@@ -1285,7 +1307,11 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     /**
      * Focus a day in the next month during keyboard navigation.
      */
-    private focusDayInNextMonth(currentMonth: CalendarMonthBlock, currentDay: number, event: KeyboardEvent): void {
+    private focusDayInNextMonth(
+        currentMonth: CalendarMonthBlock,
+        currentDay: number,
+        event: KeyboardEvent,
+    ): void {
         const nextMonthDate = this.dateAdapter.addCalendarMonths(currentMonth.date, 1);
         const nextMonthKey = this.getMonthKey(nextMonthDate);
 
@@ -1301,10 +1327,14 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
             requestAnimationFrame(() => {
                 nextMonthElement = container.querySelector(`[data-month-key="${nextMonthKey}"]`);
                 if (nextMonthElement) {
-                    const daysInCurrentMonth = this.dateAdapter.getNumDaysInMonth(currentMonth.date);
+                    const daysInCurrentMonth = this.dateAdapter.getNumDaysInMonth(
+                        currentMonth.date,
+                    );
                     const daysFromEnd = daysInCurrentMonth - currentDay;
                     const targetDay = Math.min(7, 7 - daysFromEnd);
-                    const targetButton = nextMonthElement.querySelector(`button[data-day="${targetDay}"]`) as HTMLElement;
+                    const targetButton = nextMonthElement.querySelector(
+                        `button[data-day="${targetDay}"]`,
+                    ) as HTMLElement | null;
                     if (targetButton) {
                         event.preventDefault();
                         targetButton.focus();
@@ -1318,7 +1348,9 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         const daysFromEnd = daysInCurrentMonth - currentDay;
         const targetDay = Math.min(7, 7 - daysFromEnd);
 
-        const targetButton = nextMonthElement.querySelector(`button[data-day="${targetDay}"]`) as HTMLElement;
+        const targetButton = nextMonthElement.querySelector(
+            `button[data-day="${targetDay}"]`,
+        ) as HTMLElement | null;
         if (targetButton) {
             event.preventDefault();
             targetButton.focus();
@@ -1328,11 +1360,18 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     /**
      * Helper to focus a day in a month element.
      */
-    private focusDayInElement(monthElement: Element, monthDate: Date, fromDay: number, event: KeyboardEvent): void {
+    private focusDayInElement(
+        monthElement: Element,
+        monthDate: Date,
+        fromDay: number,
+        event: KeyboardEvent,
+    ): void {
         const daysInMonth = this.dateAdapter.getNumDaysInMonth(monthDate);
         const targetDay = Math.max(1, daysInMonth - (7 - fromDay));
 
-        const targetButton = monthElement.querySelector(`button[data-day="${targetDay}"]`) as HTMLElement;
+        const targetButton = monthElement.querySelector(
+            `button[data-day="${targetDay}"]`,
+        ) as HTMLElement | null;
         if (targetButton) {
             event.preventDefault();
             targetButton.focus();
@@ -1342,7 +1381,10 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     /**
      * Focus the last day of the previous month.
      */
-    private focusLastDayOfPreviousMonth(currentMonth: CalendarMonthBlock, event: KeyboardEvent): void {
+    private focusLastDayOfPreviousMonth(
+        currentMonth: CalendarMonthBlock,
+        event: KeyboardEvent,
+    ): void {
         const prevMonthDate = this.dateAdapter.addCalendarMonths(currentMonth.date, -1);
         const prevMonthKey = this.getMonthKey(prevMonthDate);
 
@@ -1358,7 +1400,9 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
                 prevMonthElement = container.querySelector(`[data-month-key="${prevMonthKey}"]`);
                 if (prevMonthElement) {
                     const daysInPrevMonth = this.dateAdapter.getNumDaysInMonth(prevMonthDate);
-                    const targetButton = prevMonthElement.querySelector(`button[data-day="${daysInPrevMonth}"]`) as HTMLElement;
+                    const targetButton = prevMonthElement.querySelector(
+                        `button[data-day="${daysInPrevMonth}"]`,
+                    ) as HTMLElement | null;
                     if (targetButton) {
                         event.preventDefault();
                         targetButton.focus();
@@ -1369,7 +1413,9 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         }
 
         const daysInPrevMonth = this.dateAdapter.getNumDaysInMonth(prevMonthDate);
-        const targetButton = prevMonthElement.querySelector(`button[data-day="${daysInPrevMonth}"]`) as HTMLElement;
+        const targetButton = prevMonthElement.querySelector(
+            `button[data-day="${daysInPrevMonth}"]`,
+        ) as HTMLElement | null;
         if (targetButton) {
             event.preventDefault();
             targetButton.focus();
@@ -1394,7 +1440,9 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
             requestAnimationFrame(() => {
                 nextMonthElement = container.querySelector(`[data-month-key="${nextMonthKey}"]`);
                 if (nextMonthElement) {
-                    const targetButton = nextMonthElement.querySelector(`button[data-day="1"]`) as HTMLElement;
+                    const targetButton = nextMonthElement.querySelector(
+                        `button[data-day="1"]`,
+                    ) as HTMLElement | null;
                     if (targetButton) {
                         event.preventDefault();
                         targetButton.focus();
@@ -1404,7 +1452,9 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
             return;
         }
 
-        const targetButton = nextMonthElement.querySelector(`button[data-day="1"]`) as HTMLElement;
+        const targetButton = nextMonthElement.querySelector(
+            `button[data-day="1"]`,
+        ) as HTMLElement | null;
         if (targetButton) {
             event.preventDefault();
             targetButton.focus();

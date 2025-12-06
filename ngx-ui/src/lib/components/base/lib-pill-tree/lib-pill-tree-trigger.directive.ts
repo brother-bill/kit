@@ -1,9 +1,4 @@
-import {
-    Directive,
-    ElementRef,
-    inject,
-    input,
-} from '@angular/core';
+import { Directive, ElementRef, inject, input } from '@angular/core';
 
 /**
  * Directive that marks a button as the trigger for a pill tree dropdown.
@@ -21,7 +16,7 @@ import {
     selector: 'button[libPillTreeTrigger]',
     standalone: true,
     host: {
-        'class': 'lib-pill-tree-trigger',
+        class: 'lib-pill-tree-trigger',
         '[attr.aria-haspopup]': '"tree"',
         '[attr.aria-expanded]': 'tree()?.isOpen() ?? false',
         '[attr.aria-controls]': 'tree()?.isOpen() ? tree()?.treeId : null',

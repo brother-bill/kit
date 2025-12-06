@@ -9,15 +9,11 @@ lib-card {
     border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 30%, transparent);
 
     // Subtle shadow for floating effect
-    box-shadow:
-        0 4px 6px -1px rgb(0 0 0 / 0.1),
-        0 2px 4px -2px rgb(0 0 0 / 0.1);
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
 
     // Dark mode adjustments
     @media (prefers-color-scheme: dark) {
         border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 20%, transparent);
-        box-shadow:
-            0 4px 6px -1px rgb(0 0 0 / 0.3),
-            0 2px 4px -2px rgb(0 0 0 / 0.2);
+        box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -2px rgb(0 0 0 / 0.2);
     }
 }

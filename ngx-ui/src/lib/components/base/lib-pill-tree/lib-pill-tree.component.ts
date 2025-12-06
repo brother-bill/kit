@@ -83,7 +83,7 @@ interface InternalTreeNode extends PillTreeNode {
         MatInputModule,
     ],
     host: {
-        'class': 'lib-pill-tree-host',
+        class: 'lib-pill-tree-host',
     },
     templateUrl: './lib-pill-tree.component.html',
     styleUrls: ['./lib-pill-tree.component.scss'],
@@ -357,7 +357,8 @@ export class LibPillTreeComponent {
                 if (!treeEl) return;
 
                 // Find the active item
-                const activeItemEl: HTMLElement | null = treeEl.querySelector('[data-active="true"]');
+                const activeItemEl: HTMLElement | null =
+                    treeEl.querySelector('[data-active="true"]');
                 if (!activeItemEl) return;
 
                 const nodeValue = activeItemEl.getAttribute('data-value');
@@ -380,7 +381,14 @@ export class LibPillTreeComponent {
             }
 
             // Scroll active item into view on navigation
-            const navigationKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+            const navigationKeys = [
+                'ArrowUp',
+                'ArrowDown',
+                'ArrowLeft',
+                'ArrowRight',
+                'Home',
+                'End',
+            ];
             if (navigationKeys.includes(event.key)) {
                 requestAnimationFrame(() => {
                     this.tree()?.scrollActiveItemIntoView({ block: 'nearest' });

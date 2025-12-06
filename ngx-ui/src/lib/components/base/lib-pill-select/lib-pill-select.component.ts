@@ -38,7 +38,7 @@ export interface PillSelectOption {
         MatIconModule,
     ],
     host: {
-        'style': 'display: inline-flex; align-items: center',
+        style: 'display: inline-flex; align-items: center',
     },
     templateUrl: './lib-pill-select.component.html',
     styleUrls: ['./lib-pill-select.component.scss'],

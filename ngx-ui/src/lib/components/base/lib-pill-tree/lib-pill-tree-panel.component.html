@@ -1,49 +1,52 @@
 <div class="lib-pill-tree-popup" [class.is-open]="isOpen()" [class.single-select]="!multi()">
-        <!-- Search input header -->
-        @if (searchable()) {
-        <div class="search-header">
-            <mat-form-field appearance="fill" subscriptSizing="dynamic">
-                <mat-icon matPrefix>search</mat-icon>
-                <input
-                    #searchInput
-                    matInput
-                    type="search"
-                    role="searchbox"
-                    [placeholder]="searchPlaceholder()"
-                    [(ngModel)]="searchQuery"
-                    autocomplete="off"
-                    [attr.aria-label]="'Search ' + label()" />
-            </mat-form-field>
-        </div>
-        }
+    <!-- Search input header -->
+    @if (searchable()) {
+    <div class="search-header">
+        <mat-form-field appearance="fill" subscriptSizing="dynamic">
+            <mat-icon matPrefix>search</mat-icon>
+            <input
+                #searchInput
+                matInput
+                type="search"
+                role="searchbox"
+                [placeholder]="searchPlaceholder()"
+                [(ngModel)]="searchQuery"
+                autocomplete="off"
+                [attr.aria-label]="'Search ' + label()" />
+        </mat-form-field>
+    </div>
+    }
 
-        <!-- Tree content body -->
-        <div class="tree-body" tabindex="-1">
-            @if (filteredNodes().length === 0) {
-            <div class="empty-state" role="status">No options found</div>
-            } @else {
-            <!--
+    <!-- Tree content body -->
+    <div class="tree-body" tabindex="-1">
+        @if (filteredNodes().length === 0) {
+        <div class="empty-state" role="status">No options found</div>
+        } @else {
+        <!--
                 Tree uses Angular Aria for keyboard navigation.
                 [multi]="true/false" based on selection mode.
                 focusMode="roving" so tree items are directly focusable.
                 [(values)] binds to our selection for aria-selected to work.
             -->
-            <ul
-                #treeRef="ngTree"
-                ngTree
-                [id]="treeId"
-                [multi]="multi()"
-                selectionMode="explicit"
-                focusMode="roving"
-                [values]="multi() ? value() : treeValues()"
-                (valuesChange)="onTreeValuesChange($event)"
-                class="tree-list">
-                <ng-template
-                    [ngTemplateOutlet]="treeNodesTpl"
-                    [ngTemplateOutletContext]="{nodes: filteredNodes(), parent: treeRef}" />
-            </ul>
-            }
-        </div>
+        <ul
+            #treeRef="ngTree"
+            ngTree
+            [id]="treeId"
+            [multi]="multi()"
+            selectionMode="explicit"
+            focusMode="roving"
+            [values]="multi() ? value() : treeValues()"
+            (valuesChange)="onTreeValuesChange($event)"
+            class="tree-list">
+            <ng-template
+                [ngTemplateOutlet]="treeNodesTpl"
+                [ngTemplateOutletContext]="{ nodes: filteredNodes(), parent: treeRef }" />
+        </ul>
+        }
+    </div>
+
+    <!-- Footer actions slot -->
+    <ng-content select="[pillTreeFooter]" />
 </div>
 
 <!-- Recursive tree nodes template -->
@@ -62,7 +65,6 @@
         [class.is-selected]="isSelected(node.value)"
         [class.is-parent-non-selectable]="leafOnlySelection() && node.children?.length"
         #treeItem="ngTreeItem">
-
         <!-- Expand/collapse chevron - purely visual indicator -->
         @if (node.children?.length) {
         <span class="chevron" aria-hidden="true">
@@ -104,9 +106,8 @@
         <ng-template ngTreeItemGroup [ownedBy]="treeItem" #group="ngTreeItemGroup">
             <ng-template
                 [ngTemplateOutlet]="treeNodesTpl"
-                [ngTemplateOutletContext]="{nodes: node.children, parent: group}" />
+                [ngTemplateOutletContext]="{ nodes: node.children, parent: group }" />
         </ng-template>
     </ul>
-    }
-    }
+    } }
 </ng-template>

@@ -4,7 +4,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    ElementRef,
+    type ElementRef,
     input,
     model,
     output,
@@ -70,11 +70,9 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
             [attr.aria-label]="ariaLabel()"
             (click)="onCellClick($event)"
             (keydown)="onCellKeydown($event)">
-            <lib-override-indicator
-                [show]="hasOverride()"
-                [tooltip]="'Date has been modified'" />
+            <lib-override-indicator [show]="hasOverride()" [tooltip]="'Date has been modified'" />
             <span class="cell-value">
-                {{ displayValue() | date:dateFormat() }}
+                {{ displayValue() | date : dateFormat() }}
             </span>
 
             <!-- Hidden input with datepicker - positioned inside cell for proper popup placement -->
@@ -87,125 +85,128 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                     (ngModelChange)="onDateChange($event)"
                     [attr.aria-label]="'Select date'"
                     class="hidden-date-input" />
-                <mat-datepicker
-                    #picker
-                    (opened)="onPickerOpened()"
-                    (closed)="onPickerClosed()">
+                <mat-datepicker #picker (opened)="onPickerOpened()" (closed)="onPickerClosed()">
                     <mat-datepicker-actions>
                         @if (hasOverride()) {
-                            <button
-                                mat-button
-                                libBtn="tertiary"
-                                type="button"
-                                class="undo-btn"
-                                (click)="onUndo()">
-                                <mat-icon>undo</mat-icon>
-                                Undo
-                            </button>
+                        <button
+                            mat-button
+                            libBtn="tertiary"
+                            type="button"
+                            class="undo-btn"
+                            (click)="onUndo()">
+                            <mat-icon>undo</mat-icon>
+                            Undo
+                        </button>
                         }
-                        <button mat-button libBtn="tertiary" matDatepickerCancel>
-                            Cancel
-                        </button>
-                        <button mat-button libBtn="primary" matDatepickerApply>
-                            Ok
-                        </button>
+                        <button mat-button libBtn="tertiary" matDatepickerCancel>Cancel</button>
+                        <button mat-button libBtn="primary" matDatepickerApply>Ok</button>
                     </mat-datepicker-actions>
                 </mat-datepicker>
             </div>
         </button>
     `,
-    styles: [`
-        :host {
-            display: contents;
-        }
-
-        .lib-date-cell {
-            /* Reset button defaults */
-            appearance: none;
-            border: none;
-            background: transparent;
-            font: inherit;
-            color: inherit;
-            text-align: left;
-
-            /* Cell layout */
-            position: relative;
-            display: flex;
-            align-items: center;
-            /* Fill entire td (td has no padding when containing editable cell) */
-            width: 100%;
-            height: 100%;
-            padding: 8px 12px;
-            cursor: pointer;
-            transition: background-color 0.15s ease;
-            box-sizing: border-box;
-
-            &:hover:not(:disabled) {
-                background-color: color-mix(in srgb, var(--mat-sys-primary, #6750a4) 8%, transparent);
+    styles: [
+        `
+            :host {
+                display: contents;
             }
 
-            &:focus-visible {
-                outline: 2px solid var(--mat-sys-primary, #6750a4);
-                outline-offset: -2px;
+            .lib-date-cell {
+                /* Reset button defaults */
+                appearance: none;
+                border: none;
+                background: transparent;
+                font: inherit;
+                color: inherit;
+                text-align: left;
+
+                /* Cell layout */
+                position: relative;
+                display: flex;
+                align-items: center;
+                /* Fill entire td (td has no padding when containing editable cell) */
+                width: 100%;
+                height: 100%;
+                padding: 8px 12px;
+                cursor: pointer;
+                transition: background-color 0.15s ease;
+                box-sizing: border-box;
+
+                &:hover:not(:disabled) {
+                    background-color: color-mix(
+                        in srgb,
+                        var(--mat-sys-primary, #6750a4) 8%,
+                        transparent
+                    );
+                }
+
+                &:focus-visible {
+                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline-offset: -2px;
+                }
+
+                &.is-editing {
+                    background-color: color-mix(
+                        in srgb,
+                        var(--mat-sys-primary, #6750a4) 12%,
+                        transparent
+                    );
+                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline-offset: -2px;
+                }
+
+                &:disabled {
+                    cursor: default;
+                    opacity: 0.6;
+                }
+
+                &.has-override .cell-value {
+                    font-weight: 500;
+                }
+
+                .cell-value {
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
             }
 
-            &.is-editing {
-                background-color: color-mix(in srgb, var(--mat-sys-primary, #6750a4) 12%, transparent);
-                outline: 2px solid var(--mat-sys-primary, #6750a4);
-                outline-offset: -2px;
+            /* Hidden input wrapper positioned at bottom of cell for datepicker positioning */
+            .date-input-wrapper {
+                position: absolute;
+                bottom: 0;
+                left: 0;
+                width: 100%;
+                height: 1px;
+                overflow: visible;
+                pointer-events: none;
             }
 
-            &:disabled {
-                cursor: default;
-                opacity: 0.6;
-            }
-
-            &.has-override .cell-value {
-                font-weight: 500;
-            }
-
-            .cell-value {
-                white-space: nowrap;
+            /* Visually hidden but accessible input */
+            .hidden-date-input {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                padding: 0;
+                margin: -1px;
                 overflow: hidden;
-                text-overflow: ellipsis;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+                border: 0;
             }
-        }
 
-        /* Hidden input wrapper positioned at bottom of cell for datepicker positioning */
-        .date-input-wrapper {
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            width: 100%;
-            height: 1px;
-            overflow: visible;
-            pointer-events: none;
-        }
-
-        /* Visually hidden but accessible input */
-        .hidden-date-input {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            padding: 0;
-            margin: -1px;
-            overflow: hidden;
-            clip: rect(0, 0, 0, 0);
-            white-space: nowrap;
-            border: 0;
-        }
-
-        /* Style the undo button in datepicker actions */
-        .mat-datepicker-actions {
-            .undo-btn {
-                margin-right: auto;
+            /* Style the undo button in datepicker actions */
+            .mat-datepicker-actions {
+                .undo-btn {
+                    margin-right: auto;
+                }
             }
-        }
-    `],
+        `,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
     host: {
-        'class': 'lib-date-cell-host',
+        class: 'lib-date-cell-host',
     },
 })
 export class LibDateCellComponent {
@@ -267,11 +268,13 @@ export class LibDateCellComponent {
     /** ARIA label for the cell */
     ariaLabel = computed(() => {
         const date = this.displayValue();
-        const formatted = date ? new Intl.DateTimeFormat('en-US', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-        }).format(date) : 'No date';
+        const formatted = date
+            ? new Intl.DateTimeFormat('en-US', {
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric',
+              }).format(date)
+            : 'No date';
         return `Date: ${formatted}${this.hasOverride() ? ' (modified)' : ''}. Click to edit.`;
     });
 

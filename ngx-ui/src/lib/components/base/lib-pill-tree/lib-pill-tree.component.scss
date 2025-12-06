@@ -208,10 +208,7 @@
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition:
-        clip-path 150ms ease-in,
-        opacity 150ms ease-in,
-        visibility 0s 150ms;
+    transition: clip-path 150ms ease-in, opacity 150ms ease-in, visibility 0s 150ms;
 
     // Expanded state when parent has .is-open (original component)
     .lib-pill-tree.is-open & {
@@ -219,10 +216,7 @@
         opacity: 1;
         visibility: visible;
         pointer-events: auto;
-        transition:
-            clip-path 150ms ease-out,
-            opacity 25ms ease-out,
-            visibility 0s;
+        transition: clip-path 150ms ease-out, opacity 25ms ease-out, visibility 0s;
     }
 
     // Expanded state for panel component (uses .is-open on popup itself)
@@ -231,10 +225,7 @@
         opacity: 1;
         visibility: visible;
         pointer-events: auto;
-        transition:
-            clip-path 150ms ease-out,
-            opacity 25ms ease-out,
-            visibility 0s;
+        transition: clip-path 150ms ease-out, opacity 25ms ease-out, visibility 0s;
     }
 }
 
@@ -301,20 +292,14 @@
         overflow: hidden;
         visibility: hidden;
         opacity: 0;
-        transition:
-            max-height 200ms ease-in,
-            visibility 0s 200ms,
-            opacity 150ms ease-in;
+        transition: max-height 200ms ease-in, visibility 0s 200ms, opacity 150ms ease-in;
 
         // Expanded state
         &.is-expanded {
             max-height: 1000px; // Large enough for content
             visibility: visible;
             opacity: 1;
-            transition:
-                max-height 200ms ease-out,
-                visibility 0s,
-                opacity 150ms ease-out;
+            transition: max-height 200ms ease-out, visibility 0s, opacity 150ms ease-out;
         }
     }
 }
@@ -472,6 +457,52 @@
         // Lighter hover - just for expand/collapse feedback
         &:hover {
             background-color: color-mix(in srgb, var(--mat-sys-on-surface) 4%, transparent);
+        }
+    }
+}
+
+// ============================================================================
+// FOOTER STYLES (content projection slot)
+// ============================================================================
+.lib-pill-tree-popup {
+    // Footer action area (content projected with [pillTreeFooter])
+    [pillTreeFooter] {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem;
+        border-top: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+        background-color: color-mix(in srgb, var(--mat-sys-surface-variant) 30%, transparent);
+
+        // Add category button styling
+        .pill-tree-footer-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+            padding: 0.375rem 0.75rem;
+            font-size: 0.8125rem;
+            color: var(--mat-sys-primary);
+            background: transparent;
+            border: none;
+            border-radius: 0.25rem;
+            cursor: pointer;
+            transition: background-color 150ms ease;
+
+            &:hover {
+                background-color: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+            }
+
+            &:focus-visible {
+                outline: 2px solid var(--mat-sys-primary);
+                outline-offset: 1px;
+            }
+
+            mat-icon {
+                font-size: 1rem;
+                width: 1rem;
+                height: 1rem;
+                line-height: 1;
+            }
         }
     }
 }

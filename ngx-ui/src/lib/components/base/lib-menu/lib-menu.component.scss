@@ -31,9 +31,7 @@ lib-menu {
         border-radius: 0.5rem;
         background-color: var(--mat-sys-surface-container);
         border: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
-        box-shadow:
-            0 3px 5px -1px rgba(0, 0, 0, 0.2),
-            0 6px 10px 0 rgba(0, 0, 0, 0.14),
+        box-shadow: 0 3px 5px -1px rgba(0, 0, 0, 0.2), 0 6px 10px 0 rgba(0, 0, 0, 0.14),
             0 1px 18px 0 rgba(0, 0, 0, 0.12);
         outline: none;
         list-style: none;

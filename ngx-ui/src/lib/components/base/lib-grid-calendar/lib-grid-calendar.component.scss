@@ -126,7 +126,10 @@
     z-index: 9;
     // Match content wrapper padding + scrollbar + cell padding (1px each side)
     padding-left: calc(var(--spacing-md, 1rem) + calc(var(--calendar-cell-gap) / 2));
-    padding-right: calc(var(--spacing-sm, 0.5rem) + var(--calendar-scrollbar-width) + calc(var(--calendar-cell-gap) / 2));
+    padding-right: calc(
+        var(--spacing-sm, 0.5rem) + var(--calendar-scrollbar-width) +
+            calc(var(--calendar-cell-gap) / 2)
+    );
 }
 
 .weekday-cell {

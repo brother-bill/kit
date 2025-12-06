@@ -1,12 +1,11 @@
 import { A11yModule } from '@angular/cdk/a11y';
-import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
+import { CdkConnectedOverlay, type CdkOverlayOrigin } from '@angular/cdk/overlay';
 import {
     afterRenderEffect,
     ChangeDetectionStrategy,
     Component,
-    computed,
     DestroyRef,
-    ElementRef,
+    type ElementRef,
     inject,
     input,
     output,
@@ -118,74 +117,78 @@ const ANIMATION_DURATION = 150;
             </div>
         </ng-template>
     `,
-    styles: [`
-        .lib-cell-edit-panel {
-            display: flex;
-            flex-direction: column;
-            min-width: 200px;
-            max-width: 320px;
-            max-height: 400px;
-            background-color: var(--mat-sys-surface-container, #f3eff4);
-            border: 1px solid color-mix(in srgb, var(--mat-sys-on-surface, #1d1b20) 12%, transparent);
-            border-radius: 0.5rem;
-            box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.2);
-            overflow: hidden;
-
-            /* Animation: start from closed state */
-            opacity: 0;
-            transform: scaleY(0.95);
-            transform-origin: top center;
-            transition:
-                opacity 150ms ease-in,
-                transform 150ms ease-in;
-
-            /* Animated in state */
-            &.is-animating-in {
-                opacity: 1;
-                transform: scaleY(1);
-                transition:
-                    opacity 100ms ease-out,
-                    transform 150ms ease-out;
-            }
-
-            .panel-body {
-                padding: 0.75rem;
-                min-height: 40px;
-                max-height: 320px;
-                overflow-y: auto;
-
-                &:empty {
-                    display: none;
-                }
-
-                &.no-padding {
-                    padding: 0;
-                    /* Use flexbox so child can fill available space */
-                    display: flex;
-                    flex-direction: column;
-                    /* Fill remaining panel space, allow shrinking */
-                    flex: 1;
-                    min-height: 0;
-                    /* Clip at this level - child tree-body will handle scrolling */
-                    overflow: hidden;
-                }
-            }
-
-            .panel-footer {
+    styles: [
+        `
+            .lib-cell-edit-panel {
                 display: flex;
-                justify-content: flex-end;
-                gap: 0.5rem;
-                padding: 0.5rem 0.75rem;
-                border-top: 1px solid color-mix(in srgb, var(--mat-sys-on-surface, #1d1b20) 8%, transparent);
-                background-color: color-mix(in srgb, var(--mat-sys-surface, #fffbfe) 50%, transparent);
-                flex-shrink: 0;
+                flex-direction: column;
+                min-width: 200px;
+                max-width: 320px;
+                max-height: 400px;
+                background-color: var(--mat-sys-surface-container, #f3eff4);
+                border: 1px solid
+                    color-mix(in srgb, var(--mat-sys-on-surface, #1d1b20) 12%, transparent);
+                border-radius: 0.5rem;
+                box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.2);
+                overflow: hidden;
 
-                .undo-btn {
-                    margin-right: auto;
+                /* Animation: start from closed state */
+                opacity: 0;
+                transform: scaleY(0.95);
+                transform-origin: top center;
+                transition: opacity 150ms ease-in, transform 150ms ease-in;
+
+                /* Animated in state */
+                &.is-animating-in {
+                    opacity: 1;
+                    transform: scaleY(1);
+                    transition: opacity 100ms ease-out, transform 150ms ease-out;
+                }
+
+                .panel-body {
+                    padding: 0.75rem;
+                    min-height: 40px;
+                    max-height: 320px;
+                    overflow-y: auto;
+
+                    &:empty {
+                        display: none;
+                    }
+
+                    &.no-padding {
+                        padding: 0;
+                        /* Use flexbox so child can fill available space */
+                        display: flex;
+                        flex-direction: column;
+                        /* Fill remaining panel space, allow shrinking */
+                        flex: 1;
+                        min-height: 0;
+                        /* Clip at this level - child tree-body will handle scrolling */
+                        overflow: hidden;
+                    }
+                }
+
+                .panel-footer {
+                    display: flex;
+                    justify-content: flex-end;
+                    gap: 0.5rem;
+                    padding: 0.5rem 0.75rem;
+                    border-top: 1px solid
+                        color-mix(in srgb, var(--mat-sys-on-surface, #1d1b20) 8%, transparent);
+                    background-color: color-mix(
+                        in srgb,
+                        var(--mat-sys-surface, #fffbfe) 50%,
+                        transparent
+                    );
+                    flex-shrink: 0;
+
+                    .undo-btn {
+                        margin-right: auto;
+                    }
                 }
             }
-        }
-    `],
+        `,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
 })
@@ -227,6 +230,7 @@ export class LibCellEditPanelComponent {
     save = output<void>();
 
     /** Emitted when cancel button is clicked */
+    // eslint-disable-next-line @angular-eslint/no-output-native
     cancel = output<void>();
 
     /** Emitted when undo button is clicked (reset to original value) */
@@ -356,7 +360,7 @@ export class LibCellEditPanelComponent {
         // Handle Shift+Tab on first focusable element to return focus to origin
         else if (event.key === 'Tab' && event.shiftKey) {
             const target = event.target as HTMLElement;
-            const firstButton = this.panelElement()?.nativeElement?.querySelector('button');
+            const firstButton = this.panelElement()?.nativeElement.querySelector('button');
             if (target === firstButton) {
                 event.preventDefault();
                 event.stopPropagation();
@@ -371,9 +375,13 @@ export class LibCellEditPanelComponent {
             this.closed.emit();
         }
         // Arrow keys only close if closeOnArrowKeys is true (inline editing cells)
-        else if (this.closeOnArrowKeys() &&
-                 (event.key === 'ArrowUp' || event.key === 'ArrowDown' ||
-                  event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        else if (
+            this.closeOnArrowKeys() &&
+            (event.key === 'ArrowUp' ||
+                event.key === 'ArrowDown' ||
+                event.key === 'ArrowLeft' ||
+                event.key === 'ArrowRight')
+        ) {
             event.preventDefault();
             event.stopPropagation();
             this.cancel.emit();
@@ -383,7 +391,9 @@ export class LibCellEditPanelComponent {
 
     /** Focus the first button in the panel (for Tab navigation from origin) */
     focusFirstButton(): void {
-        const firstButton = this.panelElement()?.nativeElement?.querySelector('button') as HTMLElement;
+        const firstButton = this.panelElement()?.nativeElement.querySelector(
+            'button',
+        ) as HTMLElement | null;
         firstButton?.focus();
     }
 
@@ -415,10 +425,10 @@ export class LibCellEditPanelComponent {
         // Handle clicks outside panel
         const clickHandler = (event: MouseEvent) => {
             const panel = this.panelElement()?.nativeElement;
-            const origin = this.origin()?.elementRef?.nativeElement;
+            const origin = this.origin().elementRef.nativeElement;
             const target = event.target as HTMLElement;
 
-            if (panel && !panel.contains(target) && origin && !origin.contains(target)) {
+            if (panel && !panel.contains(target) && !origin.contains(target)) {
                 if (!this.isSaving()) {
                     this.cancel.emit();
                     this.closed.emit();
@@ -427,15 +437,15 @@ export class LibCellEditPanelComponent {
         };
 
         // Handle focus moving outside panel and origin (e.g., arrow key navigation)
-        const focusHandler = (event: FocusEvent) => {
+        const focusHandler = (_event: FocusEvent) => {
             // Use setTimeout to let the focus settle on the new element
             setTimeout(() => {
                 const panel = this.panelElement()?.nativeElement;
-                const origin = this.origin()?.elementRef?.nativeElement;
+                const origin = this.origin().elementRef.nativeElement;
                 const activeElement = document.activeElement;
 
                 // If focus moved outside both panel and origin, close the panel
-                if (panel && origin && activeElement) {
+                if (panel && activeElement) {
                     const focusInPanel = panel.contains(activeElement);
                     const focusInOrigin = origin.contains(activeElement);
 

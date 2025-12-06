@@ -10,12 +10,12 @@
 import { coerceNumberProperty, type NumberInput } from '@angular/cdk/coercion';
 import type { ListRange } from '@angular/cdk/collections';
 import {
-    CdkVirtualScrollViewport,
+    type CdkVirtualScrollViewport,
     VIRTUAL_SCROLL_STRATEGY,
     type VirtualScrollStrategy,
 } from '@angular/cdk/scrolling';
-import { Directive, forwardRef, inject, Input, type OnChanges } from '@angular/core';
-import { Observable, Subject, distinctUntilChanged } from 'rxjs';
+import { Directive, forwardRef, Input, type OnChanges } from '@angular/core';
+import { type Observable, Subject, distinctUntilChanged } from 'rxjs';
 import type { CalendarMonthBlock } from './lib-grid-calendar.types';
 
 // ============================================
@@ -95,14 +95,10 @@ interface MonthHeightCache {
  */
 export function estimateMonthHeight(
     month: CalendarMonthBlock,
-    config: CalendarHeightConfig = DEFAULT_HEIGHT_CONFIG
+    config: CalendarHeightConfig = DEFAULT_HEIGHT_CONFIG,
 ): number {
     const weekCount = month.weeks.length;
-    return (
-        config.monthHeaderHeight +
-        weekCount * config.weekRowHeight +
-        config.monthPadding
-    );
+    return config.monthHeaderHeight + weekCount * config.weekRowHeight + config.monthPadding;
 }
 
 // ============================================
@@ -136,7 +132,7 @@ export class CalendarMonthVirtualScrollStrategy implements VirtualScrollStrategy
 
     /** Emits when the index of the first visible month changes */
     scrolledIndexChange: Observable<number> = this._scrolledIndexChange$.pipe(
-        distinctUntilChanged()
+        distinctUntilChanged(),
     );
 
     // ==================== State ====================
@@ -175,7 +171,7 @@ export class CalendarMonthVirtualScrollStrategy implements VirtualScrollStrategy
 
     constructor(
         bufferPx: number = BUFFER_PX,
-        config: CalendarHeightConfig = DEFAULT_HEIGHT_CONFIG
+        config: CalendarHeightConfig = DEFAULT_HEIGHT_CONFIG,
     ) {
         this._bufferPx = bufferPx;
         this._config = config;
@@ -256,7 +252,8 @@ export class CalendarMonthVirtualScrollStrategy implements VirtualScrollStrategy
 
         // Calculate visible count and buffer for the target index
         const visibleCount = this._getMonthCountInViewport(index);
-        const bufferCount = Math.ceil(this._bufferPx / this._config.weekRowHeight / 4) + MONTH_BUFFER;
+        const bufferCount =
+            Math.ceil(this._bufferPx / this._config.weekRowHeight / 4) + MONTH_BUFFER;
 
         // Calculate the rendered range centered on the target index
         const range: ListRange = {
@@ -334,9 +331,9 @@ export class CalendarMonthVirtualScrollStrategy implements VirtualScrollStrategy
      */
     calculateHeightFromWidth(
         containerWidth: number,
-        leftPadding: number = 16,
-        rightPadding: number = 8,
-        cellGap: number = 2
+        leftPadding = 16,
+        rightPadding = 8,
+        cellGap = 2,
     ): void {
         // Table width = container - padding
         const tableWidth = containerWidth - leftPadding - rightPadding;
@@ -442,10 +439,7 @@ export class CalendarMonthVirtualScrollStrategy implements VirtualScrollStrategy
      * Calculates the total height of all months.
      */
     private _getTotalHeight(): number {
-        return this._months.reduce(
-            (total, month) => total + this._getMonthHeight(month),
-            0
-        );
+        return this._months.reduce((total, month) => total + this._getMonthHeight(month), 0);
     }
 
     /**
@@ -521,7 +515,8 @@ export class CalendarMonthVirtualScrollStrategy implements VirtualScrollStrategy
         const visibleCount = this._getMonthCountInViewport(scrollIndex);
 
         // Calculate buffer in terms of months (not pixels)
-        const bufferCount = Math.ceil(this._bufferPx / this._config.weekRowHeight / 4) + MONTH_BUFFER;
+        const bufferCount =
+            Math.ceil(this._bufferPx / this._config.weekRowHeight / 4) + MONTH_BUFFER;
 
         // Calculate the new range
         const range: ListRange = {
@@ -617,19 +612,19 @@ export class CalendarMonthVirtualScrollStrategy implements VirtualScrollStrategy
 
         const nodes = this._wrapper.childNodes;
 
-        for (let i = 0; i < nodes.length; i++) {
-            const node = nodes[i] as HTMLElement;
+        for (const node of nodes) {
+            const element = node as HTMLElement;
 
             // Check if this is a month block element
-            if (node && node.nodeType === Node.ELEMENT_NODE) {
-                const monthKey = node.getAttribute('data-month-key');
+            if (element.nodeType === Node.ELEMENT_NODE) {
+                const monthKey = element.getAttribute('data-month-key');
 
                 if (monthKey) {
                     const cached = this._heightCache.get(monthKey);
 
                     // Update if we don't have an actual measurement yet
                     if (!cached || cached.source !== 'actual') {
-                        const rectHeight = node.getBoundingClientRect().height;
+                        const rectHeight = element.getBoundingClientRect().height;
 
                         if (rectHeight > 0) {
                             // Add margin-bottom (which isn't included in getBoundingClientRect)
@@ -643,7 +638,12 @@ export class CalendarMonthVirtualScrollStrategy implements VirtualScrollStrategy
                                 weekCount: month?.weeks.length ?? 0,
                             });
 
-                            this._log('measureHeight', { monthKey, rectHeight, height, source: 'actual' });
+                            this._log('measureHeight', {
+                                monthKey,
+                                rectHeight,
+                                height,
+                                source: 'actual',
+                            });
                         }
                     }
                 }
@@ -659,7 +659,7 @@ export class CalendarMonthVirtualScrollStrategy implements VirtualScrollStrategy
      */
     private _log(method: string, data?: unknown): void {
         if (this._debug) {
-            console.log(`[CalendarVirtualScroll] ${method}`, data);
+            console.info(`[CalendarVirtualScroll] ${method}`, data);
         }
     }
 }
@@ -785,8 +785,13 @@ export class LibCalendarVirtualScrollDirective implements OnChanges {
         containerWidth: number,
         leftPadding?: number,
         rightPadding?: number,
-        cellGap?: number
+        cellGap?: number,
     ): void {
-        this._scrollStrategy.calculateHeightFromWidth(containerWidth, leftPadding, rightPadding, cellGap);
+        this._scrollStrategy.calculateHeightFromWidth(
+            containerWidth,
+            leftPadding,
+            rightPadding,
+            cellGap,
+        );
     }
 }

@@ -1,9 +1,4 @@
-import {
-    Directive,
-    ElementRef,
-    inject,
-    input,
-} from '@angular/core';
+import { Directive, ElementRef, inject, input } from '@angular/core';
 
 /**
  * Directive that marks a button as the trigger for a date range select dropdown.
@@ -21,7 +16,7 @@ import {
     selector: 'button[libDateRangeSelectTrigger]',
     standalone: true,
     host: {
-        'class': 'lib-date-range-select-trigger',
+        class: 'lib-date-range-select-trigger',
         '[attr.aria-haspopup]': '"dialog"',
         '[attr.aria-expanded]': 'panel()?.isOpen() ?? false',
         '(click)': 'onClick($event)',

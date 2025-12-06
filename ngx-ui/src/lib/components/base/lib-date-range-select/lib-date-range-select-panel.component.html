@@ -8,11 +8,7 @@
         (valuesChange)="onPresetChange()"
         class="presets-list">
         @for (preset of presetOptions(); track preset.value) {
-        <div
-            ngOption
-            [value]="preset.value"
-            [label]="preset.label"
-            class="preset-option">
+        <div ngOption [value]="preset.value" [label]="preset.label" class="preset-option">
             <span class="preset-label">{{ preset.label }}</span>
             @if (selectedPreset()[0] === preset.value) {
             <mat-icon class="option-check">check</mat-icon>
@@ -26,9 +22,9 @@
         <div class="calendar-header">
             <span class="calendar-label">Custom range</span>
             @if (selectingEnd) {
-                <span class="calendar-hint">Select end date</span>
+            <span class="calendar-hint">Select end date</span>
             } @else if (calendarRange().start) {
-                <span class="calendar-hint">Select end date</span>
+            <span class="calendar-hint">Select end date</span>
             }
         </div>
         <mat-calendar

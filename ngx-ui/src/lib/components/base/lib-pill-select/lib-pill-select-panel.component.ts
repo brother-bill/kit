@@ -36,13 +36,9 @@ import type { PillSelectOption } from './lib-pill-select.component';
 @Component({
     selector: 'lib-pill-select-panel',
     standalone: true,
-    imports: [
-        Listbox,
-        Option,
-        MatIconModule,
-    ],
+    imports: [Listbox, Option, MatIconModule],
     host: {
-        'class': 'lib-pill-select-panel-host',
+        class: 'lib-pill-select-panel-host',
         '[style.position]': '"absolute"',
         '[style.top]': '"100%"',
         '[style.left]': '"0"',
@@ -53,7 +49,12 @@ import type { PillSelectOption } from './lib-pill-select.component';
     },
     template: `
         <div class="lib-pill-select-popup" [class.is-open]="isOpen()">
-            <div ngListbox selectionMode="explicit" focusMode="roving" [(values)]="selectedValues" (valuesChange)="onSelectionChange()">
+            <div
+                ngListbox
+                selectionMode="explicit"
+                focusMode="roving"
+                [(values)]="selectedValues"
+                (valuesChange)="onSelectionChange()">
                 @for (option of options(); track option.value) {
                 <div
                     ngOption
@@ -71,105 +72,109 @@ import type { PillSelectOption } from './lib-pill-select.component';
             </div>
         </div>
     `,
-    styles: [`
-        .lib-pill-select-popup {
-            padding: 0.5rem;
-            margin-top: 4px;
-            border-radius: 0.5rem;
-            background-color: var(--mat-sys-surface-container);
-            border: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
-            box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.3);
-            font-size: 0.9rem;
-            overflow: hidden;
-            box-sizing: border-box;
-            width: max-content;
-            min-width: 100%;
-
-            /* Hidden state */
-            max-height: 0;
-            opacity: 0;
-            visibility: hidden;
-            pointer-events: none;
-            transition:
-                max-height 150ms ease-in,
-                opacity 150ms ease-in,
-                visibility 0s 150ms;
-
-            &.is-open {
-                max-height: 11rem;
-                opacity: 1;
-                visibility: visible;
-                pointer-events: auto;
-                transition:
-                    max-height 150ms ease-out,
-                    opacity 25ms ease-out,
-                    visibility 0s;
-            }
-
-            [ngListbox] {
-                gap: 2px;
-                display: flex;
-                flex-direction: column;
-                max-height: calc(11rem - 1rem);
-                overflow-y: auto;
-
-                &:focus,
-                &:focus-visible {
-                    outline: none;
-                }
-            }
-
-            [ngOption] {
-                display: flex;
-                cursor: pointer;
-                align-items: center;
-                margin: 1px;
-                padding: 0 1rem;
-                min-height: 2.25rem;
+    styles: [
+        `
+            .lib-pill-select-popup {
+                padding: 0.5rem;
+                margin-top: 4px;
                 border-radius: 0.5rem;
-                gap: 0.5rem;
+                background-color: var(--mat-sys-surface-container);
+                border: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+                box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.3);
+                font-size: 0.9rem;
+                overflow: hidden;
+                box-sizing: border-box;
+                width: max-content;
+                min-width: 100%;
 
-                &:hover {
-                    background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+                /* Hidden state */
+                max-height: 0;
+                opacity: 0;
+                visibility: hidden;
+                pointer-events: none;
+                transition: max-height 150ms ease-in, opacity 150ms ease-in, visibility 0s 150ms;
+
+                &.is-open {
+                    max-height: 11rem;
+                    opacity: 1;
+                    visibility: visible;
+                    pointer-events: auto;
+                    transition: max-height 150ms ease-out, opacity 25ms ease-out, visibility 0s;
                 }
 
-                &[data-active='true'] {
-                    outline-offset: -2px;
-                    outline: 2px solid var(--mat-sys-primary);
+                [ngListbox] {
+                    gap: 2px;
+                    display: flex;
+                    flex-direction: column;
+                    max-height: calc(11rem - 1rem);
+                    overflow-y: auto;
+
+                    &:focus,
+                    &:focus-visible {
+                        outline: none;
+                    }
                 }
 
-                &[aria-selected='true'] {
+                [ngOption] {
+                    display: flex;
+                    cursor: pointer;
+                    align-items: center;
+                    margin: 1px;
+                    padding: 0 1rem;
+                    min-height: 2.25rem;
+                    border-radius: 0.5rem;
+                    gap: 0.5rem;
+
+                    &:hover {
+                        background-color: color-mix(
+                            in srgb,
+                            var(--mat-sys-on-surface) 8%,
+                            transparent
+                        );
+                    }
+
+                    &[data-active='true'] {
+                        outline-offset: -2px;
+                        outline: 2px solid var(--mat-sys-primary);
+                    }
+
+                    &[aria-selected='true'] {
+                        color: var(--mat-sys-primary);
+                        background-color: color-mix(
+                            in srgb,
+                            var(--mat-sys-primary) 8%,
+                            transparent
+                        );
+                    }
+
+                    &:not([aria-selected='true']) .option-check {
+                        display: none;
+                    }
+                }
+
+                .option-icon {
+                    font-size: 1.25rem;
+                    width: 1.25rem;
+                    height: 1.25rem;
+                    line-height: 1;
+                    color: var(--mat-sys-on-surface-variant);
+                }
+
+                .option-check {
+                    font-size: 1.125rem;
+                    width: 1.125rem;
+                    height: 1.125rem;
+                    line-height: 1;
+                    margin-left: auto;
                     color: var(--mat-sys-primary);
-                    background-color: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
                 }
 
-                &:not([aria-selected='true']) .option-check {
-                    display: none;
+                .option-text {
+                    flex: 1;
                 }
             }
-
-            .option-icon {
-                font-size: 1.25rem;
-                width: 1.25rem;
-                height: 1.25rem;
-                line-height: 1;
-                color: var(--mat-sys-on-surface-variant);
-            }
-
-            .option-check {
-                font-size: 1.125rem;
-                width: 1.125rem;
-                height: 1.125rem;
-                line-height: 1;
-                margin-left: auto;
-                color: var(--mat-sys-primary);
-            }
-
-            .option-text {
-                flex: 1;
-            }
-        }
-    `],
+        `,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
 })
@@ -359,12 +364,14 @@ export class LibPillSelectPanelComponent {
                 const trigger = this.triggerElement();
                 if (trigger) {
                     trigger.focus();
-                    trigger.dispatchEvent(new KeyboardEvent('keydown', {
-                        key: event.key,
-                        code: event.code,
-                        bubbles: true,
-                        cancelable: true,
-                    }));
+                    trigger.dispatchEvent(
+                        new KeyboardEvent('keydown', {
+                            key: event.key,
+                            code: event.code,
+                            bubbles: true,
+                            cancelable: true,
+                        }),
+                    );
                 }
                 return;
             }
@@ -397,9 +404,15 @@ export class LibPillSelectPanelComponent {
             const triggerEl = this.triggerElement();
 
             // Close if focus moves outside panel and trigger
-            if (!relatedTarget || (!hostEl.contains(relatedTarget) && !triggerEl?.contains(relatedTarget))) {
+            if (
+                !relatedTarget ||
+                (!hostEl.contains(relatedTarget) && !triggerEl?.contains(relatedTarget))
+            ) {
                 setTimeout(() => {
-                    if (!hostEl.contains(document.activeElement) && !triggerEl?.contains(document.activeElement)) {
+                    if (
+                        !hostEl.contains(document.activeElement) &&
+                        !triggerEl?.contains(document.activeElement)
+                    ) {
                         this.close(false);
                     }
                 }, 0);
