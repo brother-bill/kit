@@ -281,7 +281,7 @@ export function measureDOMHeights(
     if (!wrapper) return false;
 
     const { itemSelector, keyAttribute, additionalPadding = 0 } = options;
-    const nodes = wrapper.childNodes;
+    const nodes = Array.from(wrapper.childNodes);
     let cacheUpdated = false;
 
     for (const child of nodes) {

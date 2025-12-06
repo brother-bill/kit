@@ -610,7 +610,7 @@ export class CalendarMonthVirtualScrollStrategy implements VirtualScrollStrategy
     private _updateHeightCacheFromDOM(): void {
         if (!this._wrapper || !this._viewport) return;
 
-        const nodes = this._wrapper.childNodes;
+        const nodes = Array.from(this._wrapper.childNodes);
 
         for (const node of nodes) {
             const element = node as HTMLElement;
