@@ -255,6 +255,33 @@ export class LibGridTableComponent<T> {
     /** Tracks the desired column index for navigation through full-width rows */
     private desiredColumnIndex = 0;
 
+    // ==================== Drag Selection State ====================
+    //
+    // Drag selection allows users to click and drag to select multiple rows.
+    // Works by tracking pointer events and selecting all rows the pointer passes over.
+    //
+
+    /** Whether a drag selection operation is in progress */
+    private isDragSelecting = false;
+
+    /** The row key where drag selection started (anchor for range) */
+    private dragStartKey: string | number | null = null;
+
+    /** Set of row keys selected during current drag operation */
+    private dragSelectedKeys = new Set<string | number>();
+
+    /** Whether the user has actually moved during drag (vs just clicking) */
+    private hasDragged = false;
+
+    /** Flag to skip click event after drag selection ends (click fires after pointerup) */
+    private skipNextClick = false;
+
+    /** Starting position for drag threshold calculation */
+    private dragStartPosition: { x: number; y: number } | null = null;
+
+    /** Minimum pixels to move before drag selection activates (prevents accidental drags) */
+    private readonly DRAG_THRESHOLD = 5;
+
     /**
      * Sets up native event interceptors that run before Angular's handlers.
      * Uses capturing phase to intercept events before they bubble to Angular.
@@ -264,14 +291,160 @@ export class LibGridTableComponent<T> {
         // the table where Angular Aria Grid's handlers are attached.
         const hostElement = this.elementRef.nativeElement;
 
-        // POINTERMOVE: Block unless actively dragging for range selection.
-        // Without this, hovering causes ~40 change detection cycles/second.
+        // POINTERDOWN: Record start position for potential drag.
+        // We DON'T capture the pointer yet - let the event continue normally
+        // so inputs can focus, buttons can click, etc.
+        // Drag only activates after moving beyond DRAG_THRESHOLD pixels.
+        hostElement.addEventListener(
+            'pointerdown',
+            (event: PointerEvent) => {
+                // Only handle left click in multi-select mode without modifier keys
+                if (event.button !== 0 || this.selectionMode() !== 'multi') return;
+                if (!this.enableRangeSelection()) return;
+                // Let Shift+click and Ctrl+click be handled by normal click handler
+                if (event.shiftKey || event.ctrlKey || event.metaKey) return;
+
+                // Don't start drag from checkboxes (they have their own selection logic)
+                const target = event.target as HTMLElement;
+                if (target.closest('mat-checkbox')) return;
+
+                // Find the row under the pointer
+                const row = target.closest('tr[data-row-index]') as HTMLElement | null;
+                if (!row) return;
+
+                const rowIndex = parseInt(row.getAttribute('data-row-index')!, 10);
+                const data = this.dataSource();
+                if (rowIndex < 0 || rowIndex >= data.length) return;
+
+                const rowData = data[rowIndex];
+                if (!this.checkIsRowSelectable(rowData)) return;
+
+                const key = this.rowKey()(rowData);
+
+                // Record start position - DON'T capture pointer yet
+                // Let normal element behavior happen (input focus, etc.)
+                this.isDragSelecting = true;
+                this.dragStartKey = key;
+                this.dragStartPosition = { x: event.clientX, y: event.clientY };
+                this.hasDragged = false;
+                this.dragSelectedKeys.clear();
+
+                // DON'T capture pointer here - wait until threshold is exceeded
+                // DON'T prevent default - let inputs focus normally
+            },
+            { capture: true },
+        );
+
+        // POINTERMOVE: Activate drag selection after moving beyond threshold.
+        // Also blocks events when not dragging to prevent unnecessary change detection.
         hostElement.addEventListener(
             'pointermove',
             (event: PointerEvent) => {
                 const isDragging = this.enableRangeSelection() && event.buttons !== 0;
+
                 if (!isDragging) {
                     event.stopPropagation();
+                    return;
+                }
+
+                // Check if we're in potential drag state
+                if (this.isDragSelecting && this.dragStartKey !== null && this.dragStartPosition) {
+                    // Check if we've moved beyond threshold
+                    const dx = event.clientX - this.dragStartPosition.x;
+                    const dy = event.clientY - this.dragStartPosition.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+
+                    // If not yet past threshold, don't activate drag
+                    if (distance < this.DRAG_THRESHOLD && !this.hasDragged) {
+                        return;
+                    }
+
+                    // First time past threshold - capture pointer and blur active element
+                    if (!this.hasDragged) {
+                        hostElement.setPointerCapture(event.pointerId);
+                        // Blur any focused input to prevent text selection interference
+                        if (document.activeElement instanceof HTMLElement) {
+                            document.activeElement.blur();
+                        }
+                    }
+
+                    const elementUnderPointer = document.elementFromPoint(
+                        event.clientX,
+                        event.clientY,
+                    );
+                    const row = elementUnderPointer?.closest(
+                        'tr[data-row-index]',
+                    ) as HTMLElement | null;
+
+                    if (row) {
+                        const rowIndex = parseInt(row.getAttribute('data-row-index')!, 10);
+                        const data = this.dataSource();
+
+                        if (rowIndex >= 0 && rowIndex < data.length) {
+                            const rowData = data[rowIndex];
+
+                            if (this.checkIsRowSelectable(rowData)) {
+                                const key = this.rowKey()(rowData);
+
+                                // Mark as dragged and update selection
+                                this.hasDragged = true;
+                                // Set anchor on first drag movement
+                                this.selectionService.anchorKey.set(this.dragStartKey);
+                                // Select range from start to current row
+                                this.selectionService.selectRangeExclusive(key);
+                                this.selectionService.setFocus(key, this.desiredColumnIndex);
+                            }
+                        }
+                    }
+                }
+            },
+            { capture: true },
+        );
+
+        // POINTERUP: Only emit and skip click if we actually dragged.
+        hostElement.addEventListener(
+            'pointerup',
+            (event: PointerEvent) => {
+                if (this.isDragSelecting) {
+                    if (hostElement.hasPointerCapture(event.pointerId)) {
+                        hostElement.releasePointerCapture(event.pointerId);
+                    }
+
+                    // Only emit and skip click if we actually dragged past threshold
+                    if (this.hasDragged) {
+                        const selectedKeys = this.selectionService.selectedKeys();
+                        if (selectedKeys.size > 0) {
+                            this.emitSelectionChange('range');
+                        }
+                        // Skip the click that follows - we already handled selection
+                        this.skipNextClick = true;
+                    }
+                    // If we didn't drag past threshold, let normal click handler work
+
+                    // Reset drag state
+                    this.isDragSelecting = false;
+                    this.dragStartKey = null;
+                    this.dragStartPosition = null;
+                    this.hasDragged = false;
+                    this.dragSelectedKeys.clear();
+                }
+            },
+            { capture: true },
+        );
+
+        // POINTERCANCEL: Clean up drag state.
+        hostElement.addEventListener(
+            'pointercancel',
+            (event: PointerEvent) => {
+                if (this.isDragSelecting) {
+                    if (hostElement.hasPointerCapture(event.pointerId)) {
+                        hostElement.releasePointerCapture(event.pointerId);
+                    }
+                    this.isDragSelecting = false;
+                    this.dragStartKey = null;
+                    this.dragStartPosition = null;
+                    this.hasDragged = false;
+                    this.dragSelectedKeys.clear();
                 }
             },
             { capture: true },
@@ -1699,6 +1872,12 @@ export class LibGridTableComponent<T> {
      * Handle row click for selection.
      */
     protected onRowClick(row: T, event: MouseEvent): void {
+        // Skip if this click follows a drag selection (selection was already handled)
+        if (this.skipNextClick) {
+            this.skipNextClick = false;
+            return;
+        }
+
         const target = event.target as HTMLElement;
 
         // Skip selection for non-selectable rows (e.g., full-width header rows)

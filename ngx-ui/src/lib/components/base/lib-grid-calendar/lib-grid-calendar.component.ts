@@ -262,6 +262,30 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     /** Anchor dateKey for shift-click range selection */
     private selectionAnchor: string | null = null;
 
+    // ==================== Drag Selection State ====================
+    //
+    // Drag selection allows users to click and drag to select multiple days.
+    // Works by tracking pointer events and selecting all days the pointer passes over.
+    //
+
+    /** Whether a drag selection operation is in progress */
+    private isDragSelecting = false;
+
+    /** The date key where drag selection started */
+    private dragStartDateKey: string | null = null;
+
+    /** Whether the user has actually moved during drag (vs just clicking) */
+    private hasDragged = false;
+
+    /** Flag to skip click event after drag selection ends (click fires after pointerup) */
+    private skipNextClick = false;
+
+    /** Starting position for drag threshold calculation */
+    private dragStartPosition: { x: number; y: number } | null = null;
+
+    /** Minimum pixels to move before drag selection activates (prevents accidental drags) */
+    private readonly DRAG_THRESHOLD = 5;
+
     // ==================== Computed Properties ====================
 
     /**
@@ -388,6 +412,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         this.initializeMonths();
         this.setupScrollSubscription();
         this.setupResizeObserver();
+        this.setupDragSelection();
 
         // Calculate accurate heights based on actual container width,
         // then scroll to initial date
@@ -512,6 +537,12 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
      */
     onDayCellInteraction(cell: CalendarDayCell, event: Event): void {
         if (cell.isEmpty) return;
+
+        // Skip if this click follows a drag selection (selection was already handled)
+        if (this.skipNextClick) {
+            this.skipNextClick = false;
+            return;
+        }
 
         const modEvent = event as MouseEvent | KeyboardEvent;
         const hasModifier = modEvent.shiftKey || modEvent.ctrlKey || modEvent.metaKey;
@@ -1077,6 +1108,151 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         });
 
         this.resizeObserver.observe(viewport.getElementRef().nativeElement);
+    }
+
+    /**
+     * Setup drag selection event listeners.
+     * Allows users to click and drag across calendar cells to select multiple days.
+     *
+     * Key design: We use a movement threshold (DRAG_THRESHOLD pixels) before
+     * activating drag selection. This allows normal clicks and modifier-clicks
+     * to work, while still enabling drag-to-select when the user moves the pointer.
+     */
+    private setupDragSelection(): void {
+        const hostElement = this.elementRef.nativeElement;
+
+        // POINTERDOWN: Record start position for potential drag.
+        // We DON'T capture the pointer yet - let the event continue normally.
+        // Drag only activates after moving beyond DRAG_THRESHOLD pixels.
+        hostElement.addEventListener(
+            'pointerdown',
+            (event: PointerEvent) => {
+                // Only handle left click in multi-select mode without modifier keys
+                if (event.button !== 0 || this.selectionMode() !== 'multi') return;
+                // Let Shift+click and Ctrl+click be handled by normal click handler
+                if (event.shiftKey || event.ctrlKey || event.metaKey) return;
+
+                // Don't start drag if clicking on checkbox
+                const target = event.target as HTMLElement;
+                if (target.closest('mat-checkbox')) return;
+
+                // Find the day button under the pointer
+                const dayButton = target.closest(
+                    'button[data-date-key]',
+                ) as HTMLButtonElement | null;
+                if (!dayButton || dayButton.disabled) return;
+
+                const dateKey = dayButton.getAttribute('data-date-key');
+                if (!dateKey) return;
+
+                // Record start position - DON'T capture pointer yet
+                this.isDragSelecting = true;
+                this.dragStartDateKey = dateKey;
+                this.dragStartPosition = { x: event.clientX, y: event.clientY };
+                this.hasDragged = false;
+
+                // DON'T capture pointer here - wait until threshold is exceeded
+            },
+            { capture: true },
+        );
+
+        // POINTERMOVE: Activate drag selection after moving beyond threshold.
+        hostElement.addEventListener(
+            'pointermove',
+            (event: PointerEvent) => {
+                if (!this.isDragSelecting || !this.dragStartDateKey || !this.dragStartPosition) {
+                    return;
+                }
+                if (event.buttons === 0) return;
+
+                // Check if we've moved beyond threshold
+                const dx = event.clientX - this.dragStartPosition.x;
+                const dy = event.clientY - this.dragStartPosition.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+
+                // If not yet past threshold, don't activate drag
+                if (distance < this.DRAG_THRESHOLD && !this.hasDragged) {
+                    return;
+                }
+
+                // First time past threshold - capture pointer
+                if (!this.hasDragged) {
+                    hostElement.setPointerCapture(event.pointerId);
+                }
+
+                const elementUnderPointer = document.elementFromPoint(
+                    event.clientX,
+                    event.clientY,
+                );
+
+                const dayButton = elementUnderPointer?.closest(
+                    'button[data-date-key]',
+                ) as HTMLButtonElement | null;
+
+                if (dayButton && !dayButton.disabled) {
+                    const dateKey = dayButton.getAttribute('data-date-key');
+                    if (dateKey) {
+                        // Mark as dragged and update selection
+                        this.hasDragged = true;
+                        // Set anchor on first drag movement
+                        if (!this.selectionAnchor) {
+                            this.selectionAnchor = this.dragStartDateKey;
+                        }
+                        // Select range from start to current
+                        const range = this.getDateKeyRange(this.dragStartDateKey, dateKey);
+                        this.selectedKeys.set(new Set(range));
+                    }
+                }
+            },
+            { capture: true },
+        );
+
+        // POINTERUP: Only emit and skip click if we actually dragged past threshold.
+        hostElement.addEventListener(
+            'pointerup',
+            (event: PointerEvent) => {
+                if (this.isDragSelecting) {
+                    if (hostElement.hasPointerCapture(event.pointerId)) {
+                        hostElement.releasePointerCapture(event.pointerId);
+                    }
+
+                    // Only emit and skip click if we actually dragged past threshold
+                    if (this.hasDragged) {
+                        const selectedKeys = this.selectedKeys();
+                        if (selectedKeys.size > 0) {
+                            this.selectionChange.emit(selectedKeys);
+                        }
+                        // Skip the click that follows - we already handled selection
+                        this.skipNextClick = true;
+                    }
+                    // If we didn't drag past threshold, let normal click handler work
+
+                    // Reset drag state
+                    this.isDragSelecting = false;
+                    this.dragStartDateKey = null;
+                    this.dragStartPosition = null;
+                    this.hasDragged = false;
+                }
+            },
+            { capture: true },
+        );
+
+        // POINTERCANCEL: Clean up drag state.
+        hostElement.addEventListener(
+            'pointercancel',
+            (event: PointerEvent) => {
+                if (this.isDragSelecting) {
+                    if (hostElement.hasPointerCapture(event.pointerId)) {
+                        hostElement.releasePointerCapture(event.pointerId);
+                    }
+                    this.isDragSelecting = false;
+                    this.dragStartDateKey = null;
+                    this.dragStartPosition = null;
+                    this.hasDragged = false;
+                }
+            },
+            { capture: true },
+        );
     }
 
     /**
