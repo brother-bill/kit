@@ -88,18 +88,11 @@ import type { PillSelectOption } from './lib-pill-select.component';
                 min-width: 100%;
 
                 /* Hidden state */
-                max-height: 0;
-                opacity: 0;
-                visibility: hidden;
-                pointer-events: none;
-                transition: max-height 150ms ease-in, opacity 150ms ease-in, visibility 0s 150ms;
+                display: none;
 
                 &.is-open {
+                    display: block;
                     max-height: 11rem;
-                    opacity: 1;
-                    visibility: visible;
-                    pointer-events: auto;
-                    transition: max-height 150ms ease-out, opacity 25ms ease-out, visibility 0s;
                 }
 
                 [ngListbox] {
@@ -273,8 +266,8 @@ export class LibPillSelectPanelComponent {
                 this.setupEventHandlers();
             } else {
                 this.cleanupEventHandlers();
-                // Reset scroll position after close animation
-                setTimeout(() => this.listbox()?.element.scrollTo(0, 0), 150);
+                // Reset scroll position
+                this.listbox()?.element.scrollTo(0, 0);
             }
         });
 

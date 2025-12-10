@@ -12,19 +12,11 @@
     width: 320px;
     max-height: min(700px, calc(100vh - 200px));
 
-    /* Hidden state - use clip-path instead of max-height to avoid scrollbar flicker */
-    clip-path: inset(0 0 100% 0);
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition: clip-path 150ms ease-in, opacity 150ms ease-in, visibility 0s 150ms;
+    /* Hidden state */
+    display: none;
 
     &.is-open {
-        clip-path: inset(0);
-        opacity: 1;
-        visibility: visible;
-        pointer-events: auto;
-        transition: clip-path 150ms ease-out, opacity 25ms ease-out, visibility 0s;
+        display: block;
     }
 
     .presets-list {

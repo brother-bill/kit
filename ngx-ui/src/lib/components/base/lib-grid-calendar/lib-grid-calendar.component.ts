@@ -200,6 +200,12 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
      */
     readonly selectedKeys = model<Set<string>>(new Set());
 
+    /**
+     * Set of date keys that should show indeterminate checkbox state.
+     * Used when only some transactions on a date are selected.
+     */
+    readonly indeterminateKeys = input<Set<string>>(new Set());
+
     // ==================== Outputs ====================
 
     /**
@@ -600,6 +606,15 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     isDaySelected(cell: CalendarDayCell): boolean {
         if (cell.isEmpty) return false;
         return this.selectedKeys().has(cell.dateKey);
+    }
+
+    /**
+     * Check if a day should show indeterminate checkbox state.
+     * This is true when some but not all transactions on the day are selected.
+     */
+    isDayIndeterminate(cell: CalendarDayCell): boolean {
+        if (cell.isEmpty) return false;
+        return this.indeterminateKeys().has(cell.dateKey);
     }
 
     /**

@@ -11,25 +11,10 @@
         0px 3px 14px 2px rgba(0, 0, 0, 0.12);
     max-height: 400px;
     overflow-y: auto;
-
-    // Enter animation - grows from top (where trigger is)
-    transform-origin: top center;
-    animation: treeSelectPanelEnter 100ms cubic-bezier(0, 0, 0.2, 1);
 }
 
 .lib-tree-nested-container {
     width: 100%;
-}
-
-@keyframes treeSelectPanelEnter {
-    from {
-        opacity: 0;
-        transform: scaleY(0.8);
-    }
-    to {
-        opacity: 1;
-        transform: scaleY(1);
-    }
 }
 
 .lib-tree-node {

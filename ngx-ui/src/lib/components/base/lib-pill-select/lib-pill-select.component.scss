@@ -121,7 +121,6 @@ lib-pill-select {
 
     .example-arrow {
         pointer-events: none;
-        transition: transform 150ms ease-in-out;
         font-size: 1.5rem;
         width: 1.5rem;
         height: 1.5rem;
@@ -153,21 +152,11 @@ lib-pill-select {
         // Allow dropdown to expand to fit content
         width: max-content;
         min-width: 100%;
-        // Use clip-path instead of max-height animation to avoid scrollbar flicker
-        clip-path: inset(0);
-        opacity: 1;
-        visibility: visible;
-        pointer-events: auto;
-        transition: clip-path 150ms ease-out, opacity 25ms ease-out, visibility 0s;
     }
 
     // Hide popup when combobox is collapsed
     &:has([ngComboboxInput][aria-expanded='false']) .example-popup-container {
-        clip-path: inset(0 0 100% 0);
-        opacity: 0;
-        visibility: hidden;
-        pointer-events: none;
-        transition: clip-path 150ms ease-in, opacity 150ms ease-in, visibility 0s 150ms;
+        display: none;
     }
 
     // Show listbox only when expanded

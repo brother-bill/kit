@@ -45,6 +45,12 @@ export interface LibSidenavNavItem {
 
     /** Whether this item is a non-clickable subheader */
     isSubheader?: boolean;
+
+    /** Secondary action icon (shown on hover) */
+    secondaryActionIcon?: string;
+
+    /** Data for secondary action */
+    secondaryActionData?: unknown;
 }
 
 export interface LibSidenavNavClickEvent<T = unknown> {
@@ -53,4 +59,7 @@ export interface LibSidenavNavClickEvent<T = unknown> {
 
     /** Custom data from the nav item */
     data?: T;
+
+    /** Whether this is a secondary action click */
+    isSecondaryAction?: boolean;
 }

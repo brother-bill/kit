@@ -134,9 +134,6 @@ export class LibCdkPopoverDirective implements OnDestroy {
     public shadow = input<boolean, BooleanInput>(false, {
         transform: coerceBooleanProperty,
     });
-    public animate = input<boolean, BooleanInput>(true, {
-        transform: coerceBooleanProperty,
-    });
 
     // Output events
     public opened = output<void>();
@@ -251,7 +248,7 @@ export class LibCdkPopoverDirective implements OnDestroy {
     public ngOnDestroy(): void {
         this.destroy$.next();
         this.destroy$.complete();
-        void this.close();
+        this.close();
         this.clearAllTimeouts();
     }
 
@@ -310,7 +307,7 @@ export class LibCdkPopoverDirective implements OnDestroy {
             return;
         }
 
-        void this.close();
+        this.close();
     }
 
     public toggle(): void {
@@ -347,13 +344,11 @@ export class LibCdkPopoverDirective implements OnDestroy {
         return !!this.overlayRef?.hasAttached();
     }
 
-    private async close(): Promise<void> {
+    private close(): void {
         const overlayContainer = document.querySelector('.cdk-overlay-container');
         overlayContainer?.classList.remove('popover-high-z');
 
-        // Trigger leave animation if component exists
         if (this.contentComponentRef) {
-            await this.contentComponentRef.instance.animateOut();
             this.contentComponentRef.destroy();
             this.contentComponentRef = undefined;
         }
@@ -614,7 +609,6 @@ export class LibCdkPopoverDirective implements OnDestroy {
         contentComponentRef.setInput('bgColor', this.bgColor());
         contentComponentRef.setInput('shadow', this.shadow());
         contentComponentRef.setInput('maxContentHeight', this.maxHeight());
-        contentComponentRef.setInput('animate', this.animate());
 
         // a11y role/name - only set if not 'none' (component handles ARIA)
         const role = this.resolvedRole();

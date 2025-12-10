@@ -72,16 +72,8 @@ export class LibCdkPopoverContentComponent<T = unknown> implements AfterViewInit
     role = input<'tooltip' | 'dialog'>('tooltip');
     ariaModal = input<boolean>(false);
     ariaLabel = input<string | undefined>();
-    animate = input<boolean>(true);
-
     public close() {
         this.closed.next();
-    }
-
-    public async animateOut(): Promise<void> {
-        // Always return immediately for instant close (no exit animation)
-        // Entrance animation is still applied via ngAfterViewInit
-        return Promise.resolve();
     }
 
     public updateContent() {
@@ -116,14 +108,6 @@ export class LibCdkPopoverContentComponent<T = unknown> implements AfterViewInit
         el.style.setProperty('--go-cdk-popover-bg-runtime', this.resolvedBg);
         el.style.color = this.resolvedFg;
         this.applyMaxHeightVar();
-
-        // Apply enter animation
-        if (this.animate()) {
-            // Use microtask to ensure the element is fully rendered before animating
-            queueMicrotask(() => {
-                el.classList.add('popover-enter');
-            });
-        }
 
         this.cdr.markForCheck();
     }

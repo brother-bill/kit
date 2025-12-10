@@ -314,8 +314,19 @@ export class LibGridTableComponent<T> {
                         relatedTarget?.getAttribute('role') === 'menuitem' ||
                         relatedTarget?.closest('[role="menu"]') !== null;
 
-                    if (cameFromMenu && containingCell && hostElement.contains(containingCell)) {
-                        // Focus returned from a menu - focus the cell's interactive widget
+                    // Check if focus came from a CDK overlay panel (edit panels, dialogs)
+                    // CDK overlays are rendered in .cdk-overlay-container which is outside the grid
+                    const cameFromOverlay =
+                        relatedTarget !== null &&
+                        (relatedTarget.closest('.cdk-overlay-container') !== null ||
+                            relatedTarget.closest('.lib-cell-edit-panel') !== null);
+
+                    if (
+                        (cameFromMenu || cameFromOverlay) &&
+                        containingCell &&
+                        hostElement.contains(containingCell)
+                    ) {
+                        // Focus returned from a menu or overlay panel - focus the cell's interactive widget
                         // (button, checkbox) for accessibility, or the cell if no widget exists.
                         containingCell.setAttribute('tabindex', '0');
                         this.focusCellOrWidget(containingCell);
@@ -1372,17 +1383,8 @@ export class LibGridTableComponent<T> {
         // Sync selectedKeys model with selection service (bidirectional)
         // Use untracked to prevent circular dependencies between the two effects
 
-        // Service → Model: Update model when selection service changes
-        effect(() => {
-            const serviceKeys = this.selectionService.selectedKeys();
-            const modelKeys = untracked(() => this.selectedKeys());
-
-            if (!this.setsAreEqual(serviceKeys, modelKeys)) {
-                this.selectedKeys.set(new Set(serviceKeys));
-            }
-        });
-
         // Model → Service: Update selection service when model changes externally
+        // This MUST run before Service → Model to properly initialize from parent binding
         effect(() => {
             const modelKeys = this.selectedKeys();
             const serviceKeys = untracked(() => this.selectionService.selectedKeys());
@@ -1395,6 +1397,23 @@ export class LibGridTableComponent<T> {
                     const [key] = modelKeys;
                     this.selectionService.anchorKey.set(key);
                 }
+            }
+        });
+
+        // Service → Model: Update model when selection service changes
+        // Skip if this would clear a non-empty model (prevents init race condition)
+        effect(() => {
+            const serviceKeys = this.selectionService.selectedKeys();
+            const modelKeys = untracked(() => this.selectedKeys());
+
+            // Don't let empty service keys overwrite non-empty model keys
+            // This prevents the race condition on component init
+            if (serviceKeys.size === 0 && modelKeys.size > 0) {
+                return;
+            }
+
+            if (!this.setsAreEqual(serviceKeys, modelKeys)) {
+                this.selectedKeys.set(new Set(serviceKeys));
             }
         });
 

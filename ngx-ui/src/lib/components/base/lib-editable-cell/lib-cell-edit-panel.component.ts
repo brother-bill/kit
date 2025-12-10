@@ -9,7 +9,6 @@ import {
     inject,
     input,
     output,
-    signal,
     viewChild,
     ViewEncapsulation,
 } from '@angular/core';
@@ -17,9 +16,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { LibBtnDirective } from '../lib-button/lib-btn.directive';
-
-/** Animation duration in milliseconds */
-const ANIMATION_DURATION = 150;
 
 /**
  * Base cell edit panel component using CDK overlay.
@@ -60,7 +56,7 @@ const ANIMATION_DURATION = 150;
         <ng-template
             cdkConnectedOverlay
             [cdkConnectedOverlayOrigin]="origin()"
-            [cdkConnectedOverlayOpen]="overlayOpen()"
+            [cdkConnectedOverlayOpen]="isOpen()"
             [cdkConnectedOverlayHasBackdrop]="useBackdrop()"
             [cdkConnectedOverlayBackdropClass]="'cdk-overlay-transparent-backdrop'"
             [cdkConnectedOverlayPositions]="overlayPositions"
@@ -71,7 +67,6 @@ const ANIMATION_DURATION = 150;
             <div
                 #panelElement
                 class="lib-cell-edit-panel"
-                [class.is-animating-in]="isAnimatedIn()"
                 role="dialog"
                 cdkTrapFocus
                 [cdkTrapFocusAutoCapture]="autoFocus()"
@@ -131,19 +126,6 @@ const ANIMATION_DURATION = 150;
                 border-radius: 0.5rem;
                 box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.2);
                 overflow: hidden;
-
-                /* Animation: start from closed state */
-                opacity: 0;
-                transform: scaleY(0.95);
-                transform-origin: top center;
-                transition: opacity 150ms ease-in, transform 150ms ease-in;
-
-                /* Animated in state */
-                &.is-animating-in {
-                    opacity: 1;
-                    transform: scaleY(1);
-                    transition: opacity 100ms ease-out, transform 150ms ease-out;
-                }
 
                 .panel-body {
                     padding: 0.75rem;
@@ -251,15 +233,6 @@ export class LibCellEditPanelComponent {
     /** Cleanup function for event listeners */
     private cleanupListeners: (() => void) | null = null;
 
-    /** Internal signal controlling when the overlay is actually attached (delayed for close animation) */
-    protected overlayOpen = signal(false);
-
-    /** Internal signal for CSS animation class (true when fully animated in) */
-    protected isAnimatedIn = signal(false);
-
-    /** Timeout ID for close animation */
-    private closeAnimationTimeout: ReturnType<typeof setTimeout> | null = null;
-
     /** Overlay position configuration - positions panel directly below/above cell */
     readonly overlayPositions = [
         {
@@ -286,39 +259,11 @@ export class LibCellEditPanelComponent {
     ];
 
     constructor() {
-        // Manage animation timing when isOpen changes
-        afterRenderEffect(() => {
-            const open = this.isOpen();
-
-            // Clear any pending close animation
-            if (this.closeAnimationTimeout) {
-                clearTimeout(this.closeAnimationTimeout);
-                this.closeAnimationTimeout = null;
-            }
-
-            if (open) {
-                // Opening: attach overlay immediately, then animate in
-                this.overlayOpen.set(true);
-                // Small delay to ensure overlay is in DOM before adding animation class
-                requestAnimationFrame(() => {
-                    this.isAnimatedIn.set(true);
-                });
-            } else {
-                // Closing: remove animation class first, then detach after animation completes
-                this.isAnimatedIn.set(false);
-                this.closeAnimationTimeout = setTimeout(() => {
-                    this.overlayOpen.set(false);
-                    this.closeAnimationTimeout = null;
-                }, ANIMATION_DURATION);
-            }
-        });
-
         // Setup/cleanup event listeners when panel opens/closes
         afterRenderEffect(() => {
             const open = this.isOpen();
             if (open) {
                 this.setupEventHandlers();
-                // cdkTrapFocusAutoCapture handles auto-focus based on autoFocus() input
             } else {
                 this.cleanupEventHandlers();
             }
@@ -327,9 +272,6 @@ export class LibCellEditPanelComponent {
         // Cleanup on destroy
         this.destroyRef.onDestroy(() => {
             this.cleanupEventHandlers();
-            if (this.closeAnimationTimeout) {
-                clearTimeout(this.closeAnimationTimeout);
-            }
         });
     }
 
@@ -422,22 +364,52 @@ export class LibCellEditPanelComponent {
 
     /** Setup global event handlers */
     private setupEventHandlers(): void {
-        // Handle clicks outside panel
-        const clickHandler = (event: MouseEvent) => {
+        // Handle clicks outside panel - use mousedown to close before focus changes
+        // This prevents focus from going to the grid's focus recovery logic
+        const mousedownHandler = (event: MouseEvent) => {
             const panel = this.panelElement()?.nativeElement;
             const origin = this.origin().elementRef.nativeElement;
             const target = event.target as HTMLElement;
 
             if (panel && !panel.contains(target) && !origin.contains(target)) {
                 if (!this.isSaving()) {
+                    // Check if the click target is a cell or interactive element in a cell
+                    // If so, let the click naturally focus that element
+                    const clickedCell = target.closest('td, th');
+                    const clickedInteractive = target.closest(
+                        'button, input, select, textarea, [tabindex]',
+                    );
+
+                    // Close the panel immediately on mousedown, before focus changes
                     this.cancel.emit();
                     this.closed.emit();
+
+                    // If the click was on a non-interactive element (like TBODY, TABLE, or empty space),
+                    // return focus to the origin cell to prevent jarring scroll jumps
+                    if (!clickedCell && !clickedInteractive) {
+                        // Use requestAnimationFrame to run after the panel closes but before
+                        // the browser's default focus handling
+                        requestAnimationFrame(() => {
+                            const originEl = origin as HTMLElement;
+                            // Find the focusable element in the origin (button, input, etc.)
+                            const focusable = originEl.querySelector(
+                                'button, input, [tabindex="0"]',
+                            ) as HTMLElement | null;
+                            (focusable ?? originEl).focus();
+                        });
+                    }
                 }
             }
         };
 
         // Handle focus moving outside panel and origin (e.g., arrow key navigation)
         const focusHandler = (_event: FocusEvent) => {
+            // Skip if we're not using a backdrop - clicks handle closing instead
+            // This prevents interference with grid's focus management
+            if (!this.useBackdrop()) {
+                return;
+            }
+
             // Use setTimeout to let the focus settle on the new element
             setTimeout(() => {
                 const panel = this.panelElement()?.nativeElement;
@@ -457,11 +429,11 @@ export class LibCellEditPanelComponent {
             }, 0);
         };
 
-        document.addEventListener('click', clickHandler, { capture: true });
+        document.addEventListener('mousedown', mousedownHandler, { capture: true });
         document.addEventListener('focusin', focusHandler, { capture: true });
 
         this.cleanupListeners = () => {
-            document.removeEventListener('click', clickHandler, { capture: true });
+            document.removeEventListener('mousedown', mousedownHandler, { capture: true });
             document.removeEventListener('focusin', focusHandler, { capture: true });
         };
     }

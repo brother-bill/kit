@@ -69,28 +69,41 @@ import type {
                     <mat-divider />
                     } } @else {
                     <!-- Clickable account item -->
-                    <button
-                        mat-list-item
-                        type="button"
-                        [class]="item.class"
-                        [disabled]="item.disabled"
-                        (click)="onItemClick(item)">
-                        @if (item.icon) {
-                        <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+                    <div
+                        class="lib-sidenav-nav-item-container"
+                        [class.has-secondary-action]="item.secondaryActionIcon">
+                        <button
+                            mat-list-item
+                            type="button"
+                            [class]="item.class"
+                            [disabled]="item.disabled"
+                            (click)="onItemClick(item)">
+                            @if (item.icon) {
+                            <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+                            }
+                            <span matListItemTitle class="lib-sidenav-nav-item-label">{{
+                                item.label
+                            }}</span>
+                            @if (hasBalance(item.data)) {
+                            <span
+                                matListItemMeta
+                                class="lib-sidenav-nav-item-balance"
+                                [class.balance-positive]="getBalance(item.data) >= 0"
+                                [class.balance-negative]="getBalance(item.data) < 0">
+                                {{ getBalance(item.data) | currency : 'USD' : 'symbol' : '1.0-0' }}
+                            </span>
+                            }
+                        </button>
+                        @if (item.secondaryActionIcon) {
+                        <button
+                            type="button"
+                            class="lib-sidenav-nav-secondary-action"
+                            [attr.aria-label]="'More options for ' + item.label"
+                            (click)="onSecondaryActionClick($event, item)">
+                            <mat-icon>{{ item.secondaryActionIcon }}</mat-icon>
+                        </button>
                         }
-                        <span matListItemTitle class="lib-sidenav-nav-item-label">{{
-                            item.label
-                        }}</span>
-                        @if (hasBalance(item.data)) {
-                        <span
-                            matListItemMeta
-                            class="lib-sidenav-nav-item-balance"
-                            [class.balance-positive]="getBalance(item.data) >= 0"
-                            [class.balance-negative]="getBalance(item.data) < 0">
-                            {{ getBalance(item.data) | currency : 'USD' : 'symbol' : '1.0-0' }}
-                        </span>
-                        }
-                    </button>
+                    </div>
                     } }
                 </mat-action-list>
             </mat-expansion-panel>
@@ -304,6 +317,60 @@ import type {
             html.dark .lib-sidenav-nav button[mat-list-item]:hover:not(:disabled) {
                 background-color: rgba(255, 255, 255, 0.08);
             }
+
+            /* Secondary action container */
+            .lib-sidenav-nav-item-container {
+                position: relative;
+                display: flex;
+                align-items: center;
+            }
+
+            .lib-sidenav-nav-item-container button[mat-list-item] {
+                flex: 1;
+            }
+
+            .lib-sidenav-nav-secondary-action {
+                position: absolute;
+                right: 8px;
+                top: 50%;
+                transform: translateY(-50%);
+                width: 32px;
+                height: 32px;
+                border: none;
+                background: transparent;
+                border-radius: 50%;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                opacity: 0;
+                transition: opacity 0.15s ease;
+            }
+
+            .lib-sidenav-nav-secondary-action mat-icon {
+                font-size: 18px;
+                width: 18px;
+                height: 18px;
+                color: var(--mat-sys-on-surface-variant);
+            }
+
+            .lib-sidenav-nav-item-container:hover .lib-sidenav-nav-secondary-action,
+            .lib-sidenav-nav-secondary-action:focus {
+                opacity: 1;
+            }
+
+            .lib-sidenav-nav-secondary-action:hover {
+                background-color: rgba(0, 0, 0, 0.08);
+            }
+
+            html.dark .lib-sidenav-nav-secondary-action:hover {
+                background-color: rgba(255, 255, 255, 0.12);
+            }
+
+            /* Adjust balance position when secondary action exists */
+            .lib-sidenav-nav-item-container.has-secondary-action .lib-sidenav-nav-item-balance {
+                padding-right: 32px;
+            }
         `,
     ],
 })
@@ -320,6 +387,17 @@ export class LibSidenavNavComponent {
         this.itemClick.emit({
             item,
             data: item.data,
+        });
+    }
+
+    onSecondaryActionClick(event: MouseEvent, item: LibSidenavNavItem): void {
+        event.stopPropagation();
+        if (item.disabled) return;
+
+        this.itemClick.emit({
+            item,
+            data: item.secondaryActionData ?? item.data,
+            isSecondaryAction: true,
         });
     }
 

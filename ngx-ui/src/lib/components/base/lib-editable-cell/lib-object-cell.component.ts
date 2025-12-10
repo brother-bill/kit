@@ -116,6 +116,7 @@ export interface ObjectCellEditorContext<T> {
             [isSaving]="isSaving()"
             [canSave]="canSave()"
             [noPadding]="noPadding()"
+            [useBackdrop]="useBackdrop()"
             [ariaLabel]="'Edit ' + label()"
             (save)="onSave()"
             (cancel)="onCancel()"
@@ -246,6 +247,9 @@ export class LibObjectCellComponent<T = unknown> {
 
     /** Whether to remove padding from panel body (useful for tree editors) */
     noPadding = input<boolean>(false);
+
+    /** Whether to use a backdrop (set to false to allow clicking other cells while panel is open) */
+    useBackdrop = input<boolean>(true);
 
     /** Whether a save operation is in progress */
     isSaving = model<boolean>(false);

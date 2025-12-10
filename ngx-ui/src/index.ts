@@ -32,6 +32,7 @@ export * from './lib/components/patterns/day-night-toggle/day-night-toggle.compo
 // Components - Base
 // ========================================
 export * from './lib/components/base/lib-info-pill/lib-info-pill.component';
+export * from './lib/components/base/lib-alert-banner';
 export * from './lib/components/base/lib-menu/lib-menu.component';
 export * from './lib/components/base/lib-menu/lib-menu.types';
 export * from './lib/components/base/lib-sidenav/lib-sidenav.component';

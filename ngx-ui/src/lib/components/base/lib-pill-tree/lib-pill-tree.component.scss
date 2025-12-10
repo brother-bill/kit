@@ -102,7 +102,6 @@
     // Arrow styling
     .trigger-arrow {
         pointer-events: none;
-        transition: transform 150ms ease-in-out;
         font-size: 1.5rem;
         width: 1.5rem;
         height: 1.5rem;
@@ -171,7 +170,6 @@
 
     .trigger-arrow {
         pointer-events: none;
-        transition: transform 150ms ease-in-out;
         font-size: 1.5rem;
         width: 1.5rem;
         height: 1.5rem;
@@ -188,7 +186,7 @@
 // POPUP CONTAINER (rendered via CDK inline popover, controlled by CSS)
 // ============================================================================
 .lib-pill-tree-popup {
-    display: flex;
+    display: none;
     flex-direction: column;
     padding: 0;
     margin-top: 4px;
@@ -203,29 +201,14 @@
     min-width: 200px;
     max-height: 24rem;
 
-    // Default: collapsed state - use clip-path instead of max-height to avoid scrollbar flicker
-    clip-path: inset(0 0 100% 0);
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition: clip-path 150ms ease-in, opacity 150ms ease-in, visibility 0s 150ms;
-
     // Expanded state when parent has .is-open (original component)
     .lib-pill-tree.is-open & {
-        clip-path: inset(0);
-        opacity: 1;
-        visibility: visible;
-        pointer-events: auto;
-        transition: clip-path 150ms ease-out, opacity 25ms ease-out, visibility 0s;
+        display: flex;
     }
 
     // Expanded state for panel component (uses .is-open on popup itself)
     &.is-open {
-        clip-path: inset(0);
-        opacity: 1;
-        visibility: visible;
-        pointer-events: auto;
-        transition: clip-path 150ms ease-out, opacity 25ms ease-out, visibility 0s;
+        display: flex;
     }
 }
 
@@ -287,19 +270,12 @@
         margin: 0;
         padding: 0;
 
-        // Hidden state - use visibility for accessibility
-        max-height: 0;
-        overflow: hidden;
-        visibility: hidden;
-        opacity: 0;
-        transition: max-height 200ms ease-in, visibility 0s 200ms, opacity 150ms ease-in;
+        // Hidden state
+        display: none;
 
         // Expanded state
         &.is-expanded {
-            max-height: 1000px; // Large enough for content
-            visibility: visible;
-            opacity: 1;
-            transition: max-height 200ms ease-out, visibility 0s, opacity 150ms ease-out;
+            display: block;
         }
     }
 }
@@ -379,7 +355,6 @@
             width: 1.125rem;
             height: 1.125rem;
             line-height: 1;
-            transition: transform 0.2s ease;
         }
     }
 
@@ -486,7 +461,6 @@
             border: none;
             border-radius: 0.25rem;
             cursor: pointer;
-            transition: background-color 150ms ease;
 
             &:hover {
                 background-color: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);

@@ -115,6 +115,7 @@
                             <mat-checkbox
                                 class="day-checkbox"
                                 [checked]="isDaySelected(cell)"
+                                [indeterminate]="isDayIndeterminate(cell)"
                                 (click)="onCheckboxChange(cell, $event)"
                                 tabindex="-1">
                             </mat-checkbox>

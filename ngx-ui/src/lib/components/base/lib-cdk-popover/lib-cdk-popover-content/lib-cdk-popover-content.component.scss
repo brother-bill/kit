@@ -59,50 +59,10 @@
     font-size: 14px;
     word-wrap: break-word;
     border-radius: 4px;
-    /* Don't create stacking context - let children manage their own z-index */
 
-    /* Smooth font rendering during animations */
+    /* Smooth font rendering */
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-
-    /* Hint to browser about upcoming animations for better performance */
-    will-change: transform, opacity;
-
-    /* Force hardware acceleration to prevent text jitter */
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-}
-
-/* Enter/Leave animations - smooth scale and fade */
-@keyframes popoverEnter {
-    from {
-        opacity: 0;
-        transform: scale(0.8);
-    }
-    to {
-        opacity: 1;
-        transform: none; /* Use 'none' instead of scale(1) for crisper final state */
-    }
-}
-
-@keyframes popoverLeave {
-    from {
-        opacity: 1;
-        transform: none;
-    }
-    to {
-        opacity: 0;
-        transform: scale(0.8);
-    }
-}
-
-/* Apply animations - fast and snappy for all triggers */
-.popover-enter {
-    animation: popoverEnter 100ms cubic-bezier(0, 0, 0.2, 1);
-}
-
-.popover-leave {
-    animation: popoverLeave 75ms cubic-bezier(0.4, 0, 1, 1);
 }
 
 .go-cdk-popover-panel::before {
