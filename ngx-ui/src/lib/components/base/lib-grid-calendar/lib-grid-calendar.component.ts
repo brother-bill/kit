@@ -1180,10 +1180,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
                     hostElement.setPointerCapture(event.pointerId);
                 }
 
-                const elementUnderPointer = document.elementFromPoint(
-                    event.clientX,
-                    event.clientY,
-                );
+                const elementUnderPointer = document.elementFromPoint(event.clientX, event.clientY);
 
                 const dayButton = elementUnderPointer?.closest(
                     'button[data-date-key]',
@@ -1195,9 +1192,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
                         // Mark as dragged and update selection
                         this.hasDragged = true;
                         // Set anchor on first drag movement
-                        if (!this.selectionAnchor) {
-                            this.selectionAnchor = this.dragStartDateKey;
-                        }
+                        this.selectionAnchor ??= this.dragStartDateKey;
                         // Select range from start to current
                         const range = this.getDateKeyRange(this.dragStartDateKey, dateKey);
                         this.selectedKeys.set(new Set(range));
