@@ -408,14 +408,14 @@ export class LibSidenavNavComponent {
 
     // Helper to get unique track ID for items
     getItemTrackId(item: LibSidenavNavItem, index: number): string {
-        // Use accountId from data if available (for account items)
+        // Use accountNumericId from data if available (guaranteed unique database ID)
         if (
             item.data &&
             typeof item.data === 'object' &&
-            'accountId' in item.data &&
-            typeof item.data.accountId === 'string'
+            'accountNumericId' in item.data &&
+            typeof item.data.accountNumericId === 'number'
         ) {
-            return item.data.accountId;
+            return `account-${item.data.accountNumericId}`;
         }
         // Use route if available (for navigation items)
         if (item.route) {
