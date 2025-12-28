@@ -37,6 +37,7 @@ export * from './lib/components/base/lib-menu/lib-menu.component';
 export * from './lib/components/base/lib-menu/lib-menu.types';
 export * from './lib/components/base/lib-sidenav/lib-sidenav.component';
 export * from './lib/components/base/lib-sidenav-nav/lib-sidenav-nav.types';
+export * from './lib/components/base/lib-toolbar/lib-toolbar.component';
 export * from './lib/components/base/lib-tooltip/lib-tooltip.directive';
 export * from './lib/components/base/lib-date-range-picker/lib-date-range-picker.component';
 export * from './lib/components/base/lib-bottomsheet/lib-bottomsheet.service';

@@ -4,19 +4,29 @@
  * Modern Material Design 3 aesthetic with:
  * - Rounded corners
  * - Soft shadows
- * - System fonts
+ * - System fonts (Roboto)
  * - Material color system
+ * - Light/dark mode support
+ *
+ * Applied via .look-material class on html element
  */
 
 @use '@angular/material' as mat;
 @use '../tokens';
 @use '../components';
 
-@mixin theme($palette: mat.$cyan-palette, $typography: Roboto, $density: 0) {
-    // Apply base tokens
+// ==========================================
+// MATERIAL LOOK MIXIN
+// ==========================================
+/// @param {Map} $palette - Primary color palette (default: cyan)
+/// @param {Map} $tertiary - Tertiary color palette (default: orange)
+/// @param {String} $typography - Typography config (default: Roboto)
+/// @param {Number} $density - Density scale (default: 0)
+@mixin look($palette: mat.$cyan-palette, $tertiary: mat.$orange-palette, $typography: Roboto, $density: 0) {
+    // Apply base tokens first
     @include tokens.tokens();
 
-    // Override tokens for Material style
+    // Material-specific token overrides on :root (global)
     :root {
         // Buttons - Modern rounded
         --button-radius: 6px;
@@ -24,29 +34,42 @@
         --button-font-size: 0.875rem;
         --button-font-weight: 500;
         --button-min-height: 40px;
+        --button-shadow: none;
+        --button-border-width: 0;
 
         // Cards - Rounded with soft shadows
         --card-radius: 12px;
         --card-shadow: 0 2px 4px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+        --card-border-width: 0;
 
         // Dialogs - Large radius
         --dialog-radius: 16px;
         --dialog-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
 
+        // Inputs - Rounded
+        --input-radius: 6px;
+        --input-border-width: 1px;
+
         // Sidenav
         --sidenav-width: 256px;
         --sidenav-item-radius: 6px;
+
+        // Scrollbar - Thin modern style
+        --scrollbar-width: 8px;
     }
 
-    // Apply Material 3 theme
-    html {
+    // ==========================================
+    // LIGHT MODE (.look-material.light)
+    // ==========================================
+    html.look-material.light {
         color-scheme: light;
 
         @include mat.theme(
             (
                 color: (
                     primary: $palette,
-                    tertiary: mat.$orange-palette,
+                    tertiary: $tertiary,
+                    theme-type: light,
                 ),
                 typography: $typography,
                 density: $density,
@@ -57,27 +80,71 @@
         color: var(--mat-sys-on-surface);
         font: var(--mat-sys-body-medium);
 
-        // Custom semantic colors for Material theme
-        --mat-sys-success: light-dark(#2e7d32, #81c784);
-        --mat-sys-on-success: light-dark(#ffffff, #1b5e20);
-        --mat-sys-success-container: light-dark(#c8e6c9, #1b5e20);
-        --mat-sys-on-success-container: light-dark(#1b5e20, #c8e6c9);
+        // Semantic colors (not provided by Material)
+        --mat-sys-success: #2e7d32;
+        --mat-sys-on-success: #ffffff;
+        --mat-sys-success-container: #c8e6c9;
+        --mat-sys-on-success-container: #1b5e20;
 
-        --mat-sys-warn: light-dark(#ef6c00, #ffb74d);
-        --mat-sys-on-warn: light-dark(#ffffff, #e65100);
-        --mat-sys-warn-container: light-dark(#ffe0b2, #e65100);
-        --mat-sys-on-warn-container: light-dark(#e65100, #ffe0b2);
+        --mat-sys-warn: #ef6c00;
+        --mat-sys-on-warn: #ffffff;
+        --mat-sys-warn-container: #ffe0b2;
+        --mat-sys-on-warn-container: #e65100;
 
-        --mat-sys-info: light-dark(#1976d2, #64b5f6);
-        --mat-sys-on-info: light-dark(#ffffff, #0d47a1);
-        --mat-sys-info-container: light-dark(#bbdefb, #0d47a1);
-        --mat-sys-on-info-container: light-dark(#0d47a1, #bbdefb);
+        --mat-sys-info: #1976d2;
+        --mat-sys-on-info: #ffffff;
+        --mat-sys-info-container: #bbdefb;
+        --mat-sys-on-info-container: #0d47a1;
     }
 
-    html.dark {
+    // ==========================================
+    // DARK MODE (.look-material.dark)
+    // ==========================================
+    html.look-material.dark {
         color-scheme: dark;
+
+        @include mat.theme(
+            (
+                color: (
+                    primary: $palette,
+                    tertiary: $tertiary,
+                    theme-type: dark,
+                ),
+                typography: $typography,
+                density: $density,
+            )
+        );
+
+        background-color: var(--mat-sys-surface);
+        color: var(--mat-sys-on-surface);
+        font: var(--mat-sys-body-medium);
+
+        // Semantic colors (not provided by Material)
+        --mat-sys-success: #81c784;
+        --mat-sys-on-success: #1b5e20;
+        --mat-sys-success-container: #1b5e20;
+        --mat-sys-on-success-container: #c8e6c9;
+
+        --mat-sys-warn: #ffb74d;
+        --mat-sys-on-warn: #e65100;
+        --mat-sys-warn-container: #e65100;
+        --mat-sys-on-warn-container: #ffe0b2;
+
+        --mat-sys-info: #64b5f6;
+        --mat-sys-on-info: #0d47a1;
+        --mat-sys-info-container: #0d47a1;
+        --mat-sys-on-info-container: #bbdefb;
     }
 
-    // Apply component styles
-    @include components.components();
+    // Apply component styles when Material look is active
+    html.look-material {
+        @include components.components();
+    }
+}
+
+// ==========================================
+// LEGACY MIXIN (for backwards compatibility)
+// ==========================================
+@mixin theme($palette: mat.$cyan-palette, $tertiary: mat.$orange-palette, $typography: Roboto, $density: 0) {
+    @include look($palette, $tertiary, $typography, $density);
 }

@@ -165,6 +165,13 @@ import type {
         `
             .lib-sidenav-nav {
                 padding: 0;
+
+                /* Slight border-radius for hover/selection states */
+                .mat-mdc-list-item {
+                    padding-left: 0 !important;
+                    padding-right: 0 !important;
+                    border-radius: 8px !important;
+                }
             }
 
             /* Section title styling */
@@ -173,7 +180,8 @@ import type {
                 font-weight: 500;
                 text-transform: uppercase;
                 opacity: 0.6;
-                padding: 0.75rem 1rem 0.5rem 1rem !important;
+                /* 8px left to align with icon start */
+                padding: 0.75rem 0 0.5rem 8px !important;
                 line-height: 1.5;
                 margin: 0;
             }
@@ -183,12 +191,15 @@ import type {
                 box-shadow: none !important;
                 background: transparent !important;
                 margin: 0 !important;
+                border-radius: 8px !important;
             }
 
             .lib-sidenav-nav-expansion-header {
-                padding: 0 0.5rem 0 1rem !important;
+                /* Right padding for chevron icon */
+                padding: 0 8px 0 0 !important;
                 height: 48px !important;
                 min-height: 48px !important;
+                border-radius: 8px !important;
             }
 
             /* Hover effect for expansion panel header */
@@ -199,16 +210,19 @@ import type {
             .lib-sidenav-nav-expansion-title {
                 display: flex;
                 align-items: center;
-                gap: 0.75rem;
                 font-size: 1rem;
                 font-weight: 500;
                 width: 100%;
             }
 
             .lib-sidenav-nav-expansion-title mat-icon {
-                font-size: 20px;
-                width: 20px;
-                height: 20px;
+                /* Match list item icon styling: 8px from edge, 16px gap to text */
+                font-size: 24px;
+                width: 24px;
+                height: 24px;
+                margin-left: 8px;
+                margin-right: 16px;
+                flex-shrink: 0;
             }
 
             /* Section balance styling */
@@ -257,16 +271,34 @@ import type {
 
             /* Active state for navigation links */
             .lib-sidenav-nav a[mat-list-item].active {
-                background-color: rgba(var(--mdc-theme-primary-rgb, 98 0 238), 0.12);
-                color: var(--mdc-theme-primary, #6200ee);
+                background-color: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
+                color: var(--mat-sys-primary);
             }
 
-            /* Dot icon styling for accounts */
-            .lib-sidenav-nav button[mat-list-item] mat-icon[matListItemIcon] {
+            .lib-sidenav-nav a[mat-list-item].active mat-icon {
+                color: var(--mat-sys-primary);
+            }
+
+            /* Consistent icon styling for all nav list items */
+            .lib-sidenav-nav .mat-mdc-list-item mat-icon[matListItemIcon] {
+                font-size: 24px;
+                width: 24px;
+                height: 24px;
+                /* 8px from button edge, 16px gap to text */
+                margin-left: 8px !important;
+                margin-right: 16px !important;
+                flex-shrink: 0;
+            }
+
+            /* Dot icon styling for account items (inside expansion panels) */
+            .lib-sidenav-nav-section-items .mat-mdc-list-item mat-icon[matListItemIcon] {
                 font-size: 8px;
                 width: 8px;
                 height: 8px;
-                margin-right: 8px;
+                /* Center the 8px dot in same visual space as 24px icon */
+                /* 8px + 24px + 16px = 48px, so dot: 16px + 8px + 24px = 48px */
+                margin-left: 16px !important;
+                margin-right: 24px !important;
             }
 
             /* Item label styling */

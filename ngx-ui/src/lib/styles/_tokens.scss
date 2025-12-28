@@ -1,10 +1,17 @@
 /**
- * Design Tokens - Base Values
+ * Design Tokens - Base Values & CSS Variables
  *
- * These are the default tokens used across all components.
- * Theme presets override these to create different visual styles.
+ * Two-layer system:
+ * 1. Base tokens (defaults) - applied to :root
+ * 2. Theme overrides - applied via .look-material/.look-retro and .light/.dark classes
  */
 
+@use 'sass:color';
+@use './core/palette';
+
+// ==========================================
+// BASE TOKENS MIXIN
+// ==========================================
 @mixin tokens() {
     :root {
         // ==========================================
@@ -29,14 +36,39 @@
         --radius-full: 9999px;
 
         // ==========================================
-        // TYPOGRAPHY
+        // TYPOGRAPHY (defaults, overridden by looks)
         // ==========================================
         --font-family-base: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
             sans-serif;
         --font-family-mono: 'Courier New', Consolas, Monaco, monospace;
+        --font-size-base: 1rem;
+        --line-height-base: 1.5;
 
         // ==========================================
-        // COMPONENT TOKENS
+        // GRAY PALETTE (for neutral colors)
+        // ==========================================
+        --gray-50: #{palette.$lib-secondary-50};
+        --gray-100: #{palette.$lib-secondary-100};
+        --gray-200: #{palette.$lib-secondary-200};
+        --gray-300: #{palette.$lib-secondary-300};
+        --gray-400: #{palette.$lib-secondary-400};
+        --gray-500: #{palette.$lib-secondary-500};
+        --gray-600: #{palette.$lib-secondary-600};
+        --gray-700: #{palette.$lib-secondary-700};
+        --gray-800: #{palette.$lib-secondary-800};
+        --gray-900: #{palette.$lib-secondary-900};
+
+        // ==========================================
+        // RETRO PALETTE (for retro look)
+        // ==========================================
+        --hot-pink: #ff0066;
+        --cyan: #00ffff;
+        --lime: #00ff00;
+        --yellow: #ffff00;
+        --magenta: #ff00ff;
+
+        // ==========================================
+        // COMPONENT TOKENS (defaults)
         // These are overridden by theme presets
         // ==========================================
 
@@ -51,11 +83,14 @@
         --button-text-transform: none;
         --button-letter-spacing: 0;
         --button-shadow: none;
+        --button-border-width: 0;
+        --button-transition: all 150ms ease-out;
 
         // Cards
         --card-radius: var(--radius-lg);
         --card-padding: var(--spacing-lg);
         --card-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        --card-border-width: 0;
 
         // Inputs
         --input-radius: var(--radius-md);
@@ -64,6 +99,7 @@
         --input-height: 40px;
         --input-font-family: var(--font-family-base);
         --input-font-size: 1rem;
+        --input-border-width: 1px;
 
         // Dialogs
         --dialog-radius: var(--radius-xl);
@@ -71,10 +107,45 @@
         --dialog-max-width: 600px;
         --dialog-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
 
+        // Toolbar
+        --toolbar-height: 64px;
+
         // Sidenav
         --sidenav-width: 256px;
         --sidenav-item-height: 48px;
         --sidenav-item-radius: var(--radius-sm);
         --sidenav-item-padding-x: var(--spacing-md);
+
+        // Content frame (Google Drive-style layout)
+        --content-border-radius: var(--radius-2xl);
+
+        // Scrollbar
+        --scrollbar-width: 8px;
+        --scrollbar-track-color: transparent;
+        --scrollbar-thumb-color: var(--gray-300);
+        --scrollbar-thumb-hover-color: var(--gray-400);
+
+        // ==========================================
+        // RETRO SHADOW SYSTEM (from Angular ARIA)
+        // ==========================================
+        --retro-button-color: #fff;
+        --retro-shadow-light: color-mix(in srgb, var(--retro-button-color) 90%, #fff);
+        --retro-shadow-dark: color-mix(in srgb, var(--retro-button-color) 90%, #000);
+
+        // Elevated shadow (3D raised effect)
+        --retro-elevated-shadow: inset 4px 4px 0px 0px var(--retro-shadow-light),
+            inset -4px -4px 0px 0px var(--retro-shadow-dark), 4px 0px 0px 0px var(--gray-700),
+            0px 4px 0px 0px var(--gray-700), -4px 0px 0px 0px var(--gray-700),
+            0px -4px 0px 0px var(--gray-700);
+
+        // Flat shadow (pixel border)
+        --retro-flat-shadow: 4px 0px 0px 0px var(--gray-700), 0px 4px 0px 0px var(--gray-700),
+            -4px 0px 0px 0px var(--gray-700), 0px -4px 0px 0px var(--gray-700);
+
+        // Pressed shadow (inverted 3D)
+        --retro-pressed-shadow: inset 4px 4px 0px 0px var(--retro-shadow-dark),
+            inset -4px -4px 0px 0px var(--retro-shadow-light), 4px 0px 0px 0px var(--gray-700),
+            0px 4px 0px 0px var(--gray-700), -4px 0px 0px 0px var(--gray-700),
+            0px -4px 0px 0px var(--gray-700), 0px 0px 0px 0px var(--gray-700);
     }
 }

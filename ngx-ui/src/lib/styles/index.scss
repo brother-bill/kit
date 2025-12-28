@@ -1,29 +1,83 @@
 /**
  * ngx-ui Style System
  *
- * Import themes from this library:
+ * This library supports runtime theme switching between:
+ * - Look: material | retro (visual style)
+ * - Mode: light | dark (color scheme)
  *
- * @example Material Theme
+ * The ThemeService applies CSS classes to the html element:
+ * - .look-material or .look-retro
+ * - .light or .dark
+ *
+ * @example Basic Usage (in your styles.scss)
  * ```scss
- * @use '@singularity/ngx-ui/styles/themes/material' as theme;
- * @include theme.theme();
+ * @use '@singularity/ngx-ui/styles' as ui;
+ * @include ui.theme();
  * ```
  *
- * @example Retro Theme
+ * @example Material Theme Only
+ * ```scss
+ * @use '@singularity/ngx-ui/styles/themes/material' as theme;
+ * @include theme.look();
+ * ```
+ *
+ * @example Retro Theme Only
  * ```scss
  * @use '@singularity/ngx-ui/styles/themes/retro' as theme;
- * @include theme.theme();
+ * @include theme.look();
  * ```
  *
- * @example Custom Theme (override tokens)
+ * @example Custom Material Palette
  * ```scss
+ * @use '@angular/material' as mat;
  * @use '@singularity/ngx-ui/styles/themes/material' as theme;
- * @include theme.theme($palette: mat.$blue-palette);
+ * @include theme.look($palette: mat.$blue-palette);
  * ```
  */
 
 // Export individual modules for advanced usage
 @forward 'tokens';
 @forward 'components';
-@forward 'themes/material';
-@forward 'themes/retro';
+// Note: themes are forwarded with prefixes to avoid mixin name conflicts
+@forward 'themes/material' as material-*;
+@forward 'themes/retro' as retro-*;
+
+// Import for the combined theme mixin
+@use './themes/material' as material;
+@use './themes/retro' as retro;
+
+// ==========================================
+// COMBINED THEME MIXIN
+// Includes both Material and Retro looks
+// ==========================================
+/// @param {Map} $primary - Primary palette (default: cyan from Angular Material)
+/// @param {Map} $tertiary - Tertiary palette (default: orange from Angular Material)
+/// @param {String} $typography - Typography config (default: Roboto)
+/// @param {Number} $density - Density scale (default: 0)
+@mixin theme($primary: null, $tertiary: null, $typography: Roboto, $density: 0) {
+    // Apply Material look with custom or default palettes
+    @if $primary and $tertiary {
+        @include material.look($primary, $tertiary, $typography, $density);
+        // Apply Retro look with same palettes (for color consistency)
+        @include retro.look($primary, $tertiary, $typography, $density);
+    } @else if $primary {
+        @include material.look($palette: $primary, $typography: $typography, $density: $density);
+        @include retro.look($palette: $primary, $typography: $typography, $density: $density);
+    } @else {
+        @include material.look($typography: $typography, $density: $density);
+        // Apply Retro look with defaults
+        @include retro.look($typography: $typography, $density: $density);
+    }
+
+    // ==========================================
+    // FONT IMPORTS
+    // ==========================================
+    // Material fonts (Roboto)
+    @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
+
+    // Retro fonts (Press Start 2P)
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+    // Material Icons
+    @import url('https://fonts.googleapis.com/icon?family=Material+Symbols+Outlined');
+}

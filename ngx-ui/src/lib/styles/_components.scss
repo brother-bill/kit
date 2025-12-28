@@ -69,12 +69,10 @@
 // SIDENAV COMPONENT
 // ==========================================
 @mixin sidenav-theme() {
-    :root {
-        @include mat.sidenav-overrides(
-            (
-                container-width: var(--sidenav-width),
-            )
-        );
+    // Set sidenav width directly (mat.sidenav-overrides doesn't work with CSS vars)
+    .mat-sidenav,
+    .mat-drawer {
+        width: var(--sidenav-width, 256px);
     }
 }
 
@@ -93,9 +91,9 @@
 // DIALOG COMPONENT
 // ==========================================
 @mixin dialog-theme() {
-    .mat-mdc-dialog-container .mdc-dialog__surface {
-        border-radius: var(--dialog-radius);
-        box-shadow: var(--dialog-shadow);
+    // Use Material's official theming variable for dialog shape
+    :root {
+        --mat-dialog-container-shape: var(--dialog-radius);
     }
 }
 

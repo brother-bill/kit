@@ -1,130 +1,470 @@
 /**
  * Retro Theme Preset
  *
- * Retro/pixelated aesthetic inspired by classic games:
- * - Sharp edges (no border radius)
- * - Pixel fonts
- * - Flat shadows
- * - Bold colors
- * - No Material Design
+ * Retro/pixelated aesthetic that layers on TOP of Material's color system:
+ * - Uses the SAME --mat-sys-* color tokens as Material theme
+ * - Only changes visual style: fonts, borders, shadows, border-radius
+ * - Light/dark mode colors come from Material's palette
+ *
+ * Applied via .look-retro class on html element
  */
 
+@use '@angular/material' as mat;
 @use '../tokens';
 @use '../components';
 
-@mixin theme() {
-    // Apply base tokens
+// ==========================================
+// RETRO LOOK MIXIN
+// ==========================================
+/// @param {Map} $palette - Primary color palette (default: cyan)
+/// @param {Map} $tertiary - Tertiary color palette (default: orange)
+/// @param {String} $typography - Typography config (default: Roboto)
+/// @param {Number} $density - Density scale (default: 0)
+@mixin look($palette: mat.$cyan-palette, $tertiary: mat.$orange-palette, $typography: Roboto, $density: 0) {
+    // Apply base tokens first
     @include tokens.tokens();
 
-    // Override tokens for retro style
-    :root {
+    // Retro-specific VISUAL token overrides (no colors here)
+    .look-retro {
         // Typography - Pixel/monospace fonts
         --font-family-base: 'Press Start 2P', 'Courier New', monospace;
         --font-family-mono: 'Courier New', monospace;
+        --font-size-base: 0.6rem;
+        --line-height-base: 1.8;
 
-        // Buttons - Sharp edges, pixelated
+        // Buttons - Sharp edges, pixelated, 3D effect
         --button-radius: 0px;
         --button-font-family: var(--font-family-base);
-        --button-font-size: 0.625rem; // Smaller for pixel font
+        --button-font-size: 0.6rem;
         --button-font-weight: 400;
         --button-min-height: 32px;
         --button-text-transform: uppercase;
         --button-letter-spacing: 0.05em;
-        --button-shadow: 4px 0px 0px 0px rgba(0, 0, 0, 0.5), 0px 4px 0px 0px rgba(0, 0, 0, 0.5),
-            -4px 0px 0px 0px rgba(0, 0, 0, 0.5), 0px -4px 0px 0px rgba(0, 0, 0, 0.5);
+        --button-shadow: var(--retro-elevated-shadow);
+        --button-border-width: 0;
+        --button-transition: transform 50ms ease-out, box-shadow 50ms ease-out;
 
         // Cards - Sharp edges, flat shadow
         --card-radius: 0px;
-        --card-shadow: 8px 8px 0px rgba(0, 0, 0, 0.5);
+        --card-shadow: var(--retro-flat-shadow);
         --card-padding: var(--spacing-lg);
+        --card-border-width: 0;
 
         // Inputs - Sharp edges
         --input-radius: 0px;
         --input-font-family: var(--font-family-base);
-        --input-font-size: 0.75rem;
+        --input-font-size: 0.6rem;
         --input-height: 32px;
+        --input-border-width: 0;
 
         // Dialogs - Sharp edges, flat shadow
         --dialog-radius: 0px;
-        --dialog-shadow: 12px 12px 0px rgba(0, 0, 0, 0.5);
+        --dialog-shadow: 8px 8px 0px var(--mat-sys-outline);
         --dialog-max-width: 600px;
 
-        // Sidenav
+        // Sidenav - Compact
         --sidenav-width: 200px;
         --sidenav-item-height: 40px;
         --sidenav-item-radius: 0px;
 
-        // Spacing - Grid-based (8px)
-        --spacing-xs: 0.125rem; // 2px
-        --spacing-sm: 0.5rem; // 8px
-        --spacing-md: 1rem; // 16px
-        --spacing-lg: 1.5rem; // 24px
-        --spacing-xl: 2rem; // 32px
-
-        // Retro color palette (customize as needed)
-        --color-primary: #ff0066;
-        --color-secondary: #00ffff;
-        --color-tertiary: #ffff00;
-        --color-surface: #000000;
-        --color-on-surface: #00ff00;
-        --color-background: #000033;
-        --color-error: #ff0000;
+        // Scrollbar - Chunky pixel style
+        --scrollbar-width: 16px;
     }
 
-    // Base styles
-    html {
+    // ==========================================
+    // LIGHT MODE (.look-retro.light)
+    // Uses Material's light theme colors
+    // ==========================================
+    html.look-retro.light {
+        color-scheme: light;
+
+        // Apply Material's light theme for colors
+        @include mat.theme(
+            (
+                color: (
+                    primary: $palette,
+                    tertiary: $tertiary,
+                    theme-type: light,
+                ),
+                typography: $typography,
+                density: $density,
+            )
+        );
+
+        // Retro shadow colors derived from Material tokens
+        --retro-shadow-light: var(--mat-sys-surface-bright);
+        --retro-shadow-dark: var(--mat-sys-outline);
+
+        background-color: var(--mat-sys-surface);
+        color: var(--mat-sys-on-surface);
         font-family: var(--font-family-base);
-        font-size: 0.875rem; // Smaller base for pixel fonts
-        background-color: var(--color-background);
-        color: var(--color-on-surface);
-        image-rendering: pixelated; // Pixelated images
+        font-size: var(--font-size-base);
+
+        // Semantic colors (not provided by Material)
+        --mat-sys-success: #2e7d32;
+        --mat-sys-on-success: #ffffff;
+        --mat-sys-success-container: #c8e6c9;
+        --mat-sys-on-success-container: #1b5e20;
+
+        --mat-sys-warn: #ef6c00;
+        --mat-sys-on-warn: #ffffff;
+        --mat-sys-warn-container: #ffe0b2;
+        --mat-sys-on-warn-container: #e65100;
+
+        --mat-sys-info: #1976d2;
+        --mat-sys-on-info: #ffffff;
+        --mat-sys-info-container: #bbdefb;
+        --mat-sys-on-info-container: #0d47a1;
+    }
+
+    // ==========================================
+    // DARK MODE (.look-retro.dark)
+    // Uses Material's dark theme colors
+    // ==========================================
+    html.look-retro.dark {
+        color-scheme: dark;
+
+        // Apply Material's dark theme for colors
+        @include mat.theme(
+            (
+                color: (
+                    primary: $palette,
+                    tertiary: $tertiary,
+                    theme-type: dark,
+                ),
+                typography: $typography,
+                density: $density,
+            )
+        );
+
+        // Retro shadow colors derived from Material tokens
+        --retro-shadow-light: var(--mat-sys-surface-bright);
+        --retro-shadow-dark: var(--mat-sys-outline);
+
+        background-color: var(--mat-sys-surface);
+        color: var(--mat-sys-on-surface);
+        font-family: var(--font-family-base);
+        font-size: var(--font-size-base);
+
+        // Semantic colors (not provided by Material)
+        --mat-sys-success: #81c784;
+        --mat-sys-on-success: #1b5e20;
+        --mat-sys-success-container: #1b5e20;
+        --mat-sys-on-success-container: #c8e6c9;
+
+        --mat-sys-warn: #ffb74d;
+        --mat-sys-on-warn: #e65100;
+        --mat-sys-warn-container: #e65100;
+        --mat-sys-on-warn-container: #ffe0b2;
+
+        --mat-sys-info: #64b5f6;
+        --mat-sys-on-info: #0d47a1;
+        --mat-sys-info-container: #0d47a1;
+        --mat-sys-on-info-container: #bbdefb;
+    }
+
+    // ==========================================
+    // RETRO COMMON STYLES (visual only)
+    // ==========================================
+    html.look-retro {
+        line-height: var(--line-height-base);
+        // Use normal word spacing - the pixel font has its own spacing
+        word-spacing: normal;
+
+        // Pixel-perfect rendering
+        image-rendering: pixelated;
         image-rendering: -moz-crisp-edges;
         image-rendering: crisp-edges;
-    }
 
-    body {
-        line-height: 1.6;
-        -webkit-font-smoothing: none; // Disable anti-aliasing for pixel fonts
+        // Disable font smoothing for pixel fonts
+        -webkit-font-smoothing: none;
         -moz-osx-font-smoothing: unset;
-    }
 
-    // Apply component styles
-    @include components.components();
+        // Apply component styles
+        @include components.components();
 
-    // Retro-specific component overrides
-    button[libBtn],
-    button[libIconBtn] {
-        border: 2px solid var(--color-on-surface);
-        image-rendering: pixelated;
+        // ==========================================
+        // BUTTON OVERRIDES (visual only)
+        // ==========================================
+        button,
+        [role='button'],
+        .mat-mdc-button-base {
+            font-family: var(--button-font-family) !important;
+            font-size: var(--button-font-size) !important;
+            text-transform: var(--button-text-transform);
+            letter-spacing: var(--button-letter-spacing);
+            border-radius: var(--button-radius) !important;
+            transition: var(--button-transition);
 
-        &:hover {
-            border-color: var(--color-primary);
-            color: var(--color-primary);
+            &:not(:disabled) {
+                box-shadow: var(--retro-elevated-shadow);
+                border: none;
+
+                &:focus-visible {
+                    outline: 2px dashed var(--mat-sys-primary);
+                    outline-offset: 2px;
+                }
+
+                &:active {
+                    transform: translate(2px, 2px);
+                    box-shadow: var(--retro-pressed-shadow);
+                }
+            }
         }
 
-        &:active {
-            transform: translate(2px, 2px);
-            box-shadow: 2px 0px 0px 0px rgba(0, 0, 0, 0.5), 0px 2px 0px 0px rgba(0, 0, 0, 0.5);
+        // Material filled/fab buttons
+        .mat-mdc-unelevated-button,
+        .mat-mdc-raised-button,
+        .mat-mdc-fab,
+        .mat-mdc-mini-fab {
+            --mdc-filled-button-container-shape: 0px !important;
+            --mdc-protected-button-container-shape: 0px !important;
+            --mat-fab-container-shape: 0px !important;
+            --mat-fab-small-container-shape: 0px !important;
+        }
+
+        // Material outlined buttons
+        .mat-mdc-outlined-button {
+            --mdc-outlined-button-container-shape: 0px !important;
+            border-width: 2px !important;
+            box-shadow: var(--retro-flat-shadow) !important;
+
+            &:active {
+                transform: translate(2px, 2px);
+                box-shadow: 2px 0px 0px 0px var(--mat-sys-outline), 0px 2px 0px 0px var(--mat-sys-outline) !important;
+            }
+        }
+
+        // Icon buttons
+        .mat-mdc-icon-button {
+            --mdc-icon-button-state-layer-size: 32px !important;
+            border-radius: 0 !important;
+        }
+
+        // ==========================================
+        // INPUT OVERRIDES (visual only)
+        // ==========================================
+        input,
+        textarea,
+        select,
+        .mat-mdc-form-field {
+            font-family: var(--input-font-family);
+            font-size: var(--input-font-size);
+            border-radius: var(--input-radius);
+        }
+
+        // Material form fields
+        .mat-mdc-text-field-wrapper {
+            border-radius: 0 !important;
+        }
+
+        .mdc-text-field--outlined .mdc-notched-outline {
+            .mdc-notched-outline__leading,
+            .mdc-notched-outline__trailing {
+                border-radius: 0 !important;
+            }
+        }
+
+        input:not([type='checkbox']):not([type='radio']) {
+            box-shadow: var(--retro-flat-shadow);
+            border: none;
+            padding: 0.75rem 0.5rem;
+
+            &::placeholder {
+                opacity: 0.7;
+            }
+
+            &:focus {
+                outline: none;
+                transform: translate(1px, 1px);
+                box-shadow: var(--retro-pressed-shadow);
+            }
+        }
+
+        // ==========================================
+        // CARD OVERRIDES (visual only)
+        // ==========================================
+        .mat-mdc-card,
+        mat-card,
+        [mat-card] {
+            border-radius: var(--card-radius) !important;
+            box-shadow: var(--card-shadow) !important;
+        }
+
+        // ==========================================
+        // DIALOG OVERRIDES (visual only)
+        // ==========================================
+        .mat-mdc-dialog-container .mdc-dialog__surface {
+            border-radius: var(--dialog-radius) !important;
+            box-shadow: var(--dialog-shadow) !important;
+        }
+
+        // ==========================================
+        // TAB OVERRIDES (visual only)
+        // ==========================================
+        .mat-mdc-tab-group,
+        .mat-mdc-tab-nav-bar {
+            .mat-mdc-tab {
+                font-family: var(--font-family-base);
+                font-size: var(--font-size-base);
+                border-radius: 0;
+            }
+
+            .mdc-tab-indicator__content--underline {
+                border-top-width: 4px;
+            }
+        }
+
+        // ==========================================
+        // SIDENAV OVERRIDES (visual only)
+        // ==========================================
+        .mat-sidenav,
+        .mat-drawer {
+            box-shadow: var(--retro-flat-shadow);
+        }
+
+        // ==========================================
+        // TABLE OVERRIDES (visual only)
+        // ==========================================
+        table,
+        .mat-mdc-table {
+            font-family: var(--font-family-base);
+            font-size: var(--font-size-base);
+
+            th,
+            td {
+                border-bottom: 2px solid var(--mat-sys-outline);
+            }
+        }
+
+        // ==========================================
+        // SCROLLBAR STYLES
+        // ==========================================
+        ::-webkit-scrollbar {
+            width: var(--scrollbar-width);
+            height: var(--scrollbar-width);
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--mat-sys-surface);
+            border: 2px solid var(--mat-sys-outline);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--mat-sys-primary);
+            border: 2px solid var(--mat-sys-outline);
+
+            &:hover {
+                background: var(--mat-sys-tertiary);
+            }
+        }
+
+        // Firefox scrollbar
+        scrollbar-width: auto;
+        scrollbar-color: var(--mat-sys-primary) var(--mat-sys-surface);
+
+        // ==========================================
+        // SELECTION STYLES
+        // ==========================================
+        ::selection {
+            background-color: var(--mat-sys-primary);
+            color: var(--mat-sys-on-primary);
+        }
+
+        // ==========================================
+        // FOCUS STYLES
+        // ==========================================
+        :focus-visible {
+            outline: 2px dashed var(--mat-sys-primary);
+            outline-offset: 2px;
+        }
+
+        // ==========================================
+        // LINK STYLES
+        // ==========================================
+        a {
+            color: var(--mat-sys-primary);
+            text-decoration: none;
+
+            &:hover {
+                text-decoration: underline;
+            }
+
+            &:visited {
+                color: var(--mat-sys-tertiary);
+            }
+        }
+
+        // ==========================================
+        // GLOBAL FONT INHERITANCE
+        // Force all elements to inherit retro font
+        // ==========================================
+        *,
+        *::before,
+        *::after {
+            font-family: inherit;
+        }
+
+        // Material list items
+        .mat-mdc-list-item,
+        .mat-mdc-list-item-title,
+        .mat-mdc-list-item-line,
+        .mdc-list-item__primary-text,
+        .mdc-list-item__secondary-text {
+            font-family: var(--font-family-base) !important;
+            font-size: var(--font-size-base) !important;
+        }
+
+        // Material cards
+        .mat-mdc-card,
+        .mat-mdc-card-title,
+        .mat-mdc-card-subtitle,
+        .mat-mdc-card-content,
+        mat-card-title,
+        mat-card-subtitle,
+        mat-card-content {
+            font-family: var(--font-family-base) !important;
+        }
+
+        // Material expansion panels
+        .mat-expansion-panel,
+        .mat-expansion-panel-header-title,
+        .mat-expansion-panel-header-description {
+            font-family: var(--font-family-base) !important;
+        }
+
+        // Material select and options
+        .mat-mdc-select,
+        .mat-mdc-option,
+        .mdc-list-item {
+            font-family: var(--font-family-base) !important;
+        }
+
+        // Material menu
+        .mat-mdc-menu-item {
+            font-family: var(--font-family-base) !important;
+        }
+
+        // Material tooltip
+        .mat-mdc-tooltip {
+            font-family: var(--font-family-base) !important;
+        }
+
+        // Headings
+        h1, h2, h3, h4, h5, h6 {
+            font-family: var(--font-family-base) !important;
+        }
+
+        // Paragraphs and spans
+        p, span, div, label {
+            font-family: inherit;
         }
     }
+}
 
-    // Retro scrollbars
-    ::-webkit-scrollbar {
-        width: 16px;
-        height: 16px;
-    }
-
-    ::-webkit-scrollbar-track {
-        background: var(--color-background);
-        border: 2px solid var(--color-on-surface);
-    }
-
-    ::-webkit-scrollbar-thumb {
-        background: var(--color-primary);
-        border: 2px solid var(--color-on-surface);
-
-        &:hover {
-            background: var(--color-secondary);
-        }
-    }
+// ==========================================
+// LEGACY MIXIN (for backwards compatibility)
+// ==========================================
+@mixin theme($palette: mat.$cyan-palette, $tertiary: mat.$orange-palette, $typography: Roboto, $density: 0) {
+    @include look($palette, $tertiary, $typography, $density);
 }
