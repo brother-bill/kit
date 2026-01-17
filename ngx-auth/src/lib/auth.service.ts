@@ -6,7 +6,7 @@ import type { Observable } from 'rxjs';
 import { BehaviorSubject, EMPTY } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { Router } from '@angular/router';
-import { AuthService as GeneratedAuthService } from '@singularity/ngx-api';
+import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
 import { AUTH_CONFIG } from './auth-config.token';
 
 export interface CurrentUser {
@@ -60,13 +60,13 @@ export class AuthService implements OnDestroy {
         try {
             // Use your generated service for the refresh endpoint
             const response = await this.generatedAuthService
-                .authControllerRefreshSseToken()
+                .getSseToken()
                 .toPromise();
 
-            this.sseToken = response.sseToken;
-            this.sseTokenExpiry = Date.now() + response.expiresIn * 1000;
+            this.sseToken = response!.sseToken;
+            this.sseTokenExpiry = Date.now() + response!.expiresIn * 1000;
 
-            return response.sseToken;
+            return response!.sseToken;
         } catch (error) {
             console.error('Failed to refresh SSE token:', error);
             throw error;
@@ -86,7 +86,7 @@ export class AuthService implements OnDestroy {
 
     private checkAuthStatus(): void {
         this.generatedAuthService
-            .authControllerGetCurrentUser()
+            .getCurrentUser()
             .pipe(
                 catchError(_error => {
                     this.currentUserSubject.next(null);
@@ -119,7 +119,7 @@ export class AuthService implements OnDestroy {
     }
 
     public refreshToken(): Observable<unknown> {
-        return this.generatedAuthService.authControllerRefresh();
+        return this.generatedAuthService.refreshToken({});
     }
 
     signInWithGoogle(): void {
@@ -135,7 +135,7 @@ export class AuthService implements OnDestroy {
     }
 
     logout(): void {
-        this.generatedAuthService.authControllerLogout().subscribe(() => {
+        this.generatedAuthService.logout().subscribe(() => {
             this.currentUserSubject.next(null);
             this.isSignedInSubject.next(false);
 

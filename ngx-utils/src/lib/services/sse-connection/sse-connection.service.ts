@@ -4,7 +4,7 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import type { SseConfig, SseEvent, SseStatus } from './sse-manager.service';
 import { SseManager } from './sse-manager.service';
 import { AuthService } from '@singularity/ngx-auth';
-import { FinancialService as GeneratedFinancialService } from '@singularity/ngx-api';
+import { FinancialService as GeneratedFinancialService } from '@singularity/contracts/angular';
 
 export class SseConnection {
     private readonly authService = inject(AuthService);
