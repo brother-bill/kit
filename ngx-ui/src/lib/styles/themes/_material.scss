@@ -22,7 +22,12 @@
 /// @param {Map} $tertiary - Tertiary color palette (default: orange)
 /// @param {String} $typography - Typography config (default: Roboto)
 /// @param {Number} $density - Density scale (default: 0)
-@mixin look($palette: mat.$cyan-palette, $tertiary: mat.$orange-palette, $typography: Roboto, $density: 0) {
+@mixin look(
+    $palette: mat.$cyan-palette,
+    $tertiary: mat.$orange-palette,
+    $typography: Roboto,
+    $density: 0
+) {
     // Apply base tokens first
     @include tokens.tokens();
 
@@ -145,6 +150,11 @@
 // ==========================================
 // LEGACY MIXIN (for backwards compatibility)
 // ==========================================
-@mixin theme($palette: mat.$cyan-palette, $tertiary: mat.$orange-palette, $typography: Roboto, $density: 0) {
+@mixin theme(
+    $palette: mat.$cyan-palette,
+    $tertiary: mat.$orange-palette,
+    $typography: Roboto,
+    $density: 0
+) {
     @include look($palette, $tertiary, $typography, $density);
 }

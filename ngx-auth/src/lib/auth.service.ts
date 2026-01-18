@@ -59,9 +59,7 @@ export class AuthService implements OnDestroy {
     private async refreshSseToken(): Promise<string> {
         try {
             // Use your generated service for the refresh endpoint
-            const response = await this.generatedAuthService
-                .getSseToken()
-                .toPromise();
+            const response = await this.generatedAuthService.getSseToken().toPromise();
 
             this.sseToken = response!.sseToken;
             this.sseTokenExpiry = Date.now() + response!.expiresIn * 1000;

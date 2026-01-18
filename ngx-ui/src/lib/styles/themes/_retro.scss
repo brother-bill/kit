@@ -20,7 +20,12 @@
 /// @param {Map} $tertiary - Tertiary color palette (default: orange)
 /// @param {String} $typography - Typography config (default: Roboto)
 /// @param {Number} $density - Density scale (default: 0)
-@mixin look($palette: mat.$cyan-palette, $tertiary: mat.$orange-palette, $typography: Roboto, $density: 0) {
+@mixin look(
+    $palette: mat.$cyan-palette,
+    $tertiary: mat.$orange-palette,
+    $typography: Roboto,
+    $density: 0
+) {
     // Apply base tokens first
     @include tokens.tokens();
 
@@ -231,7 +236,8 @@
 
             &:active {
                 transform: translate(2px, 2px);
-                box-shadow: 2px 0px 0px 0px var(--mat-sys-outline), 0px 2px 0px 0px var(--mat-sys-outline) !important;
+                box-shadow: 2px 0px 0px 0px var(--mat-sys-outline),
+                    0px 2px 0px 0px var(--mat-sys-outline) !important;
             }
         }
 
@@ -451,12 +457,20 @@
         }
 
         // Headings
-        h1, h2, h3, h4, h5, h6 {
+        h1,
+        h2,
+        h3,
+        h4,
+        h5,
+        h6 {
             font-family: var(--font-family-base) !important;
         }
 
         // Paragraphs and spans
-        p, span, div, label {
+        p,
+        span,
+        div,
+        label {
             font-family: inherit;
         }
     }
@@ -465,6 +479,11 @@
 // ==========================================
 // LEGACY MIXIN (for backwards compatibility)
 // ==========================================
-@mixin theme($palette: mat.$cyan-palette, $tertiary: mat.$orange-palette, $typography: Roboto, $density: 0) {
+@mixin theme(
+    $palette: mat.$cyan-palette,
+    $tertiary: mat.$orange-palette,
+    $typography: Roboto,
+    $density: 0
+) {
     @include look($palette, $tertiary, $typography, $density);
 }
