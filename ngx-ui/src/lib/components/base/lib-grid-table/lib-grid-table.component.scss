@@ -26,6 +26,12 @@
         z-index: 20;
     }
 
+    // Header scroll wrapper - synced with body horizontal scroll
+    .header-scroll-wrapper {
+        flex-shrink: 0;
+        overflow: hidden; // No independent scrollbar; driven by body scroll sync
+    }
+
     // Fixed header table - needs padding for scrollbar alignment
     .header-table {
         flex-shrink: 0;
@@ -209,6 +215,32 @@
                 min-width: 48px;
                 max-width: 48px;
                 padding: 0;
+            }
+        }
+
+        // Expanded detail row
+        tbody tr.expanded-detail-row {
+            height: auto;
+            background: var(--mat-sys-surface-container-low, #fafafa);
+
+            &:hover {
+                background: var(--mat-sys-surface-container-low, #fafafa);
+            }
+
+            .expanded-detail-cell {
+                padding: 0.75rem 1rem;
+                height: auto;
+                max-height: none;
+                border-bottom: 1px solid var(--mat-sys-outline-variant, #e0e0e0);
+            }
+        }
+
+        // Data row that is expanded
+        tbody tr.data-row.expanded {
+            border-bottom: none;
+
+            td {
+                border-bottom: none;
             }
         }
 

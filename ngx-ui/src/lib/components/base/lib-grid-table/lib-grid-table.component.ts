@@ -187,6 +187,17 @@ export class LibGridTableComponent<T> {
     /** Function to determine if a row can be selected (for checkbox visibility) */
     readonly isRowSelectable = input<((row: T) => boolean) | null>(null);
 
+    // ==================== Expandable Rows ====================
+
+    /** Template to render below a row when expanded */
+    readonly expandedRowTemplate = input<TemplateRef<GridTableCellContext<T>> | null>(null);
+
+    /** Two-way bound set of expanded row keys */
+    readonly expandedRowKeys = model<Set<string | number>>(new Set());
+
+    /** Whether clicking a row toggles its expansion */
+    readonly expandRowOnClick = input<boolean>(false);
+
     // ==================== Outputs ====================
 
     /** Emitted when selection changes */
@@ -209,6 +220,9 @@ export class LibGridTableComponent<T> {
     /** Reference to the virtual scroll directive for height cache management */
     private readonly virtualScrollDirective =
         viewChild<LibGridTableVirtualScrollDirective<T>>('virtualScroll');
+
+    /** Reference to the header scroll wrapper for synchronized horizontal scrolling */
+    private readonly headerScrollWrapper = viewChild<ElementRef<HTMLElement>>('headerScrollWrapper');
 
     /** Emitted when focus changes within the grid */
     readonly focusChange = output<GridTableFocusChange>();
@@ -1601,13 +1615,14 @@ export class LibGridTableComponent<T> {
             }
         });
 
-        // Set up event interceptors and scrollbar width CSS variable
+        // Set up event interceptors, scrollbar width CSS variable, and horizontal scroll sync
         // This runs once after the first render
         let interceptorSetup = false;
         afterRenderEffect(() => {
             if (!interceptorSetup) {
                 this.setupEventInterceptors();
                 this.setupScrollbarWidth();
+                this.setupHorizontalScrollSync();
                 interceptorSetup = true;
             }
         });
@@ -1636,6 +1651,35 @@ export class LibGridTableComponent<T> {
 
         // Set the CSS variable (fallback to 0 if overlay scrollbars)
         this.elementRef.nativeElement.style.setProperty('--scrollbar-width', `${scrollbarWidth}px`);
+    }
+
+    /**
+     * Synchronize horizontal scroll between body viewport and header table.
+     * When the body scrolls horizontally, the header wrapper mirrors the scrollLeft.
+     */
+    private setupHorizontalScrollSync(): void {
+        const viewportRef = this.viewport();
+        const wrapperRef = this.headerScrollWrapper();
+        if (!viewportRef || !wrapperRef) return;
+
+        const viewportEl = viewportRef.elementRef.nativeElement;
+        const wrapperEl = wrapperRef.nativeElement;
+        let rafId: number | null = null;
+
+        const onScroll = () => {
+            if (rafId !== null) return;
+            rafId = requestAnimationFrame(() => {
+                wrapperEl.scrollLeft = viewportEl.scrollLeft;
+                rafId = null;
+            });
+        };
+
+        viewportEl.addEventListener('scroll', onScroll, { passive: true });
+
+        this.destroyRef.onDestroy(() => {
+            viewportEl.removeEventListener('scroll', onScroll);
+            if (rafId !== null) cancelAnimationFrame(rafId);
+        });
     }
 
     // ==================== Template Helpers ====================
@@ -1910,6 +1954,32 @@ export class LibGridTableComponent<T> {
             ? 'toggle'
             : 'select';
         this.emitSelectionChange(action, row);
+
+        // Toggle row expansion if enabled
+        if (this.expandRowOnClick() && this.expandedRowTemplate()) {
+            this.toggleRowExpansion(key);
+        }
+    }
+
+    /**
+     * Toggle the expansion state of a row.
+     */
+    protected toggleRowExpansion(key: string | number): void {
+        const current = this.expandedRowKeys();
+        const next = new Set(current);
+        if (next.has(key)) {
+            next.delete(key);
+        } else {
+            next.add(key);
+        }
+        this.expandedRowKeys.set(next);
+    }
+
+    /**
+     * Check if a row is expanded.
+     */
+    protected isRowExpanded(key: string | number): boolean {
+        return this.expandedRowKeys().has(key);
     }
 
     /**

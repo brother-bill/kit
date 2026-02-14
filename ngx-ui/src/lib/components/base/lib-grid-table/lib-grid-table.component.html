@@ -16,7 +16,8 @@
         </colgroup>
     </ng-template>
 
-    <!-- Fixed Header Table -->
+    <!-- Fixed Header Table (wrapped for synchronized horizontal scroll) -->
+    <div class="header-scroll-wrapper" #headerScrollWrapper>
     <!-- Note: No aria-hidden to allow focus on header cells for keyboard navigation -->
     <table class="lib-grid-table header-table" role="presentation">
         <ng-container [ngTemplateOutlet]="colgroup" />
@@ -78,6 +79,7 @@
             </tr>
         </thead>
     </table>
+    </div>
 
     <!-- Virtual Scroll Body -->
     <cdk-virtual-scroll-viewport
@@ -134,15 +136,27 @@
                     <tr
                         class="data-row"
                         [class.selected]="rowStates().get(rowKey()(row))?.selected ?? false"
+                        [class.expanded]="isRowExpanded(rowKey()(row))"
                         [attr.aria-rowindex]="i + 2"
                         [attr.data-row-index]="i"
                         [attr.data-row-key]="rowKey()(row)"
                         [attr.aria-selected]="rowStates().get(rowKey()(row))?.selected ?? false"
+                        [attr.aria-expanded]="expandedRowTemplate() ? isRowExpanded(rowKey()(row)) : null"
                         (click)="onRowClick(row, $event)">
                         <ng-container
                             [ngTemplateOutlet]="dataRowTemplate"
                             [ngTemplateOutletContext]="{ row: row, index: i }" />
                     </tr>
+                    <!-- Expanded Detail Row -->
+                    @if (expandedRowTemplate() && isRowExpanded(rowKey()(row))) {
+                    <tr class="expanded-detail-row">
+                        <td [colSpan]="totalColumnCount()" class="expanded-detail-cell">
+                            <ng-container
+                                [ngTemplateOutlet]="expandedRowTemplate()!"
+                                [ngTemplateOutletContext]="getCellContext(row, visibleColumns()[0], i)" />
+                        </td>
+                    </tr>
+                    }
                     }
                 </ng-container>
             </tbody>
