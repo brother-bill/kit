@@ -3,8 +3,8 @@ import type { OnDestroy } from '@angular/core';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import type { Observable } from 'rxjs';
-import { BehaviorSubject, EMPTY } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { BehaviorSubject, EMPTY, firstValueFrom, of } from 'rxjs';
+import { catchError, tap } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
 import { AUTH_CONFIG } from './auth-config.token';
@@ -117,6 +117,22 @@ export class AuthService implements OnDestroy {
     }
 
     public refreshToken(): Observable<unknown> {
+        if (this.authConfig.tokenMode === 'bearer') {
+            const refreshToken = localStorage.getItem('refreshToken');
+            if (!refreshToken) {
+                return of(null);
+            }
+            return this.generatedAuthService
+                .refreshToken({ refreshTokenRequest: { refreshToken } })
+                .pipe(
+                    tap(tokens => {
+                        if (tokens?.accessToken) {
+                            localStorage.setItem('accessToken', tokens.accessToken);
+                            localStorage.setItem('refreshToken', tokens.refreshToken);
+                        }
+                    }),
+                );
+        }
         return this.generatedAuthService.refreshToken({});
     }
 
@@ -132,6 +148,17 @@ export class AuthService implements OnDestroy {
         window.location.href = `/api/auth/google?${params.toString()}`;
     }
 
+    async signInWithIdToken(idToken: string): Promise<void> {
+        const tokens = await firstValueFrom(
+            this.generatedAuthService.authenticateWithGoogleIdToken({
+                googleIdTokenRequest: { idToken },
+            }),
+        );
+        localStorage.setItem('accessToken', tokens.accessToken);
+        localStorage.setItem('refreshToken', tokens.refreshToken);
+        this.checkAuthStatus();
+    }
+
     logout(): void {
         this.generatedAuthService.logout().subscribe(() => {
             this.currentUserSubject.next(null);
@@ -140,6 +167,12 @@ export class AuthService implements OnDestroy {
             // Clear SSE token
             this.sseToken = null;
             this.sseTokenExpiry = null;
+
+            // Clear stored tokens (bearer mode)
+            if (this.authConfig.tokenMode === 'bearer') {
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('refreshToken');
+            }
 
             // Clear refresh timer
             if (this.tokenRefreshTimer) {
