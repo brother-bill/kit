@@ -6,6 +6,7 @@ export interface WeekDay {
     isToday: boolean;
     isSelected: boolean;
     hasEvents: boolean;
+    isOutsideMonth: boolean;
 }
 
 export interface WeekStripDaySelectEvent {

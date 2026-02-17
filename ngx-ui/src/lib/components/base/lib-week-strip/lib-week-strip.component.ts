@@ -27,15 +27,20 @@ const SWIPE_RATIO = 2;
     template: `
         <div class="week-strip-header">{{ monthYearLabel() }}</div>
         <div class="week-strip-grid">
-            @for (day of weekDays(); track day.dateKey) {
+            <!-- Day abbreviation header row -->
+            @for (abbrev of dayAbbrevs; track $index) {
+                <div class="week-strip-day-header">{{ abbrev }}</div>
+            }
+            <!-- Month day cells -->
+            @for (day of monthDays(); track day.dateKey) {
                 <button
                     class="week-strip-day"
                     [class.week-strip-day--today]="day.isToday"
                     [class.week-strip-day--selected]="day.isSelected"
+                    [class.week-strip-day--outside]="day.isOutsideMonth"
                     (click)="onDayTap(day)"
                     [attr.aria-label]="day.dateKey"
                     [attr.aria-pressed]="day.isSelected">
-                    <span class="week-strip-day__abbrev">{{ day.dayAbbrev }}</span>
                     <span class="week-strip-day__number">{{ day.dayOfMonth }}</span>
                     @if (day.hasEvents) {
                         <span class="week-strip-day__dot"></span>
@@ -50,14 +55,14 @@ const SWIPE_RATIO = 2;
             user-select: none;
             touch-action: pan-y;
             background: var(--mat-toolbar-container-background-color);
-            padding: 0 4px 8px;
+            padding: 0 4px 4px;
         }
 
         .week-strip-header {
             text-align: center;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 600;
-            padding: 8px 0 6px;
+            padding: 8px 0 4px;
             color: var(--mat-sys-on-surface);
         }
 
@@ -67,12 +72,22 @@ const SWIPE_RATIO = 2;
             gap: 0;
         }
 
+        .week-strip-day-header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--mat-sys-on-surface-variant);
+            padding: 2px 0 4px;
+        }
+
         .week-strip-day {
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 2px;
-            padding: 4px 0 6px;
+            gap: 1px;
+            padding: 2px 0 3px;
             background: none;
             border: none;
             cursor: pointer;
@@ -82,24 +97,22 @@ const SWIPE_RATIO = 2;
             position: relative;
         }
 
-        .week-strip-day__abbrev {
-            font-size: 11px;
-            font-weight: 500;
-            color: var(--mat-sys-on-surface-variant);
-            line-height: 1;
-        }
-
         .week-strip-day__number {
-            font-size: 16px;
+            font-size: 14px;
             font-weight: 400;
             color: var(--mat-sys-on-surface);
-            width: 32px;
-            height: 32px;
+            width: 30px;
+            height: 30px;
             display: flex;
             align-items: center;
             justify-content: center;
             border-radius: 50%;
             line-height: 1;
+        }
+
+        .week-strip-day--outside .week-strip-day__number {
+            color: var(--mat-sys-on-surface-variant);
+            opacity: 0.4;
         }
 
         .week-strip-day--today .week-strip-day__number {
@@ -114,10 +127,14 @@ const SWIPE_RATIO = 2;
         }
 
         .week-strip-day__dot {
-            width: 5px;
-            height: 5px;
+            width: 4px;
+            height: 4px;
             border-radius: 50%;
             background: var(--mat-sys-primary);
+        }
+
+        .week-strip-day--outside .week-strip-day__dot {
+            opacity: 0.4;
         }
 
         .week-strip-day--selected .week-strip-day__dot {
@@ -139,8 +156,10 @@ export class LibWeekStripComponent implements OnInit, OnDestroy {
     /** Emitted when a day is tapped */
     readonly daySelect = output<WeekStripDaySelectEvent>();
 
-    /** Emitted when swiping to prev/next week */
+    /** Emitted when swiping to prev/next month */
     readonly weekChange = output<WeekStripWeekChangeEvent>();
+
+    protected readonly dayAbbrevs = DAY_ABBREVS;
 
     private pointerStartX = 0;
     private pointerStartY = 0;
@@ -150,12 +169,10 @@ export class LibWeekStripComponent implements OnInit, OnDestroy {
 
     readonly selectedDateKey = computed(() => this.dateService.formatDateKey(this.selectedDate()));
 
-    readonly weekStartDate = computed(() => {
-        const date = new Date(this.selectedDate());
-        const day = date.getDay();
-        date.setDate(date.getDate() - day);
-        date.setHours(0, 0, 0, 0);
-        return date;
+    /** The displayed month (year + month from the selected date) */
+    private readonly displayedMonth = computed(() => {
+        const d = this.selectedDate();
+        return { year: d.getFullYear(), month: d.getMonth() };
     });
 
     readonly monthYearLabel = computed(() => {
@@ -163,26 +180,44 @@ export class LibWeekStripComponent implements OnInit, OnDestroy {
         return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
     });
 
-    readonly weekDays = computed<WeekDay[]>(() => {
-        const start = this.weekStartDate();
+    /** All day cells for the displayed month grid (including leading/trailing days) */
+    readonly monthDays = computed<WeekDay[]>(() => {
+        const { year, month } = this.displayedMonth();
         const selectedKey = this.selectedDateKey();
         const eventKeys = this.eventDateKeys();
         const days: WeekDay[] = [];
 
-        for (let i = 0; i < 7; i++) {
-            const date = new Date(start);
-            date.setDate(start.getDate() + i);
-            const dateKey = this.dateService.formatDateKey(date);
+        // First day of this month
+        const firstOfMonth = new Date(year, month, 1);
+        const startDayOfWeek = firstOfMonth.getDay(); // 0=Sun
 
-            days.push({
-                date: new Date(date),
-                dateKey,
-                dayOfMonth: date.getDate(),
-                dayAbbrev: DAY_ABBREVS[date.getDay()],
-                isToday: dateKey === this.todayKey,
-                isSelected: dateKey === selectedKey,
-                hasEvents: eventKeys.has(dateKey),
-            });
+        // Last day of this month
+        const lastOfMonth = new Date(year, month + 1, 0);
+        const totalDaysInMonth = lastOfMonth.getDate();
+
+        // Fill leading days from previous month
+        if (startDayOfWeek > 0) {
+            const prevMonthLast = new Date(year, month, 0);
+            const prevDays = prevMonthLast.getDate();
+            for (let i = startDayOfWeek - 1; i >= 0; i--) {
+                const d = new Date(year, month - 1, prevDays - i);
+                days.push(this.createDay(d, selectedKey, eventKeys, true));
+            }
+        }
+
+        // Days of current month
+        for (let day = 1; day <= totalDaysInMonth; day++) {
+            const d = new Date(year, month, day);
+            days.push(this.createDay(d, selectedKey, eventKeys, false));
+        }
+
+        // Fill trailing days to complete last week
+        const remaining = 7 - (days.length % 7);
+        if (remaining < 7) {
+            for (let i = 1; i <= remaining; i++) {
+                const d = new Date(year, month + 1, i);
+                days.push(this.createDay(d, selectedKey, eventKeys, true));
+            }
         }
 
         return days;
@@ -204,7 +239,7 @@ export class LibWeekStripComponent implements OnInit, OnDestroy {
 
         if (absDx >= SWIPE_THRESHOLD && absDx > absDy * SWIPE_RATIO) {
             const direction = dx < 0 ? 'next' : 'prev';
-            this.navigateWeek(direction);
+            this.navigateMonth(direction);
         }
 
         this.pointerId = null;
@@ -229,12 +264,30 @@ export class LibWeekStripComponent implements OnInit, OnDestroy {
         this.daySelect.emit({ date: day.date, dateKey: day.dateKey });
     }
 
-    private navigateWeek(direction: 'prev' | 'next'): void {
+    private navigateMonth(direction: 'prev' | 'next'): void {
         const current = this.selectedDate();
-        const offset = direction === 'next' ? 7 : -7;
-        const newDate = new Date(current);
-        newDate.setDate(newDate.getDate() + offset);
+        const offset = direction === 'next' ? 1 : -1;
+        const newDate = new Date(current.getFullYear(), current.getMonth() + offset, 1);
         this.selectedDate.set(newDate);
-        this.weekChange.emit({ direction, weekStartDate: this.weekStartDate() });
+        this.weekChange.emit({ direction, weekStartDate: newDate });
+    }
+
+    private createDay(
+        date: Date,
+        selectedKey: string,
+        eventKeys: Set<string>,
+        isOutsideMonth: boolean,
+    ): WeekDay {
+        const dateKey = this.dateService.formatDateKey(date);
+        return {
+            date: new Date(date),
+            dateKey,
+            dayOfMonth: date.getDate(),
+            dayAbbrev: DAY_ABBREVS[date.getDay()],
+            isToday: dateKey === this.todayKey,
+            isSelected: dateKey === selectedKey,
+            hasEvents: eventKeys.has(dateKey),
+            isOutsideMonth,
+        };
     }
 }
