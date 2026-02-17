@@ -64,6 +64,8 @@ export * from './lib/components/base/lib-select/lib-tree-select-panel.component'
 export * from './lib/components/base/lib-card/lib-card.component';
 export * from './lib/components/base/lib-editable-cell';
 export * from './lib/components/base/lib-grid-calendar';
+export * from './lib/components/base/lib-week-strip';
+export * from './lib/components/base/lib-day-timeline';
 
 // ========================================
 // Services
