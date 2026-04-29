@@ -5,7 +5,7 @@ import {
     output,
     ViewEncapsulation,
 } from '@angular/core';
-import { CommonModule, CurrencyPipe } from '@angular/common';
+import { CurrencyPipe } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
@@ -25,7 +25,6 @@ import type {
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        CommonModule,
         RouterModule,
         MatIconModule,
         MatListModule,
@@ -51,8 +50,7 @@ import type {
                             [class.balance-positive]="section.totalBalance >= 0"
                             [class.balance-negative]="section.totalBalance < 0"
                             [attr.aria-label]="
-                                'Total balance: ' +
-                                (section.totalBalance | currency : 'USD' : 'symbol' : '1.0-0')
+                                'a11y.total_balance' | translate: { amount: (section.totalBalance | currency : 'USD' : 'symbol' : '1.0-0') }
                             ">
                             {{ section.totalBalance | currency : 'USD' : 'symbol' : '1.0-0' }}
                         </span>
@@ -98,7 +96,7 @@ import type {
                         <button
                             type="button"
                             class="lib-sidenav-nav-secondary-action"
-                            [attr.aria-label]="'More options for ' + item.label"
+                            [attr.aria-label]="'a11y.more_options_for' | translate: { label: item.label }"
                             (click)="onSecondaryActionClick($event, item)">
                             <mat-icon>{{ item.secondaryActionIcon }}</mat-icon>
                         </button>
@@ -120,7 +118,7 @@ import type {
             <!-- Check if section has navigation items (routes) or action items -->
             @if (hasRoutes(section)) {
             <!-- Use mat-nav-list for navigation -->
-            <mat-nav-list aria-label="Navigation">
+            <mat-nav-list [attr.aria-label]="'a11y.sidenav_navigation_label' | translate">
                 @for (item of section.items; track getItemTrackId(item, $index)) {
                 <a
                     mat-list-item
@@ -163,6 +161,20 @@ import type {
     `,
     styles: [
         `
+            /*
+             * The custom element <lib-sidenav-nav> has no default display, which
+             * browsers render as inline. When laid out as a flex item with
+             * display: inline, the box doesn't establish a block formatting
+             * context and its block-level children can compute widths that
+             * surface as horizontal overflow on ancestor scroll containers
+             * (here: Material's .mat-drawer-inner-container). Forcing
+             * display: block makes the host take its allotted flex width and
+             * lets overflow: hidden on parents actually bound nested content.
+             */
+            lib-sidenav-nav {
+                display: block;
+            }
+
             .lib-sidenav-nav {
                 padding: 0;
 

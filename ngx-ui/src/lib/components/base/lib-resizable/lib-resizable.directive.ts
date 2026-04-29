@@ -1,0 +1,200 @@
+import {
+    afterNextRender,
+    DestroyRef,
+    Directive,
+    ElementRef,
+    inject,
+    input,
+    output,
+    Renderer2,
+} from '@angular/core';
+
+/**
+ * `[libResizable]` adds a horizontal resize handle to the host element. The host's
+ * `width` is mutated as the user drags the handle, clamped to `[minWidth, maxWidth]`,
+ * and persisted to `localStorage` under `storageKey` so it survives reloads.
+ *
+ * Implemented with native `pointerdown`/`pointermove`/`pointerup` listeners so the
+ * directive doesn't pull `@angular/cdk/drag-drop` for a 30-line concern. SSR-safe via
+ * `Renderer2` and `afterNextRender` for initial-width restore.
+ *
+ * @example
+ * ```html
+ * <aside libResizable
+ *        side="left"
+ *        [minWidth]="280"
+ *        [maxWidth]="600"
+ *        storageKey="ttb.sidenavWidth">
+ *   ...
+ * </aside>
+ * ```
+ *
+ * The handle is appended to the host element by the directive itself (no consumer
+ * markup required) and styled via the `.lib-resize-handle` class — see the host's
+ * stylesheet for visual treatment, or use the bundled
+ * `libs/ngx-ui/src/lib/components/base/lib-resizable/lib-resizable.scss`.
+ */
+@Directive({
+    selector: '[libResizable]',
+    standalone: true,
+    exportAs: 'libResizable',
+    host: {
+        class: 'lib-resizable-host',
+    },
+})
+export class LibResizableDirective {
+    /**
+     * Which edge holds the handle. `'left'` puts the handle on the host's leading
+     * edge (drag right to shrink, left to grow) — used for right-anchored panels.
+     * `'right'` is the mirror — used for left-anchored panels (e.g. a left sidenav).
+     */
+    readonly side = input<'left' | 'right'>('right');
+
+    /** Minimum width in CSS pixels. Default 200. */
+    readonly minWidth = input<number>(200);
+
+    /** Maximum width in CSS pixels. Default 800. */
+    readonly maxWidth = input<number>(800);
+
+    /**
+     * `localStorage` key where the user's chosen width is persisted. Pick a name
+     * unique to the panel — e.g. `'ttb.transactions.rightPanelWidth'`. Pass `''`
+     * to skip persistence.
+     */
+    readonly storageKey = input<string>('');
+
+    /** Disables drag and hides the handle. Used when CSS hides the host. */
+    readonly disabled = input<boolean>(false);
+
+    /** Emits the new width (in CSS pixels) on every drag step and on init-restore. */
+    readonly widthChange = output<number>();
+
+    private readonly host = inject(ElementRef<HTMLElement>).nativeElement;
+    private readonly renderer = inject(Renderer2);
+    private readonly destroyRef = inject(DestroyRef);
+
+    private handle?: HTMLElement;
+    private startX = 0;
+    private startWidth = 0;
+
+    constructor() {
+        afterNextRender(() => {
+            this.createHandle();
+            this.restoreWidth();
+        });
+        this.destroyRef.onDestroy(() => this.disposeHandle());
+    }
+
+    private createHandle(): void {
+        if (this.disabled()) return;
+        const handle = this.renderer.createElement('div') as HTMLDivElement;
+        this.renderer.addClass(handle, 'lib-resize-handle');
+        this.renderer.addClass(handle, `lib-resize-handle--${this.side()}`);
+        this.renderer.setAttribute(handle, 'role', 'separator');
+        this.renderer.setAttribute(handle, 'aria-orientation', 'vertical');
+        this.renderer.setAttribute(handle, 'tabindex', '0');
+        this.renderer.setAttribute(handle, 'aria-label', 'Resize panel');
+
+        const onPointerDown = (event: PointerEvent) => this.onPointerDown(event);
+        const onKeydown = (event: KeyboardEvent) => this.onKeydown(event);
+        handle.addEventListener('pointerdown', onPointerDown);
+        handle.addEventListener('keydown', onKeydown);
+
+        this.renderer.appendChild(this.host, handle);
+        this.handle = handle;
+
+        this.destroyRef.onDestroy(() => {
+            handle.removeEventListener('pointerdown', onPointerDown);
+            handle.removeEventListener('keydown', onKeydown);
+        });
+    }
+
+    private disposeHandle(): void {
+        if (this.handle) {
+            this.renderer.removeChild(this.host, this.handle);
+            this.handle = undefined;
+        }
+    }
+
+    private onPointerDown(event: PointerEvent): void {
+        event.preventDefault();
+        event.stopPropagation();
+        this.startX = event.clientX;
+        this.startWidth = this.host.getBoundingClientRect().width;
+        this.handle?.setPointerCapture(event.pointerId);
+
+        const onMove = (e: PointerEvent) => this.onPointerMove(e);
+        const onUp = (e: PointerEvent) => {
+            this.handle?.releasePointerCapture(e.pointerId);
+            this.handle?.removeEventListener('pointermove', onMove);
+            this.handle?.removeEventListener('pointerup', onUp);
+            this.handle?.removeEventListener('pointercancel', onUp);
+            this.persistWidth();
+        };
+        this.handle?.addEventListener('pointermove', onMove);
+        this.handle?.addEventListener('pointerup', onUp);
+        this.handle?.addEventListener('pointercancel', onUp);
+    }
+
+    private onPointerMove(event: PointerEvent): void {
+        const delta = event.clientX - this.startX;
+        // Drag direction is sign-flipped depending on which edge the handle sits on:
+        //   side='left'  → dragging right SHRINKS the host (negative delta grows).
+        //   side='right' → dragging right GROWS the host.
+        const signedDelta = this.side() === 'left' ? -delta : delta;
+        const newWidth = this.clamp(this.startWidth + signedDelta);
+        this.applyWidth(newWidth);
+    }
+
+    /** Keyboard accessibility: arrow keys nudge by 16px, shift by 64px. */
+    private onKeydown(event: KeyboardEvent): void {
+        const isLeft = event.key === 'ArrowLeft';
+        const isRight = event.key === 'ArrowRight';
+        if (!isLeft && !isRight) return;
+        event.preventDefault();
+        const step = event.shiftKey ? 64 : 16;
+        const direction = (isRight ? 1 : -1) * (this.side() === 'left' ? -1 : 1);
+        const current = this.host.getBoundingClientRect().width;
+        const newWidth = this.clamp(current + direction * step);
+        this.applyWidth(newWidth);
+        this.persistWidth();
+    }
+
+    private clamp(value: number): number {
+        return Math.max(this.minWidth(), Math.min(this.maxWidth(), Math.round(value)));
+    }
+
+    private applyWidth(width: number): void {
+        this.renderer.setStyle(this.host, 'width', `${width}px`);
+        this.renderer.setStyle(this.host, 'flex', `0 0 ${width}px`);
+        this.widthChange.emit(width);
+    }
+
+    private restoreWidth(): void {
+        const key = this.storageKey();
+        if (!key) return;
+        try {
+            const raw = localStorage.getItem(key);
+            if (raw == null) return;
+            const parsed = parseInt(raw, 10);
+            if (Number.isNaN(parsed)) return;
+            this.applyWidth(this.clamp(parsed));
+        } catch {
+            /* localStorage unavailable (private mode / SSR) — ignore */
+        }
+    }
+
+    private persistWidth(): void {
+        const key = this.storageKey();
+        if (!key) return;
+        try {
+            // Clamp before persisting so a degenerate measurement (e.g. host
+            // briefly off-screen, layout-less test environment) can't poison the
+            // saved value to something below `minWidth` on reload.
+            const width = this.clamp(this.host.getBoundingClientRect().width);
+            localStorage.setItem(key, String(width));
+        } catch {
+            /* ignore */
+        }
+    }
+}

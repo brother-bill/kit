@@ -171,6 +171,11 @@ export class LibA11yValidatorService {
     }
 
     private removeOutline(element: Element) {
+        // Capture whether this element actually had an outline before cleanup —
+        // the cleanup callback deletes the element from `elementsWithOutline`,
+        // so checking after-the-fact is always false (was a latent log bug).
+        const hadOutline = this.elementsWithOutline.has(element);
+
         const cleanup = this.outlineCleanupMap.get(element);
         if (cleanup) {
             cleanup();
@@ -178,7 +183,7 @@ export class LibA11yValidatorService {
         }
 
         // Log that violation was fixed
-        if (this.elementsWithOutline.has(element)) {
+        if (hadOutline) {
             console.info(
                 '%c[A11y FIXED]%c Violation resolved',
                 'color: green; font-weight: bold',

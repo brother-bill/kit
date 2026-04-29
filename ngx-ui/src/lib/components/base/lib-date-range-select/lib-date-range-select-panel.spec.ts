@@ -1,0 +1,99 @@
+import { TestBed } from '@angular/core/testing';
+import { Component, signal, type WritableSignal } from '@angular/core';
+import { describe, it, expect } from 'vitest';
+import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
+import { of } from 'rxjs';
+import {
+    LibDateRangeSelectPanelComponent,
+    type DateRangeValue,
+} from './lib-date-range-select-panel.component';
+
+class FakeLoader {
+    getTranslation() {
+        return of({});
+    }
+}
+
+@Component({
+    standalone: true,
+    imports: [LibDateRangeSelectPanelComponent],
+    template: `<lib-date-range-select-panel [(value)]="value" />`,
+})
+class HostComponent {
+    value: WritableSignal<DateRangeValue | null> = signal<DateRangeValue | null>(null);
+}
+
+const setup = () =>
+    TestBed.configureTestingModule({
+        imports: [
+            HostComponent,
+            TranslateModule.forRoot({ loader: { provide: TranslateLoader, useClass: FakeLoader } }),
+        ],
+    });
+
+describe('LibDateRangeSelectPanelComponent', () => {
+    it('two-way [(value)] binding works (regression: model-shadow bug)', () => {
+        // Prior to REDUX-07, this panel had a manual `valueChange = output<>()` that
+        // shadowed the model's auto-output. This test guards against the shadow returning.
+        setup();
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.detectChanges();
+
+        const panelDe = fixture.debugElement.query(({ name }) => name === 'lib-date-range-select-panel');
+        const panel = panelDe.componentInstance as LibDateRangeSelectPanelComponent;
+
+        const range: DateRangeValue = {
+            preset: 'last30days',
+            start: new Date('2026-01-01'),
+            end: new Date('2026-01-30'),
+        };
+        panel.value.set(range);
+        fixture.detectChanges();
+
+        // The parent's signal must reflect the child's `value.set` via the auto-output.
+        expect(fixture.componentInstance.value()).toEqual(range);
+    });
+
+    it('clear() resets value to null and propagates upstream', () => {
+        setup();
+        const fixture = TestBed.createComponent(HostComponent);
+        const initial: DateRangeValue = {
+            preset: null,
+            start: new Date('2026-02-01'),
+            end: new Date('2026-02-15'),
+        };
+        fixture.componentInstance.value.set(initial);
+        fixture.detectChanges();
+
+        const panelDe = fixture.debugElement.query(({ name }) => name === 'lib-date-range-select-panel');
+        const panel = panelDe.componentInstance as LibDateRangeSelectPanelComponent;
+
+        panel.clear();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.value()).toBeNull();
+    });
+
+    it('displayValue falls back to label when no selection', () => {
+        setup();
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.detectChanges();
+
+        const panelDe = fixture.debugElement.query(({ name }) => name === 'lib-date-range-select-panel');
+        const panel = panelDe.componentInstance as LibDateRangeSelectPanelComponent;
+        expect(panel.displayValue()).toBe('Date');
+    });
+
+    it('hasSelection reflects whether a value is set', () => {
+        setup();
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.detectChanges();
+
+        const panelDe = fixture.debugElement.query(({ name }) => name === 'lib-date-range-select-panel');
+        const panel = panelDe.componentInstance as LibDateRangeSelectPanelComponent;
+
+        expect(panel.hasSelection()).toBe(false);
+        panel.value.set({ preset: 'thisMonth', start: new Date(), end: new Date() });
+        fixture.detectChanges();
+        expect(panel.hasSelection()).toBe(true);
+    });
+});

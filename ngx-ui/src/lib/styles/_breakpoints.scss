@@ -1,0 +1,115 @@
+// =============================================================================
+// Responsive breakpoints — CSS-side mirror of `LIB_BREAKPOINTS` in TypeScript.
+// =============================================================================
+//
+// Keep these values in lockstep with
+// `libs/ngx-ui/src/lib/services/breakpoint/breakpoint.service.ts`. Three layers
+// share this contract:
+//
+//   1. TypeScript: `BreakpointService.isPhone()`, `isCompact()`, `isDesktop()` …
+//   2. Templates:  `*libIfBreakpoint="'phone'"`, `*libIfBreakpoint="'desktop'"`
+//   3. CSS (this): `@include below(md) { … }`, `@include at-or-above(lg) { … }`
+//
+// The `xs: 320` floor matches WCAG 2.1 SC 1.4.10 Reflow — every UI must remain
+// functional at 320×256 CSS px without horizontal scrolling (except for content
+// that genuinely requires 2D presentation: maps, complex tables, code).
+//
+// Usage:
+//
+//   @use '@singularity/ngx-ui/styles/breakpoints' as bp;
+//
+//   .panel {
+//     padding: 1rem;
+//     @include bp.below(md) { padding: 0.5rem; }
+//     @include bp.at-or-above(lg) { padding: 1.5rem; }
+//   }
+//
+//   .compact-only { display: none; @include bp.below(md) { display: block; } }
+//
+// Or pull just the values:
+//   .a { max-width: bp.$lg; }
+//
+// =============================================================================
+
+$xs: 320px !default;
+$sm: 600px !default;
+$md: 960px !default;
+$lg: 1280px !default;
+$xl: 1920px !default;
+
+$breakpoints: (
+    xs: $xs,
+    sm: $sm,
+    md: $md,
+    lg: $lg,
+    xl: $xl,
+);
+
+@function value($name) {
+    @if not map-has-key($breakpoints, $name) {
+        @error "Unknown breakpoint '#{$name}'. Available: #{map-keys($breakpoints)}.";
+    }
+    @return map-get($breakpoints, $name);
+}
+
+// Render the contained block when the viewport is STRICTLY BELOW the named
+// breakpoint. The `- 1px` is required because CSS media queries are inclusive.
+@mixin below($name) {
+    @media (max-width: #{value($name) - 1px}) {
+        @content;
+    }
+}
+
+// Render the contained block when the viewport is at or above the named
+// breakpoint.
+@mixin at-or-above($name) {
+    @media (min-width: #{value($name)}) {
+        @content;
+    }
+}
+
+// Render the contained block when the viewport is between `$min` (inclusive)
+// and `$max` (exclusive). Half-open like CSS media queries and the TS
+// `isBetween()` signal.
+@mixin between($min, $max) {
+    @media (min-width: #{value($min)}) and (max-width: #{value($max) - 1px}) {
+        @content;
+    }
+}
+
+// Convenience aliases mirroring the TS service's semantic accessors.
+@mixin phone {
+    @include below(sm) {
+        @content;
+    }
+}
+
+@mixin tablet {
+    @include between(sm, md) {
+        @content;
+    }
+}
+
+@mixin compact {
+    @include below(md) {
+        @content;
+    }
+}
+
+@mixin desktop {
+    @include at-or-above(md) {
+        @content;
+    }
+}
+
+@mixin wide {
+    @include at-or-above(lg) {
+        @content;
+    }
+}
+
+@mixin extra-wide {
+    @include at-or-above(xl) {
+        @content;
+    }
+}

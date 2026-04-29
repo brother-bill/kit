@@ -63,6 +63,17 @@
             box-shadow: var(--button-shadow);
         }
     }
+
+    // When mat-icon is inside @if/@else control flow (e.g. loading-state
+    // pattern), Angular's content projection can't match it to the button's
+    // icon slot; the icon falls into .mdc-button__label alongside the text,
+    // which has no flex alignment, causing icon and text to render
+    // vertically misaligned. Inline-flex on the label fixes that.
+    .mat-mdc-button-base .mdc-button__label {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+    }
 }
 
 // ==========================================
@@ -98,6 +109,143 @@
 }
 
 // ==========================================
+// FORM FIELD COMPONENT
+// ==========================================
+@mixin form-field-theme() {
+    // Material applies a 38% on-surface color to disabled inputs but ships no
+    // equivalent rule for `<span matTextPrefix>` / `matTextSuffix`. Mirror it
+    // so e.g. a `$` prefix visually matches the disabled number it precedes.
+    .mat-mdc-form-field.mat-form-field-disabled {
+        .mat-mdc-form-field-text-prefix,
+        .mat-mdc-form-field-text-suffix {
+            color: color-mix(in srgb, var(--mat-sys-on-surface) 38%, transparent);
+        }
+    }
+
+    // In form fields with a text prefix or suffix, Material positions the
+    // resting (unfloated) label at `top: calc(container-height/2)` which
+    // doesn't account for text metrics, so the label sits a few pixels below
+    // the prefix's text baseline. A small upward translate aligns them.
+    // Scoped to prefix/suffix fields only so plain inputs stay untouched.
+    .mat-mdc-form-field:has(.mat-mdc-form-field-text-prefix),
+    .mat-mdc-form-field:has(.mat-mdc-form-field-text-suffix) {
+        .mdc-floating-label:not(.mdc-floating-label--float-above) {
+            translate: 0 -3px;
+        }
+    }
+}
+
+// ==========================================
+// RESIZABLE DIRECTIVE
+// ==========================================
+// Visual treatment for [libResizable]. The directive injects a small
+// .lib-resize-handle element into the host; these styles give it visibility,
+// keyboard focus, and mobile suppression.
+@mixin resizable-theme() {
+    .lib-resizable-host {
+        position: relative;
+    }
+
+    .lib-resize-handle {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 6px;
+        z-index: 10;
+        cursor: col-resize;
+        background: transparent;
+        transition: background-color 0.15s ease;
+        touch-action: none;
+    }
+
+    .lib-resize-handle:hover,
+    .lib-resize-handle:active,
+    .lib-resize-handle:focus-visible {
+        background: var(--mat-sys-outline-variant, rgba(0, 0, 0, 0.12));
+    }
+
+    .lib-resize-handle:focus-visible {
+        outline: 2px solid var(--mat-sys-primary, #6750a4);
+        outline-offset: -2px;
+    }
+
+    // Anchor the handle flush with the host's edge — `right: -3px` would
+    // protrude past the host and surface as a horizontal scrollbar on any
+    // ancestor with `overflow: auto` (e.g. Material's
+    // `.mat-drawer-inner-container`). 6px sitting fully inside is grabbable.
+    .lib-resize-handle--right {
+        right: 0;
+    }
+
+    .lib-resize-handle--left {
+        left: 0;
+    }
+
+    @media (hover: none), (max-width: 959px) {
+        .lib-resize-handle {
+            display: none;
+        }
+    }
+}
+
+// ==========================================
+// OVERLAY / DIALOG / TOOLTIP UTILITIES
+// ==========================================
+// Cross-cutting overlay rules that need to live globally because Material's
+// CDK overlays render at the document root, outside any component's view
+// encapsulation scope.
+@mixin overlay-theme() {
+    // Multi-line tooltip support — `MatTooltip` collapses whitespace by
+    // default; this preserves `\n` so consumers can render multi-line text.
+    .multiline-tooltip {
+        white-space: pre-line !important;
+    }
+
+    // `ResponsiveDialogService` sets this panelClass on phone breakpoints so
+    // dialogs go full-screen edge-to-edge.
+    .mobile-fullscreen-dialog .mat-mdc-dialog-surface {
+        border-radius: 0 !important;
+        max-height: 100dvh !important;
+    }
+}
+
+// ==========================================
+// A11Y UTILITIES
+// ==========================================
+// Generic accessibility utilities. `.sr-only` is the standard
+// visually-hidden-but-screen-reader-readable pattern.
+@mixin a11y-utilities() {
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border-width: 0;
+    }
+}
+
+// ==========================================
+// WCAG TOUCH-TARGET ENFORCEMENT
+// ==========================================
+// WCAG 2.1 SC 2.5.5 (Target Size) recommends 44×44 CSS-pixel hit areas on
+// touch viewports. Lib trigger components ship with desktop-density defaults;
+// these rules bring them up to spec on compact widths.
+@mixin touch-target-theme() {
+    @media (max-width: 959px) {
+        .lib-pill-select-trigger,
+        .lib-pill-tree-trigger,
+        .lib-date-range-select-trigger,
+        .lib-pill-clear-btn {
+            min-height: 44px;
+        }
+    }
+}
+
+// ==========================================
 // EXPORT ALL COMPONENT THEMES
 // ==========================================
 @mixin components() {
@@ -105,4 +253,9 @@
     @include sidenav-theme();
     @include card-theme();
     @include dialog-theme();
+    @include form-field-theme();
+    @include resizable-theme();
+    @include overlay-theme();
+    @include a11y-utilities();
+    @include touch-target-theme();
 }

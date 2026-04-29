@@ -9,7 +9,6 @@ import {
     inject,
     input,
     model,
-    output,
     signal,
     viewChildren,
     ViewEncapsulation,
@@ -17,6 +16,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatDatepickerModule, DateRange } from '@angular/material/datepicker';
 import { provideNativeDateAdapter } from '@angular/material/core';
+import { TranslateModule } from '@ngx-translate/core';
 
 /** Preset type for quick date selection */
 export type DateRangePresetType =
@@ -59,7 +59,7 @@ export interface DateRangePreset {
 @Component({
     selector: 'lib-date-range-select-panel',
     standalone: true,
-    imports: [Listbox, Option, MatIconModule, MatDatepickerModule],
+    imports: [Listbox, Option, MatIconModule, MatDatepickerModule, TranslateModule],
     providers: [provideNativeDateAdapter()],
     host: {
         class: 'lib-date-range-select-panel-host',
@@ -92,8 +92,9 @@ export class LibDateRangeSelectPanelComponent {
     /** External trigger element for overlay positioning */
     triggerElement = input<HTMLElement>();
 
-    /** Emitted when selection changes */
-    valueChange = output<DateRangeValue | null>();
+    // Note: valueChange is automatically created by the `value = model<...>()` declaration.
+    // Do NOT declare a separate `valueChange = output<...>()` — it would shadow the model's
+    // built-in output, breaking two-way `[(value)]` binding for consumers.
 
     /** Reference to preset options */
     optionRefs = viewChildren<Option<string>>(Option);
@@ -222,7 +223,7 @@ export class LibDateRangeSelectPanelComponent {
         // Emit the value
         const newValue: DateRangeValue = { preset, start, end };
         this.value.set(newValue);
-        this.valueChange.emit(newValue);
+        // valueChange is automatically emitted by the model signal
 
         // Close after preset selection
         this.close();
@@ -266,7 +267,7 @@ export class LibDateRangeSelectPanelComponent {
                 end: newEnd,
             };
             this.value.set(newValue);
-            this.valueChange.emit(newValue);
+            // valueChange is automatically emitted by the model signal
 
             // Close after completing range selection
             this.close();
@@ -299,7 +300,7 @@ export class LibDateRangeSelectPanelComponent {
         this.selectedPreset.set([]);
         this.calendarRange.set(new DateRange<Date>(null, null));
         this.selectingEnd = false;
-        this.valueChange.emit(null);
+        // valueChange is automatically emitted by the model signal
     }
 
     /** Clear and close */

@@ -1,4 +1,5 @@
-// rules/table.rule.ts (for future use)
+// rules/table.rule.ts
+// Registered by tt-budget via `provideLibUi({ a11y: { customRules: [...tableRules] } })`.
 import type { ValidationRule } from './lib-a11y-validator.service';
 
 export const tableRules: ValidationRule[] = [

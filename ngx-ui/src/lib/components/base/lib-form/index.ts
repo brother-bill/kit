@@ -8,6 +8,7 @@ export * from './lib-input-clear.directive';
 export * from './lib-number-format.directive';
 
 // Error Messages Directives
+export * from './lib-error-messages.config';
 export * from './lib-error-messages.directive';
 export * from './lib-mat-error.directive';
 

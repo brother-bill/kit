@@ -9,14 +9,13 @@ import {
     inject,
     input,
     model,
-    output,
     signal,
     viewChild,
     viewChildren,
     ViewEncapsulation,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import type { PillSelectOption } from './lib-pill-select.component';
+import type { PillSelectOption } from './lib-pill-select.types';
 
 /**
  * Headless single-select dropdown panel component.
@@ -190,8 +189,9 @@ export class LibPillSelectPanelComponent {
     /** External trigger element for overlay positioning */
     triggerElement = input<HTMLElement>();
 
-    /** Emitted when selection changes */
-    valueChange = output<string | null>();
+    // Note: valueChange is automatically created by the `value = model<string | null>()` declaration
+    // Do NOT declare a separate `valueChange = output<string | null>()` — it would shadow the model's
+    // built-in output, breaking two-way `[(value)]` binding for consumers.
 
     /** Reference to the listbox */
     listbox = viewChild<Listbox<string>>(Listbox);
@@ -282,7 +282,7 @@ export class LibPillSelectPanelComponent {
         const values = this.selectedValues();
         const newValue = values.length > 0 ? values[0] : null;
         this.value.set(newValue);
-        this.valueChange.emit(newValue);
+        // valueChange is automatically emitted by the model signal
         // Close after selection (single select behavior)
         this.close();
     }
@@ -311,7 +311,7 @@ export class LibPillSelectPanelComponent {
     clear(): void {
         this.value.set(null);
         this.selectedValues.set([]);
-        this.valueChange.emit(null);
+        // valueChange is automatically emitted by the model signal
     }
 
     /** Clear and close */

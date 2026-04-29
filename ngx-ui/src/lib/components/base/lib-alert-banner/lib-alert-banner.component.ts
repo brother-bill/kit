@@ -1,12 +1,14 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    computed,
     input,
     output,
     ViewEncapsulation,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
+import { TranslateModule } from '@ngx-translate/core';
 
 export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutral';
 
@@ -26,7 +28,7 @@ export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutra
 @Component({
     selector: 'lib-alert-banner',
     standalone: true,
-    imports: [MatIconModule, MatButtonModule],
+    imports: [MatIconModule, MatButtonModule, TranslateModule],
     exportAs: 'libAlertBanner',
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,20 +36,10 @@ export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutra
         <div
             class="lib-alert-banner"
             [attr.data-variant]="variant()"
-            role="alert"
-            [attr.aria-live]="variant() === 'error' ? 'assertive' : 'polite'">
+            [attr.role]="bannerRole()"
+            [attr.aria-live]="bannerAriaLive()">
             <div class="lib-alert-banner-icon" aria-hidden="true">
-                @switch (variant()) { @case ('success') {
-                <mat-icon>check_circle</mat-icon>
-                } @case ('error') {
-                <mat-icon>error</mat-icon>
-                } @case ('warn') {
-                <mat-icon>warning</mat-icon>
-                } @case ('info') {
-                <mat-icon>info</mat-icon>
-                } @default {
-                <mat-icon>{{ icon() || 'info' }}</mat-icon>
-                } }
+                <mat-icon>{{ iconName() }}</mat-icon>
             </div>
 
             <div class="lib-alert-banner-content">
@@ -63,7 +55,7 @@ export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutra
                     mat-icon-button
                     class="lib-alert-banner-dismiss"
                     (click)="onDismiss()"
-                    aria-label="Dismiss alert">
+                    [attr.aria-label]="'a11y.dismiss_alert' | translate">
                     <mat-icon>close</mat-icon>
                 </button>
                 }
@@ -234,6 +226,30 @@ export class LibAlertBannerComponent {
 
     /** Emitted when the user dismisses the banner */
     dismissed = output<void>();
+
+    /**
+     * Maps semantic variant to the appropriate ARIA role.
+     * Only error/warn variants are alert-worthy; others are passive status messages.
+     */
+    protected readonly bannerRole = computed(() => {
+        const v = this.variant()
+        return v === 'error' || v === 'warn' ? 'alert' : 'status'
+    });
+
+    protected readonly bannerAriaLive = computed(() => {
+        return this.variant() === 'error' ? 'assertive' : 'polite'
+    });
+
+    /** Material icon name for the current variant; falls back to the `icon` input then `'info'`. */
+    protected readonly iconName = computed(() => {
+        switch (this.variant()) {
+            case 'success': return 'check_circle'
+            case 'error':   return 'error'
+            case 'warn':    return 'warning'
+            case 'info':    return 'info'
+            default:        return this.icon() || 'info'
+        }
+    });
 
     onDismiss(): void {
         this.dismissed.emit();

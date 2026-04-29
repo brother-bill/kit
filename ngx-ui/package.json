@@ -4,7 +4,9 @@
     "private": true,
     "scripts": {
         "build": "ng-packagr -p ng-package.json",
-        "lint": "eslint ."
+        "lint": "eslint .",
+        "test": "ng test",
+        "test:watch": "ng test --watch"
     },
     "exports": {
         ".": {
@@ -13,6 +15,9 @@
         },
         "./styles": {
             "sass": "./src/lib/styles/index.scss"
+        },
+        "./styles/breakpoints": {
+            "sass": "./src/lib/styles/_breakpoints.scss"
         },
         "./styles/themes/material": {
             "sass": "./src/lib/styles/themes/_material.scss"

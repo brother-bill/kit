@@ -1,4 +1,5 @@
 import { Directive, ElementRef, inject, input } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
 
 /**
  * Directive that marks a button as the trigger for a pill tree dropdown.
@@ -43,7 +44,19 @@ export class LibPillTreeTriggerDirective {
     /** Reference to the host element */
     elementRef = inject(ElementRef<HTMLButtonElement>);
 
-    /** Computed aria-label */
+    private readonly translate = inject(TranslateService, { optional: true });
+
+    /**
+     * Computed aria-label. Uses `customAriaLabel` if provided; otherwise
+     * defaults to the translated `a11y.filter_with_value` key with `label`
+     * and `value` parameters. Falls back to English string concat if
+     * ngx-translate is not configured.
+     *
+     * Note: ngx-translate's `instant()` does not auto-update on language
+     * change here. Consumers needing perfect runtime-language switching
+     * should pass `[customAriaLabel]="'a11y.filter_with_value' | translate: { ... }"`
+     * — the pipe re-evaluates on `onLangChange`.
+     */
     ariaLabel(): string | null {
         const customLabel = this.customAriaLabel();
         if (customLabel) {
@@ -52,7 +65,12 @@ export class LibPillTreeTriggerDirective {
         // Guard against input not being set yet
         try {
             const t = this.tree();
-            return `${t.label()} filter, ${t.displayValue()}`;
+            const label = t.label();
+            const value = t.displayValue();
+            if (this.translate) {
+                return this.translate.instant('a11y.filter_with_value', { label, value });
+            }
+            return `${label} filter, ${value}`;
         } catch {
             return null;
         }

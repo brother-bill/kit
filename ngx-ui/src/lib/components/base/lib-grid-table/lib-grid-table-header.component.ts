@@ -6,6 +6,8 @@ import {
     ViewEncapsulation,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { TranslateService } from '@ngx-translate/core';
+import { inject } from '@angular/core';
 import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.types';
 
 /**
@@ -46,7 +48,7 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
             class="header-filter-button"
             [class.filtered]="isFiltered()"
             (click)="onFilterClick($event)"
-            [attr.aria-label]="'Filter by ' + column().header"
+            [attr.aria-label]="getFilterAriaLabel()"
             tabindex="0">
             <mat-icon>{{ isFiltered() ? 'filter_alt' : 'filter_alt_off' }}</mat-icon>
         </button>
@@ -187,12 +189,25 @@ export class LibGridTableHeaderComponent {
         this.filterClick.emit();
     }
 
+    private readonly translate = inject(TranslateService, { optional: true });
+
     /**
      * Get the ARIA label for the sort button.
+     * Uses ngx-translate when available; English string fallback otherwise.
      */
     getSortAriaLabel(): string {
         const header = this.column().header;
         const direction = this.sortDirection();
+
+        if (this.translate) {
+            const key =
+                direction === null
+                    ? 'a11y.sort_by'
+                    : direction === 'asc'
+                    ? 'a11y.sorted_ascending'
+                    : 'a11y.sorted_descending';
+            return this.translate.instant(key, { column: header });
+        }
 
         if (direction === null) {
             return `Sort by ${header}`;
@@ -201,5 +216,14 @@ export class LibGridTableHeaderComponent {
         } else {
             return `${header}, sorted descending. Click to remove sort`;
         }
+    }
+
+    /** Get the ARIA label for the filter button. */
+    getFilterAriaLabel(): string {
+        const header = this.column().header;
+        if (this.translate) {
+            return this.translate.instant('a11y.filter_by', { column: header });
+        }
+        return `Filter by ${header}`;
     }
 }

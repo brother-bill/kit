@@ -8,7 +8,8 @@
 // - persistent: If true, updates the form control value. If false, only updates the display (default: true)
 
 import type { OnInit } from '@angular/core';
-import { Directive, ElementRef, Input, inject } from '@angular/core';
+import { DestroyRef, Directive, ElementRef, Input, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgControl } from '@angular/forms';
 import { distinctUntilChanged } from 'rxjs/operators';
 
@@ -29,6 +30,7 @@ export class LibNumberFormatDirective implements OnInit {
     private focused = false;
     private readonly ngControl = inject(NgControl);
     private readonly el = inject(ElementRef);
+    private readonly destroyRef = inject(DestroyRef);
 
     onBlur(): void {
         this.focused = false;
@@ -50,7 +52,7 @@ export class LibNumberFormatDirective implements OnInit {
 
     ngOnInit(): void {
         this.ngControl.valueChanges
-            ?.pipe(distinctUntilChanged())
+            ?.pipe(distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
             .subscribe((value: number): void => {
                 if (this.changed || this.focused || isNaN(value)) {
                     this.changed = false;

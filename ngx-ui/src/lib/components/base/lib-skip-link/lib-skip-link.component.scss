@@ -1,0 +1,40 @@
+.lib-skip-link__nav {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1000;
+}
+
+.lib-skip-link__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.lib-skip-link__link {
+    position: absolute;
+    left: -10000px;
+    top: auto;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+
+    &:focus,
+    &:focus-visible {
+        position: fixed;
+        left: 1rem;
+        top: 1rem;
+        width: auto;
+        height: auto;
+        padding: 0.75rem 1.25rem;
+        background: var(--mat-sys-surface-container, #ffffff);
+        color: var(--mat-sys-on-surface, #000000);
+        font-weight: 500;
+        text-decoration: underline;
+        border-radius: 4px;
+        outline: 3px solid var(--mat-sys-primary, #0066cc);
+        outline-offset: 2px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        overflow: visible;
+    }
+}

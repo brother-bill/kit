@@ -20,7 +20,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { _IdGenerator } from '@angular/cdk/a11y';
-import type { PillTreeNode } from '../lib-pill-tree/lib-pill-tree.component';
+import type { PillTreeNode } from '../lib-pill-tree/lib-pill-tree.types';
 
 /**
  * Internal node type with mutable expanded state

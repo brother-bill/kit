@@ -1,4 +1,5 @@
 import { _IdGenerator } from '@angular/cdk/a11y';
+import { TranslateModule } from '@ngx-translate/core';
 import { CdkVirtualForOf, CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { NgTemplateOutlet } from '@angular/common';
 import {
@@ -84,6 +85,7 @@ import type {
         CdkVirtualScrollViewport,
         CdkVirtualForOf,
         LibGridTableVirtualScrollDirective,
+        TranslateModule,
     ],
     templateUrl: './lib-grid-table.component.html',
     styleUrls: ['./lib-grid-table.component.scss'],

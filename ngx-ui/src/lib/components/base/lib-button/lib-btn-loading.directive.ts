@@ -75,6 +75,7 @@ export class LibBtnLoadingDirective implements OnDestroy {
 
     private spinnerRef?: ComponentRef<MatProgressSpinner>;
     private originalDisabled?: boolean;
+    private originalAriaLabel: string | null = null;
 
     constructor() {
         // Watch for loading changes
@@ -103,10 +104,7 @@ export class LibBtnLoadingDirective implements OnDestroy {
         // Update aria-label if custom loading label provided
         const customLabel = this.loadingLabel();
         if (customLabel) {
-            const originalLabel = nativeElement.getAttribute('aria-label');
-            if (originalLabel) {
-                nativeElement.setAttribute('data-original-aria-label', originalLabel);
-            }
+            this.originalAriaLabel = nativeElement.getAttribute('aria-label');
             this.renderer.setAttribute(nativeElement, 'aria-label', customLabel);
         }
 
@@ -129,11 +127,13 @@ export class LibBtnLoadingDirective implements OnDestroy {
         // Remove aria-busy
         this.renderer.removeAttribute(nativeElement, 'aria-busy');
 
-        // Restore original aria-label if it was changed
-        const originalLabel = nativeElement.getAttribute('data-original-aria-label');
-        if (originalLabel) {
-            this.renderer.setAttribute(nativeElement, 'aria-label', originalLabel);
-            nativeElement.removeAttribute('data-original-aria-label');
+        // Restore original aria-label if we replaced it
+        if (this.originalAriaLabel !== null) {
+            this.renderer.setAttribute(nativeElement, 'aria-label', this.originalAriaLabel);
+            this.originalAriaLabel = null;
+        } else if (this.loadingLabel()) {
+            // We replaced an absent label with a custom one — clear it on hide
+            this.renderer.removeAttribute(nativeElement, 'aria-label');
         }
 
         // Destroy spinner

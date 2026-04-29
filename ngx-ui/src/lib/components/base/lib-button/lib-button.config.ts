@@ -6,17 +6,12 @@ import { InjectionToken } from '@angular/core';
 export type LibButtonVariant = 'primary' | 'secondary' | 'tertiary';
 
 /**
- * Button appearance types (Material Design 3)
- */
-export type LibButtonAppearance = '' | 'filled' | 'outlined' | 'elevated' | 'tonal';
-
-/**
  * Accessibility validation mode
  */
 export type LibA11yMode = 'strict' | 'warn' | 'off';
 
 /**
- * Configuration interface for lib-button directives and components
+ * Configuration interface for lib-button directives
  */
 export interface LibButtonConfig {
     /**
@@ -24,12 +19,6 @@ export interface LibButtonConfig {
      * @default 'primary'
      */
     defaultVariant?: LibButtonVariant;
-
-    /**
-     * Default button appearance
-     * @default 'filled'
-     */
-    defaultAppearance?: LibButtonAppearance;
 
     /**
      * Accessibility validation mode
@@ -49,11 +38,6 @@ export interface LibButtonConfig {
          * @default 20
          */
         diameter?: number;
-        /**
-         * Default loading label prefix
-         * @default 'Loading'
-         */
-        labelPrefix?: string;
         /**
          * Stroke width for spinner
          * @default 2
@@ -80,11 +64,9 @@ export interface LibButtonConfig {
  */
 export const DEFAULT_LIB_BUTTON_CONFIG: Required<LibButtonConfig> = {
     defaultVariant: 'primary',
-    defaultAppearance: 'filled',
     a11yMode: 'warn',
     loadingDefaults: {
         diameter: 20,
-        labelPrefix: 'Loading',
         strokeWidth: 2,
     },
     enforceIconButtonTooltips: true,

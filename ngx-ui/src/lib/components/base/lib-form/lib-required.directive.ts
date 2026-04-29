@@ -15,35 +15,35 @@
 //   email: ['', [Validators.required, Validators.email]]
 // });
 
-import type { AfterViewInit, OnDestroy } from '@angular/core';
-import { Directive, ElementRef, Renderer2, inject } from '@angular/core';
+import type { AfterViewInit } from '@angular/core';
+import { DestroyRef, Directive, ElementRef, Renderer2, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgControl, Validators } from '@angular/forms';
-import { Subject, takeUntil } from 'rxjs';
 
 @Directive({
     selector: '[formControlName][libRequired], [formControl][libRequired], [ngModel][libRequired]',
     exportAs: 'libRequired',
     host: {
         class: 'lib-required',
-        '[attr.aria-required]': 'isRequired',
+        '[attr.aria-required]': 'isRequired()',
     },
 })
-export class LibRequiredDirective implements AfterViewInit, OnDestroy {
-    isRequired = false;
+export class LibRequiredDirective implements AfterViewInit {
+    /**
+     * Whether the bound control currently has `Validators.required`. Exposed as a signal
+     * so the host's `[attr.aria-required]` binding stays in sync without manual change
+     * detection — driven reactively from `control.statusChanges` and the initial check.
+     */
+    readonly isRequired = signal(false);
 
     private readonly host = inject(ElementRef);
     private readonly renderer = inject(Renderer2);
     private readonly ngControl = inject(NgControl);
-    private readonly destroy$ = new Subject<void>();
+    private readonly destroyRef = inject(DestroyRef);
 
     ngAfterViewInit(): void {
         this.checkRequired();
         this.watchValidatorChanges();
-    }
-
-    ngOnDestroy(): void {
-        this.destroy$.next();
-        this.destroy$.complete();
     }
 
     private checkRequired(): void {
@@ -53,9 +53,10 @@ export class LibRequiredDirective implements AfterViewInit, OnDestroy {
         }
 
         // Check if control has required validator
-        this.isRequired = control.hasValidator(Validators.required);
+        const required = control.hasValidator(Validators.required);
+        this.isRequired.set(required);
 
-        if (this.isRequired) {
+        if (required) {
             this.addRequiredMarkerToLabel();
         }
     }
@@ -67,13 +68,14 @@ export class LibRequiredDirective implements AfterViewInit, OnDestroy {
             return;
         }
 
-        control.statusChanges.pipe(takeUntil(this.destroy$)).subscribe(() => {
-            const wasRequired = this.isRequired;
-            this.isRequired = control.hasValidator(Validators.required);
+        control.statusChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+            const wasRequired = this.isRequired();
+            const isNowRequired = control.hasValidator(Validators.required);
+            this.isRequired.set(isNowRequired);
 
             // Update marker if required status changed
-            if (wasRequired !== this.isRequired) {
-                if (this.isRequired) {
+            if (wasRequired !== isNowRequired) {
+                if (isNowRequired) {
                     this.addRequiredMarkerToLabel();
                 } else {
                     this.removeRequiredMarkerFromLabel();

@@ -6,6 +6,11 @@ import type { LibA11yConfig } from '../config/lib-a11y.config';
 import { provideLibA11yConfig } from '../config/lib-a11y.config';
 import { provideLibA11yValidation } from '../a11y/lib-a11y.provider';
 import { MAT_BUTTON_CONFIG } from '@angular/material/button';
+import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
+import { MAT_TOOLTIP_DEFAULT_OPTIONS } from '@angular/material/tooltip';
+import { MAT_DIALOG_DEFAULT_OPTIONS } from '@angular/material/dialog';
+import { MAT_SNACK_BAR_DEFAULT_OPTIONS } from '@angular/material/snack-bar';
+import { MAT_SELECT_CONFIG } from '@angular/material/select';
 import {
     MAT_PROGRESS_SPINNER_DEFAULT_OPTIONS,
     MatProgressSpinnerModule,
@@ -118,6 +123,51 @@ export function provideLibUi(config?: LibUiConfig): (Provider | EnvironmentProvi
                 provide: MAT_BUTTON_CONFIG,
                 useValue: {
                     disabledInteractive: true,
+                },
+            },
+            {
+                provide: MAT_FORM_FIELD_DEFAULT_OPTIONS,
+                useValue: {
+                    appearance: 'outline',
+                    // subscriptSizing defaults to 'fixed' (Material default — reserves vertical
+                    // space for error messages so the form layout doesn't shift when validation
+                    // errors appear/disappear). An earlier iteration set 'dynamic' which collapsed
+                    // the subscript area when empty — that produced tighter layouts but caused
+                    // jumpy form rendering as users interacted with fields. Reverted to default.
+                    floatLabel: 'always',
+                },
+            },
+            {
+                provide: MAT_TOOLTIP_DEFAULT_OPTIONS,
+                useValue: {
+                    disableTooltipInteractivity: false,
+                    showDelay: 300,
+                    hideDelay: 0,
+                    touchendHideDelay: 1500,
+                },
+            },
+            {
+                provide: MAT_DIALOG_DEFAULT_OPTIONS,
+                useValue: {
+                    restoreFocus: true,
+                    ariaModal: true,
+                    autoFocus: 'first-tabbable',
+                    // hasBackdrop defaults to true in MatDialog — no need to set explicitly.
+                },
+            },
+            {
+                provide: MAT_SNACK_BAR_DEFAULT_OPTIONS,
+                useValue: {
+                    politeness: 'polite',
+                    duration: 5000,
+                    horizontalPosition: 'center',
+                    verticalPosition: 'bottom',
+                },
+            },
+            {
+                provide: MAT_SELECT_CONFIG,
+                useValue: {
+                    typeaheadDebounceInterval: 200,
                 },
             },
             {

@@ -24,9 +24,16 @@ export * from './lib/components/base/lib-button/lib-button.config';
 export * from './lib/directives/lib-interactive.directive';
 
 // ========================================
+// Global-selector a11y directives (apply to every <a>)
+// ========================================
+export * from './lib/components/base/lib-external-link';
+export * from './lib/components/base/lib-a11y-global';
+
+// ========================================
 // Components - Patterns
 // ========================================
 export * from './lib/components/patterns/day-night-toggle/day-night-toggle.component';
+export * from './lib/components/patterns/lib-confirm-dialog';
 
 // ========================================
 // Components - Base
@@ -39,40 +46,32 @@ export * from './lib/components/base/lib-sidenav/lib-sidenav.component';
 export * from './lib/components/base/lib-sidenav-nav/lib-sidenav-nav.types';
 export * from './lib/components/base/lib-toolbar/lib-toolbar.component';
 export * from './lib/components/base/lib-tooltip/lib-tooltip.directive';
-export * from './lib/components/base/lib-date-range-picker/lib-date-range-picker.component';
-export * from './lib/components/base/lib-bottomsheet/lib-bottomsheet.service';
-export * from './lib/components/base/lib-cdk-popover/lib-cdk-popover.directive';
+// `lib-cdk-popover` is experimental — import from the explicit path if needed.
 export * from './lib/components/base/lib-pill-filter/lib-pill-filter.types';
-export * from './lib/components/base/lib-pill-select/lib-pill-select.component';
+export * from './lib/components/base/lib-pill-select/lib-pill-select.types';
 export * from './lib/components/base/lib-pill-select/lib-pill-select-panel.component';
 export * from './lib/components/base/lib-pill-select/lib-pill-select-trigger.directive';
-export * from './lib/components/base/lib-pill-tree/lib-pill-tree.component';
+export * from './lib/components/base/lib-pill-tree/lib-pill-tree.types';
 export * from './lib/components/base/lib-pill-tree/lib-pill-tree-panel.component';
 export * from './lib/components/base/lib-pill-tree/lib-pill-tree-trigger.directive';
 export * from './lib/components/base/lib-date-range-select/lib-date-range-select-panel.component';
 export * from './lib/components/base/lib-date-range-select/lib-date-range-select-trigger.directive';
 export * from './lib/components/base/lib-date-paginator';
-export * from './lib/components/base/lib-table/lib-table.component';
-export * from './lib/components/base/lib-table/types';
 export * from './lib/components/base/lib-grid-table';
 export * from './lib/components/base/lib-progress-bar/lib-progress-bar.component';
-export * from './lib/components/base/lib-select/lib-select-base.component';
-export * from './lib/components/base/lib-select/lib-select.component';
-export * from './lib/components/base/lib-select/lib-select-panel.component';
-export * from './lib/components/base/lib-select/lib-tree-select.component';
-export * from './lib/components/base/lib-select/lib-tree-select-panel.component';
 export * from './lib/components/base/lib-card/lib-card.component';
 export * from './lib/components/base/lib-editable-cell';
 export * from './lib/components/base/lib-grid-calendar';
-export * from './lib/components/base/lib-week-strip';
-export * from './lib/components/base/lib-day-timeline';
+export * from './lib/components/base/lib-skip-link';
+export * from './lib/components/base/lib-resizable';
+export * from './lib/components/base/lib-if-breakpoint';
 
 // ========================================
 // Services
 // ========================================
-export * from './lib/services/dialog/dialog.service';
 export * from './lib/services/breakpoint/breakpoint.service';
 export * from './lib/services/date/date.service';
+export * from './lib/services/responsive-dialog/responsive-dialog.service';
 export * from './lib/services/virtual-scroll';
 
 // ========================================

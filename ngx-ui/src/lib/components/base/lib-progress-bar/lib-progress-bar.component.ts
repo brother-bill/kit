@@ -17,7 +17,10 @@ export type ProgressBarColor = 'primary' | 'accent' | 'warn';
             [value]="value()"
             [bufferValue]="bufferValue()"
             [color]="color()"
-            [class]="customClass()">
+            [class]="customClass()"
+            [attr.aria-label]="ariaLabel() || null"
+            [attr.aria-labelledby]="ariaLabelledby() || null"
+            [attr.aria-valuetext]="ariaValueText() || null">
         </mat-progress-bar>
     `,
     styles: `
@@ -54,4 +57,23 @@ export class LibProgressBarComponent {
      * Custom CSS class to apply to the progress bar.
      */
     customClass = input<string>('');
+
+    /**
+     * Accessible name for the progress bar (e.g. "Loading transactions").
+     * Required for screen readers to know what the progress represents.
+     */
+    ariaLabel = input<string>('');
+
+    /**
+     * ID of an element that labels this progress bar. Use instead of ariaLabel when
+     * a visible label exists elsewhere on the page.
+     */
+    ariaLabelledby = input<string>('');
+
+    /**
+     * Custom textual representation of the value (e.g. "42 of 100 records imported").
+     * Announced by screen readers in place of the raw percentage. Useful when the
+     * percentage alone is meaningless without context.
+     */
+    ariaValueText = input<string>('');
 }

@@ -8,7 +8,6 @@ import {
     type ElementRef,
     inject,
     model,
-    output,
     signal,
     viewChild,
     ViewEncapsulation,
@@ -17,6 +16,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { type MatCalendar, MatDatepickerModule } from '@angular/material/datepicker';
+import { TranslateModule } from '@ngx-translate/core';
 import type {
     DateRangePresetType,
     DateRangeValue,
@@ -56,6 +56,7 @@ export type DatePaginatorDisplayMode =
         MatButtonModule,
         MatIconModule,
         MatDatepickerModule,
+        TranslateModule,
     ],
     providers: [provideNativeDateAdapter()],
     template: `
@@ -65,7 +66,7 @@ export type DatePaginatorDisplayMode =
                 type="button"
                 class="paginator-nav-btn"
                 [disabled]="!canNavigateArrows()"
-                aria-label="Previous month"
+                [attr.aria-label]="'a11y.previous_month' | translate"
                 (click)="previousMonth()">
                 <mat-icon>chevron_left</mat-icon>
             </button>
@@ -79,7 +80,7 @@ export type DatePaginatorDisplayMode =
                 [class.is-open]="isOpen()"
                 [attr.aria-expanded]="isOpen()"
                 aria-haspopup="dialog"
-                aria-label="Select month"
+                [attr.aria-label]="'a11y.select_month' | translate"
                 (click)="togglePanel()"
                 (keydown)="onTriggerKeydown($event)">
                 <span class="label-text">{{ displayLabel() }}</span>
@@ -91,7 +92,7 @@ export type DatePaginatorDisplayMode =
                 type="button"
                 class="paginator-nav-btn"
                 [disabled]="!canNavigateArrows()"
-                aria-label="Next month"
+                [attr.aria-label]="'a11y.next_month' | translate"
                 (click)="nextMonth()">
                 <mat-icon>chevron_right</mat-icon>
             </button>
@@ -112,7 +113,7 @@ export type DatePaginatorDisplayMode =
                 #panelElement
                 class="date-paginator-panel"
                 role="dialog"
-                aria-label="Select month"
+                [attr.aria-label]="'a11y.select_month' | translate"
                 (keydown)="onPanelKeydown($event)">
                 <mat-calendar
                     #calendar
@@ -236,8 +237,9 @@ export class LibDatePaginatorComponent {
     /** Current date range value (syncs with date pill filter) */
     value = model<DateRangeValue | null>(null);
 
-    /** Emitted when the value changes */
-    valueChange = output<DateRangeValue | null>();
+    // Note: valueChange is automatically created by the `value = model<...>()` declaration.
+    // Do NOT declare a separate `valueChange = output<...>()` — it would shadow the model's
+    // built-in output, breaking two-way `[(value)]` binding for consumers.
 
     /** Reference to the panel element */
     panelElement = viewChild<ElementRef<HTMLElement>>('panelElement');
@@ -492,7 +494,7 @@ export class LibDatePaginatorComponent {
 
         const newValue: DateRangeValue = { preset, start, end };
         this.value.set(newValue);
-        this.valueChange.emit(newValue);
+        // valueChange is automatically emitted by the model signal
     }
 
     /** Check if a date range represents a full month */

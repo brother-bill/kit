@@ -1,13 +1,27 @@
 // Input Clear Directive
 // Ported from Oblique Design System
 //
-// Usage:
+// ⚠️ ACCESSIBILITY: The directive does NOT add an `aria-label` to the host
+// button. The consumer MUST provide one — the inner `<mat-icon>` is
+// auto-`aria-hidden` by Material, so without a label the button has no
+// accessible name. Pass a translated label:
+//
 // <mat-form-field>
 //   <input matInput [formControl]="control" />
-//   <button type="button" [libInputClear]="control">
+//   <button
+//     type="button"
+//     [libInputClear]="control"
+//     [attr.aria-label]="'a11y.clear_input' | translate">
 //     <mat-icon>close</mat-icon>
 //   </button>
 // </mat-form-field>
+//
+// Or use a visually-hidden text alternative:
+//
+//   <button type="button" [libInputClear]="control">
+//     <mat-icon>close</mat-icon>
+//     <span class="cdk-visually-hidden">{{ 'a11y.clear_input' | translate }}</span>
+//   </button>
 
 import type { OnInit } from '@angular/core';
 import {

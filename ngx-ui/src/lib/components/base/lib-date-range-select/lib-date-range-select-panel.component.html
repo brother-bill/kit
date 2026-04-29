@@ -6,6 +6,7 @@
         focusMode="roving"
         [(values)]="selectedPreset"
         (valuesChange)="onPresetChange()"
+        [attr.aria-label]="'a11y.date_range_preset_options' | translate"
         class="presets-list">
         @for (preset of presetOptions(); track preset.value) {
         <div ngOption [value]="preset.value" [label]="preset.label" class="preset-option">

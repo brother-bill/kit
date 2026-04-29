@@ -1,12 +1,4 @@
-import {
-    Directive,
-    ElementRef,
-    inject,
-    input,
-    computed,
-    isDevMode,
-    afterNextRender,
-} from '@angular/core';
+import { Directive, ElementRef, inject, input } from '@angular/core';
 import { LibIconBtnDirective } from './lib-icon-btn.directive';
 import { LibBtnLoadingDirective } from './lib-btn-loading.directive';
 import type { LibButtonVariant } from './lib-button.config';
@@ -115,85 +107,27 @@ export class LibBtnDirective {
     });
 
     /**
-     * Computed variant that respects global configuration defaults
-     */
-    protected readonly variant = computed(() => {
-        return this.libBtn();
-    });
-
-    /**
-     * List of Material button directives that have their own strong styling.
-     * When used with these, libBtn provides functionality but skips variant styling.
-     */
-    private get forbiddenVariants(): string[] {
-        return (
-            this.config?.forbiddenVariants ?? [
-                'mat-raised-button',
-                'mat-fab',
-                'mat-mini-fab',
-                'mat-stroked-button',
-                'mat-flat-button',
-            ]
-        );
-    }
-
-    /**
-     * Checks if the button is using a Material variant that should skip styling
-     */
-    private hasMaterialVariantStyling(): boolean {
-        const nativeElement = this.element.nativeElement;
-        return this.forbiddenVariants.some(variant => nativeElement.hasAttribute(variant));
-    }
-
-    constructor() {
-        // Validate button variant in constructor (injection context)
-        if (isDevMode()) {
-            afterNextRender(() => {
-                this.validateButtonVariant();
-            });
-        }
-    }
-
-    /**
-     * Host binding methods for dynamic CSS classes
-     * Following Angular Material's pattern
+     * Material button variants whose own strong styling would clash with libBtn's
+     * variant styling. When the host element carries one of these attributes,
+     * libBtn applies functionality (loading, icon-btn a11y) but skips variant classes.
      *
-     * Note: Styling is only applied to mat-button and mat-icon-button.
-     * Other Material variants (raised, fab, etc.) skip styling to avoid conflicts.
+     * Resolved once at construction since the host's static attributes don't change.
      */
+    private readonly hasMaterialVariant: boolean = (() => {
+        const forbidden = this.config?.forbiddenVariants ?? DEFAULT_LIB_BUTTON_CONFIG.forbiddenVariants
+        const el = this.element.nativeElement
+        return forbidden.some(v => el.hasAttribute(v))
+    })();
+
     protected _isPrimary(): boolean {
-        if (this.hasMaterialVariantStyling()) {
-            return false; // Skip styling for Material variants
-        }
-        return this.variant() === 'primary';
+        return !this.hasMaterialVariant && this.libBtn() === 'primary'
     }
 
     protected _isSecondary(): boolean {
-        if (this.hasMaterialVariantStyling()) {
-            return false; // Skip styling for Material variants
-        }
-        return this.variant() === 'secondary';
+        return !this.hasMaterialVariant && this.libBtn() === 'secondary'
     }
 
     protected _isTertiary(): boolean {
-        if (this.hasMaterialVariantStyling()) {
-            return false; // Skip styling for Material variants
-        }
-        return this.variant() === 'tertiary';
-    }
-
-    /**
-     * Checks if the button uses a forbidden Material variant.
-     * These variants have their own styling that conflicts with libBtn variant styling.
-     */
-    private validateButtonVariant(): void {
-        // Validation is done via hasForbiddenVariant() when needed for styling decisions
-    }
-
-    /**
-     * Get the native element
-     */
-    get nativeElement(): HTMLElement {
-        return this.element.nativeElement;
+        return !this.hasMaterialVariant && this.libBtn() === 'tertiary'
     }
 }

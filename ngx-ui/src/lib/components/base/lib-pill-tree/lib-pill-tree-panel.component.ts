@@ -22,7 +22,8 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { _IdGenerator } from '@angular/cdk/a11y';
-import type { PillTreeNode, PillTreeChangeEvent } from './lib-pill-tree.component';
+import { TranslateModule } from '@ngx-translate/core';
+import type { PillTreeNode, PillTreeChangeEvent } from './lib-pill-tree.types';
 
 /**
  * Internal node type with mutable expanded state
@@ -70,6 +71,7 @@ interface InternalTreeNode extends PillTreeNode {
         MatCheckboxModule,
         MatFormFieldModule,
         MatInputModule,
+        TranslateModule,
     ],
     host: {
         class: 'lib-pill-tree-panel-host',
@@ -82,7 +84,7 @@ interface InternalTreeNode extends PillTreeNode {
         '[style.overflow]': '"visible"',
     },
     templateUrl: './lib-pill-tree-panel.component.html',
-    styleUrls: ['./lib-pill-tree.component.scss'],
+    styleUrls: ['./lib-pill-tree-panel.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
 })
