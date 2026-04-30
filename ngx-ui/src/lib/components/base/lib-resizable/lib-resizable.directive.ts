@@ -7,6 +7,7 @@ import {
     input,
     output,
     Renderer2,
+    RendererStyleFlags2,
 } from '@angular/core';
 
 /**
@@ -65,6 +66,17 @@ export class LibResizableDirective {
 
     /** Disables drag and hides the handle. Used when CSS hides the host. */
     readonly disabled = input<boolean>(false);
+
+    /**
+     * If set, the directive writes the resized width to this CSS custom
+     * property on the host instead of the `width` property. The host's
+     * stylesheet is responsible for consuming the variable
+     * (`width: var(--your-var, 280px)`). This lets a more specific class
+     * rule on the host override the width without `!important` — useful for
+     * "rail" / collapsed layouts. When unset (default), the directive sets
+     * `width` directly inline (back-compat for resize-the-host use cases).
+     */
+    readonly cssVar = input<string | null>(null);
 
     /** Emits the new width (in CSS pixels) on every drag step and on init-restore. */
     readonly widthChange = output<number>();
@@ -165,7 +177,20 @@ export class LibResizableDirective {
     }
 
     private applyWidth(width: number): void {
-        this.renderer.setStyle(this.host, 'width', `${width}px`);
+        const cssVar = this.cssVar();
+        if (cssVar) {
+            // Set the CSS variable so the host stylesheet can layer overrides
+            // (e.g. a rail class) via normal specificity. DashCase flag tells
+            // Renderer2 to use el.style.setProperty() — required for any
+            // dash-prefixed name; the default el.style[name] = value path
+            // silently no-ops on CSS custom properties.
+            this.renderer.setStyle(this.host, cssVar, `${width}px`, RendererStyleFlags2.DashCase);
+        } else {
+            // Default: write width directly (back-compat for resizable panels
+            // in flex containers — the inline style is read by flex layout
+            // and by Angular Material's drawer-margin calc).
+            this.renderer.setStyle(this.host, 'width', `${width}px`);
+        }
         this.renderer.setStyle(this.host, 'flex', `0 0 ${width}px`);
         this.widthChange.emit(width);
     }

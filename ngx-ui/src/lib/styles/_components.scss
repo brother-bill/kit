@@ -146,6 +146,11 @@
         position: relative;
     }
 
+    // Wide hit target (6px) for an easy grab; the visible affordance is a
+    // 1px line drawn by ::before, kept centered inside the hit area. On
+    // hover/focus the line thickens and uses primary color so the user
+    // sees their drag will land. Splitting visual from hit-area like this
+    // means the click zone stays generous without the visual feeling heavy.
     .lib-resize-handle {
         position: absolute;
         top: 0;
@@ -154,14 +159,28 @@
         z-index: 10;
         cursor: col-resize;
         background: transparent;
-        transition: background-color 0.15s ease;
         touch-action: none;
     }
 
-    .lib-resize-handle:hover,
-    .lib-resize-handle:active,
-    .lib-resize-handle:focus-visible {
-        background: var(--mat-sys-outline-variant, rgba(0, 0, 0, 0.12));
+    .lib-resize-handle::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        width: 1px;
+        background: var(--mat-sys-outline-variant, rgba(0, 0, 0, 0.18));
+        transform: translateX(-50%);
+        transition:
+            width 0.15s ease,
+            background-color 0.15s ease;
+    }
+
+    .lib-resize-handle:hover::before,
+    .lib-resize-handle:active::before,
+    .lib-resize-handle:focus-visible::before {
+        width: 3px;
+        background: var(--mat-sys-primary, #6750a4);
     }
 
     .lib-resize-handle:focus-visible {
