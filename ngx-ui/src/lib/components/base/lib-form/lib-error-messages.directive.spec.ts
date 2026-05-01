@@ -9,12 +9,7 @@ import { LibErrorMessagesDirective } from './lib-error-messages.directive';
 
 @Component({
     standalone: true,
-    imports: [
-        ReactiveFormsModule,
-        MatFormFieldModule,
-        MatInputModule,
-        LibErrorMessagesDirective,
-    ],
+    imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, LibErrorMessagesDirective],
     template: `
         <form [formGroup]="form">
             <mat-form-field libErrorMessages>
@@ -100,7 +95,7 @@ describe('LibErrorMessagesDirective', () => {
         await fixture.whenStable();
 
         const directive = fixture.componentInstance.errorMessages;
-        const collected: Array<unknown> = [];
+        const collected: unknown[] = [];
         directive.errors$.subscribe(v => collected.push(v));
 
         const button = fixture.nativeElement.querySelector('#submit') as HTMLButtonElement;

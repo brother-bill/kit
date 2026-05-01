@@ -10,7 +10,7 @@ describe('LibA11yValidatorService', () => {
         vi.useFakeTimers();
         TestBed.configureTestingModule({});
         svc = TestBed.inject(LibA11yValidatorService);
-        infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+        infoSpy = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     });
 
     afterEach(() => {
@@ -82,8 +82,8 @@ describe('LibA11yValidatorService', () => {
 
         expect(btn.style.outline).toBe('');
         // Also asserts a "fixed" log was emitted.
-        const fixedCall = infoSpy.mock.calls.find(
-            (args: unknown[]) => String(args[0]).includes('A11y FIXED'),
+        const fixedCall = infoSpy.mock.calls.find((args: unknown[]) =>
+            String(args[0]).includes('A11y FIXED'),
         );
         expect(fixedCall).toBeTruthy();
     });

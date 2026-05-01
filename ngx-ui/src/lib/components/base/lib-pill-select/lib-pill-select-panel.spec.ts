@@ -9,10 +9,7 @@ import type { PillSelectOption } from './lib-pill-select.types';
     imports: [LibPillSelectPanelComponent],
     template: `
         <button #t>Trigger</button>
-        <lib-pill-select-panel
-            [options]="options()"
-            [(value)]="value"
-            [triggerElement]="t" />
+        <lib-pill-select-panel [options]="options()" [(value)]="value" [triggerElement]="t" />
     `,
 })
 class HostComponent {

@@ -25,7 +25,7 @@ describe('LibCardComponent', () => {
         fixture.componentInstance.appearance.set('outlined');
         fixture.detectChanges();
         const card = fixture.nativeElement.querySelector('mat-card') as HTMLElement;
-        expect(card?.classList.contains('mat-mdc-card-outlined')).toBe(true);
+        expect(card.classList.contains('mat-mdc-card-outlined')).toBe(true);
     });
 
     it('toggles the frosted class', () => {
@@ -34,7 +34,7 @@ describe('LibCardComponent', () => {
         fixture.componentInstance.frosted.set(true);
         fixture.detectChanges();
         const card = fixture.nativeElement.querySelector('mat-card') as HTMLElement;
-        expect(card?.classList.contains('lib-card-frosted')).toBe(true);
+        expect(card.classList.contains('lib-card-frosted')).toBe(true);
     });
 
     it('projects content into <mat-card>', () => {
@@ -42,6 +42,6 @@ describe('LibCardComponent', () => {
         const fixture = TestBed.createComponent(HostComponent);
         fixture.detectChanges();
         const card = fixture.nativeElement.querySelector('mat-card') as HTMLElement;
-        expect(card?.textContent).toContain('Content');
+        expect(card.textContent).toContain('Content');
     });
 });

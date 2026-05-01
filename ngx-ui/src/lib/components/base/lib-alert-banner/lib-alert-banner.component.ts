@@ -232,22 +232,27 @@ export class LibAlertBannerComponent {
      * Only error/warn variants are alert-worthy; others are passive status messages.
      */
     protected readonly bannerRole = computed(() => {
-        const v = this.variant()
-        return v === 'error' || v === 'warn' ? 'alert' : 'status'
+        const v = this.variant();
+        return v === 'error' || v === 'warn' ? 'alert' : 'status';
     });
 
     protected readonly bannerAriaLive = computed(() => {
-        return this.variant() === 'error' ? 'assertive' : 'polite'
+        return this.variant() === 'error' ? 'assertive' : 'polite';
     });
 
     /** Material icon name for the current variant; falls back to the `icon` input then `'info'`. */
     protected readonly iconName = computed(() => {
         switch (this.variant()) {
-            case 'success': return 'check_circle'
-            case 'error':   return 'error'
-            case 'warn':    return 'warning'
-            case 'info':    return 'info'
-            default:        return this.icon() || 'info'
+            case 'success':
+                return 'check_circle';
+            case 'error':
+                return 'error';
+            case 'warn':
+                return 'warning';
+            case 'info':
+                return 'info';
+            default:
+                return this.icon() ?? 'info';
         }
     });
 

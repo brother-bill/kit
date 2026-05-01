@@ -54,7 +54,7 @@ describe('LibMenuComponent', () => {
 
         const labels = Array.from(
             fixture.nativeElement.querySelectorAll('.lib-menu-item-label'),
-        ).map(el => (el as HTMLElement).textContent?.trim());
+        ).map(el => (el as HTMLElement).textContent!.trim());
         expect(labels).toEqual(['Edit', 'Delete', 'Disabled']);
     });
 

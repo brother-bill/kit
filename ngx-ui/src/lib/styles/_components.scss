@@ -171,9 +171,7 @@
         width: 1px;
         background: var(--mat-sys-outline-variant, rgba(0, 0, 0, 0.18));
         transform: translateX(-50%);
-        transition:
-            width 0.15s ease,
-            background-color 0.15s ease;
+        transition: width 0.15s ease, background-color 0.15s ease;
     }
 
     .lib-resize-handle:hover::before,

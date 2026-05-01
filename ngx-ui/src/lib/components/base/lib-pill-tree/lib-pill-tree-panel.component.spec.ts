@@ -126,10 +126,7 @@ describe('LibPillTreePanelComponent', () => {
         const fixture = TestBed.createComponent(HostComponent);
         // Two leaves under different parents — neither parent is selected so no cascading.
         // The count must be 2 (leaves only).
-        fixture.componentInstance.value.set([
-            'food.groceries',
-            'transport.gas',
-        ]);
+        fixture.componentInstance.value.set(['food.groceries', 'transport.gas']);
         fixture.detectChanges();
 
         const panelDe = fixture.debugElement.query(({ name }) => name === 'lib-pill-tree-panel');

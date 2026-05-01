@@ -12,17 +12,13 @@ describe('tableRules', () => {
     const captionRule = tableRules.find(r => r.name === 'table-caption')!;
 
     it('table-headers flags a table without <th>', () => {
-        const t = makeTable(
-            `<table><tr><td>A</td></tr></table>`,
-        );
+        const t = makeTable(`<table><tr><td>A</td></tr></table>`);
         const result = headersRule.validate(t);
         expect(result?.severity).toBe('error');
     });
 
     it('table-headers passes when <th> is present', () => {
-        const t = makeTable(
-            `<table><tr><th>H</th></tr><tr><td>A</td></tr></table>`,
-        );
+        const t = makeTable(`<table><tr><th>H</th></tr><tr><td>A</td></tr></table>`);
         expect(headersRule.validate(t)).toBeNull();
     });
 

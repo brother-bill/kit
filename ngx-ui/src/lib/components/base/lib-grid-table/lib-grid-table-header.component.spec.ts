@@ -4,10 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { TranslateModule, TranslateLoader, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { LibGridTableHeaderComponent } from './lib-grid-table-header.component';
-import type {
-    ColumnSortDirection,
-    GridTableColumnDef,
-} from './lib-grid-table.types';
+import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.types';
 
 class FakeLoader {
     getTranslation() {
@@ -22,7 +19,9 @@ class FakeLoader {
     }
 }
 
-const buildColumn = (overrides: Partial<GridTableColumnDef<unknown>> = {}): GridTableColumnDef<unknown> => ({
+const buildColumn = (
+    overrides: Partial<GridTableColumnDef<unknown>> = {},
+): GridTableColumnDef<unknown> => ({
     id: 'name',
     header: 'Name',
     sortable: true,

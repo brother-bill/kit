@@ -22,6 +22,16 @@ export interface LibSidenavNavItem {
     /** Label for the nav item */
     label: string;
 
+    /**
+     * Optional secondary line shown beneath the label. Treated as a
+     * translation key and run through the translate pipe (mirrors `label`).
+     * Pair with `subLabelParams` for interpolated values.
+     */
+    subLabel?: string;
+
+    /** Interpolation params for `subLabel` (e.g. `{ amount: '$1,209.77' }`). */
+    subLabelParams?: Record<string, unknown>;
+
     /** Router link path */
     route?: string;
 

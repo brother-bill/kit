@@ -3,10 +3,7 @@ import { Component, signal, type WritableSignal } from '@angular/core';
 import { describe, it, expect, vi } from 'vitest';
 import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
 import { of } from 'rxjs';
-import {
-    LibAlertBannerComponent,
-    type AlertBannerVariant,
-} from './lib-alert-banner.component';
+import { LibAlertBannerComponent, type AlertBannerVariant } from './lib-alert-banner.component';
 
 class FakeLoader {
     getTranslation() {
@@ -120,7 +117,7 @@ describe('LibAlertBannerComponent', () => {
             const icon = fixture.nativeElement.querySelector(
                 '.lib-alert-banner-icon mat-icon',
             ) as HTMLElement;
-            expect(icon?.textContent?.trim()).toBe(expectedIcon);
+            expect(icon.textContent!.trim()).toBe(expectedIcon);
             fixture.destroy();
         }
     });

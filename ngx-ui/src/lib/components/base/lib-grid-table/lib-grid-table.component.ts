@@ -224,7 +224,8 @@ export class LibGridTableComponent<T> {
         viewChild<LibGridTableVirtualScrollDirective<T>>('virtualScroll');
 
     /** Reference to the header scroll wrapper for synchronized horizontal scrolling */
-    private readonly headerScrollWrapper = viewChild<ElementRef<HTMLElement>>('headerScrollWrapper');
+    private readonly headerScrollWrapper =
+        viewChild<ElementRef<HTMLElement>>('headerScrollWrapper');
 
     /** Emitted when focus changes within the grid */
     readonly focusChange = output<GridTableFocusChange>();

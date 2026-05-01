@@ -13,8 +13,7 @@ import { LibNumberFormatDirective } from './lib-number-format.directive';
             [formControl]="ctrl"
             libNumberFormat
             [decimals]="decimals()"
-            [persistent]="persistent()"
-        />
+            [persistent]="persistent()" />
     `,
 })
 class HostComponent {
@@ -59,8 +58,7 @@ describe('LibNumberFormatDirective', () => {
                     [formControl]="ctrl"
                     libNumberFormat
                     [decimals]="2"
-                    [persistent]="false"
-                />
+                    [persistent]="false" />
             `,
         })
         class NonPersistentHost {

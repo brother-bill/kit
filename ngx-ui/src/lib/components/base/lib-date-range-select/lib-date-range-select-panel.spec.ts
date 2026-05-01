@@ -39,7 +39,9 @@ describe('LibDateRangeSelectPanelComponent', () => {
         const fixture = TestBed.createComponent(HostComponent);
         fixture.detectChanges();
 
-        const panelDe = fixture.debugElement.query(({ name }) => name === 'lib-date-range-select-panel');
+        const panelDe = fixture.debugElement.query(
+            ({ name }) => name === 'lib-date-range-select-panel',
+        );
         const panel = panelDe.componentInstance as LibDateRangeSelectPanelComponent;
 
         const range: DateRangeValue = {
@@ -65,7 +67,9 @@ describe('LibDateRangeSelectPanelComponent', () => {
         fixture.componentInstance.value.set(initial);
         fixture.detectChanges();
 
-        const panelDe = fixture.debugElement.query(({ name }) => name === 'lib-date-range-select-panel');
+        const panelDe = fixture.debugElement.query(
+            ({ name }) => name === 'lib-date-range-select-panel',
+        );
         const panel = panelDe.componentInstance as LibDateRangeSelectPanelComponent;
 
         panel.clear();
@@ -78,7 +82,9 @@ describe('LibDateRangeSelectPanelComponent', () => {
         const fixture = TestBed.createComponent(HostComponent);
         fixture.detectChanges();
 
-        const panelDe = fixture.debugElement.query(({ name }) => name === 'lib-date-range-select-panel');
+        const panelDe = fixture.debugElement.query(
+            ({ name }) => name === 'lib-date-range-select-panel',
+        );
         const panel = panelDe.componentInstance as LibDateRangeSelectPanelComponent;
         expect(panel.displayValue()).toBe('Date');
     });
@@ -88,7 +94,9 @@ describe('LibDateRangeSelectPanelComponent', () => {
         const fixture = TestBed.createComponent(HostComponent);
         fixture.detectChanges();
 
-        const panelDe = fixture.debugElement.query(({ name }) => name === 'lib-date-range-select-panel');
+        const panelDe = fixture.debugElement.query(
+            ({ name }) => name === 'lib-date-range-select-panel',
+        );
         const panel = panelDe.componentInstance as LibDateRangeSelectPanelComponent;
 
         expect(panel.hasSelection()).toBe(false);

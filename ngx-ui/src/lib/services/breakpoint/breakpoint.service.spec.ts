@@ -17,7 +17,10 @@ describe('BreakpointService', () => {
 
     it('observe(query) returns an Observable that emits a BreakpointState', async () => {
         const obs$: Observable<unknown> = svc.observe('(min-width: 0px)');
-        const result = await firstValueFrom(obs$) as { matches: boolean; breakpoints: Record<string, boolean> };
+        const result = (await firstValueFrom(obs$)) as {
+            matches: boolean;
+            breakpoints: Record<string, boolean>;
+        };
 
         // The CDK observer always returns an object with these shape keys, even in jsdom
         // where matchMedia is mocked to never match.

@@ -9,9 +9,7 @@ function makeButton(html: string): HTMLButtonElement {
 
 describe('iconButtonRule', () => {
     it('flags an icon-only button without aria-label', () => {
-        const btn = makeButton(
-            `<button mat-icon-button><mat-icon>delete</mat-icon></button>`,
-        );
+        const btn = makeButton(`<button mat-icon-button><mat-icon>delete</mat-icon></button>`);
         const result = iconButtonRule.validate(btn);
         expect(result).not.toBeNull();
         expect(result!.severity).toBe('error');

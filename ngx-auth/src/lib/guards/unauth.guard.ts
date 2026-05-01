@@ -1,6 +1,8 @@
 import { inject } from '@angular/core';
-import { Router, UrlTree } from '@angular/router';
-import { Observable, filter, map, switchMap, take } from 'rxjs';
+import type { UrlTree } from '@angular/router';
+import { Router } from '@angular/router';
+import type { Observable } from 'rxjs';
+import { filter, map, switchMap, take } from 'rxjs';
 import { AuthService } from '../auth.service';
 
 /**

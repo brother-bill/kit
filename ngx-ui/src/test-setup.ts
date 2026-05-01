@@ -29,11 +29,12 @@ class MockIntersectionObserver {
     takeRecords = vi.fn(() => []);
     readonly root = null;
     readonly rootMargin = '';
-    readonly thresholds: ReadonlyArray<number> = [];
+    readonly thresholds: readonly number[] = [];
 }
 
-(globalThis as unknown as { IntersectionObserver: typeof MockIntersectionObserver }).IntersectionObserver =
-    MockIntersectionObserver;
+(
+    globalThis as unknown as { IntersectionObserver: typeof MockIntersectionObserver }
+).IntersectionObserver = MockIntersectionObserver;
 
 /**
  * jsdom's ResizeObserver shim. Used by CDK overlay positioning, MatTooltip, and
@@ -49,15 +50,18 @@ class MockResizeObserver {
     MockResizeObserver;
 
 /**
- * jsdom doesn't implement Element.scrollIntoView. Components use it for skip-link
- * focus targeting and grid-table active-cell scrolling.
+ * jsdom doesn't implement Element.scrollIntoView / scrollTo. The TS lib types
+ * declare them as always-defined methods, so we cast through a partial shape
+ * to do the runtime "is this missing?" check ESLint can't see otherwise.
  */
-if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {
+const elProto =
+    typeof Element !== 'undefined'
+        ? (Element.prototype as Partial<{ scrollIntoView: unknown; scrollTo: unknown }>)
+        : undefined;
+
+if (elProto && !elProto.scrollIntoView) {
     Element.prototype.scrollIntoView = vi.fn();
 }
-/**
- * jsdom doesn't implement Element.scrollTo on most elements.
- */
-if (typeof Element !== 'undefined' && !Element.prototype.scrollTo) {
+if (elProto && !elProto.scrollTo) {
     Element.prototype.scrollTo = vi.fn() as unknown as typeof Element.prototype.scrollTo;
 }

@@ -8,7 +8,9 @@ import { LibBtnDirective } from './lib-btn.directive';
 @Component({
     standalone: true,
     imports: [LibBtnDirective, MatButtonModule, MatProgressSpinnerModule],
-    template: `<button mat-button libBtn [loading]="loading()" [loadingLabel]="label()">Submit</button>`,
+    template: `<button mat-button libBtn [loading]="loading()" [loadingLabel]="label()">
+        Submit
+    </button>`,
 })
 class HostComponent {
     loading = signal(false);

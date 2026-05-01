@@ -47,12 +47,10 @@ export class LibMatErrorDirective implements OnInit {
 
     ngOnInit(): void {
         if (!this.parent) return;
-        this.parent.errors$
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(errors => {
-                this.lastErrors = errors;
-                this.render(errors);
-            });
+        this.parent.errors$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(errors => {
+            this.lastErrors = errors;
+            this.render(errors);
+        });
     }
 
     private render(errors: ValidationErrors | null): void {

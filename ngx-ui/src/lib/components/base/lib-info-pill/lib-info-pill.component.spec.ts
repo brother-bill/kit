@@ -19,7 +19,7 @@ describe('LibInfoPillComponent', () => {
         const fixture = TestBed.createComponent(HostComponent);
         fixture.detectChanges();
         const pill = fixture.nativeElement.querySelector('.lib-info-pill') as HTMLElement;
-        expect(pill?.textContent).toContain('New');
+        expect(pill.textContent).toContain('New');
     });
 
     it('reflects the variant on the data-variant attribute', () => {
@@ -27,7 +27,7 @@ describe('LibInfoPillComponent', () => {
         fixture.componentInstance.variant = 'success';
         fixture.detectChanges();
         const pill = fixture.nativeElement.querySelector('.lib-info-pill') as HTMLElement;
-        expect(pill?.getAttribute('data-variant')).toBe('success');
+        expect(pill.getAttribute('data-variant')).toBe('success');
     });
 
     it('omits the dot indicator by default', () => {

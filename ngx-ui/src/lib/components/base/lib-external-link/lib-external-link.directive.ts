@@ -79,17 +79,15 @@ export class LibExternalLinkDirective {
         afterNextRender(() => this.sync());
 
         if (this.translate) {
-            this.translate.onLangChange
-                .pipe(takeUntilDestroyed(this.destroyRef))
-                .subscribe(() => {
-                    if (this.srOnlyElement) {
-                        this.renderer.setProperty(
-                            this.srOnlyElement,
-                            'textContent',
-                            this.buildLabelText(),
-                        );
-                    }
-                });
+            this.translate.onLangChange.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+                if (this.srOnlyElement) {
+                    this.renderer.setProperty(
+                        this.srOnlyElement,
+                        'textContent',
+                        this.buildLabelText(),
+                    );
+                }
+            });
         }
     }
 

@@ -40,14 +40,14 @@ import type { LibSkipLinkTarget } from './lib-skip-link.types';
         <nav class="lib-skip-link__nav" [attr.aria-label]="navLabel() | translate">
             <ul class="lib-skip-link__list">
                 @for (link of links(); track link.targetId) {
-                    <li>
-                        <a
-                            class="lib-skip-link__link"
-                            [href]="'#' + link.targetId"
-                            (click)="onClick($event, link.targetId)">
-                            {{ link.label | translate }}
-                        </a>
-                    </li>
+                <li>
+                    <a
+                        class="lib-skip-link__link"
+                        [href]="'#' + link.targetId"
+                        (click)="onClick($event, link.targetId)">
+                        {{ link.label | translate }}
+                    </a>
+                </li>
                 }
             </ul>
         </nav>
@@ -78,7 +78,7 @@ export class LibSkipLinkComponent {
 
         const target =
             element.tagName.toLowerCase() === 'main'
-                ? (element.querySelector<HTMLHeadingElement>('h1') ?? element)
+                ? element.querySelector<HTMLHeadingElement>('h1') ?? element
                 : element;
 
         target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -88,9 +88,7 @@ export class LibSkipLinkComponent {
             target.setAttribute('tabindex', '-1');
             target.focus({ preventScroll: true });
             if (isDevMode() && this.doc.activeElement !== target) {
-                console.warn(
-                    `[lib-skip-link] Element id="${targetId}" could not receive focus.`,
-                );
+                console.warn(`[lib-skip-link] Element id="${targetId}" could not receive focus.`);
             }
         }
     }

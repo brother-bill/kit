@@ -22,6 +22,7 @@ import {
     MatDatepickerInput,
 } from '@angular/material/datepicker';
 import { MatIconModule } from '@angular/material/icon';
+import { TranslateModule } from '@ngx-translate/core';
 import { LibBtnDirective } from '../lib-button/lib-btn.directive';
 import { LibOverrideIndicatorComponent } from './lib-override-indicator.component';
 import type { CellEditSaveEvent } from './lib-editable-cell.types';
@@ -57,6 +58,7 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
         MatDatepickerCancel,
         MatDatepickerInput,
         MatIconModule,
+        TranslateModule,
         LibBtnDirective,
         LibOverrideIndicatorComponent,
     ],
@@ -70,7 +72,9 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
             [attr.aria-label]="ariaLabel()"
             (click)="onCellClick($event)"
             (keydown)="onCellKeydown($event)">
-            <lib-override-indicator [show]="hasOverride()" [tooltip]="'Date has been modified'" />
+            <lib-override-indicator
+                [show]="hasOverride()"
+                [tooltip]="'lib_date_cell.modified_tooltip' | translate" />
             <span class="cell-value">
                 {{ displayValue() | date : dateFormat() }}
             </span>
@@ -83,7 +87,7 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                     [matDatepicker]="picker"
                     [ngModel]="editedDate()"
                     (ngModelChange)="onDateChange($event)"
-                    [attr.aria-label]="'Select date'"
+                    [attr.aria-label]="'lib_date_cell.select_date_aria' | translate"
                     class="hidden-date-input" />
                 <mat-datepicker #picker (opened)="onPickerOpened()" (closed)="onPickerClosed()">
                     <mat-datepicker-actions>
@@ -95,11 +99,15 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                             class="undo-btn"
                             (click)="onUndo()">
                             <mat-icon>undo</mat-icon>
-                            Undo
+                            {{ 'common.undo' | translate }}
                         </button>
                         }
-                        <button mat-button libBtn="tertiary" matDatepickerCancel>Cancel</button>
-                        <button mat-button libBtn="primary" matDatepickerApply>Ok</button>
+                        <button mat-button libBtn="tertiary" matDatepickerCancel>
+                            {{ 'common.cancel' | translate }}
+                        </button>
+                        <button mat-button libBtn="primary" matDatepickerApply>
+                            {{ 'common.ok' | translate }}
+                        </button>
                     </mat-datepicker-actions>
                 </mat-datepicker>
             </div>

@@ -19,7 +19,7 @@ const setup = () =>
     });
 
 describe('LibSkipLinkComponent', () => {
-    beforeEach(() => document.body.innerHTML = '');
+    beforeEach(() => (document.body.innerHTML = ''));
 
     it('renders one anchor per link', () => {
         setup();
@@ -48,7 +48,9 @@ describe('LibSkipLinkComponent', () => {
         fixture.componentRef.setInput('links', [{ targetId: 'main', label: 'Skip' }]);
         fixture.detectChanges();
 
-        const link = fixture.nativeElement.querySelector('.lib-skip-link__link') as HTMLAnchorElement;
+        const link = fixture.nativeElement.querySelector(
+            '.lib-skip-link__link',
+        ) as HTMLAnchorElement;
         link.click();
 
         // Focus should land on the inner <h1> when the target is <main>.
@@ -65,7 +67,9 @@ describe('LibSkipLinkComponent', () => {
         fixture.componentRef.setInput('links', [{ targetId: 'main', label: 'Skip' }]);
         fixture.detectChanges();
 
-        const link = fixture.nativeElement.querySelector('.lib-skip-link__link') as HTMLAnchorElement;
+        const link = fixture.nativeElement.querySelector(
+            '.lib-skip-link__link',
+        ) as HTMLAnchorElement;
         link.click();
 
         // <main> isn't natively focusable; the component must add tabindex=-1.
@@ -79,7 +83,9 @@ describe('LibSkipLinkComponent', () => {
         fixture.componentRef.setInput('links', [{ targetId: 'missing', label: 'Skip' }]);
         fixture.detectChanges();
 
-        const link = fixture.nativeElement.querySelector('.lib-skip-link__link') as HTMLAnchorElement;
+        const link = fixture.nativeElement.querySelector(
+            '.lib-skip-link__link',
+        ) as HTMLAnchorElement;
         expect(() => link.click()).not.toThrow();
     });
 });

@@ -47,7 +47,9 @@ function makeTree(initialOpen = false): {
 @Component({
     standalone: true,
     imports: [LibPillTreeTriggerDirective],
-    template: `<button libPillTreeTrigger [tree]="tree" [customAriaLabel]="custom()">Trigger</button>`,
+    template: `<button libPillTreeTrigger [tree]="tree" [customAriaLabel]="custom()">
+        Trigger
+    </button>`,
 })
 class HostComponent {
     tree!: FakeTree;
@@ -137,9 +139,7 @@ describe('LibPillTreeTriggerDirective', () => {
 
     it('uses TranslateService output for aria-label when provided', () => {
         const { tree } = makeTree(false);
-        setupWithTranslate(
-            (key, params) => `${key}:${params?.['label']}=${params?.['value']}`,
-        );
+        setupWithTranslate((key, params) => `${key}:${params?.['label']}=${params?.['value']}`);
         const fixture = TestBed.createComponent(HostComponent);
         fixture.componentInstance.tree = tree;
         fixture.detectChanges();

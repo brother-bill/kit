@@ -41,9 +41,7 @@ export const LIB_EXTERNAL_LINK_CONFIG = new InjectionToken<LibExternalLinkConfig
     { factory: () => DEFAULT_LIB_EXTERNAL_LINK_CONFIG },
 );
 
-export function provideLibExternalLinkConfig(
-    config: Partial<LibExternalLinkConfig>,
-): Provider {
+export function provideLibExternalLinkConfig(config: Partial<LibExternalLinkConfig>): Provider {
     return {
         provide: LIB_EXTERNAL_LINK_CONFIG,
         useValue: { ...DEFAULT_LIB_EXTERNAL_LINK_CONFIG, ...config },

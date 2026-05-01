@@ -126,7 +126,7 @@ export class AuthService implements OnDestroy {
                 .refreshToken({ refreshTokenRequest: { refreshToken } })
                 .pipe(
                     tap(tokens => {
-                        if (tokens?.accessToken) {
+                        if (tokens.accessToken) {
                             localStorage.setItem('accessToken', tokens.accessToken);
                             localStorage.setItem('refreshToken', tokens.refreshToken);
                         }

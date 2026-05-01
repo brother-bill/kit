@@ -84,7 +84,7 @@ export interface ResponsiveState {
  * observable when ANY of these flips its match status, which happens exactly
  * when crossing a band boundary. The `name` is what we surface as `current()`.
  */
-const BAND_QUERIES: ReadonlyArray<{ name: LibBreakpointName; query: string }> = [
+const BAND_QUERIES: readonly { name: LibBreakpointName; query: string }[] = [
     { name: 'xs', query: `(max-width: ${LIB_BREAKPOINTS.sm - 1}px)` },
     {
         name: 'sm',

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
 import { describe, it, expect, vi } from 'vitest';
-import { MatSidenav } from '@angular/material/sidenav';
+import type { MatSidenav } from '@angular/material/sidenav';
 import { LibSidenavComponent } from './lib-sidenav.component';
 
 /**
@@ -27,7 +27,8 @@ describe('LibSidenavComponent', () => {
             toggle: vi.fn(),
         } as unknown as MatSidenav;
         // Replace the private viewChild signal with a function returning our fake.
-        (sidenav as unknown as { innerSidenavRef: () => MatSidenav })['innerSidenavRef'] = () => fakeMatSidenav;
+        (sidenav as unknown as { innerSidenavRef: () => MatSidenav })['innerSidenavRef'] = () =>
+            fakeMatSidenav;
 
         const result = sidenav.open();
         expect(fakeMatSidenav.open).toHaveBeenCalledTimes(1);
@@ -42,7 +43,8 @@ describe('LibSidenavComponent', () => {
             close: vi.fn().mockReturnValue('closed'),
             toggle: vi.fn(),
         } as unknown as MatSidenav;
-        (sidenav as unknown as { innerSidenavRef: () => MatSidenav })['innerSidenavRef'] = () => fakeMatSidenav;
+        (sidenav as unknown as { innerSidenavRef: () => MatSidenav })['innerSidenavRef'] = () =>
+            fakeMatSidenav;
 
         const result = sidenav.close();
         expect(fakeMatSidenav.close).toHaveBeenCalledTimes(1);
@@ -57,7 +59,8 @@ describe('LibSidenavComponent', () => {
             close: vi.fn(),
             toggle: vi.fn().mockReturnValue('toggled'),
         } as unknown as MatSidenav;
-        (sidenav as unknown as { innerSidenavRef: () => MatSidenav })['innerSidenavRef'] = () => fakeMatSidenav;
+        (sidenav as unknown as { innerSidenavRef: () => MatSidenav })['innerSidenavRef'] = () =>
+            fakeMatSidenav;
 
         const result = sidenav.toggle();
         expect(fakeMatSidenav.toggle).toHaveBeenCalledTimes(1);
@@ -68,7 +71,8 @@ describe('LibSidenavComponent', () => {
         TestBed.configureTestingModule({ imports: [EmptyHost] });
         const sidenav = TestBed.runInInjectionContext(() => new LibSidenavComponent());
         const fakeMatSidenav = { tag: 'fake' } as unknown as MatSidenav;
-        (sidenav as unknown as { innerSidenavRef: () => MatSidenav })['innerSidenavRef'] = () => fakeMatSidenav;
+        (sidenav as unknown as { innerSidenavRef: () => MatSidenav })['innerSidenavRef'] = () =>
+            fakeMatSidenav;
         expect(sidenav.matSidenav).toBe(fakeMatSidenav);
     });
 

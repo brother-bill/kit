@@ -114,20 +114,21 @@ export class LibBtnDirective {
      * Resolved once at construction since the host's static attributes don't change.
      */
     private readonly hasMaterialVariant: boolean = (() => {
-        const forbidden = this.config?.forbiddenVariants ?? DEFAULT_LIB_BUTTON_CONFIG.forbiddenVariants
-        const el = this.element.nativeElement
-        return forbidden.some(v => el.hasAttribute(v))
+        const forbidden =
+            this.config?.forbiddenVariants ?? DEFAULT_LIB_BUTTON_CONFIG.forbiddenVariants;
+        const el = this.element.nativeElement;
+        return forbidden.some(v => el.hasAttribute(v));
     })();
 
     protected _isPrimary(): boolean {
-        return !this.hasMaterialVariant && this.libBtn() === 'primary'
+        return !this.hasMaterialVariant && this.libBtn() === 'primary';
     }
 
     protected _isSecondary(): boolean {
-        return !this.hasMaterialVariant && this.libBtn() === 'secondary'
+        return !this.hasMaterialVariant && this.libBtn() === 'secondary';
     }
 
     protected _isTertiary(): boolean {
-        return !this.hasMaterialVariant && this.libBtn() === 'tertiary'
+        return !this.hasMaterialVariant && this.libBtn() === 'tertiary';
     }
 }

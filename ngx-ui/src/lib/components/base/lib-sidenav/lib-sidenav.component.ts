@@ -218,7 +218,10 @@ import type {
                 padding: 6px 4px;
                 gap: 4px;
             }
-            .lib-sidenav.lib-sidenav--rail .lib-sidenav-nav .mat-mdc-list-item mat-icon[matListItemIcon] {
+            .lib-sidenav.lib-sidenav--rail
+                .lib-sidenav-nav
+                .mat-mdc-list-item
+                mat-icon[matListItemIcon] {
                 margin: 0 !important;
             }
             /* The MDC content slot is the text wrapper. Make it grow only

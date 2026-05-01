@@ -50,7 +50,13 @@ import type {
                             [class.balance-positive]="section.totalBalance >= 0"
                             [class.balance-negative]="section.totalBalance < 0"
                             [attr.aria-label]="
-                                'a11y.total_balance' | translate: { amount: (section.totalBalance | currency : 'USD' : 'symbol' : '1.0-0') }
+                                'a11y.total_balance'
+                                    | translate
+                                        : {
+                                              amount:
+                                                  (section.totalBalance
+                                                  | currency : 'USD' : 'symbol' : '1.0-0')
+                                          }
                             ">
                             {{ section.totalBalance | currency : 'USD' : 'symbol' : '1.0-0' }}
                         </span>
@@ -82,7 +88,11 @@ import type {
                             <span matListItemTitle class="lib-sidenav-nav-item-label">{{
                                 item.label
                             }}</span>
-                            @if (hasBalance(item.data)) {
+                            @if (item.subLabel) {
+                            <span matListItemLine class="lib-sidenav-nav-item-sublabel">{{
+                                item.subLabel | translate : item.subLabelParams ?? {}
+                            }}</span>
+                            } @if (hasBalance(item.data)) {
                             <span
                                 matListItemMeta
                                 class="lib-sidenav-nav-item-balance"
@@ -96,7 +106,9 @@ import type {
                         <button
                             type="button"
                             class="lib-sidenav-nav-secondary-action"
-                            [attr.aria-label]="'a11y.more_options_for' | translate: { label: item.label }"
+                            [attr.aria-label]="
+                                'a11y.more_options_for' | translate : { label: item.label }
+                            "
                             (click)="onSecondaryActionClick($event, item)">
                             <mat-icon>{{ item.secondaryActionIcon }}</mat-icon>
                         </button>
@@ -329,6 +341,13 @@ import type {
                 font-weight: 500;
                 flex-shrink: 0;
                 text-align: right;
+            }
+
+            /* Secondary line under the item label (e.g. "$1,209.77 available") */
+            .lib-sidenav-nav-item-sublabel {
+                font-size: 0.7rem;
+                color: var(--mat-sys-on-surface-variant);
+                font-variant-numeric: tabular-nums;
             }
 
             /* Use higher specificity to override Material's default text color */

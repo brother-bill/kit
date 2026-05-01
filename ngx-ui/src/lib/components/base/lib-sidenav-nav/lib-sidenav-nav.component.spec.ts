@@ -5,10 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { LibSidenavNavComponent } from './lib-sidenav-nav.component';
-import type {
-    LibSidenavNavSection,
-    LibSidenavNavClickEvent,
-} from './lib-sidenav-nav.types';
+import type { LibSidenavNavSection, LibSidenavNavClickEvent } from './lib-sidenav-nav.types';
 
 class FakeLoader {
     getTranslation() {
@@ -25,9 +22,7 @@ class FakeLoader {
 @Component({
     standalone: true,
     imports: [LibSidenavNavComponent],
-    template: `
-        <lib-sidenav-nav [sections]="sections()" (itemClick)="onClick($event)" />
-    `,
+    template: ` <lib-sidenav-nav [sections]="sections()" (itemClick)="onClick($event)" /> `,
 })
 class HostComponent {
     sections: WritableSignal<LibSidenavNavSection[]> = signal<LibSidenavNavSection[]>([]);
@@ -61,7 +56,9 @@ describe('LibSidenavNavComponent', () => {
         ]);
         fixture.detectChanges();
 
-        const buttons = fixture.nativeElement.querySelectorAll('mat-action-list button[mat-list-item]');
+        const buttons = fixture.nativeElement.querySelectorAll(
+            'mat-action-list button[mat-list-item]',
+        );
         expect(buttons.length).toBe(2);
     });
 
@@ -121,9 +118,8 @@ describe('LibSidenavNavComponent', () => {
         // Bypass HTML disabled attribute by invoking the method directly — disabled buttons
         // can still be programmatically activated via assistive tech in some flows, and the
         // component itself must guard against emitting.
-        const navInst = fixture.debugElement.query(
-            ({ name }) => name === 'lib-sidenav-nav',
-        ).componentInstance as LibSidenavNavComponent;
+        const navInst = fixture.debugElement.query(({ name }) => name === 'lib-sidenav-nav')
+            .componentInstance as LibSidenavNavComponent;
         navInst.onItemClick({ label: 'Settings', disabled: true });
         expect(fixture.componentInstance.clicks.length).toBe(0);
     });
@@ -133,20 +129,22 @@ describe('LibSidenavNavComponent', () => {
         // which isn't installed). Instead, verify the component method's contract directly.
         setup();
         const fixture = TestBed.createComponent(HostComponent);
-        fixture.componentInstance.sections.set([
-            { title: 'Empty', items: [] },
-        ]);
+        fixture.componentInstance.sections.set([{ title: 'Empty', items: [] }]);
         fixture.detectChanges();
 
-        const navInst = fixture.debugElement.query(
-            ({ name }) => name === 'lib-sidenav-nav',
-        ).componentInstance as LibSidenavNavComponent;
+        const navInst = fixture.debugElement.query(({ name }) => name === 'lib-sidenav-nav')
+            .componentInstance as LibSidenavNavComponent;
 
         const stopPropagation = (() => {
             let called = false;
-            return Object.assign(() => { called = true; }, {
-                wasCalled: () => called,
-            });
+            return Object.assign(
+                () => {
+                    called = true;
+                },
+                {
+                    wasCalled: () => called,
+                },
+            );
         })();
         const fakeEvent = { stopPropagation } as unknown as MouseEvent;
         navInst.onSecondaryActionClick(fakeEvent, {

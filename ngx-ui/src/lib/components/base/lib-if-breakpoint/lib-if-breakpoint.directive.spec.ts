@@ -45,8 +45,9 @@ function makeStub() {
     `,
 })
 class HostComponent {
-    matcher: WritableSignal<LibBreakpointMatcher | LibBreakpointMatcher[]> =
-        signal<LibBreakpointMatcher | LibBreakpointMatcher[]>('phone');
+    matcher: WritableSignal<LibBreakpointMatcher | LibBreakpointMatcher[]> = signal<
+        LibBreakpointMatcher | LibBreakpointMatcher[]
+    >('phone');
 }
 
 describe('LibIfBreakpointDirective', () => {

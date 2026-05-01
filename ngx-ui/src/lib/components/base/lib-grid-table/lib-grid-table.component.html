@@ -18,67 +18,67 @@
 
     <!-- Fixed Header Table (wrapped for synchronized horizontal scroll) -->
     <div class="header-scroll-wrapper" #headerScrollWrapper>
-    <!-- Note: No aria-hidden to allow focus on header cells for keyboard navigation -->
-    <table class="lib-grid-table header-table" role="presentation">
-        <ng-container [ngTemplateOutlet]="colgroup" />
-        <thead>
-            <tr class="header-row">
-                @if (selectionMode() === 'multi') {
-                <th tabindex="-1" class="checkbox-cell header-cell">
-                    <mat-checkbox
-                        [checked]="allSelected()"
-                        [indeterminate]="someSelected()"
-                        (change)="onSelectAllChange($event)"
-                        [attr.aria-label]="'a11y.select_all_rows' | translate" />
-                </th>
-                } @for (col of visibleColumns(); track col.id) {
-                <th tabindex="-1" class="header-cell" [class]="col.headerClass ?? ''">
-                    @if (col.headerTemplate) {
-                    <ng-container
-                        [ngTemplateOutlet]="col.headerTemplate"
-                        [ngTemplateOutletContext]="{
+        <!-- Note: No aria-hidden to allow focus on header cells for keyboard navigation -->
+        <table class="lib-grid-table header-table" role="presentation">
+            <ng-container [ngTemplateOutlet]="colgroup" />
+            <thead>
+                <tr class="header-row">
+                    @if (selectionMode() === 'multi') {
+                    <th tabindex="-1" class="checkbox-cell header-cell">
+                        <mat-checkbox
+                            [checked]="allSelected()"
+                            [indeterminate]="someSelected()"
+                            (change)="onSelectAllChange($event)"
+                            [attr.aria-label]="'a11y.select_all_rows' | translate" />
+                    </th>
+                    } @for (col of visibleColumns(); track col.id) {
+                    <th tabindex="-1" class="header-cell" [class]="col.headerClass ?? ''">
+                        @if (col.headerTemplate) {
+                        <ng-container
+                            [ngTemplateOutlet]="col.headerTemplate"
+                            [ngTemplateOutletContext]="{
                                     column: $any(col),
                                     sortDirection: getSortDirection(col.id),
                                     isFiltered: false,
                                 }" />
-                    } @else if (col.header) {
-                    <lib-grid-table-header
-                        [column]="$any(col)"
-                        [sortDirection]="getSortDirection(col.id)"
-                        (sortChange)="onHeaderSortChange(col, $event)"
-                        (filterClick)="onHeaderFilterClick(col)" />
-                    }
-                </th>
-                } @if (selectionMode() === 'multi' && bulkActions().length > 0) {
-                <th tabindex="-1" class="bulk-actions-cell header-cell">
-                    @if (selectedKeys().size > 0) {
-                    <button
-                        type="button"
-                        class="bulk-actions-trigger"
-                        [matMenuTriggerFor]="bulkActionsMenu"
-                        [attr.aria-label]="'a11y.bulk_actions' | translate">
-                        <mat-icon>more_horiz</mat-icon>
-                    </button>
-                    <mat-menu #bulkActionsMenu="matMenu">
-                        @for (action of bulkActions(); track action.id) {
+                        } @else if (col.header) {
+                        <lib-grid-table-header
+                            [column]="$any(col)"
+                            [sortDirection]="getSortDirection(col.id)"
+                            (sortChange)="onHeaderSortChange(col, $event)"
+                            (filterClick)="onHeaderFilterClick(col)" />
+                        }
+                    </th>
+                    } @if (selectionMode() === 'multi' && bulkActions().length > 0) {
+                    <th tabindex="-1" class="bulk-actions-cell header-cell">
+                        @if (selectedKeys().size > 0) {
                         <button
                             type="button"
-                            mat-menu-item
-                            [disabled]="isBulkActionDisabled(action)"
-                            (click)="onBulkActionClick(action)">
-                            @if (action.icon) {
-                            <mat-icon>{{ action.icon }}</mat-icon>
-                            }
-                            <span>{{ action.label }}</span>
+                            class="bulk-actions-trigger"
+                            [matMenuTriggerFor]="bulkActionsMenu"
+                            [attr.aria-label]="'a11y.bulk_actions' | translate">
+                            <mat-icon>more_horiz</mat-icon>
                         </button>
+                        <mat-menu #bulkActionsMenu="matMenu">
+                            @for (action of bulkActions(); track action.id) {
+                            <button
+                                type="button"
+                                mat-menu-item
+                                [disabled]="isBulkActionDisabled(action)"
+                                (click)="onBulkActionClick(action)">
+                                @if (action.icon) {
+                                <mat-icon>{{ action.icon }}</mat-icon>
+                                }
+                                <span>{{ action.label }}</span>
+                            </button>
+                            }
+                        </mat-menu>
                         }
-                    </mat-menu>
+                    </th>
                     }
-                </th>
-                }
-            </tr>
-        </thead>
-    </table>
+                </tr>
+            </thead>
+        </table>
     </div>
 
     <!-- Virtual Scroll Body -->
@@ -143,7 +143,9 @@
                         [attr.data-row-index]="i"
                         [attr.data-row-key]="rowKey()(row)"
                         [attr.aria-selected]="rowStates().get(rowKey()(row))?.selected ?? false"
-                        [attr.aria-expanded]="expandedRowTemplate() ? isRowExpanded(rowKey()(row)) : null"
+                        [attr.aria-expanded]="
+                            expandedRowTemplate() ? isRowExpanded(rowKey()(row)) : null
+                        "
                         (click)="onRowClick(row, $event)">
                         <ng-container
                             [ngTemplateOutlet]="dataRowTemplate"
@@ -155,11 +157,12 @@
                         <td [colSpan]="totalColumnCount()" class="expanded-detail-cell">
                             <ng-container
                                 [ngTemplateOutlet]="expandedRowTemplate()!"
-                                [ngTemplateOutletContext]="getCellContext(row, visibleColumns()[0], i)" />
+                                [ngTemplateOutletContext]="
+                                    getCellContext(row, visibleColumns()[0], i)
+                                " />
                         </td>
                     </tr>
-                    }
-                    }
+                    } }
                 </ng-container>
             </tbody>
         </table>
@@ -186,7 +189,7 @@
                 tabindex="-1"
                 [checked]="isSelected"
                 (change)="onRowCheckboxChange(row, $event)"
-                [attr.aria-label]="'a11y.select_row' | translate: { n: i + 1 }" />
+                [attr.aria-label]="'a11y.select_row' | translate : { n: i + 1 }" />
             }
         </td>
         } @for (col of visibleColumns(); track col.id; let colIdx = $index) {
