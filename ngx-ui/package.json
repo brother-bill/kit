@@ -6,7 +6,8 @@
         "build": "ng-packagr -p ng-package.json",
         "lint": "eslint .",
         "test": "ng test",
-        "test:watch": "ng test --watch"
+        "test:watch": "ng test --watch",
+        "test:coverage": "bash ../../scripts/test-coverage-or-skip.sh ng test --configuration=coverage"
     },
     "exports": {
         ".": {
