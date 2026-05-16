@@ -1,0 +1,125 @@
+/**
+ * Game Button styles.
+ *
+ * Drives plain `<button libGameBtn>` / `<a libGameBtn>` elements. All visuals
+ * are CSS custom properties so consumers can override per-app:
+ *
+ *   --lib-game-btn-bg
+ *   --lib-game-btn-color
+ *   --lib-game-btn-border-color
+ *   --lib-game-btn-border-width
+ *   --lib-game-btn-radius
+ *   --lib-game-btn-font-family
+ *   --lib-game-btn-font-size
+ *   --lib-game-btn-padding
+ *   --lib-game-btn-min-height
+ *   --lib-game-btn-focus-ring
+ *   --lib-game-btn-active-translate     (transform on :active, default 1px 1px)
+ *
+ * Per-variant tokens (data-variant="primary|secondary|ghost"):
+ *
+ *   --lib-game-btn-bg-primary       (filled background)
+ *   --lib-game-btn-color-primary    (text on filled background)
+ *
+ * Every var() has an inline fallback so the button renders correctly without
+ * any theme class on <html>. `.look-retro` / `.look-material` blocks set
+ * richer defaults when present.
+ */
+
+@mixin game-button-tokens() {
+    .look-retro {
+        --lib-game-btn-bg: transparent;
+        --lib-game-btn-color: var(--lib-game-menu-color, #ffffff);
+        --lib-game-btn-border-color: var(--lib-game-menu-color, #ffffff);
+        --lib-game-btn-border-width: 2px;
+        --lib-game-btn-radius: 0;
+        --lib-game-btn-font-family: var(--lib-game-menu-font-family, inherit);
+        --lib-game-btn-font-size: var(--lib-game-menu-font-size, 1rem);
+        --lib-game-btn-padding: 8px 20px;
+        --lib-game-btn-min-height: 44px;
+        --lib-game-btn-focus-ring: var(--mat-sys-primary, #ffd84d);
+        --lib-game-btn-active-translate: 1px 1px;
+        --lib-game-btn-bg-primary: var(--mat-sys-primary, #ffd84d);
+        --lib-game-btn-color-primary: var(--mat-sys-on-primary, #000000);
+    }
+
+    .look-material {
+        --lib-game-btn-bg: transparent;
+        --lib-game-btn-color: var(--mat-sys-on-surface, currentColor);
+        --lib-game-btn-border-color: var(--mat-sys-outline, currentColor);
+        --lib-game-btn-border-width: 1px;
+        --lib-game-btn-radius: 8px;
+        --lib-game-btn-font-family: var(--font-family-base, inherit);
+        --lib-game-btn-font-size: 1rem;
+        --lib-game-btn-padding: 10px 16px;
+        --lib-game-btn-min-height: 44px;
+        --lib-game-btn-focus-ring: var(--mat-sys-primary, #1976d2);
+        --lib-game-btn-active-translate: 0 0;
+        --lib-game-btn-bg-primary: var(--mat-sys-primary, #1976d2);
+        --lib-game-btn-color-primary: var(--mat-sys-on-primary, #ffffff);
+    }
+}
+
+@mixin game-button-component() {
+    .lib-game-btn {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5em;
+        cursor: pointer;
+        text-align: center;
+        text-decoration: none;
+        font-family: var(--lib-game-btn-font-family, inherit) !important;
+        font-size: var(--lib-game-btn-font-size, 1rem) !important;
+        padding: var(--lib-game-btn-padding, 10px 16px);
+        min-height: var(--lib-game-btn-min-height, 44px); // WCAG 2.5.5 target size
+        background: var(--lib-game-btn-bg, transparent);
+        color: var(--lib-game-btn-color, currentColor);
+        border: var(--lib-game-btn-border-width, 2px) solid
+            var(--lib-game-btn-border-color, currentColor);
+        border-radius: var(--lib-game-btn-radius, 0);
+        transition: transform 60ms ease-out, opacity 100ms ease-out;
+        image-rendering: pixelated;
+        // Beat the retro theme's global `html.look-retro button { ... !important }`
+        // overrides so consumers' CSS-var values stick.
+        text-transform: none !important;
+        letter-spacing: normal !important;
+        box-shadow: none !important;
+
+        &:focus-visible {
+            outline: 2px solid var(--lib-game-btn-focus-ring, currentColor);
+            outline-offset: 2px;
+        }
+
+        &:not(:disabled):not([aria-disabled='true']):active {
+            transform: translate(var(--lib-game-btn-active-translate, 1px 1px));
+        }
+
+        &:disabled,
+        &[aria-disabled='true'] {
+            cursor: not-allowed;
+            opacity: 0.45;
+        }
+
+        &[data-variant='primary'] {
+            background: var(--lib-game-btn-bg-primary, var(--lib-game-btn-color, currentColor));
+            color: var(--lib-game-btn-color-primary, var(--lib-game-btn-bg, transparent));
+            border-color: transparent;
+        }
+
+        &[data-variant='ghost'] {
+            border-color: transparent;
+            background: transparent;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .lib-game-btn {
+            transition: none;
+        }
+        .lib-game-btn:not(:disabled):not([aria-disabled='true']):active {
+            transform: none;
+        }
+    }
+}

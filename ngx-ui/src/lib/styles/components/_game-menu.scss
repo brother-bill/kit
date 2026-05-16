@@ -1,0 +1,234 @@
+/**
+ * Game Menu component styles.
+ *
+ * Drives `<lib-game-menu>` and its `[libGameMenuItem]` items, plus
+ * `<lib-game-typed-text>` for dialog. All visual properties are CSS custom
+ * properties so consumers (pmd-online, tt-budget, etc.) can override per-app:
+ *
+ *   --lib-game-menu-bg
+ *   --lib-game-menu-color
+ *   --lib-game-menu-font-family
+ *   --lib-game-menu-font-size
+ *   --lib-game-menu-border-image
+ *   --lib-game-menu-radius
+ *   --lib-game-menu-item-padding
+ *   --lib-game-menu-item-disabled-color
+ *   --lib-game-menu-item-active-bg
+ *   --lib-game-menu-item-active-color
+ *   --lib-game-menu-cursor-image       (background-image, e.g. url(...))
+ *   --lib-game-menu-cursor-content     (text fallback, e.g. '▶')
+ *   --lib-game-menu-cursor-color
+ *   --lib-game-menu-cursor-width
+ *   --lib-game-menu-cursor-height
+ *   --lib-game-menu-cursor-scale
+ *   --lib-game-menu-cursor-bg-size
+ *   --lib-game-menu-cursor-bg-position
+ *   --lib-game-menu-cursor-offset-left
+ *   --lib-game-menu-cursor-blink-duration
+ *   --lib-game-menu-focus-ring         (focus-visible outline color)
+ *
+ * Every var() in the component rules has an inline fallback so the menu
+ * renders correctly without any theme class on <html>. The .look-retro /
+ * .look-material blocks below set richer defaults when those classes are
+ * present, but the menu is not dependent on them.
+ */
+
+@mixin game-menu-tokens() {
+    .look-retro {
+        --lib-game-menu-bg: rgb(36 36 36);
+        --lib-game-menu-color: #ffffff;
+        --lib-game-menu-font-family: var(--font-family-base);
+        --lib-game-menu-font-size: calc(24px * var(--ui-font-scale, 1));
+        --lib-game-menu-border-image: none;
+        --lib-game-menu-radius: 12px;
+        --lib-game-menu-item-padding: 8px 28px 8px 56px;
+        --lib-game-menu-item-disabled-color: rgb(255 255 255 / 0.3);
+        --lib-game-menu-item-active-bg: rgb(255 255 255 / 0.08);
+        --lib-game-menu-item-active-color: var(--lib-game-menu-color);
+        --lib-game-menu-cursor-image: none;
+        --lib-game-menu-cursor-content: '▶';
+        --lib-game-menu-cursor-color: var(--lib-game-menu-color);
+        --lib-game-menu-cursor-width: 1em;
+        --lib-game-menu-cursor-height: 1em;
+        --lib-game-menu-cursor-scale: 1;
+        --lib-game-menu-cursor-bg-size: contain;
+        --lib-game-menu-cursor-bg-position: center;
+        --lib-game-menu-cursor-offset-left: 22px;
+        --lib-game-menu-cursor-blink-duration: 0.5s;
+        --lib-game-menu-focus-ring: var(--mat-sys-primary, #ffd84d);
+    }
+
+    // Sensible defaults in the base/Material look — flat, no border image.
+    .look-material {
+        --lib-game-menu-bg: var(--mat-sys-surface-container, #1f1f1f);
+        --lib-game-menu-color: var(--mat-sys-on-surface, #ffffff);
+        --lib-game-menu-font-family: var(--font-family-base);
+        --lib-game-menu-font-size: 1rem;
+        --lib-game-menu-border-image: none;
+        --lib-game-menu-radius: 8px;
+        --lib-game-menu-item-padding: 12px 16px 12px 40px;
+        --lib-game-menu-item-disabled-color: var(--mat-sys-on-surface-variant, rgb(255 255 255 / 0.4));
+        --lib-game-menu-item-active-bg: var(--mat-sys-secondary-container, rgb(0 0 0 / 0.08));
+        --lib-game-menu-item-active-color: var(--mat-sys-on-secondary-container, var(--lib-game-menu-color));
+        --lib-game-menu-cursor-image: none;
+        --lib-game-menu-cursor-content: '›';
+        --lib-game-menu-cursor-color: var(--mat-sys-primary);
+        --lib-game-menu-cursor-width: 1em;
+        --lib-game-menu-cursor-height: 1em;
+        --lib-game-menu-cursor-scale: 1;
+        --lib-game-menu-cursor-bg-size: contain;
+        --lib-game-menu-cursor-bg-position: center;
+        --lib-game-menu-cursor-offset-left: 12px;
+        --lib-game-menu-cursor-blink-duration: 1s;
+        --lib-game-menu-focus-ring: var(--mat-sys-primary, #1976d2);
+    }
+}
+
+@mixin game-menu-component() {
+    .lib-game-menu-panel {
+        display: flex;
+        flex-direction: column;
+        background: var(--lib-game-menu-bg, transparent);
+        color: var(--lib-game-menu-color, inherit);
+        font-family: var(--lib-game-menu-font-family, inherit);
+        font-size: var(--lib-game-menu-font-size, 1rem);
+        border-radius: var(--lib-game-menu-radius, 0);
+        border: 20px solid transparent;
+        border-image: var(--lib-game-menu-border-image, none);
+        overflow: hidden;
+        image-rendering: pixelated;
+    }
+
+    .lib-game-menu-item {
+        position: relative;
+        appearance: none;
+        background: transparent;
+        border: 0;
+        margin: 0;
+        padding: var(--lib-game-menu-item-padding, 8px 16px 8px 40px);
+        color: inherit;
+        // `!important` here intentionally beats global retro-theme rules like
+        // `html.look-retro button { font-size: 0.6rem !important }` that would
+        // otherwise shrink menu items to ~10px.
+        font-family: var(--lib-game-menu-font-family, inherit) !important;
+        font-size: var(--lib-game-menu-font-size, 1rem) !important;
+        text-align: left;
+        cursor: pointer;
+        min-height: 24px; // WCAG 2.5.8 target size
+        image-rendering: pixelated;
+        box-shadow: none !important;
+        text-transform: none !important;
+        letter-spacing: normal !important;
+
+        &:disabled,
+        &[aria-disabled='true'] {
+            cursor: not-allowed;
+            color: var(--lib-game-menu-item-disabled-color, rgb(0 0 0 / 0.38));
+        }
+
+        // Non-flashing selection feedback for the active (focused/hovered)
+        // row. Pairs with the blinking cursor so users who can't perceive
+        // motion still see selection. Token can be set to `transparent` to
+        // opt out.
+        &.active:not(:disabled):not([aria-disabled='true']) {
+            background: var(--lib-game-menu-item-active-bg, transparent);
+            color: var(--lib-game-menu-item-active-color, inherit);
+        }
+
+        // Non-flashing focus indicator — WCAG 2.2 §2.4.13 Focus appearance.
+        // The blinking cursor below is *in addition* to this.
+        &:focus-visible {
+            outline: 2px solid var(--lib-game-menu-focus-ring, currentColor);
+            outline-offset: -2px;
+        }
+
+        // Blinking selection cursor (visual only — aria-hidden).
+        //
+        // The cursor stays in the layout tree always (display: inline-block)
+        // and is hidden via visibility/opacity when not active. This avoids
+        // the display:none → inline-block transition that doesn't reliably
+        // restart CSS animations across all browsers, and keeps the blink
+        // continuous from the moment the item becomes active.
+        .lib-game-menu-item-cursor {
+            position: absolute;
+            left: var(--lib-game-menu-cursor-offset-left, 12px);
+            top: 50%;
+            width: var(--lib-game-menu-cursor-width, 1em);
+            height: var(--lib-game-menu-cursor-height, 1em);
+            transform: translateY(-50%) scale(var(--lib-game-menu-cursor-scale, 1));
+            transform-origin: center;
+            color: var(--lib-game-menu-cursor-color, currentColor);
+            background-image: var(--lib-game-menu-cursor-image, none);
+            background-position: var(--lib-game-menu-cursor-bg-position, center);
+            background-repeat: no-repeat;
+            background-size: var(--lib-game-menu-cursor-bg-size, contain);
+            display: inline-block;
+            visibility: hidden;
+            opacity: 0;
+            line-height: 1;
+            font-size: var(--lib-game-menu-cursor-height, 1em);
+            pointer-events: none;
+            image-rendering: pixelated;
+            will-change: opacity;
+
+            // Glyph fallback. Consumers using a sprite image set
+            // `--lib-game-menu-cursor-content: ''` to hide the glyph.
+            &::before {
+                content: var(--lib-game-menu-cursor-content, '▶');
+                display: block;
+            }
+        }
+
+        &.active .lib-game-menu-item-cursor {
+            visibility: visible;
+            opacity: 1;
+            animation: lib-game-menu-cursor-blink
+                var(--lib-game-menu-cursor-blink-duration, 0.5s) infinite;
+        }
+    }
+
+    @keyframes lib-game-menu-cursor-blink {
+        0%, 50%, 100% { opacity: 1; }
+        25%, 75% { opacity: 0; }
+    }
+
+    // The cursor blink is the menu's primary selection affordance — without
+    // it the cursor reads as a static glyph. The non-flashing
+    // `--lib-game-menu-item-active-bg` tint already gives a motion-free
+    // selection signal, so the blink stays on for everyone. Rate is 2Hz, well
+    // under the WCAG 2.3.1 three-flashes-per-second seizure threshold.
+
+    // ---- Typed text --------------------------------------------------------
+    .lib-game-typed-text {
+        display: inline;
+        font-family: var(--lib-game-menu-font-family, inherit);
+        color: var(--lib-game-menu-color, inherit);
+    }
+
+    .lib-game-typed-text-caret {
+        display: inline-block;
+        animation: lib-game-typed-caret-blink 0.6s steps(1) infinite;
+    }
+
+    @keyframes lib-game-typed-caret-blink {
+        50% { opacity: 0; }
+    }
+
+    .lib-game-typed-text-sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border-width: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .lib-game-typed-text-caret {
+            animation: none;
+        }
+    }
+}

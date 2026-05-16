@@ -86,3 +86,19 @@ export * from './lib/a11y/lib-a11y.provider';
 export * from './lib/a11y/lib-a11y-validator.service';
 export * from './lib/a11y/icon-button.rule';
 export * from './lib/a11y/table.rule';
+
+// ========================================
+// Game Components (style-agnostic game UI)
+// ========================================
+export * from './lib/components/game/lib-game-menu/lib-game-menu.component';
+export * from './lib/components/game/lib-game-menu/lib-game-menu-item.directive';
+export * from './lib/components/game/lib-game-menu/lib-game-menu.types';
+export * from './lib/components/game/lib-game-typed-text/lib-game-typed-text.component';
+export * from './lib/components/game/lib-game-button/lib-game-button.directive';
+
+// ========================================
+// Browser-API Services (require window/navigator)
+// ========================================
+export * from './lib/services/gamepad/lib-gamepad.service';
+export * from './lib/services/gamepad/lib-gamepad.types';
+export * from './lib/services/sound-fx/lib-sound-fx.service';

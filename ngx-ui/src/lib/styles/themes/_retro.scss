@@ -12,6 +12,8 @@
 @use '@angular/material' as mat;
 @use '../tokens';
 @use '../components';
+@use '../components/game-menu' as game-menu;
+@use '../components/game-button' as game-button;
 
 // ==========================================
 // RETRO LOOK MIXIN
@@ -411,6 +413,10 @@
             font-family: inherit;
         }
 
+        // Note: retro-menu token + component styles are emitted at top level
+        // below (outside the `html.look-retro` nest) so the `.look-material`
+        // fallback rule can target the document root correctly.
+
         // Material list items
         .mat-mdc-list-item,
         .mat-mdc-list-item-title,
@@ -474,6 +480,13 @@
             font-family: inherit;
         }
     }
+
+    // Emit game-* component styles at top level (root scope) so they apply
+    // regardless of which look class is active on <html>.
+    @include game-menu.game-menu-tokens();
+    @include game-menu.game-menu-component();
+    @include game-button.game-button-tokens();
+    @include game-button.game-button-component();
 }
 
 // ==========================================

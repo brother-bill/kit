@@ -10,7 +10,6 @@ import {
     ViewEncapsulation,
     viewChild,
     type OnDestroy,
-    NgZone,
     untracked,
     computed,
 } from '@angular/core';
@@ -50,8 +49,6 @@ import type { LibMenuItem, LibMenuClickEvent } from './lib-menu.types';
     styleUrl: './lib-menu.component.scss',
 })
 export class LibMenuComponent implements OnDestroy {
-    private readonly ngZone = inject(NgZone);
-
     // ViewChild references
     private readonly menuRef = viewChild.required<Menu<LibMenuItem>>('menu');
     private readonly menuElementRef = viewChild.required<ElementRef<HTMLElement>>('menuElement');
@@ -161,73 +158,71 @@ export class LibMenuComponent implements OnDestroy {
      * Move the menu element to document.body to escape clipping containers.
      */
     private portalToBody(): void {
-        this.ngZone.runOutsideAngular(() => {
-            // Use requestAnimationFrame to ensure Angular Aria has finished setup
-            requestAnimationFrame(() => {
-                const menuEl = this.menuElementRef().nativeElement;
-                const menuDirective = this.menuRef();
+        // Use requestAnimationFrame to ensure Angular Aria has finished setup
+        requestAnimationFrame(() => {
+            const menuEl = this.menuElementRef().nativeElement;
+            const menuDirective = this.menuRef();
 
-                // menuEl is always defined when viewChild has resolved
+            // menuEl is always defined when viewChild has resolved
 
-                // Get the trigger element from the menu's parent (Angular Aria sets this)
-                // Menu.parent is a WritableSignal<MenuTrigger | MenuItem | undefined>
-                // MenuTrigger.element is the HTMLElement
-                const parent = menuDirective.parent();
-                let triggerEl = parent?.element;
+            // Get the trigger element from the menu's parent (Angular Aria sets this)
+            // Menu.parent is a WritableSignal<MenuTrigger | MenuItem | undefined>
+            // MenuTrigger.element is the HTMLElement
+            const parent = menuDirective.parent();
+            let triggerEl = parent?.element;
 
-                // Fallback: use activeElement if it's a menu trigger
-                // (the button was just clicked, so it should have focus)
-                const activeElement = document.activeElement as HTMLElement | null;
-                if (!triggerEl && activeElement) {
-                    // Check for ngMenuTrigger attribute or aria-haspopup="menu"
-                    if (
-                        activeElement.hasAttribute('ngmenutrigger') ||
-                        activeElement.getAttribute('aria-haspopup') === 'menu'
-                    ) {
-                        triggerEl = activeElement;
+            // Fallback: use activeElement if it's a menu trigger
+            // (the button was just clicked, so it should have focus)
+            const activeElement = document.activeElement as HTMLElement | null;
+            if (!triggerEl && activeElement) {
+                // Check for ngMenuTrigger attribute or aria-haspopup="menu"
+                if (
+                    activeElement.hasAttribute('ngmenutrigger') ||
+                    activeElement.getAttribute('aria-haspopup') === 'menu'
+                ) {
+                    triggerEl = activeElement;
+                }
+            }
+
+            // Second fallback: look for sibling trigger button
+            // (lib-menu is typically placed right after the trigger in the template)
+            if (!triggerEl) {
+                const hostEl = menuEl.parentElement;
+                if (hostEl) {
+                    // Find button with aria-haspopup="menu" in the same container
+                    const siblingTrigger = hostEl.querySelector(
+                        'button[aria-haspopup="menu"]',
+                    ) as HTMLElement | null;
+                    if (siblingTrigger) {
+                        triggerEl = siblingTrigger;
                     }
                 }
+            }
 
-                // Second fallback: look for sibling trigger button
-                // (lib-menu is typically placed right after the trigger in the template)
-                if (!triggerEl) {
-                    const hostEl = menuEl.parentElement;
-                    if (hostEl) {
-                        // Find button with aria-haspopup="menu" in the same container
-                        const siblingTrigger = hostEl.querySelector(
-                            'button[aria-haspopup="menu"]',
-                        ) as HTMLElement | null;
-                        if (siblingTrigger) {
-                            triggerEl = siblingTrigger;
-                        }
-                    }
-                }
+            // Store whether we need to refocus after moving
+            const needsRefocus = menuEl.contains(activeElement);
 
-                // Store whether we need to refocus after moving
-                const needsRefocus = menuEl.contains(activeElement);
+            // Focus the trigger first to prevent focusout from closing the menu
+            if (needsRefocus && triggerEl) {
+                triggerEl.focus();
+            }
 
-                // Focus the trigger first to prevent focusout from closing the menu
-                if (needsRefocus && triggerEl) {
-                    triggerEl.focus();
-                }
+            // Store original position for returning
+            this.originalParent = menuEl.parentElement;
+            this.originalNextSibling = menuEl.nextSibling;
 
-                // Store original position for returning
-                this.originalParent = menuEl.parentElement;
-                this.originalNextSibling = menuEl.nextSibling;
+            // Move to body
+            document.body.appendChild(menuEl);
+            menuEl.classList.add('lib-menu-portaled');
+            this.isPortaled.set(true);
 
-                // Move to body
-                document.body.appendChild(menuEl);
-                menuEl.classList.add('lib-menu-portaled');
-                this.isPortaled.set(true);
+            // Calculate position relative to trigger
+            this.updatePosition(triggerEl);
 
-                // Calculate position relative to trigger
-                this.updatePosition(triggerEl);
+            // Let Angular Aria handle focus naturally - user presses arrow/enter to enter menu
 
-                // Let Angular Aria handle focus naturally - user presses arrow/enter to enter menu
-
-                // Set up resize/scroll listener for repositioning
-                this.repositionCleanup = this.setupRepositionListeners(triggerEl);
-            });
+            // Set up resize/scroll listener for repositioning
+            this.repositionCleanup = this.setupRepositionListeners(triggerEl);
         });
     }
 

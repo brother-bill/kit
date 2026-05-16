@@ -14,6 +14,8 @@
 @use '@angular/material' as mat;
 @use '../tokens';
 @use '../components';
+@use '../components/game-menu' as game-menu;
+@use '../components/game-button' as game-button;
 
 // ==========================================
 // MATERIAL LOOK MIXIN
@@ -145,6 +147,12 @@
     html.look-material {
         @include components.components();
     }
+
+    // Cross-look game-* component styles emitted at root scope.
+    @include game-menu.game-menu-tokens();
+    @include game-menu.game-menu-component();
+    @include game-button.game-button-tokens();
+    @include game-button.game-button-component();
 }
 
 // ==========================================
