@@ -3,7 +3,6 @@ import {
     Component,
     type ElementRef,
     effect,
-    inject,
     input,
     output,
     signal,
