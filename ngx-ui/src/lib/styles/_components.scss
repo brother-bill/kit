@@ -106,6 +106,20 @@
     :root {
         --mat-dialog-container-shape: var(--dialog-radius);
     }
+
+    // Material zeroes the top padding of dialog content when it directly
+    // follows a title (`.mat-mdc-dialog-title + .mat-mdc-dialog-content`) to
+    // keep title-to-content spacing tight. But an outline form field's
+    // floating label renders ABOVE the field's top border, so when such a
+    // field is the first content element the label has no room and gets
+    // clipped by the content's scroll container, sitting right under the
+    // title. Restoring a small top padding clears the label everywhere
+    // without reintroducing the large default gap. 8px is enough to fully
+    // expose a floated outline label; lives here (not per-dialog) because
+    // CDK renders dialogs at the document root, outside component scopes.
+    .mat-mdc-dialog-container .mat-mdc-dialog-title + .mat-mdc-dialog-content {
+        padding-top: var(--spacing-sm);
+    }
 }
 
 // ==========================================
