@@ -1,0 +1,146 @@
+// Outlined form field — Material-free, themed with --ui-* tokens.
+
+.lib-form-field {
+    display: inline-flex;
+    flex-direction: column;
+    width: 100%;
+    --lff-border: var(--ui-outline);
+    --lff-label: var(--ui-on-surface-variant);
+}
+
+.lib-form-field__box {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 48px; // WCAG 2.5.8 target size
+    padding: 0 0.75rem;
+    border: 1px solid var(--lff-border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ui-on-surface);
+    cursor: text;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.lib-form-field__infix {
+    position: relative;
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+// The control itself (input/textarea/select trigger).
+.lib-form-field .lib-input,
+.lib-form-field__infix ::ng-deep .lib-input {
+    width: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    padding: 0.875rem 0;
+    min-width: 0;
+}
+
+textarea.lib-input {
+    resize: vertical;
+}
+
+// --- Floating label --------------------------------------------------------
+
+.lib-form-field__label {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    transform-origin: left center;
+    max-width: 100%;
+    color: var(--lff-label);
+    pointer-events: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.lib-form-field--floating .lib-form-field__label {
+    // Lift onto the border line and shrink; the background "notches" the outline.
+    transform: translateY(-50%) translateY(-24px) scale(0.75);
+    padding: 0 0.25rem;
+    background: var(--ui-surface);
+    pointer-events: auto;
+}
+
+.lib-form-field__required {
+    color: var(--ui-error);
+    margin-left: 0.125rem;
+}
+
+// --- States ----------------------------------------------------------------
+
+.lib-form-field--focused .lib-form-field__box {
+    border-color: var(--ui-primary);
+    box-shadow: inset 0 0 0 1px var(--ui-primary); // 2px effective ring
+}
+.lib-form-field--focused {
+    --lff-label: var(--ui-primary);
+}
+
+.lib-form-field--invalid {
+    --lff-border: var(--ui-error);
+    --lff-label: var(--ui-error);
+}
+.lib-form-field--invalid.lib-form-field--focused .lib-form-field__box {
+    border-color: var(--ui-error);
+    box-shadow: inset 0 0 0 1px var(--ui-error);
+}
+
+.lib-form-field--disabled {
+    --lff-border: color-mix(in srgb, var(--ui-outline) 50%, transparent);
+    --lff-label: color-mix(in srgb, var(--ui-on-surface-variant) 50%, transparent);
+}
+.lib-form-field--disabled .lib-form-field__box {
+    cursor: default;
+}
+
+// --- Prefix / suffix -------------------------------------------------------
+
+.lib-form-field__prefix,
+.lib-form-field__suffix {
+    display: inline-flex;
+    align-items: center;
+    color: var(--ui-on-surface-variant);
+    flex: 0 0 auto;
+}
+
+// --- Subscript (hint + error) ---------------------------------------------
+
+.lib-form-field__subscript {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 1.25rem;
+    padding: 0.25rem 0.75rem 0;
+    font-size: 0.75rem;
+    line-height: 1rem;
+}
+
+.lib-hint {
+    color: var(--ui-on-surface-variant);
+}
+.lib-hint--end {
+    margin-left: auto;
+}
+
+.lib-error {
+    color: var(--ui-error);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lib-form-field__box,
+    .lib-form-field__label {
+        transition: none;
+    }
+}

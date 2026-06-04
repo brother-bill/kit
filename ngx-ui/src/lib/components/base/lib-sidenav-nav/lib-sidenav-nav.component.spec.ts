@@ -42,7 +42,7 @@ const setup = () =>
     });
 
 describe('LibSidenavNavComponent', () => {
-    it('renders an action-list button per item for a non-route section', () => {
+    it('renders a lib-list button per item for a non-route section', () => {
         setup();
         const fixture = TestBed.createComponent(HostComponent);
         fixture.componentInstance.sections.set([
@@ -57,12 +57,12 @@ describe('LibSidenavNavComponent', () => {
         fixture.detectChanges();
 
         const buttons = fixture.nativeElement.querySelectorAll(
-            'mat-action-list button[mat-list-item]',
+            'lib-list button[libListItem]',
         );
         expect(buttons.length).toBe(2);
     });
 
-    it('renders <a mat-list-item> with [routerLink] when items have routes', () => {
+    it('renders <a libListItem> with [routerLink] when items have routes', () => {
         setup();
         const fixture = TestBed.createComponent(HostComponent);
         fixture.componentInstance.sections.set([
@@ -76,7 +76,7 @@ describe('LibSidenavNavComponent', () => {
         ]);
         fixture.detectChanges();
 
-        const links = fixture.nativeElement.querySelectorAll('mat-nav-list a[mat-list-item]');
+        const links = fixture.nativeElement.querySelectorAll('lib-list a[libListItem]');
         expect(links.length).toBe(2);
         // Angular's RouterLink writes the resolved href onto the anchor.
         expect((links[0] as HTMLAnchorElement).getAttribute('href')).toBe('/home');
@@ -94,7 +94,7 @@ describe('LibSidenavNavComponent', () => {
         fixture.detectChanges();
 
         const button = fixture.nativeElement.querySelector(
-            'mat-action-list button[mat-list-item]',
+            'lib-list button[libListItem]',
         ) as HTMLButtonElement;
         button.click();
 

@@ -55,24 +55,24 @@
         --lib-game-menu-cursor-bg-position: center;
         --lib-game-menu-cursor-offset-left: 22px;
         --lib-game-menu-cursor-blink-duration: 0.5s;
-        --lib-game-menu-focus-ring: var(--mat-sys-primary, #ffd84d);
+        --lib-game-menu-focus-ring: var(--ui-primary, #ffd84d);
     }
 
     // Sensible defaults in the base/Material look — flat, no border image.
     .look-material {
-        --lib-game-menu-bg: var(--mat-sys-surface-container, #1f1f1f);
-        --lib-game-menu-color: var(--mat-sys-on-surface, #ffffff);
+        --lib-game-menu-bg: var(--ui-surface-container, #1f1f1f);
+        --lib-game-menu-color: var(--ui-on-surface, #ffffff);
         --lib-game-menu-font-family: var(--font-family-base);
         --lib-game-menu-font-size: 1rem;
         --lib-game-menu-border-image: none;
         --lib-game-menu-radius: 8px;
         --lib-game-menu-item-padding: 12px 16px 12px 40px;
-        --lib-game-menu-item-disabled-color: var(--mat-sys-on-surface-variant, rgb(255 255 255 / 0.4));
-        --lib-game-menu-item-active-bg: var(--mat-sys-secondary-container, rgb(0 0 0 / 0.08));
-        --lib-game-menu-item-active-color: var(--mat-sys-on-secondary-container, var(--lib-game-menu-color));
+        --lib-game-menu-item-disabled-color: var(--ui-on-surface-variant, rgb(255 255 255 / 0.4));
+        --lib-game-menu-item-active-bg: var(--ui-secondary-container, rgb(0 0 0 / 0.08));
+        --lib-game-menu-item-active-color: var(--ui-on-secondary-container, var(--lib-game-menu-color));
         --lib-game-menu-cursor-image: none;
         --lib-game-menu-cursor-content: '›';
-        --lib-game-menu-cursor-color: var(--mat-sys-primary);
+        --lib-game-menu-cursor-color: var(--ui-primary);
         --lib-game-menu-cursor-width: 1em;
         --lib-game-menu-cursor-height: 1em;
         --lib-game-menu-cursor-scale: 1;
@@ -80,7 +80,7 @@
         --lib-game-menu-cursor-bg-position: center;
         --lib-game-menu-cursor-offset-left: 12px;
         --lib-game-menu-cursor-blink-duration: 1s;
-        --lib-game-menu-focus-ring: var(--mat-sys-primary, #1976d2);
+        --lib-game-menu-focus-ring: var(--ui-primary, #1976d2);
     }
 }
 

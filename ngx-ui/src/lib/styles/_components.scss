@@ -5,8 +5,6 @@
  * These work with any theme preset.
  */
 
-@use '@angular/material' as mat;
-
 // ==========================================
 // BUTTON COMPONENT
 // ==========================================
@@ -17,36 +15,10 @@
             transition: box-shadow 150ms ease-out;
 
             &:focus-visible {
-                box-shadow: 0 0 0 2px var(--mat-sys-outline);
+                box-shadow: 0 0 0 2px var(--ui-outline);
                 outline: none;
             }
         }
-
-        // Apply token-based overrides to Material buttons
-        @include mat.button-overrides(
-            (
-                filled-container-shape: var(--button-radius),
-                outlined-container-shape: var(--button-radius),
-                protected-container-shape: var(--button-radius),
-                text-container-shape: var(--button-radius),
-                tonal-container-shape: var(--button-radius),
-            )
-        );
-
-        @include mat.fab-overrides(
-            (
-                container-shape: var(--button-radius),
-                extended-container-shape: var(--button-radius),
-                small-container-shape: var(--button-radius),
-            )
-        );
-
-        @include mat.icon-button-overrides(
-            (
-                // Keep icon buttons circular by default
-                // Individual themes can override
-            )
-        );
     }
 
     // Custom button styling
@@ -64,27 +36,14 @@
         }
     }
 
-    // When mat-icon is inside @if/@else control flow (e.g. loading-state
-    // pattern), Angular's content projection can't match it to the button's
-    // icon slot; the icon falls into .mdc-button__label alongside the text,
-    // which has no flex alignment, causing icon and text to render
-    // vertically misaligned. Inline-flex on the label fixes that.
-    .mat-mdc-button-base .mdc-button__label {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.25rem;
-    }
 }
 
 // ==========================================
 // SIDENAV COMPONENT
 // ==========================================
 @mixin sidenav-theme() {
-    // Set sidenav width directly (mat.sidenav-overrides doesn't work with CSS vars)
-    .mat-sidenav,
-    .mat-drawer {
-        width: var(--sidenav-width, 256px);
-    }
+    // lib-sidenav manages its own width via --lib-sidenav-width; nothing to emit
+    // here now that Material's drawer is gone.
 }
 
 // ==========================================
@@ -102,23 +61,73 @@
 // DIALOG COMPONENT
 // ==========================================
 @mixin dialog-theme() {
-    // Use Material's official theming variable for dialog shape
-    :root {
-        --mat-dialog-container-shape: var(--dialog-radius);
+    // CDK Dialog (@angular/cdk/dialog) renders an unstyled `.cdk-dialog-container`.
+    // ngx-ui owns the surface chrome here — no Angular Material dialog.
+    .cdk-dialog-container {
+        display: block;
+        box-sizing: border-box;
+        max-width: 100%;
+        max-height: inherit;
+        padding: var(--spacing-lg, 1.5rem);
+        border-radius: var(--dialog-radius, 12px);
+        background: var(--ui-surface-container-high, var(--ui-surface));
+        color: var(--ui-on-surface);
+        box-shadow:
+            0 8px 24px rgb(0 0 0 / 0.2),
+            0 2px 8px rgb(0 0 0 / 0.12);
+        outline: none;
+        overflow: auto;
     }
 
-    // Material zeroes the top padding of dialog content when it directly
-    // follows a title (`.mat-mdc-dialog-title + .mat-mdc-dialog-content`) to
-    // keep title-to-content spacing tight. But an outline form field's
-    // floating label renders ABOVE the field's top border, so when such a
-    // field is the first content element the label has no room and gets
-    // clipped by the content's scroll container, sitting right under the
-    // title. Restoring a small top padding clears the label everywhere
-    // without reintroducing the large default gap. 8px is enough to fully
-    // expose a floated outline label; lives here (not per-dialog) because
-    // CDK renders dialogs at the document root, outside component scopes.
-    .mat-mdc-dialog-container .mat-mdc-dialog-title + .mat-mdc-dialog-content {
-        padding-top: var(--spacing-sm);
+    .lib-dialog__title {
+        margin: 0 0 var(--spacing-md, 1rem);
+        font: var(--ui-title-large, 600 1.25rem / 1.6 inherit);
+        color: var(--ui-on-surface);
+    }
+
+    .lib-dialog__content {
+        display: block;
+        // A floated outline label renders above the field border, so give the
+        // first content element a little headroom under the title.
+        padding-top: var(--spacing-sm, 0.5rem);
+        overflow: auto;
+    }
+
+    .lib-dialog__actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: var(--spacing-sm, 0.5rem);
+        margin-top: var(--spacing-lg, 1.5rem);
+    }
+
+    // Phone breakpoint: ResponsiveDialogService adds `mobile-fullscreen-dialog`
+    // to the overlay pane → make the container fill the screen with square edges.
+    .mobile-fullscreen-dialog .cdk-dialog-container {
+        border-radius: 0;
+        max-height: 100dvh;
+        height: 100dvh;
+    }
+
+    // Bottom sheet (LibBottomSheetService): full-width, anchored bottom, rounded top.
+    .lib-bottom-sheet-panel .cdk-dialog-container {
+        width: 100vw;
+        max-width: 100vw;
+        max-height: 90dvh;
+        border-radius: var(--dialog-radius, 12px) var(--dialog-radius, 12px) 0 0;
+        animation: lib-bottom-sheet-up 0.2s ease-out;
+    }
+
+    @keyframes lib-bottom-sheet-up {
+        from {
+            transform: translateY(100%);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .lib-bottom-sheet-panel .cdk-dialog-container {
+            animation: none;
+        }
     }
 }
 
@@ -132,7 +141,7 @@
     .mat-mdc-form-field.mat-form-field-disabled {
         .mat-mdc-form-field-text-prefix,
         .mat-mdc-form-field-text-suffix {
-            color: color-mix(in srgb, var(--mat-sys-on-surface) 38%, transparent);
+            color: color-mix(in srgb, var(--ui-on-surface) 38%, transparent);
         }
     }
 
@@ -183,7 +192,7 @@
         bottom: 0;
         left: 50%;
         width: 1px;
-        background: var(--mat-sys-outline-variant, rgba(0, 0, 0, 0.18));
+        background: var(--ui-outline-variant, rgba(0, 0, 0, 0.18));
         transform: translateX(-50%);
         transition: width 0.15s ease, background-color 0.15s ease;
     }
@@ -192,11 +201,11 @@
     .lib-resize-handle:active::before,
     .lib-resize-handle:focus-visible::before {
         width: 3px;
-        background: var(--mat-sys-primary, #6750a4);
+        background: var(--ui-primary, #6750a4);
     }
 
     .lib-resize-handle:focus-visible {
-        outline: 2px solid var(--mat-sys-primary, #6750a4);
+        outline: 2px solid var(--ui-primary, #6750a4);
         outline-offset: -2px;
     }
 
@@ -276,6 +285,57 @@
     }
 }
 
+// Overlay count/dot badge for the `libBadge` directive (the badge span is created
+// imperatively in the host, so its styles must be global).
+@mixin badge-theme() {
+    .lib-badge-host {
+        position: relative;
+        overflow: visible;
+    }
+
+    .lib-badge {
+        position: absolute;
+        top: 0;
+        right: 0;
+        transform: translate(40%, -40%);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 5px;
+        border-radius: 10px;
+        font-size: 0.6875rem;
+        font-weight: 600;
+        line-height: 1;
+        pointer-events: none;
+        background: var(--ui-primary);
+        color: var(--ui-on-primary);
+
+        &.lib-badge--warn {
+            background: var(--ui-error);
+            color: var(--ui-on-error);
+        }
+        &.lib-badge--accent {
+            background: var(--ui-tertiary);
+            color: var(--ui-on-tertiary);
+        }
+
+        &.lib-badge--small {
+            min-width: 16px;
+            height: 16px;
+            font-size: 0.625rem;
+            padding: 0 4px;
+        }
+        &.lib-badge--large {
+            min-width: 24px;
+            height: 24px;
+            font-size: 0.75rem;
+        }
+    }
+}
+
 // ==========================================
 // EXPORT ALL COMPONENT THEMES
 // ==========================================
@@ -289,4 +349,5 @@
     @include overlay-theme();
     @include a11y-utilities();
     @include touch-target-theme();
+    @include badge-theme();
 }

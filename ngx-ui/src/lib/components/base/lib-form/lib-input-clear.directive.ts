@@ -2,24 +2,24 @@
 // Ported from Oblique Design System
 //
 // ⚠️ ACCESSIBILITY: The directive does NOT add an `aria-label` to the host
-// button. The consumer MUST provide one — the inner `<mat-icon>` is
+// button. The consumer MUST provide one — the inner `<lib-icon name="` is
 // auto-`aria-hidden` by Material, so without a label the button has no
 // accessible name. Pass a translated label:
 //
-// <mat-form-field>
-//   <input matInput [formControl]="control" />
+// <lib-form-field>
+//   <input libInput [formControl]="control" />
 //   <button
 //     type="button"
 //     [libInputClear]="control"
 //     [attr.aria-label]="'a11y.clear_input' | translate">
-//     <mat-icon>close</mat-icon>
+//     <lib-icon name="close" />
 //   </button>
-// </mat-form-field>
+// </lib-form-field>
 //
 // Or use a visually-hidden text alternative:
 //
 //   <button type="button" [libInputClear]="control">
-//     <mat-icon>close</mat-icon>
+//     <lib-icon name="close" />
 //     <span class="cdk-visually-hidden">{{ 'a11y.clear_input' | translate }}</span>
 //   </button>
 
@@ -28,12 +28,10 @@ import {
     DestroyRef,
     Directive,
     ElementRef,
-    EventEmitter,
-    Input,
-    Output,
     inject,
+    input,
+    output,
 } from '@angular/core';
-import type { MatDatepicker } from '@angular/material/datepicker';
 import { AbstractControl, NgModel } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent, startWith } from 'rxjs';
@@ -47,12 +45,12 @@ import { fromEvent, startWith } from 'rxjs';
     },
 })
 export class LibInputClearDirective implements OnInit {
-    @Input({ alias: 'libInputClear', required: true })
-    control!: AbstractControl | HTMLInputElement | NgModel;
+    readonly control = input.required<AbstractControl | HTMLInputElement | NgModel>({
+        alias: 'libInputClear',
+    });
 
-    @Input() focusOnClear = true;
-    @Input() datePickerRef?: MatDatepicker<unknown>;
-    @Output() readonly cleared = new EventEmitter<MouseEvent>();
+    readonly focusOnClear = input(true);
+    readonly cleared = output<MouseEvent>();
 
     private readonly element = inject(ElementRef);
     private readonly validControlTypes = [AbstractControl, HTMLInputElement, NgModel];
@@ -71,7 +69,8 @@ export class LibInputClearDirective implements OnInit {
     }
 
     onClick($event: MouseEvent): void {
-        this.clearDatePicker();
+        // Clearing the bound control (below) propagates to a `lib-datepicker`
+        // input via its CVA `writeValue`, so no datepicker-specific reset is needed.
         this.clearInputField();
         this.setFocus();
         this.cleared.emit($event);
@@ -88,33 +87,28 @@ export class LibInputClearDirective implements OnInit {
         }
     }
 
-    private clearDatePicker(): void {
-        if (this.datePickerRef) {
-            this.datePickerRef.select(undefined);
-        }
-    }
-
     private subscribeToInputValueChange(): void {
-        if (this.control instanceof AbstractControl) {
-            this.control.valueChanges
-                .pipe(takeUntilDestroyed(this.destroyRef), startWith(this.control.value))
+        const control = this.control();
+        if (control instanceof AbstractControl) {
+            control.valueChanges
+                .pipe(takeUntilDestroyed(this.destroyRef), startWith(control.value))
                 .subscribe(value => {
                     this.handleParentClass(value);
                 });
         }
 
-        if (this.control instanceof NgModel) {
-            this.control.control.valueChanges
-                .pipe(takeUntilDestroyed(this.destroyRef), startWith(this.control.value))
+        if (control instanceof NgModel) {
+            control.control.valueChanges
+                .pipe(takeUntilDestroyed(this.destroyRef), startWith(control.value))
                 .subscribe(value => {
                     this.handleParentClass(value);
                 });
         }
 
-        if (this.control instanceof HTMLInputElement) {
-            fromEvent(this.control, 'keyup')
-                .pipe(takeUntilDestroyed(this.destroyRef), startWith(this.control.value))
-                .subscribe(() => this.handleParentClass(this.control.value));
+        if (control instanceof HTMLInputElement) {
+            fromEvent(control, 'keyup')
+                .pipe(takeUntilDestroyed(this.destroyRef), startWith(control.value))
+                .subscribe(() => this.handleParentClass(control.value));
         }
     }
 
@@ -125,32 +119,37 @@ export class LibInputClearDirective implements OnInit {
     }
 
     private clearReactiveForm(): void {
-        if (this.control instanceof AbstractControl) {
-            this.control.patchValue(null);
+        const control = this.control();
+        if (control instanceof AbstractControl) {
+            control.patchValue(null);
         }
     }
 
     private clearTemplateDrivenForm(): void {
-        if (this.control instanceof NgModel) {
-            this.control.control.patchValue(null);
+        const control = this.control();
+        if (control instanceof NgModel) {
+            control.control.patchValue(null);
         }
     }
 
     private clearHtmlInput(): void {
-        if (this.control instanceof HTMLInputElement) {
-            this.control.value = '';
+        const control = this.control();
+        if (control instanceof HTMLInputElement) {
+            control.value = '';
         }
     }
 
     private isInvalidControlType(): boolean {
+        const control = this.control();
         return this.validControlTypes
-            .map(validControlType => !(this.control instanceof validControlType))
+            .map(validControlType => !(control instanceof validControlType))
             .reduce((previous, current) => previous && current);
     }
 
     private setFocus(): void {
-        if (this.control instanceof HTMLInputElement && this.focusOnClear) {
-            this.control.focus();
+        const control = this.control();
+        if (control instanceof HTMLInputElement && this.focusOnClear()) {
+            control.focus();
         }
     }
 

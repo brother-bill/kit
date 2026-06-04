@@ -8,7 +8,7 @@
 // - persistent: If true, updates the form control value. If false, only updates the display (default: true)
 
 import type { OnInit } from '@angular/core';
-import { DestroyRef, Directive, ElementRef, Input, inject } from '@angular/core';
+import { DestroyRef, Directive, ElementRef, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgControl } from '@angular/forms';
 import { distinctUntilChanged } from 'rxjs/operators';
@@ -23,8 +23,8 @@ import { distinctUntilChanged } from 'rxjs/operators';
     },
 })
 export class LibNumberFormatDirective implements OnInit {
-    @Input() decimals = 2;
-    @Input() persistent = true;
+    readonly decimals = input(2);
+    readonly persistent = input(true);
 
     private changed = false;
     private focused = false;
@@ -34,8 +34,8 @@ export class LibNumberFormatDirective implements OnInit {
 
     onBlur(): void {
         this.focused = false;
-        const value = LibNumberFormatDirective.toFixedNumber(this.ngControl.value, this.decimals);
-        if (this.persistent) {
+        const value = LibNumberFormatDirective.toFixedNumber(this.ngControl.value, this.decimals());
+        if (this.persistent()) {
             this.changed = true;
             this.ngControl.control?.setValue(value);
         } else {
@@ -45,7 +45,7 @@ export class LibNumberFormatDirective implements OnInit {
 
     onFocus(): void {
         this.focused = true;
-        if (!this.persistent) {
+        if (!this.persistent()) {
             this.ngControl.reset(this.ngControl.value);
         }
     }
@@ -72,8 +72,8 @@ export class LibNumberFormatDirective implements OnInit {
     }
 
     private setValue(value: number): void {
-        const fixedValue = LibNumberFormatDirective.toFixedNumber(value, this.decimals);
-        if (this.persistent) {
+        const fixedValue = LibNumberFormatDirective.toFixedNumber(value, this.decimals());
+        if (this.persistent()) {
             this.changed = true;
             this.ngControl.reset(fixedValue);
         } else {

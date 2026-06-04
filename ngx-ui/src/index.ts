@@ -59,6 +59,24 @@ export * from './lib/components/base/lib-date-range-select/lib-date-range-select
 export * from './lib/components/base/lib-date-paginator';
 export * from './lib/components/base/lib-grid-table';
 export * from './lib/components/base/lib-progress-bar/lib-progress-bar.component';
+export * from './lib/components/base/lib-spinner/lib-spinner.component';
+export * from './lib/components/base/lib-divider/lib-divider.component';
+export * from './lib/components/base/lib-checkbox/lib-checkbox.component';
+export * from './lib/components/base/lib-chip/lib-chip.component';
+export * from './lib/components/base/lib-slide-toggle/lib-slide-toggle.component';
+export * from './lib/components/base/lib-badge/lib-badge.directive';
+export * from './lib/components/base/lib-button-toggle/lib-button-toggle.component';
+export * from './lib/components/base/lib-paginator/lib-paginator.component';
+export * from './lib/components/base/lib-tabs/lib-tabs.component';
+export * from './lib/components/base/lib-expansion-panel/lib-expansion-panel.component';
+export * from './lib/components/base/lib-list/lib-list.component';
+export * from './lib/components/base/lib-autocomplete/lib-autocomplete.component';
+export * from './lib/components/base/lib-calendar/lib-calendar.component';
+export * from './lib/components/base/lib-datepicker';
+export * from './lib/components/base/lib-form-field';
+export * from './lib/components/base/lib-select';
+export * from './lib/components/base/lib-icon/lib-icon.component';
+export { LIB_ICON_NAMES, type LibIconName } from './lib/components/base/lib-icon/icon-sprite.generated';
 export * from './lib/components/base/lib-card/lib-card.component';
 export * from './lib/components/base/lib-editable-cell';
 export * from './lib/components/base/lib-grid-calendar';
@@ -72,6 +90,10 @@ export * from './lib/components/base/lib-if-breakpoint';
 export * from './lib/services/breakpoint/breakpoint.service';
 export * from './lib/services/date/date.service';
 export * from './lib/services/responsive-dialog/responsive-dialog.service';
+export * from './lib/services/responsive-dialog/lib-dialog-ref';
+export * from './lib/services/responsive-dialog/lib-dialog.directives';
+export * from './lib/services/snackbar/lib-snackbar.service';
+export * from './lib/services/bottom-sheet/lib-bottom-sheet.service';
 export * from './lib/services/virtual-scroll';
 
 // ========================================

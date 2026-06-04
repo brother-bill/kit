@@ -1,0 +1,94 @@
+import { Directive, ElementRef, effect, inject, input } from '@angular/core';
+import { NG_VALUE_ACCESSOR, type ControlValueAccessor } from '@angular/forms';
+import type { LibDatepickerComponent } from './lib-datepicker.component';
+import { formatDate, parseDate } from './date-format';
+
+/**
+ * Value accessor for a `lib-datepicker` text input. Replaces Material's
+ * `MatDatepickerInput`: holds a `Date | null`, formats it for display, parses
+ * typed input, and is driven by the calendar popup.
+ *
+ * Provides `NG_VALUE_ACCESSOR` (overrides the native input's default accessor),
+ * so `formControlName`/`ngModel` bind to a `Date`. Designed to sit alongside
+ * `libInput`, which supplies the form-field's focus/empty/error chrome.
+ *
+ * @example
+ * ```html
+ * <input libInput [libDatepicker]="picker" formControlName="date" />
+ * <lib-datepicker #picker />
+ * ```
+ */
+@Directive({
+    selector: 'input[libDatepicker]',
+    standalone: true,
+    exportAs: 'libDatepickerInput',
+    providers: [
+        { provide: NG_VALUE_ACCESSOR, useExisting: LibDatepickerInputDirective, multi: true },
+    ],
+    host: {
+        '(input)': 'onInput()',
+        '(blur)': 'onTouched()',
+        '(keydown.alt.arrowDown)': 'openPanel($event)',
+    },
+})
+export class LibDatepickerInputDirective implements ControlValueAccessor {
+    /** Public so the popup can anchor its overlay to the input element. */
+    readonly elementRef = inject(ElementRef<HTMLInputElement>);
+
+    /** The popup this input drives (from `[libDatepicker]="picker"`). */
+    readonly datepicker = input<LibDatepickerComponent | null>(null, { alias: 'libDatepicker' });
+
+    private value: Date | null = null;
+    private onChange: (value: Date | null) => void = () => {};
+    /** Public so the popup can mark the control touched after a pick. */
+    onTouched: () => void = () => {};
+
+    constructor() {
+        // Register with the popup once its reference resolves (declarative
+        // alternative to a Material-style @Input setter side effect).
+        effect(() => this.datepicker()?.registerInput(this));
+    }
+
+    /** Current model value, read by the popup to seed the calendar. */
+    getValue(): Date | null {
+        return this.value;
+    }
+
+    /** Called by the popup when a calendar day is chosen. */
+    selectDate(date: Date): void {
+        this.value = date;
+        this.elementRef.nativeElement.value = formatDate(date);
+        this.onChange(date);
+        this.onTouched();
+    }
+
+    focus(): void {
+        this.elementRef.nativeElement.focus();
+    }
+
+    // --- ControlValueAccessor ---
+    writeValue(value: Date | null): void {
+        this.value = value;
+        this.elementRef.nativeElement.value = formatDate(value);
+    }
+    registerOnChange(fn: (value: Date | null) => void): void {
+        this.onChange = fn;
+    }
+    registerOnTouched(fn: () => void): void {
+        this.onTouched = fn;
+    }
+    setDisabledState(isDisabled: boolean): void {
+        this.elementRef.nativeElement.disabled = isDisabled;
+    }
+
+    protected onInput(): void {
+        const parsed = parseDate(this.elementRef.nativeElement.value);
+        this.value = parsed;
+        this.onChange(parsed);
+    }
+
+    protected openPanel(event: Event): void {
+        event.preventDefault();
+        this.datepicker()?.open();
+    }
+}

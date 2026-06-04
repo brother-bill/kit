@@ -22,40 +22,57 @@ class HostComponent {
 }
 
 describe('LibProgressBarComponent', () => {
-    it('forwards aria-label to <mat-progress-bar>', () => {
+    const bar = () => {
         TestBed.configureTestingModule({ imports: [HostComponent] });
         const fixture = TestBed.createComponent(HostComponent);
+        return { fixture, el: () => fixture.nativeElement.querySelector('lib-progress-bar') as HTMLElement };
+    };
+
+    it('exposes the progressbar role with min/max bounds', () => {
+        const { fixture, el } = bar();
+        fixture.detectChanges();
+        expect(el().getAttribute('role')).toBe('progressbar');
+        expect(el().getAttribute('aria-valuemin')).toBe('0');
+        expect(el().getAttribute('aria-valuemax')).toBe('100');
+    });
+
+    it('forwards aria-label to the host', () => {
+        const { fixture, el } = bar();
         fixture.componentInstance.ariaLabel.set('Loading transactions');
         fixture.detectChanges();
-
-        const bar = fixture.nativeElement.querySelector('mat-progress-bar') as HTMLElement;
-        expect(bar.getAttribute('aria-label')).toBe('Loading transactions');
+        expect(el().getAttribute('aria-label')).toBe('Loading transactions');
     });
 
     it('omits aria-label when input is empty (no empty-string attribute)', () => {
-        TestBed.configureTestingModule({ imports: [HostComponent] });
-        const fixture = TestBed.createComponent(HostComponent);
+        const { fixture, el } = bar();
         fixture.detectChanges();
-        const bar = fixture.nativeElement.querySelector('mat-progress-bar') as HTMLElement;
-        expect(bar.hasAttribute('aria-label')).toBe(false);
+        expect(el().hasAttribute('aria-label')).toBe(false);
     });
 
     it('forwards aria-valuetext for descriptive announcements', () => {
-        TestBed.configureTestingModule({ imports: [HostComponent] });
-        const fixture = TestBed.createComponent(HostComponent);
+        const { fixture, el } = bar();
         fixture.componentInstance.ariaValueText.set('42 of 100 records imported');
         fixture.detectChanges();
-
-        const bar = fixture.nativeElement.querySelector('mat-progress-bar') as HTMLElement;
-        expect(bar.getAttribute('aria-valuetext')).toBe('42 of 100 records imported');
+        expect(el().getAttribute('aria-valuetext')).toBe('42 of 100 records imported');
     });
 
-    it('reflects the mode on <mat-progress-bar>', () => {
-        TestBed.configureTestingModule({ imports: [HostComponent] });
-        const fixture = TestBed.createComponent(HostComponent);
+    it('reports aria-valuenow for determinate mode and drops it when indeterminate', () => {
+        const { fixture, el } = bar();
+        fixture.componentInstance.mode.set('determinate');
+        fixture.componentInstance.value.set(42);
+        fixture.detectChanges();
+        expect(el().getAttribute('aria-valuenow')).toBe('42');
+
         fixture.componentInstance.mode.set('indeterminate');
         fixture.detectChanges();
-        const bar = fixture.nativeElement.querySelector('mat-progress-bar') as HTMLElement;
-        expect(bar.getAttribute('mode')).toBe('indeterminate');
+        expect(el().hasAttribute('aria-valuenow')).toBe(false);
+    });
+
+    it('reflects the mode via a modifier class on the host', () => {
+        const { fixture, el } = bar();
+        fixture.componentInstance.mode.set('indeterminate');
+        fixture.detectChanges();
+        expect(el().classList.contains('lib-progress-bar--indeterminate')).toBe(true);
+        expect(el().classList.contains('lib-progress-bar--determinate')).toBe(false);
     });
 });

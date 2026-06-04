@@ -9,9 +9,10 @@
  * Applied via .look-retro class on html element
  */
 
-@use '@angular/material' as mat;
 @use '../tokens';
 @use '../components';
+@use './generated-colors' as gen;
+@use './static-tokens' as static;
 @use '../components/game-menu' as game-menu;
 @use '../components/game-button' as game-button;
 
@@ -23,11 +24,12 @@
 /// @param {String} $typography - Typography config (default: Roboto)
 /// @param {Number} $density - Density scale (default: 0)
 @mixin look(
-    $palette: mat.$cyan-palette,
-    $tertiary: mat.$orange-palette,
+    $palette: null,
+    $tertiary: null,
     $typography: Roboto,
     $density: 0
 ) {
+    // $palette/$tertiary accepted for back-compat but ignored (Material removed).
     // Apply base tokens first
     @include tokens.tokens();
 
@@ -66,7 +68,7 @@
 
         // Dialogs - Sharp edges, flat shadow
         --dialog-radius: 0px;
-        --dialog-shadow: 8px 8px 0px var(--mat-sys-outline);
+        --dialog-shadow: 8px 8px 0px var(--ui-outline);
         --dialog-max-width: 600px;
 
         // Sidenav - Compact
@@ -85,43 +87,21 @@
     html.look-retro.light {
         color-scheme: light;
 
-        // Apply Material's light theme for colors
-        @include mat.theme(
-            (
-                color: (
-                    primary: $palette,
-                    tertiary: $tertiary,
-                    theme-type: light,
-                ),
-                typography: $typography,
-                density: $density,
-            )
-        );
+        // Non-color scaffolding (typography + elevation), Material-free.
+        @include static.typography();
+        @include static.elevation();
 
-        // Retro shadow colors derived from Material tokens
-        --retro-shadow-light: var(--mat-sys-surface-bright);
-        --retro-shadow-dark: var(--mat-sys-outline);
+        @include gen.colors-light();
+        @include gen.mat-sys-aliases();
 
-        background-color: var(--mat-sys-surface);
-        color: var(--mat-sys-on-surface);
+        // Retro shadow colors derived from theme tokens
+        --retro-shadow-light: var(--ui-surface-bright);
+        --retro-shadow-dark: var(--ui-outline);
+
+        background-color: var(--ui-surface);
+        color: var(--ui-on-surface);
         font-family: var(--font-family-base);
         font-size: var(--font-size-base);
-
-        // Semantic colors (not provided by Material)
-        --mat-sys-success: #2e7d32;
-        --mat-sys-on-success: #ffffff;
-        --mat-sys-success-container: #c8e6c9;
-        --mat-sys-on-success-container: #1b5e20;
-
-        --mat-sys-warn: #ef6c00;
-        --mat-sys-on-warn: #ffffff;
-        --mat-sys-warn-container: #ffe0b2;
-        --mat-sys-on-warn-container: #e65100;
-
-        --mat-sys-info: #1976d2;
-        --mat-sys-on-info: #ffffff;
-        --mat-sys-info-container: #bbdefb;
-        --mat-sys-on-info-container: #0d47a1;
     }
 
     // ==========================================
@@ -131,43 +111,20 @@
     html.look-retro.dark {
         color-scheme: dark;
 
-        // Apply Material's dark theme for colors
-        @include mat.theme(
-            (
-                color: (
-                    primary: $palette,
-                    tertiary: $tertiary,
-                    theme-type: dark,
-                ),
-                typography: $typography,
-                density: $density,
-            )
-        );
+        @include static.typography();
+        @include static.elevation();
 
-        // Retro shadow colors derived from Material tokens
-        --retro-shadow-light: var(--mat-sys-surface-bright);
-        --retro-shadow-dark: var(--mat-sys-outline);
+        @include gen.colors-dark();
+        @include gen.mat-sys-aliases();
 
-        background-color: var(--mat-sys-surface);
-        color: var(--mat-sys-on-surface);
+        // Retro shadow colors derived from theme tokens
+        --retro-shadow-light: var(--ui-surface-bright);
+        --retro-shadow-dark: var(--ui-outline);
+
+        background-color: var(--ui-surface);
+        color: var(--ui-on-surface);
         font-family: var(--font-family-base);
         font-size: var(--font-size-base);
-
-        // Semantic colors (not provided by Material)
-        --mat-sys-success: #81c784;
-        --mat-sys-on-success: #1b5e20;
-        --mat-sys-success-container: #1b5e20;
-        --mat-sys-on-success-container: #c8e6c9;
-
-        --mat-sys-warn: #ffb74d;
-        --mat-sys-on-warn: #e65100;
-        --mat-sys-warn-container: #e65100;
-        --mat-sys-on-warn-container: #ffe0b2;
-
-        --mat-sys-info: #64b5f6;
-        --mat-sys-on-info: #0d47a1;
-        --mat-sys-info-container: #0d47a1;
-        --mat-sys-on-info-container: #bbdefb;
     }
 
     // ==========================================
@@ -208,7 +165,7 @@
                 border: none;
 
                 &:focus-visible {
-                    outline: 2px dashed var(--mat-sys-primary);
+                    outline: 2px dashed var(--ui-primary);
                     outline-offset: 2px;
                 }
 
@@ -238,8 +195,8 @@
 
             &:active {
                 transform: translate(2px, 2px);
-                box-shadow: 2px 0px 0px 0px var(--mat-sys-outline),
-                    0px 2px 0px 0px var(--mat-sys-outline) !important;
+                box-shadow: 2px 0px 0px 0px var(--ui-outline),
+                    0px 2px 0px 0px var(--ui-outline) !important;
             }
         }
 
@@ -341,7 +298,7 @@
 
             th,
             td {
-                border-bottom: 2px solid var(--mat-sys-outline);
+                border-bottom: 2px solid var(--ui-outline);
             }
         }
 
@@ -354,36 +311,36 @@
         }
 
         ::-webkit-scrollbar-track {
-            background: var(--mat-sys-surface);
-            border: 2px solid var(--mat-sys-outline);
+            background: var(--ui-surface);
+            border: 2px solid var(--ui-outline);
         }
 
         ::-webkit-scrollbar-thumb {
-            background: var(--mat-sys-primary);
-            border: 2px solid var(--mat-sys-outline);
+            background: var(--ui-primary);
+            border: 2px solid var(--ui-outline);
 
             &:hover {
-                background: var(--mat-sys-tertiary);
+                background: var(--ui-tertiary);
             }
         }
 
         // Firefox scrollbar
         scrollbar-width: auto;
-        scrollbar-color: var(--mat-sys-primary) var(--mat-sys-surface);
+        scrollbar-color: var(--ui-primary) var(--ui-surface);
 
         // ==========================================
         // SELECTION STYLES
         // ==========================================
         ::selection {
-            background-color: var(--mat-sys-primary);
-            color: var(--mat-sys-on-primary);
+            background-color: var(--ui-primary);
+            color: var(--ui-on-primary);
         }
 
         // ==========================================
         // FOCUS STYLES
         // ==========================================
         :focus-visible {
-            outline: 2px dashed var(--mat-sys-primary);
+            outline: 2px dashed var(--ui-primary);
             outline-offset: 2px;
         }
 
@@ -391,7 +348,7 @@
         // LINK STYLES
         // ==========================================
         a {
-            color: var(--mat-sys-primary);
+            color: var(--ui-primary);
             text-decoration: none;
 
             &:hover {
@@ -399,7 +356,7 @@
             }
 
             &:visited {
-                color: var(--mat-sys-tertiary);
+                color: var(--ui-tertiary);
             }
         }
 
@@ -492,11 +449,6 @@
 // ==========================================
 // LEGACY MIXIN (for backwards compatibility)
 // ==========================================
-@mixin theme(
-    $palette: mat.$cyan-palette,
-    $tertiary: mat.$orange-palette,
-    $typography: Roboto,
-    $density: 0
-) {
+@mixin theme($palette: null, $tertiary: null, $typography: Roboto, $density: 0) {
     @include look($palette, $tertiary, $typography, $density);
 }

@@ -1,0 +1,82 @@
+// Switch — --ui-* tokens, Material-free.
+
+.lib-slide-toggle {
+    display: inline-block;
+}
+
+.lib-slide-toggle__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+
+    &.lib-slide-toggle--before {
+        flex-direction: row-reverse;
+    }
+}
+
+// Visually-hidden native input (keeps keyboard + AT semantics, role=switch)
+.lib-slide-toggle__native {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.lib-slide-toggle__track {
+    position: relative;
+    flex-shrink: 0;
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    background: var(--ui-surface-container-highest);
+    border: 2px solid var(--ui-outline);
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    box-sizing: border-box;
+}
+
+.lib-slide-toggle__thumb {
+    position: absolute;
+    top: 50%;
+    left: 2px;
+    transform: translateY(-50%);
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ui-outline);
+    transition: transform 0.15s ease, background-color 0.15s ease, width 0.15s ease, height 0.15s ease;
+}
+
+// Checked
+.lib-slide-toggle__native:checked + .lib-slide-toggle__track {
+    background: var(--ui-primary);
+    border-color: var(--ui-primary);
+
+    .lib-slide-toggle__thumb {
+        transform: translateY(-50%) translateX(16px);
+        width: 14px;
+        height: 14px;
+        left: 1px;
+        background: var(--ui-on-primary);
+    }
+}
+
+// Focus ring
+.lib-slide-toggle__native:focus-visible + .lib-slide-toggle__track {
+    outline: 2px solid var(--ui-primary);
+    outline-offset: 2px;
+}
+
+// Disabled
+.lib-slide-toggle__native:disabled + .lib-slide-toggle__track {
+    opacity: 0.38;
+    cursor: default;
+}
+.lib-slide-toggle__native:disabled ~ .lib-slide-toggle__text {
+    opacity: 0.38;
+}

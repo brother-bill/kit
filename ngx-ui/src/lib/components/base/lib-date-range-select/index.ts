@@ -1,5 +1,5 @@
-export {
-    LibDateRangeSelectPanelComponent,
+export { LibDateRangeSelectPanelComponent } from './lib-date-range-select-panel.component';
+export type {
     DateRangeValue,
     DateRangePreset,
     DateRangePresetType,

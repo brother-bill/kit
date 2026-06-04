@@ -21,10 +21,12 @@ import {
     viewChild,
     ViewEncapsulation,
 } from '@angular/core';
-import { type MatCheckboxChange, MatCheckboxModule } from '@angular/material/checkbox';
-import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
+import { MenuTrigger } from '@angular/aria/menu';
+import { LibCheckboxComponent } from '../lib-checkbox/lib-checkbox.component';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibProgressBarComponent } from '../lib-progress-bar/lib-progress-bar.component';
+import { LibMenuComponent } from '../lib-menu/lib-menu.component';
+import type { LibMenuItem, LibMenuClickEvent } from '../lib-menu/lib-menu.types';
 import { LibGridTableHeaderComponent } from './lib-grid-table-header.component';
 import {
     LibGridTableVirtualScrollDirective,
@@ -77,15 +79,16 @@ import type {
     standalone: true,
     imports: [
         NgTemplateOutlet,
-        MatCheckboxModule,
-        MatIconModule,
-        MatMenuModule,
+        LibCheckboxComponent,
+        LibIconComponent,
         LibProgressBarComponent,
         LibGridTableHeaderComponent,
         CdkVirtualScrollViewport,
         CdkVirtualForOf,
         LibGridTableVirtualScrollDirective,
         TranslateModule,
+        MenuTrigger,
+        LibMenuComponent,
     ],
     templateUrl: './lib-grid-table.component.html',
     styleUrls: ['./lib-grid-table.component.scss'],
@@ -323,7 +326,7 @@ export class LibGridTableComponent<T> {
 
                 // Don't start drag from checkboxes (they have their own selection logic)
                 const target = event.target as HTMLElement;
-                if (target.closest('mat-checkbox')) return;
+                if (target.closest('lib-checkbox')) return;
 
                 // Find the row under the pointer
                 const row = target.closest('tr[data-row-index]') as HTMLElement | null;
@@ -954,7 +957,7 @@ export class LibGridTableComponent<T> {
         // Check for interactive elements that should receive focus directly
         // Priority: checkbox input > button/menu trigger > cell itself
         const checkbox = cell.querySelector(
-            'mat-checkbox input[type="checkbox"], input[type="checkbox"]',
+            'lib-checkbox input[type="checkbox"], input[type="checkbox"]',
         ) as HTMLElement | null;
         if (checkbox) {
             checkbox.focus(options);
@@ -1094,7 +1097,7 @@ export class LibGridTableComponent<T> {
 
         // Find interactive element within the cell
         const checkbox = cell.querySelector(
-            'mat-checkbox input[type="checkbox"]',
+            'lib-checkbox input[type="checkbox"]',
         ) as HTMLInputElement | null;
         const menuTrigger = cell.querySelector(
             '[ngmenutrigger], [aria-haspopup="menu"], [aria-haspopup="true"]',
@@ -1891,8 +1894,8 @@ export class LibGridTableComponent<T> {
     /**
      * Handle select-all checkbox change.
      */
-    protected onSelectAllChange(event: MatCheckboxChange): void {
-        if (event.checked) {
+    protected onSelectAllChange(checked: boolean): void {
+        if (checked) {
             this.selectionService.selectAll();
             this.emitSelectionChange('all');
         } else {
@@ -1904,9 +1907,9 @@ export class LibGridTableComponent<T> {
     /**
      * Handle row checkbox change.
      */
-    protected onRowCheckboxChange(row: T, event: MatCheckboxChange): void {
+    protected onRowCheckboxChange(row: T, checked: boolean): void {
         const key = this.rowKey()(row);
-        if (event.checked) {
+        if (checked) {
             this.selectionService.select(key);
             this.emitSelectionChange('select', row);
         } else {
@@ -1933,7 +1936,7 @@ export class LibGridTableComponent<T> {
         }
 
         // Checkboxes always use their own handler
-        if (target.closest('mat-checkbox')) {
+        if (target.closest('lib-checkbox')) {
             return;
         }
 
@@ -2131,6 +2134,28 @@ export class LibGridTableComponent<T> {
             return action.disabled(this.selectionService.getSelectedRows());
         }
         return action.disabled ?? false;
+    }
+
+    /**
+     * Bulk actions mapped to {@link LibMenuItem}s for `lib-menu`. Re-resolves each
+     * action's disabled state whenever the selection changes (depends on
+     * `selectedKeys`); the original action travels in `data`.
+     */
+    protected readonly bulkMenuItems = computed<LibMenuItem[]>(() => {
+        this.selectedKeys();
+        return this.bulkActions().map(action => ({
+            label: action.label,
+            icon: action.icon,
+            disabled: this.isBulkActionDisabled(action),
+            data: action,
+        }));
+    });
+
+    /** lib-menu click handler — runs the action carried in the item's `data`. */
+    protected onBulkMenuItemClick(event: LibMenuClickEvent<GridTableBulkAction<T>>): void {
+        if (event.data) {
+            this.onBulkActionClick(event.data);
+        }
     }
 
     // ==================== Edit Methods ====================

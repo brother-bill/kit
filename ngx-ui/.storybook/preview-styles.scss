@@ -1,0 +1,9 @@
+// Global stylesheet for the Storybook catalog.
+//
+// The library theme is fully self-contained (no @angular/material dependency):
+// `ui.theme()` emits BOTH the material and retro looks plus the static token
+// scaffolding, so the look/mode toolbar in preview.ts can switch between them
+// at runtime just by toggling `.look-*` / `.light|.dark` classes on <html>.
+@use '../src/lib/styles' as ui;
+
+@include ui.theme();

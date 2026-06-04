@@ -21,8 +21,8 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    background-color: var(--mat-sys-surface);
-    color: var(--mat-sys-on-surface);
+    background-color: var(--ui-surface);
+    color: var(--ui-on-surface);
     font-family: var(--mat-sys-body-medium-font, inherit);
 
     // CSS Custom Properties for theming
@@ -34,15 +34,15 @@
     --calendar-scrollbar-width: 8px;
 
     // Color tokens (can be overridden for retro theme)
-    --calendar-today-bg: var(--mat-sys-primary);
-    --calendar-today-color: var(--mat-sys-on-primary);
-    --calendar-selected-bg: var(--mat-sys-secondary-container);
-    --calendar-selected-color: var(--mat-sys-on-secondary-container);
-    --calendar-hover-bg: var(--mat-sys-surface-container-high);
-    --calendar-disabled-color: var(--mat-sys-outline);
-    --calendar-inflow-color: var(--mat-sys-success, #2e7d32);
-    --calendar-outflow-color: var(--mat-sys-error, #f44336);
-    --calendar-border-color: var(--mat-sys-outline-variant);
+    --calendar-today-bg: var(--ui-primary);
+    --calendar-today-color: var(--ui-on-primary);
+    --calendar-selected-bg: var(--ui-secondary-container);
+    --calendar-selected-color: var(--ui-on-secondary-container);
+    --calendar-hover-bg: var(--ui-surface-container-high);
+    --calendar-disabled-color: var(--ui-outline);
+    --calendar-inflow-color: var(--ui-success, #2e7d32);
+    --calendar-outflow-color: var(--ui-error, #f44336);
+    --calendar-border-color: var(--ui-outline-variant);
 }
 
 // ============================================
@@ -55,7 +55,7 @@
     height: var(--calendar-header-height);
     padding: 0 var(--spacing-md, 1rem);
     padding-right: calc(var(--spacing-md, 1rem) + var(--calendar-scrollbar-width));
-    background-color: var(--mat-sys-surface-container);
+    background-color: var(--ui-surface-container);
     border-bottom: 1px solid var(--calendar-border-color);
     position: sticky;
     top: 0;
@@ -82,17 +82,17 @@
     border: none;
     border-radius: var(--calendar-border-radius);
     background: transparent;
-    color: var(--mat-sys-on-surface-variant);
+    color: var(--ui-on-surface-variant);
     cursor: pointer;
     transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 
     &:hover:not(:disabled) {
         background-color: var(--calendar-hover-bg);
-        color: var(--mat-sys-on-surface);
+        color: var(--ui-on-surface);
     }
 
     &:focus-visible {
-        outline: 2px solid var(--mat-sys-primary);
+        outline: 2px solid var(--ui-primary);
         outline-offset: 2px;
     }
 
@@ -101,7 +101,7 @@
         cursor: default;
     }
 
-    mat-icon {
+    lib-icon {
         font-size: 24px;
         width: 24px;
         height: 24px;
@@ -119,7 +119,7 @@
     display: grid;
     grid-template-columns: repeat(7, 1fr);
     height: var(--calendar-weekday-height);
-    background-color: var(--mat-sys-surface-container);
+    background-color: var(--ui-surface-container);
     border-bottom: 1px solid var(--calendar-border-color);
     position: sticky;
     top: var(--calendar-header-height);
@@ -138,7 +138,7 @@
     justify-content: center;
     font-size: 0.875rem;
     font-weight: 600;
-    color: var(--mat-sys-on-surface-variant);
+    color: var(--ui-on-surface-variant);
     text-transform: uppercase;
     letter-spacing: 0.05em;
 }
@@ -165,15 +165,15 @@
     }
 
     &::-webkit-scrollbar-track {
-        background: var(--mat-sys-surface-container);
+        background: var(--ui-surface-container);
     }
 
     &::-webkit-scrollbar-thumb {
-        background: var(--mat-sys-outline);
+        background: var(--ui-outline);
         border-radius: 4px;
 
         &:hover {
-            background: var(--mat-sys-outline-variant);
+            background: var(--ui-outline-variant);
         }
     }
 
@@ -204,7 +204,7 @@
 .month-year {
     display: block;
     font-size: 0.75rem;
-    color: var(--mat-sys-on-surface-variant);
+    color: var(--ui-on-surface-variant);
     text-transform: uppercase;
     letter-spacing: 0.1em;
 }
@@ -213,7 +213,7 @@
     margin: 0;
     font-size: 1.5rem;
     font-weight: 500;
-    color: var(--mat-sys-on-surface);
+    color: var(--ui-on-surface);
 }
 
 // ============================================
@@ -224,19 +224,19 @@
     pointer-events: none;
 
     .month-block-header {
-        color: var(--mat-sys-on-surface-variant);
+        color: var(--ui-on-surface-variant);
     }
 
     .month-name {
-        color: var(--mat-sys-on-surface-variant);
+        color: var(--ui-on-surface-variant);
     }
 
     .day-button {
         cursor: default;
-        background-color: var(--mat-sys-surface-container);
+        background-color: var(--ui-surface-container);
 
         &:hover {
-            background-color: var(--mat-sys-surface-container);
+            background-color: var(--ui-surface-container);
         }
     }
 }
@@ -287,8 +287,8 @@
     padding: var(--spacing-sm, 0.5rem);
     border: none;
     border-radius: var(--calendar-border-radius);
-    background-color: var(--mat-sys-surface-container-lowest);
-    color: var(--mat-sys-on-surface);
+    background-color: var(--ui-surface-container-lowest);
+    color: var(--ui-on-surface);
     cursor: pointer;
     text-align: left;
     transition: background-color 0.15s ease, box-shadow 0.15s ease;
@@ -299,7 +299,7 @@
 
     &:focus-visible {
         outline: none;
-        box-shadow: inset 0 0 0 2px var(--mat-sys-primary);
+        box-shadow: inset 0 0 0 2px var(--ui-primary);
     }
 
     // Today styling
@@ -471,10 +471,10 @@
 @media (prefers-color-scheme: dark) {
     .lib-grid-calendar {
         // Use higher elevation surface for visible hover effect
-        --calendar-hover-bg: var(--mat-sys-surface-container-high);
+        --calendar-hover-bg: var(--ui-surface-container-high);
     }
 
     .day-button {
-        background-color: var(--mat-sys-surface-container);
+        background-color: var(--ui-surface-container);
     }
 }

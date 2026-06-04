@@ -29,8 +29,8 @@ lib-menu {
         margin: 0;
         padding: 0.25rem;
         border-radius: 0.5rem;
-        background-color: var(--mat-sys-surface-container);
-        border: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+        background-color: var(--ui-surface-container);
+        border: 1px solid color-mix(in srgb, var(--ui-on-surface) 12%, transparent);
         box-shadow: 0 3px 5px -1px rgba(0, 0, 0, 0.2), 0 6px 10px 0 rgba(0, 0, 0, 0.14),
             0 1px 18px 0 rgba(0, 0, 0, 0.12);
         outline: none;
@@ -49,7 +49,7 @@ lib-menu {
     padding: 0.5rem 0.75rem;
     cursor: pointer;
     font-size: 0.875rem;
-    color: var(--mat-sys-on-surface);
+    color: var(--ui-on-surface);
     border-radius: 0.25rem;
     outline: none;
     transition: background-color 0.1s ease;
@@ -57,17 +57,17 @@ lib-menu {
 
     // Hover state
     &:hover {
-        background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+        background-color: color-mix(in srgb, var(--ui-on-surface) 8%, transparent);
     }
 
     // Active/focused state (keyboard navigation - Angular Aria sets data-active)
     &[data-active='true'] {
-        background-color: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+        background-color: color-mix(in srgb, var(--ui-on-surface) 12%, transparent);
     }
 
     // Focus visible state
     &:focus-visible {
-        outline: 2px solid var(--mat-sys-primary);
+        outline: 2px solid var(--ui-primary);
         outline-offset: -2px;
     }
 
@@ -84,7 +84,7 @@ lib-menu {
         width: 1.25rem;
         height: 1.25rem;
         line-height: 1;
-        color: var(--mat-sys-on-surface-variant);
+        color: var(--ui-on-surface-variant);
         opacity: 0.875;
         flex-shrink: 0;
     }
@@ -96,6 +96,20 @@ lib-menu {
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+    }
+
+    .lib-menu-separator {
+        height: 1px;
+        margin: 0.25rem 0;
+        background: var(--ui-outline-variant);
+    }
+
+    .lib-menu-item.danger-item {
+        color: var(--ui-error);
+
+        .lib-menu-item-icon {
+            color: var(--ui-error);
+        }
     }
 }
 

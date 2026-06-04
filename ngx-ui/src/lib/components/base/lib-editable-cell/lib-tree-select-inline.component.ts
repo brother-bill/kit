@@ -1,4 +1,5 @@
 import { Tree, TreeItem, TreeItemGroup } from '@angular/aria/tree';
+import { LibFormFieldComponent, LibInputDirective, LibPrefixDirective } from '../lib-form-field';
 import { NgTemplateOutlet } from '@angular/common';
 import {
     afterRenderEffect,
@@ -16,9 +17,7 @@ import {
     ViewEncapsulation,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MatIconModule } from '@angular/material/icon';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { _IdGenerator } from '@angular/cdk/a11y';
 import type { PillTreeNode } from '../lib-pill-tree/lib-pill-tree.types';
 
@@ -51,29 +50,30 @@ interface InternalTreeNode extends PillTreeNode {
 @Component({
     selector: 'lib-tree-select-inline',
     imports: [
+        LibFormFieldComponent,
+        LibInputDirective,
+        LibPrefixDirective,
         FormsModule,
         NgTemplateOutlet,
         Tree,
         TreeItem,
         TreeItemGroup,
-        MatIconModule,
-        MatFormFieldModule,
-        MatInputModule,
+        LibIconComponent,
     ],
     template: `
         @if (searchable()) {
         <div class="search-header">
-            <mat-form-field appearance="fill" subscriptSizing="dynamic" class="search-field">
-                <mat-icon matPrefix>search</mat-icon>
+            <lib-form-field subscriptSizing="dynamic" class="search-field">
+                <lib-icon libPrefix name="search" />
                 <input
                     #searchInput
-                    matInput
+                    libInput
                     type="text"
                     [placeholder]="searchPlaceholder()"
                     [ngModel]="searchQuery()"
                     (ngModelChange)="searchQuery.set($event)"
                     (keydown)="onSearchKeydown($event)" />
-            </mat-form-field>
+            </lib-form-field>
         </div>
         }
 
@@ -116,7 +116,7 @@ interface InternalTreeNode extends PillTreeNode {
                 <!-- Expand/collapse chevron -->
                 @if (node.children?.length) {
                 <span class="chevron" aria-hidden="true">
-                    <mat-icon>{{ treeItem.expanded() ? 'expand_more' : 'chevron_right' }}</mat-icon>
+                    <lib-icon [name]="treeItem.expanded() ? 'expand_more' : 'chevron_right'" />
                 </span>
                 } @else {
                 <span class="chevron-spacer"></span>
@@ -124,7 +124,7 @@ interface InternalTreeNode extends PillTreeNode {
 
                 <!-- Node icon -->
                 @if (node.icon) {
-                <mat-icon class="node-icon" aria-hidden="true">{{ node.icon }}</mat-icon>
+                <lib-icon class="node-icon" aria-hidden="true" [name]="node.icon" />
                 }
 
                 <!-- Label -->
@@ -132,7 +132,7 @@ interface InternalTreeNode extends PillTreeNode {
 
                 <!-- Selected indicator -->
                 @if (isSelected(node.value)) {
-                <mat-icon class="check-icon" aria-hidden="true">check</mat-icon>
+                <lib-icon class="check-icon" aria-hidden="true" name="check" />
                 }
             </li>
 
@@ -159,10 +159,10 @@ interface InternalTreeNode extends PillTreeNode {
                 /* No padding - matches pill-tree-popup search-header */
                 padding: 0;
 
-                mat-form-field {
+                lib-form-field {
                     width: 100%;
-                    --mat-form-field-container-height: 2.5rem;
-                    --mat-form-field-container-vertical-padding: 0.5rem;
+                    --lib-form-field-container-height: 2.5rem;
+                    --lib-form-field-container-vertical-padding: 0.5rem;
                 }
             }
 
@@ -224,23 +224,23 @@ interface InternalTreeNode extends PillTreeNode {
                 margin: 0 0.25rem;
 
                 &:hover {
-                    background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+                    background-color: color-mix(in srgb, var(--ui-on-surface) 8%, transparent);
                 }
 
                 &:focus,
                 &:focus-visible {
                     outline: none;
-                    background-color: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+                    background-color: color-mix(in srgb, var(--ui-on-surface) 8%, transparent);
                 }
 
                 &[data-active='true'] {
-                    outline: 2px solid var(--mat-sys-primary);
+                    outline: 2px solid var(--ui-primary);
                     outline-offset: -2px;
                 }
 
                 &.is-selected,
                 &[aria-selected='true'] {
-                    background-color: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+                    background-color: color-mix(in srgb, var(--ui-primary) 8%, transparent);
                 }
 
                 &[aria-disabled='true'] {
@@ -255,13 +255,13 @@ interface InternalTreeNode extends PillTreeNode {
                 /* Parent nodes that can't be selected (leaf-only mode) */
                 &.is-parent-non-selectable {
                     .node-label {
-                        color: var(--mat-sys-on-surface-variant);
+                        color: var(--ui-on-surface-variant);
                     }
 
                     &:hover {
                         background-color: color-mix(
                             in srgb,
-                            var(--mat-sys-on-surface) 4%,
+                            var(--ui-on-surface) 4%,
                             transparent
                         );
                     }
@@ -279,11 +279,11 @@ interface InternalTreeNode extends PillTreeNode {
                 justify-content: center;
                 width: 1.25rem;
                 height: 1.25rem;
-                color: var(--mat-sys-on-surface-variant);
+                color: var(--ui-on-surface-variant);
                 flex-shrink: 0;
                 pointer-events: none;
 
-                mat-icon {
+                lib-icon {
                     font-size: 1.125rem;
                     width: 1.125rem;
                     height: 1.125rem;
@@ -303,12 +303,12 @@ interface InternalTreeNode extends PillTreeNode {
                 height: 1.25rem;
                 line-height: 1;
                 flex-shrink: 0;
-                color: var(--mat-sys-on-surface-variant);
+                color: var(--ui-on-surface-variant);
             }
 
             .tree-item.is-selected .node-icon,
             .tree-item[aria-selected='true'] .node-icon {
-                color: var(--mat-sys-primary);
+                color: var(--ui-primary);
             }
 
             .node-label {
@@ -326,14 +326,14 @@ interface InternalTreeNode extends PillTreeNode {
                 height: 1.125rem;
                 line-height: 1;
                 flex-shrink: 0;
-                color: var(--mat-sys-primary);
+                color: var(--ui-primary);
                 margin-left: auto;
             }
 
             .empty-state {
                 padding: 1.5rem;
                 text-align: center;
-                color: var(--mat-sys-on-surface-variant);
+                color: var(--ui-on-surface-variant);
                 font-size: 0.9rem;
             }
         `,

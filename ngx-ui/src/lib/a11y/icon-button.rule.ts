@@ -4,11 +4,10 @@ import type { ValidationRule } from './lib-a11y-validator.service';
 export const iconButtonRule: ValidationRule = {
     name: 'icon-button-label',
     selector: `
-        button[matIconButton],
-        button[mat-icon-button],
-        button[matMiniFab],
-        button[matFab]:not([extended]),
-        a[matIconButton]
+        button[appearance="icon"],
+        button[appearance="fab"],
+        button[appearance="mini-fab"],
+        a[appearance="icon"]
     `,
     validate: (element: Element) => {
         const hasLabel =
@@ -19,7 +18,7 @@ export const iconButtonRule: ValidationRule = {
         if (!hasLabel) {
             // Check if it only contains icons
             const hasOnlyIcons =
-                element.querySelector('mat-icon') &&
+                element.querySelector('mat-icon, lib-icon') &&
                 !Array.from(element.childNodes).some(
                     node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
                 );
@@ -30,10 +29,12 @@ export const iconButtonRule: ValidationRule = {
                     message: 'Icon button missing accessible label',
                     element,
                     fix: () => {
-                        // Auto-fix based on icon name
-                        const icon = element.querySelector('mat-icon');
-                        if (icon?.textContent) {
-                            element.setAttribute('aria-label', icon.textContent.replace(/_/g, ' '));
+                        // Auto-fix based on icon name. lib-icon exposes its name via
+                        // the data-icon attribute; mat-icon used its text content.
+                        const icon = element.querySelector('mat-icon, lib-icon');
+                        const iconName = icon?.getAttribute('data-icon') ?? icon?.textContent ?? '';
+                        if (iconName.trim()) {
+                            element.setAttribute('aria-label', iconName.trim().replace(/_/g, ' '));
                         }
                     },
                 };

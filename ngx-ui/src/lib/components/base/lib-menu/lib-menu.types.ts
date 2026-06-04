@@ -17,6 +17,9 @@ export interface LibMenuItem {
 
     /** CSS class to apply to the menu item */
     class?: string;
+
+    /** Render a non-interactive separator instead of an item (other fields ignored). */
+    separator?: boolean;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -42,26 +42,13 @@ Object.defineProperty(window, 'matchMedia', {
 });
 
 /**
- * jsdom's IntersectionObserver shim. Used by CDK virtual scroll, MatSidenav, and
- * any directive that observes element visibility.
- */
-class MockIntersectionObserver {
-    observe = vi.fn();
-    unobserve = vi.fn();
-    disconnect = vi.fn();
-    takeRecords = vi.fn(() => []);
-    readonly root = null;
-    readonly rootMargin = '';
-    readonly thresholds: readonly number[] = [];
-}
-
-(
-    globalThis as unknown as { IntersectionObserver: typeof MockIntersectionObserver }
-).IntersectionObserver = MockIntersectionObserver;
-
-/**
- * jsdom's ResizeObserver shim. Used by CDK overlay positioning, MatTooltip, and
- * lib-grid-table virtual scrolling.
+ * jsdom's ResizeObserver shim. Used by CDK overlay positioning and lib-grid-calendar
+ * virtual scrolling. (Real ResizeObserver-driven behaviour is now covered in the
+ * browser by the Storybook test-runner; this shim only keeps jsdom unit tests from
+ * crashing when those components instantiate.)
+ *
+ * NOTE: the former IntersectionObserver shim was removed in the Phase-4 mock prune —
+ * no ngx-ui source references it, and the unit suite stays green without it.
  */
 class MockResizeObserver {
     observe = vi.fn();

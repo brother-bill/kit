@@ -25,11 +25,11 @@
                 <tr class="header-row">
                     @if (selectionMode() === 'multi') {
                     <th tabindex="-1" class="checkbox-cell header-cell">
-                        <mat-checkbox
+                        <lib-checkbox
                             [checked]="allSelected()"
                             [indeterminate]="someSelected()"
                             (change)="onSelectAllChange($event)"
-                            [attr.aria-label]="'a11y.select_all_rows' | translate" />
+                            [aria-label]="'a11y.select_all_rows' | translate" />
                     </th>
                     } @for (col of visibleColumns(); track col.id) {
                     <th tabindex="-1" class="header-cell" [class]="col.headerClass ?? ''">
@@ -55,24 +55,15 @@
                         <button
                             type="button"
                             class="bulk-actions-trigger"
-                            [matMenuTriggerFor]="bulkActionsMenu"
+                            ngMenuTrigger
+                            [menu]="bulkActionsMenu.menu"
                             [attr.aria-label]="'a11y.bulk_actions' | translate">
-                            <mat-icon>more_horiz</mat-icon>
+                            <lib-icon name="more_horiz" />
                         </button>
-                        <mat-menu #bulkActionsMenu="matMenu">
-                            @for (action of bulkActions(); track action.id) {
-                            <button
-                                type="button"
-                                mat-menu-item
-                                [disabled]="isBulkActionDisabled(action)"
-                                (click)="onBulkActionClick(action)">
-                                @if (action.icon) {
-                                <mat-icon>{{ action.icon }}</mat-icon>
-                                }
-                                <span>{{ action.label }}</span>
-                            </button>
-                            }
-                        </mat-menu>
+                        <lib-menu
+                            #bulkActionsMenu
+                            [items]="bulkMenuItems()"
+                            (itemClick)="onBulkMenuItemClick($event)" />
                         }
                     </th>
                     }
@@ -185,7 +176,7 @@
         isSelected = rowState?.selected ?? false; @if (selectionMode() === 'multi') {
         <td class="checkbox-cell" role="gridcell">
             @if (checkIsRowSelectable(row)) {
-            <mat-checkbox
+            <lib-checkbox
                 tabindex="-1"
                 [checked]="isSelected"
                 (change)="onRowCheckboxChange(row, $event)"

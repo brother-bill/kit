@@ -1,0 +1,76 @@
+import type { Preview, Decorator } from '@storybook/angular';
+import { applicationConfig } from '@storybook/angular';
+import { importProvidersFrom } from '@angular/core';
+import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
+import { of } from 'rxjs';
+import { provideLibUi } from '../src/lib/providers/lib-ui.providers';
+
+/**
+ * Many components use the `| translate` pipe, which requires the ngx-translate
+ * root service. Stories don't load real locale files — a no-op loader lets the
+ * pipe resolve and pass keys through as (non-empty, axe-safe) text.
+ */
+class StorybookTranslateLoader implements TranslateLoader {
+    getTranslation() {
+        return of({});
+    }
+}
+
+const LOOKS = ['material', 'retro'] as const;
+const MODES = ['light', 'dark'] as const;
+
+/**
+ * Mirrors what the app's ThemeService does at runtime: toggle the look/mode
+ * classes on the <html> element. Driven by the toolbar globals below.
+ */
+const themeDecorator: Decorator = (storyFn, context) => {
+    const look = (context.globals['look'] as string) ?? 'material';
+    const mode = (context.globals['mode'] as string) ?? 'light';
+    const html = document.documentElement;
+    html.classList.remove('look-material', 'look-retro', 'light', 'dark');
+    html.classList.add(`look-${look}`, mode);
+    return storyFn();
+};
+
+const preview: Preview = {
+    initialGlobals: { look: 'material', mode: 'light' },
+    globalTypes: {
+        look: {
+            description: 'Visual look',
+            toolbar: { title: 'Look', icon: 'paintbrush', items: [...LOOKS], dynamicTitle: true },
+        },
+        mode: {
+            description: 'Color mode',
+            toolbar: { title: 'Mode', icon: 'circlehollow', items: [...MODES], dynamicTitle: true },
+        },
+    },
+    decorators: [
+        themeDecorator,
+        // Render every story under the same DI a real consumer app gets.
+        applicationConfig({
+            providers: [
+                importProvidersFrom(
+                    TranslateModule.forRoot({
+                        loader: { provide: TranslateLoader, useClass: StorybookTranslateLoader },
+                    }),
+                ),
+                ...provideLibUi(),
+            ],
+        }),
+    ],
+    parameters: {
+        // addon-a11y: `test: 'error'` makes the Storybook test-runner fail on any
+        // axe violation. WCAG 2.2 AA coverage via the four tag families.
+        a11y: {
+            test: 'error',
+            options: {
+                runOnly: {
+                    type: 'tag',
+                    values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'],
+                },
+            },
+        },
+    },
+};
+
+export default preview;

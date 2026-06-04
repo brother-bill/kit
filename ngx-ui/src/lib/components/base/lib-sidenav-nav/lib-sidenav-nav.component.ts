@@ -7,10 +7,18 @@ import {
 } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { RouterModule } from '@angular/router';
-import { MatIconModule } from '@angular/material/icon';
-import { MatListModule } from '@angular/material/list';
-import { MatDividerModule } from '@angular/material/divider';
-import { MatExpansionModule } from '@angular/material/expansion';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
+import {
+    LibListComponent,
+    LibListItemDirective,
+    LibListItemIconDirective,
+} from '../lib-list/lib-list.component';
+import { LibDividerComponent } from '../lib-divider/lib-divider.component';
+import {
+    LibExpansionPanelComponent,
+    LibExpansionPanelHeaderComponent,
+    LibPanelTitleComponent,
+} from '../lib-expansion-panel/lib-expansion-panel.component';
 import { TranslateModule } from '@ngx-translate/core';
 import type {
     LibSidenavNavSection,
@@ -26,10 +34,14 @@ import type {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         RouterModule,
-        MatIconModule,
-        MatListModule,
-        MatDividerModule,
-        MatExpansionModule,
+        LibIconComponent,
+        LibListComponent,
+        LibListItemDirective,
+        LibListItemIconDirective,
+        LibDividerComponent,
+        LibExpansionPanelComponent,
+        LibExpansionPanelHeaderComponent,
+        LibPanelTitleComponent,
         TranslateModule,
         CurrencyPipe,
     ],
@@ -37,11 +49,11 @@ import type {
         <div class="lib-sidenav-nav">
             @for (section of sections(); track $index) { @if (section.isCollapsible) {
             <!-- Collapsible section (account types) -->
-            <mat-expansion-panel class="lib-sidenav-nav-expansion">
-                <mat-expansion-panel-header class="lib-sidenav-nav-expansion-header">
-                    <mat-panel-title class="lib-sidenav-nav-expansion-title">
+            <lib-expansion-panel class="lib-sidenav-nav-expansion">
+                <lib-expansion-panel-header class="lib-sidenav-nav-expansion-header">
+                    <lib-panel-title class="lib-sidenav-nav-expansion-title">
                         @if (section.icon) {
-                        <mat-icon>{{ section.icon }}</mat-icon>
+                        <lib-icon [name]="section.icon" />
                         } @if (section.title) {
                         <span>{{ section.title | translate }}</span>
                         } @if (section.totalBalance !== undefined) {
@@ -61,40 +73,40 @@ import type {
                             {{ section.totalBalance | currency : 'USD' : 'symbol' : '1.0-0' }}
                         </span>
                         }
-                    </mat-panel-title>
-                </mat-expansion-panel-header>
+                    </lib-panel-title>
+                </lib-expansion-panel-header>
 
-                <!-- Items within collapsible section - use mat-action-list for buttons -->
-                <mat-action-list class="lib-sidenav-nav-section-items" role="list">
+                <!-- Items within collapsible section -->
+                <lib-list class="lib-sidenav-nav-section-items">
                     @for (item of section.items; track getItemTrackId(item, $index)) { @if
                     (item.isSubheader) {
                     <!-- Institution divider -->
                     @if ($index > 0) {
-                    <mat-divider />
+                    <lib-divider />
                     } } @else {
                     <!-- Clickable account item -->
                     <div
                         class="lib-sidenav-nav-item-container"
                         [class.has-secondary-action]="item.secondaryActionIcon">
                         <button
-                            mat-list-item
+                            libListItem
                             type="button"
                             [class]="item.class"
                             [disabled]="item.disabled"
                             (click)="onItemClick(item)">
                             @if (item.icon) {
-                            <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+                            <lib-icon libListItemIcon [name]="item.icon" />
                             }
-                            <span matListItemTitle class="lib-sidenav-nav-item-label">{{
-                                item.label
-                            }}</span>
-                            @if (item.subLabel) {
-                            <span matListItemLine class="lib-sidenav-nav-item-sublabel">{{
-                                item.subLabel | translate : item.subLabelParams ?? {}
-                            }}</span>
-                            } @if (hasBalance(item.data)) {
+                            <span class="lib-sidenav-nav-item-text">
+                                <span class="lib-sidenav-nav-item-label">{{ item.label }}</span>
+                                @if (item.subLabel) {
+                                <span class="lib-sidenav-nav-item-sublabel">{{
+                                    item.subLabel | translate : item.subLabelParams ?? {}
+                                }}</span>
+                                }
+                            </span>
+                            @if (hasBalance(item.data)) {
                             <span
-                                matListItemMeta
                                 class="lib-sidenav-nav-item-balance"
                                 [class.balance-positive]="getBalance(item.data) >= 0"
                                 [class.balance-negative]="getBalance(item.data) < 0">
@@ -110,17 +122,17 @@ import type {
                                 'a11y.more_options_for' | translate : { label: item.label }
                             "
                             (click)="onSecondaryActionClick($event, item)">
-                            <mat-icon>{{ item.secondaryActionIcon }}</mat-icon>
+                            <lib-icon [name]="item.secondaryActionIcon" />
                         </button>
                         }
                     </div>
                     } }
-                </mat-action-list>
-            </mat-expansion-panel>
+                </lib-list>
+            </lib-expansion-panel>
             } @else {
             <!-- Non-collapsible section -->
             @if (section.title) {
-            <h3 mat-subheader class="lib-sidenav-nav-section-title">
+            <h3 class="lib-sidenav-nav-section-title">
                 {{ section.title | translate }}
             </h3>
             }
@@ -129,45 +141,45 @@ import type {
             @if (section.items.length > 0) {
             <!-- Check if section has navigation items (routes) or action items -->
             @if (hasRoutes(section)) {
-            <!-- Use mat-nav-list for navigation -->
-            <mat-nav-list [attr.aria-label]="'a11y.sidenav_navigation_label' | translate">
+            <!-- Navigation links -->
+            <lib-list [attr.aria-label]="'a11y.sidenav_navigation_label' | translate">
                 @for (item of section.items; track getItemTrackId(item, $index)) {
                 <a
-                    mat-list-item
+                    libListItem
                     [routerLink]="item.route"
                     [routerLinkActive]="'active'"
                     [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
                     [class]="item.class"
                     [class.disabled]="item.disabled">
                     @if (item.icon) {
-                    <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+                    <lib-icon libListItemIcon [name]="item.icon" />
                     }
-                    <span matListItemTitle>{{ item.label | translate }}</span>
+                    <span class="lib-sidenav-nav-item-label">{{ item.label | translate }}</span>
                 </a>
                 }
-            </mat-nav-list>
+            </lib-list>
             } @else {
-            <!-- Use mat-action-list for buttons -->
-            <mat-action-list role="list">
+            <!-- Action buttons -->
+            <lib-list>
                 @for (item of section.items; track getItemTrackId(item, $index)) {
                 <button
-                    mat-list-item
+                    libListItem
                     type="button"
                     [class]="item.class"
                     [disabled]="item.disabled"
                     (click)="onItemClick(item)">
                     @if (item.icon) {
-                    <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+                    <lib-icon libListItemIcon [name]="item.icon" />
                     }
-                    <span matListItemTitle>{{ item.label | translate }}</span>
+                    <span class="lib-sidenav-nav-item-label">{{ item.label | translate }}</span>
                 </button>
                 }
-            </mat-action-list>
+            </lib-list>
             } } }
 
             <!-- Divider after each section except the last -->
             @if ($index < sections().length - 1) {
-            <mat-divider />
+            <lib-divider />
             } }
         </div>
     `,
@@ -191,7 +203,7 @@ import type {
                 padding: 0;
 
                 /* Slight border-radius for hover/selection states */
-                .mat-mdc-list-item {
+                .lib-list-item {
                     padding-left: 0 !important;
                     padding-right: 0 !important;
                     border-radius: 8px !important;
@@ -203,7 +215,9 @@ import type {
                 font-size: 0.875rem;
                 font-weight: 500;
                 text-transform: uppercase;
-                opacity: 0.6;
+                /* opacity 0.6 dropped contrast to 4.37:1 (below WCAG AA);
+                   on-surface-variant gives the muted heading look at 8.5:1. */
+                color: var(--ui-on-surface-variant);
                 /* 8px left to align with icon start */
                 padding: 0.75rem 0 0.5rem 8px !important;
                 line-height: 1.5;
@@ -218,7 +232,7 @@ import type {
                 border-radius: 8px !important;
             }
 
-            .lib-sidenav-nav-expansion-header {
+            .lib-sidenav-nav-expansion-header .lib-expansion-panel__header {
                 /* Right padding for chevron icon */
                 padding: 0 8px 0 0 !important;
                 height: 48px !important;
@@ -227,7 +241,7 @@ import type {
             }
 
             /* Hover effect for expansion panel header */
-            .lib-sidenav-nav-expansion-header:hover {
+            .lib-sidenav-nav-expansion-header .lib-expansion-panel__header:hover {
                 background-color: rgba(0, 0, 0, 0.04);
             }
 
@@ -239,7 +253,7 @@ import type {
                 width: 100%;
             }
 
-            .lib-sidenav-nav-expansion-title mat-icon {
+            .lib-sidenav-nav-expansion-title lib-icon {
                 /* Match list item icon styling: 8px from edge, 16px gap to text */
                 font-size: 24px;
                 width: 24px;
@@ -258,11 +272,11 @@ import type {
             }
 
             .lib-sidenav-nav-section-balance.balance-positive {
-                color: var(--mat-sys-success);
+                color: var(--ui-success);
             }
 
             .lib-sidenav-nav-section-balance.balance-negative {
-                color: var(--mat-sys-error);
+                color: var(--ui-error);
             }
 
             /* Items within expansion panel */
@@ -282,29 +296,29 @@ import type {
             }
 
             /* Cursor pointer for interactive elements */
-            .lib-sidenav-nav a[mat-list-item],
-            .lib-sidenav-nav button[mat-list-item] {
+            .lib-sidenav-nav a[libListItem],
+            .lib-sidenav-nav button[libListItem] {
                 cursor: pointer;
             }
 
             /* Hover effects for list items */
-            .lib-sidenav-nav a[mat-list-item]:hover:not(.disabled),
-            .lib-sidenav-nav button[mat-list-item]:hover:not(:disabled) {
+            .lib-sidenav-nav a[libListItem]:hover:not(.disabled),
+            .lib-sidenav-nav button[libListItem]:hover:not(:disabled) {
                 background-color: rgba(0, 0, 0, 0.04);
             }
 
             /* Active state for navigation links */
-            .lib-sidenav-nav a[mat-list-item].active {
-                background-color: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
-                color: var(--mat-sys-primary);
+            .lib-sidenav-nav a[libListItem].active {
+                background-color: color-mix(in srgb, var(--ui-primary) 12%, transparent);
+                color: var(--ui-primary);
             }
 
-            .lib-sidenav-nav a[mat-list-item].active mat-icon {
-                color: var(--mat-sys-primary);
+            .lib-sidenav-nav a[libListItem].active lib-icon {
+                color: var(--ui-primary);
             }
 
             /* Consistent icon styling for all nav list items */
-            .lib-sidenav-nav .mat-mdc-list-item mat-icon[matListItemIcon] {
+            .lib-sidenav-nav .lib-list-item lib-icon[libListItemIcon] {
                 font-size: 24px;
                 width: 24px;
                 height: 24px;
@@ -315,7 +329,7 @@ import type {
             }
 
             /* Dot icon styling for account items (inside expansion panels) */
-            .lib-sidenav-nav-section-items .mat-mdc-list-item mat-icon[matListItemIcon] {
+            .lib-sidenav-nav-section-items .lib-list-item lib-icon[libListItemIcon] {
                 font-size: 8px;
                 width: 8px;
                 height: 8px;
@@ -323,6 +337,14 @@ import type {
                 /* 8px + 24px + 16px = 48px, so dot: 16px + 8px + 24px = 48px */
                 margin-left: 16px !important;
                 margin-right: 24px !important;
+            }
+
+            /* Stacked text column (label + sublabel) */
+            .lib-sidenav-nav-item-text {
+                display: flex;
+                flex-direction: column;
+                flex: 1;
+                min-width: 0;
             }
 
             /* Item label styling */
@@ -346,38 +368,38 @@ import type {
             /* Secondary line under the item label (e.g. "$1,209.77 available") */
             .lib-sidenav-nav-item-sublabel {
                 font-size: 0.7rem;
-                color: var(--mat-sys-on-surface-variant);
+                color: var(--ui-on-surface-variant);
                 font-variant-numeric: tabular-nums;
             }
 
             /* Use higher specificity to override Material's default text color */
-            .lib-sidenav-nav button[mat-list-item] .lib-sidenav-nav-item-balance.balance-positive {
-                color: var(--mat-sys-success) !important;
+            .lib-sidenav-nav button[libListItem] .lib-sidenav-nav-item-balance.balance-positive {
+                color: var(--ui-success) !important;
             }
 
-            .lib-sidenav-nav button[mat-list-item] .lib-sidenav-nav-item-balance.balance-negative {
-                color: var(--mat-sys-error) !important;
+            .lib-sidenav-nav button[libListItem] .lib-sidenav-nav-item-balance.balance-negative {
+                color: var(--ui-error) !important;
             }
 
             /* List item adjustments */
-            .lib-sidenav-nav .mat-mdc-list-item {
+            .lib-sidenav-nav .lib-list-item {
                 height: auto;
                 min-height: 48px;
             }
 
-            .lib-sidenav-nav mat-divider {
+            .lib-sidenav-nav lib-divider {
                 margin: 0.5rem 0;
             }
 
             /* Expansion panel body */
-            .lib-sidenav-nav-expansion .mat-expansion-panel-body {
+            .lib-sidenav-nav-expansion .lib-expansion-panel__body {
                 padding: 0 !important;
             }
 
             /* Dark mode hover effects */
-            html.dark .lib-sidenav-nav-expansion-header:hover,
-            html.dark .lib-sidenav-nav a[mat-list-item]:hover:not(.disabled),
-            html.dark .lib-sidenav-nav button[mat-list-item]:hover:not(:disabled) {
+            html.dark .lib-sidenav-nav-expansion-header .lib-expansion-panel__header:hover,
+            html.dark .lib-sidenav-nav a[libListItem]:hover:not(.disabled),
+            html.dark .lib-sidenav-nav button[libListItem]:hover:not(:disabled) {
                 background-color: rgba(255, 255, 255, 0.08);
             }
 
@@ -388,7 +410,7 @@ import type {
                 align-items: center;
             }
 
-            .lib-sidenav-nav-item-container button[mat-list-item] {
+            .lib-sidenav-nav-item-container button[libListItem] {
                 flex: 1;
             }
 
@@ -410,11 +432,11 @@ import type {
                 transition: opacity 0.15s ease;
             }
 
-            .lib-sidenav-nav-secondary-action mat-icon {
+            .lib-sidenav-nav-secondary-action lib-icon {
                 font-size: 18px;
                 width: 18px;
                 height: 18px;
-                color: var(--mat-sys-on-surface-variant);
+                color: var(--ui-on-surface-variant);
             }
 
             .lib-sidenav-nav-item-container:hover .lib-sidenav-nav-secondary-action,

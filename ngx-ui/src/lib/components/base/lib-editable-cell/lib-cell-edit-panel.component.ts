@@ -12,9 +12,7 @@ import {
     viewChild,
     ViewEncapsulation,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibBtnDirective } from '../lib-button/lib-btn.directive';
 
 /**
@@ -47,9 +45,8 @@ import { LibBtnDirective } from '../lib-button/lib-btn.directive';
     imports: [
         A11yModule,
         CdkConnectedOverlay,
-        MatButtonModule,
-        MatIconModule,
-        MatProgressSpinnerModule,
+        LibBtnDirective,
+        LibIconComponent,
         LibBtnDirective,
     ],
     template: `
@@ -79,18 +76,18 @@ import { LibBtnDirective } from '../lib-button/lib-btn.directive';
 
                 <!-- Footer with action buttons: Undo | Cancel | Save -->
                 <div class="panel-footer">
-                    <button
-                        mat-button
+                    <button appearance="text"
+                       
                         libBtn="tertiary"
                         type="button"
                         class="undo-btn"
                         [disabled]="isSaving() || !hasOverride()"
                         (click)="onUndoClick()">
-                        <mat-icon>undo</mat-icon>
+                        <lib-icon name="undo" />
                         Undo
                     </button>
-                    <button
-                        mat-button
+                    <button appearance="text"
+                       
                         libBtn="tertiary"
                         type="button"
                         class="cancel-btn"
@@ -98,8 +95,8 @@ import { LibBtnDirective } from '../lib-button/lib-btn.directive';
                         (click)="onCancelClick()">
                         Cancel
                     </button>
-                    <button
-                        mat-button
+                    <button appearance="text"
+                       
                         libBtn="primary"
                         type="button"
                         class="save-btn"
@@ -120,9 +117,9 @@ import { LibBtnDirective } from '../lib-button/lib-btn.directive';
                 min-width: 200px;
                 max-width: 320px;
                 max-height: 400px;
-                background-color: var(--mat-sys-surface-container, #f3eff4);
+                background-color: var(--ui-surface-container, #f3eff4);
                 border: 1px solid
-                    color-mix(in srgb, var(--mat-sys-on-surface, #1d1b20) 12%, transparent);
+                    color-mix(in srgb, var(--ui-on-surface, #1d1b20) 12%, transparent);
                 border-radius: 0.5rem;
                 box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.2);
                 overflow: hidden;
@@ -156,10 +153,10 @@ import { LibBtnDirective } from '../lib-button/lib-btn.directive';
                     gap: 0.5rem;
                     padding: 0.5rem 0.75rem;
                     border-top: 1px solid
-                        color-mix(in srgb, var(--mat-sys-on-surface, #1d1b20) 8%, transparent);
+                        color-mix(in srgb, var(--ui-on-surface, #1d1b20) 8%, transparent);
                     background-color: color-mix(
                         in srgb,
-                        var(--mat-sys-surface, #fffbfe) 50%,
+                        var(--ui-surface, #fffbfe) 50%,
                         transparent
                     );
                     flex-shrink: 0;

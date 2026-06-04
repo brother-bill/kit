@@ -122,23 +122,23 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                 &:hover:not(:disabled):not(.is-editing) {
                     background-color: color-mix(
                         in srgb,
-                        var(--mat-sys-primary, #6750a4) 8%,
+                        var(--ui-primary, #6750a4) 8%,
                         transparent
                     );
                 }
 
                 &:focus-visible:not(.is-editing) {
-                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline: 2px solid var(--ui-primary, #6750a4);
                     outline-offset: -2px;
                 }
 
                 &.is-editing {
                     background-color: color-mix(
                         in srgb,
-                        var(--mat-sys-primary, #6750a4) 12%,
+                        var(--ui-primary, #6750a4) 12%,
                         transparent
                     );
-                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline: 2px solid var(--ui-primary, #6750a4);
                     outline-offset: -2px;
                 }
 
@@ -148,7 +148,7 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                 }
 
                 &.is-placeholder .cell-value {
-                    color: var(--mat-sys-on-surface-variant, #49454e);
+                    color: var(--ui-on-surface-variant, #49454e);
                     font-style: italic;
                 }
 
@@ -175,7 +175,7 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                     flex: 1;
 
                     &::placeholder {
-                        color: var(--mat-sys-on-surface-variant, #49454e);
+                        color: var(--ui-on-surface-variant, #49454e);
                         font-style: italic;
                     }
                 }

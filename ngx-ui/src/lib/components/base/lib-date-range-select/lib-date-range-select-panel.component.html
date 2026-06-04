@@ -12,7 +12,7 @@
         <div ngOption [value]="preset.value" [label]="preset.label" class="preset-option">
             <span class="preset-label">{{ preset.label }}</span>
             @if (selectedPreset()[0] === preset.value) {
-            <mat-icon class="option-check">check</mat-icon>
+            <lib-icon class="option-check" name="check" />
             }
         </div>
         }
@@ -28,8 +28,9 @@
             <span class="calendar-hint">Select end date</span>
             }
         </div>
-        <mat-calendar
-            [selected]="calendarRange()"
+        <lib-calendar
+            [rangeStart]="calendarRange().start"
+            [rangeEnd]="calendarRange().end"
             (selectedChange)="onCalendarDateSelected($event)"
             [startAt]="calendarRange().start ?? null"
             class="inline-calendar" />

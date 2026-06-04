@@ -1,109 +1,217 @@
-/**
- * Button directive styles
- * Provides variant-specific styling for lib-btn directive
- */
+// Self-sufficient button styling for the `libBtn` directive — no Angular Material
+// dependency. Colour comes from the generated `--ui-*` token layer; per-variant
+// roles are exposed as `--lb-*` custom properties consumed by each appearance.
 
 .lib-btn {
-    // Base button styles
-    transition: all 0.2s ease-in-out;
+    // Default (primary) role tokens; overridden per variant below.
+    --lb-main: var(--ui-primary);
+    --lb-on: var(--ui-on-primary);
+    --lb-container: var(--ui-primary-container);
+    --lb-on-container: var(--ui-on-primary-container);
+
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-width: 64px;
+    height: 40px;
+    padding: 0 24px;
+    border: none;
+    border-radius: 20px;
+    background: transparent;
+    color: var(--lb-main);
+    font: 500 0.875rem / 1.25rem inherit;
+    letter-spacing: 0.0125em;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
     position: relative;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        background-color 0.2s ease,
+        box-shadow 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease;
 
-    // Primary variant (default)
-    &.lib-btn-primary {
-        // Primary styles are handled by mat-primary class
-        // Additional customization can go here
-    }
-
-    // Secondary variant
-    &.lib-btn-secondary {
-        // Override Material color for secondary
-        --mdc-text-button-label-text-color: var(--mat-sys-secondary, #625b71);
-        --mdc-filled-button-container-color: var(--mat-sys-secondary, #625b71);
-        --mdc-outlined-button-label-text-color: var(--mat-sys-secondary, #625b71);
-
-        &:hover {
-            --mdc-text-button-hover-label-text-color: var(
-                --mat-sys-on-secondary-container,
-                #1d192b
-            );
-            --mdc-filled-button-hover-container-color: var(--mat-sys-secondary-container, #e8def8);
-        }
-    }
-
-    // Tertiary variant
-    &.lib-btn-tertiary {
-        // Override Material color for tertiary
-        --mdc-text-button-label-text-color: var(--mat-sys-tertiary, #7d5260);
-        --mdc-filled-button-container-color: var(--mat-sys-tertiary, #7d5260);
-        --mdc-outlined-button-label-text-color: var(--mat-sys-tertiary, #7d5260);
-
-        &:hover {
-            --mdc-text-button-hover-label-text-color: var(--mat-sys-on-tertiary-container, #31111d);
-            --mdc-filled-button-hover-container-color: var(--mat-sys-tertiary-container, #ffd8e4);
-        }
-    }
-
-    // Loading state
-    &.lib-btn-loading {
+    // State layer (hover/active) — a currentColor overlay so it reads correctly
+    // on both transparent and filled appearances.
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: currentColor;
+        opacity: 0;
+        transition: opacity 0.2s ease;
         pointer-events: none;
-
-        // Spinner inside button
-        .lib-btn-spinner {
-            display: inline-flex;
-            vertical-align: middle;
-            margin-right: 8px;
-        }
+    }
+    &:hover::before {
+        opacity: 0.08;
+    }
+    &:active::before {
+        opacity: 0.12;
     }
 
-    // Disabled state enhancements
-    &:disabled {
-        cursor: not-allowed;
+    &:focus-visible {
+        outline: 2px solid var(--ui-primary);
+        outline-offset: 2px;
     }
-}
 
-// Icon button specific styles
-button[mat-icon-button].lib-btn,
-a[mat-icon-button].lib-btn {
-    // Icon buttons maintain square shape
-    // Additional icon button customization
+    &:disabled,
+    &[disabled],
+    &[aria-disabled='true'] {
+        cursor: default;
+        opacity: 0.38;
+        box-shadow: none;
+        pointer-events: none;
+    }
 
-    &.lib-btn-loading {
-        .lib-btn-spinner {
-            // Center spinner in icon button when loading (no text)
-            margin: 0;
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-        }
-
-        // Hide icon when loading
-        mat-icon {
-            opacity: 0;
-        }
+    > lib-icon {
+        font-size: 18px;
     }
 }
 
-// FAB button specific styles
-button[mat-fab].lib-btn,
-a[mat-fab].lib-btn,
-button[mat-mini-fab].lib-btn,
-a[mat-mini-fab].lib-btn {
-    // FAB specific customization
+// --- Variant role tokens ---------------------------------------------------
 
-    &.lib-btn-loading {
-        .lib-btn-spinner {
-            // Center spinner in FAB when loading
-            margin: 0;
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-        }
+.lib-btn--secondary {
+    --lb-main: var(--ui-secondary);
+    --lb-on: var(--ui-on-secondary);
+    --lb-container: var(--ui-secondary-container);
+    --lb-on-container: var(--ui-on-secondary-container);
+}
+.lib-btn--tertiary {
+    --lb-main: var(--ui-tertiary);
+    --lb-on: var(--ui-on-tertiary);
+    --lb-container: var(--ui-tertiary-container);
+    --lb-on-container: var(--ui-on-tertiary-container);
+}
+.lib-btn--warn {
+    --lb-main: var(--ui-error);
+    --lb-on: var(--ui-on-error);
+    --lb-container: var(--ui-error-container);
+    --lb-on-container: var(--ui-on-error-container);
+}
+.lib-btn--neutral {
+    --lb-main: var(--ui-on-surface);
+    --lb-on: var(--ui-on-surface);
+    --lb-container: var(--ui-surface-container-high);
+    --lb-on-container: var(--ui-on-surface);
+}
 
-        // Hide content when loading
-        mat-icon {
-            opacity: 0;
-        }
+// --- Appearances -----------------------------------------------------------
+
+.lib-btn--text {
+    padding: 0 12px;
+    background: transparent;
+    color: var(--lb-main);
+}
+
+.lib-btn--filled {
+    background: var(--lb-main);
+    color: var(--lb-on);
+}
+
+.lib-btn--tonal {
+    background: var(--lb-container);
+    color: var(--lb-on-container);
+}
+
+.lib-btn--outlined {
+    background: transparent;
+    color: var(--lb-main);
+    border: 1px solid var(--ui-outline);
+}
+
+.lib-btn--elevated {
+    background: var(--ui-surface-container-low);
+    color: var(--lb-main);
+    box-shadow:
+        0 1px 2px rgb(0 0 0 / 0.3),
+        0 1px 3px 1px rgb(0 0 0 / 0.15);
+
+    &:hover {
+        box-shadow:
+            0 2px 4px rgb(0 0 0 / 0.3),
+            0 1px 3px 1px rgb(0 0 0 / 0.15);
+    }
+}
+
+// Icon buttons: square, circular, no min-width. Neutral icon colour by default
+// (on-surface-variant); explicit variants tint via --lb-main.
+.lib-btn--icon {
+    min-width: 0;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ui-on-surface-variant);
+
+    &.lib-btn--primary,
+    &.lib-btn--secondary,
+    &.lib-btn--tertiary,
+    &.lib-btn--warn {
+        color: var(--lb-main);
+    }
+
+    > lib-icon {
+        font-size: 24px;
+    }
+}
+
+// FABs: round, elevated, primary-container by default.
+.lib-btn--fab,
+.lib-btn--mini-fab {
+    min-width: 0;
+    padding: 0;
+    border-radius: 16px;
+    background: var(--lb-container);
+    color: var(--lb-on-container);
+    box-shadow:
+        0 3px 5px -1px rgb(0 0 0 / 0.2),
+        0 6px 10px 0 rgb(0 0 0 / 0.14);
+
+    > lib-icon {
+        font-size: 24px;
+    }
+}
+.lib-btn--fab {
+    width: 56px;
+    height: 56px;
+}
+.lib-btn--mini-fab {
+    width: 40px;
+    height: 40px;
+}
+
+// --- Loading state ---------------------------------------------------------
+
+.lib-btn.lib-btn-loading {
+    pointer-events: none;
+
+    .lib-btn-spinner {
+        display: inline-flex;
+        vertical-align: middle;
+        margin-right: 8px;
+    }
+}
+
+// Icon / FAB buttons centre the spinner and hide the icon while loading.
+.lib-btn--icon.lib-btn-loading,
+.lib-btn--fab.lib-btn-loading,
+.lib-btn--mini-fab.lib-btn-loading {
+    .lib-btn-spinner {
+        margin: 0;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+    }
+
+    > lib-icon {
+        opacity: 0;
     }
 }

@@ -1,0 +1,195 @@
+// App-shell sidenav — --ui-* tokens, Material-free.
+
+:host {
+    display: block;
+}
+
+.lib-sidenav-layout {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100%;
+    background-color: var(--ui-surface-container-low);
+}
+
+.lib-sidenav-toolbar {
+    flex-shrink: 0;
+    background-color: var(--ui-surface-container-low);
+}
+
+.lib-sidenav-container {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    position: relative;
+    overflow: hidden;
+    background-color: var(--ui-surface-container-low);
+}
+
+.lib-sidenav {
+    flex-shrink: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    background-color: var(--ui-surface-container-low);
+    width: var(--lib-sidenav-width, 280px);
+}
+
+.lib-sidenav--rail {
+    width: var(--lib-sidenav-rail-width, 88px) !important;
+}
+
+.lib-sidenav-main-content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background-color: transparent;
+
+    > * {
+        flex: 1;
+        min-height: 0;
+    }
+}
+
+// ===== Side (docked) mode =====
+// Drawer is an in-flow flex column; closing collapses its width.
+.lib-sidenav-container.is-side .lib-sidenav {
+    transition: width 0.25s ease;
+}
+.lib-sidenav-container.is-side .lib-sidenav:not(.is-open) {
+    width: 0;
+}
+
+// ===== Over (overlay) mode =====
+.lib-sidenav-container.is-over .lib-sidenav {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+
+    &.is-end {
+        left: auto;
+        right: 0;
+        transform: translateX(100%);
+    }
+    &.is-open {
+        transform: none;
+    }
+}
+
+.lib-sidenav-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    background: rgba(0, 0, 0, 0.32);
+}
+
+// ===== Inner layout =====
+.lib-sidenav-content-wrapper {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+.lib-sidenav-header {
+    flex-shrink: 0;
+}
+
+.lib-sidenav-nav-wrapper {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-gutter: stable;
+    padding-left: 8px;
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+.lib-sidenav-footer {
+    flex-shrink: 0;
+    min-width: 0;
+}
+
+// ===== Rail variant =====
+.lib-sidenav--rail .lib-sidenav-nav-item-balance,
+.lib-sidenav--rail .lib-sidenav-nav-section-balance,
+.lib-sidenav--rail .lib-list-item__meta,
+.lib-sidenav--rail .lib-sidenav-nav-secondary-action,
+.lib-sidenav--rail .lib-expansion-panel__chevron,
+.lib-sidenav--rail .lib-resize-handle,
+.lib-sidenav--rail .lib-sidenav-rail-hide {
+    display: none;
+}
+
+.lib-sidenav--rail .lib-sidenav-nav-wrapper {
+    padding-left: 8px;
+    padding-right: 8px;
+    scrollbar-gutter: auto;
+}
+
+.lib-sidenav--rail .lib-sidenav-nav .lib-list-item {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: auto;
+    min-height: 64px;
+    padding: 6px 4px;
+    gap: 4px;
+}
+.lib-sidenav--rail .lib-sidenav-nav .lib-list-item lib-icon[libListItemIcon] {
+    margin: 0 !important;
+}
+.lib-sidenav--rail .lib-sidenav-nav .lib-list-item__text {
+    flex: 0 0 auto;
+    text-align: center;
+    width: 100%;
+    align-items: center;
+}
+.lib-sidenav--rail .lib-list-item__title,
+.lib-sidenav--rail .lib-sidenav-nav-item-label {
+    font-size: 11px;
+    line-height: 1.2;
+    letter-spacing: 0.5px;
+    font-weight: 500;
+    white-space: normal;
+    text-overflow: clip;
+    text-align: center;
+}
+
+// Expansion section headers in rail mode
+.lib-sidenav--rail .lib-sidenav-nav-expansion-header .lib-expansion-panel__header {
+    padding: 6px 4px !important;
+    height: auto !important;
+    min-height: 64px !important;
+}
+.lib-sidenav--rail .lib-sidenav-nav-expansion-title {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+    margin-right: 0;
+}
+.lib-sidenav--rail .lib-sidenav-nav-expansion-title lib-icon {
+    margin: 0;
+}
+.lib-sidenav--rail .lib-sidenav-nav-expansion-title > span {
+    font-size: 11px;
+    line-height: 1.2;
+    letter-spacing: 0.5px;
+    font-weight: 500;
+    text-align: center;
+}
+
+// In rail mode the section bodies are hidden — clicking a header un-rails.
+.lib-sidenav--rail .lib-expansion-panel__body {
+    display: none;
+}

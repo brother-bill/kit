@@ -106,6 +106,14 @@ export class LibResizableDirective {
         this.renderer.setAttribute(handle, 'aria-orientation', 'vertical');
         this.renderer.setAttribute(handle, 'tabindex', '0');
         this.renderer.setAttribute(handle, 'aria-label', 'Resize panel');
+        // A focusable role="separator" requires aria-valuenow (+min/max) per ARIA.
+        this.renderer.setAttribute(handle, 'aria-valuemin', String(this.minWidth()));
+        this.renderer.setAttribute(handle, 'aria-valuemax', String(this.maxWidth()));
+        this.renderer.setAttribute(
+            handle,
+            'aria-valuenow',
+            String(Math.round(this.host.getBoundingClientRect().width)),
+        );
 
         const onPointerDown = (event: PointerEvent) => this.onPointerDown(event);
         const onKeydown = (event: KeyboardEvent) => this.onKeydown(event);
@@ -192,6 +200,9 @@ export class LibResizableDirective {
             this.renderer.setStyle(this.host, 'width', `${width}px`);
         }
         this.renderer.setStyle(this.host, 'flex', `0 0 ${width}px`);
+        if (this.handle) {
+            this.renderer.setAttribute(this.handle, 'aria-valuenow', String(width));
+        }
         this.widthChange.emit(width);
     }
 

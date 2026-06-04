@@ -1,0 +1,75 @@
+// List — --ui-* tokens, Material-free.
+
+.lib-list {
+    display: block;
+    padding: 0.25rem 0;
+}
+
+.lib-list-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 48px;
+    padding: 0.25rem 1rem;
+    border: none;
+    background: transparent;
+    color: var(--ui-on-surface);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    border-radius: 8px;
+
+    // Interactive items (anchors / buttons)
+    &:is(a, button) {
+        cursor: pointer;
+    }
+    &:is(a, button):hover:not(:disabled):not(.disabled) {
+        background: var(--ui-surface-container-high);
+    }
+    &:focus-visible {
+        outline: 2px solid var(--ui-primary);
+        outline-offset: -2px;
+    }
+    &:disabled,
+    &.disabled {
+        opacity: 0.5;
+        pointer-events: none;
+    }
+
+    // RouterLinkActive
+    &.active {
+        background: color-mix(in srgb, var(--ui-primary) 12%, transparent);
+        color: var(--ui-primary);
+    }
+}
+
+.lib-list-item__icon {
+    flex-shrink: 0;
+    color: var(--ui-on-surface-variant);
+}
+
+.lib-list-item__text {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.lib-list-item__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lib-list-item__line {
+    font-size: 0.75rem;
+    color: var(--ui-on-surface-variant);
+}
+
+.lib-list-item__meta {
+    flex-shrink: 0;
+    margin-left: auto;
+    text-align: right;
+}

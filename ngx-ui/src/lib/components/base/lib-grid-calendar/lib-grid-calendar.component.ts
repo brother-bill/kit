@@ -14,14 +14,9 @@ import {
     type AfterViewInit,
     type OnDestroy,
 } from '@angular/core';
-import {
-    DateAdapter,
-    MAT_DATE_FORMATS,
-    type MatDateFormats,
-    provideNativeDateAdapter,
-} from '@angular/material/core';
-import { MatIconModule } from '@angular/material/icon';
-import { MatCheckboxModule } from '@angular/material/checkbox';
+import { NativeDateHelper, NATIVE_DATE_FORMATS } from './native-date-adapter';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
+import { LibCheckboxComponent } from '../lib-checkbox/lib-checkbox.component';
 import { Grid, GridRow, GridCell, GridCellWidget } from '@angular/aria/grid';
 import { CurrencyPipe, NgClass } from '@angular/common';
 import { CdkVirtualScrollViewport, CdkVirtualForOf } from '@angular/cdk/scrolling';
@@ -85,8 +80,8 @@ const DEFAULT_MONTH_HEADER_HEIGHT = 56;
     selector: 'lib-grid-calendar',
     standalone: true,
     imports: [
-        MatIconModule,
-        MatCheckboxModule,
+        LibIconComponent,
+        LibCheckboxComponent,
         Grid,
         GridRow,
         GridCell,
@@ -97,7 +92,6 @@ const DEFAULT_MONTH_HEADER_HEIGHT = 56;
         CdkVirtualForOf,
         LibCalendarVirtualScrollDirective,
     ],
-    providers: [provideNativeDateAdapter()],
     templateUrl: './lib-grid-calendar.component.html',
     styleUrls: ['./lib-grid-calendar.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -107,8 +101,8 @@ const DEFAULT_MONTH_HEADER_HEIGHT = 56;
     },
 })
 export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
-    private readonly dateAdapter = inject<DateAdapter<Date>>(DateAdapter);
-    private readonly dateFormats = inject<MatDateFormats>(MAT_DATE_FORMATS);
+    private readonly dateAdapter = new NativeDateHelper();
+    private readonly dateFormats = NATIVE_DATE_FORMATS;
     private readonly elementRef = inject(ElementRef);
 
     // ==================== Inputs ====================
@@ -1134,7 +1128,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
 
                 // Don't start drag if clicking on checkbox
                 const target = event.target as HTMLElement;
-                if (target.closest('mat-checkbox')) return;
+                if (target.closest('lib-checkbox')) return;
 
                 // Find the day button under the pointer
                 const dayButton = target.closest(

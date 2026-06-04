@@ -34,65 +34,65 @@ import { ChangeDetectionStrategy, Component, input, ViewEncapsulation } from '@a
 
             /* Success variant - uses custom success colors */
             .lib-info-pill[data-variant='success'] {
-                background-color: var(--mat-sys-success-container);
-                color: var(--mat-sys-on-success-container);
+                background-color: var(--ui-success-container);
+                color: var(--ui-on-success-container);
             }
             .lib-info-pill[data-variant='success'] .lib-info-pill-dot {
-                background-color: var(--mat-sys-success);
+                background-color: var(--ui-success);
             }
 
             /* Error variant - uses built-in error colors */
             .lib-info-pill[data-variant='error'] {
-                background-color: var(--mat-sys-error-container);
-                color: var(--mat-sys-on-error-container);
+                background-color: var(--ui-error-container);
+                color: var(--ui-on-error-container);
             }
             .lib-info-pill[data-variant='error'] .lib-info-pill-dot {
-                background-color: var(--mat-sys-error);
+                background-color: var(--ui-error);
             }
 
             /* Warn variant - uses custom warn colors */
             .lib-info-pill[data-variant='warn'] {
-                background-color: var(--mat-sys-warn-container);
-                color: var(--mat-sys-on-warn-container);
+                background-color: var(--ui-warn-container);
+                color: var(--ui-on-warn-container);
             }
             .lib-info-pill[data-variant='warn'] .lib-info-pill-dot {
-                background-color: var(--mat-sys-warn);
+                background-color: var(--ui-warn);
             }
 
             /* Info variant - uses custom info colors */
             .lib-info-pill[data-variant='info'] {
-                background-color: var(--mat-sys-info-container);
-                color: var(--mat-sys-on-info-container);
+                background-color: var(--ui-info-container);
+                color: var(--ui-on-info-container);
             }
             .lib-info-pill[data-variant='info'] .lib-info-pill-dot {
-                background-color: var(--mat-sys-info);
+                background-color: var(--ui-info);
             }
 
             /* Neutral variant - uses surface containers */
             .lib-info-pill[data-variant='neutral'] {
-                background-color: var(--mat-sys-surface-container-high);
-                color: var(--mat-sys-on-surface);
+                background-color: var(--ui-surface-container-high);
+                color: var(--ui-on-surface);
             }
             .lib-info-pill[data-variant='neutral'] .lib-info-pill-dot {
-                background-color: var(--mat-sys-on-surface-variant);
+                background-color: var(--ui-on-surface-variant);
             }
 
             /* Primary variant - uses primary colors */
             .lib-info-pill[data-variant='primary'] {
-                background-color: var(--mat-sys-primary-container);
-                color: var(--mat-sys-on-primary-container);
+                background-color: var(--ui-primary-container);
+                color: var(--ui-on-primary-container);
             }
             .lib-info-pill[data-variant='primary'] .lib-info-pill-dot {
-                background-color: var(--mat-sys-primary);
+                background-color: var(--ui-primary);
             }
 
             /* Tertiary variant - uses tertiary colors */
             .lib-info-pill[data-variant='tertiary'] {
-                background-color: var(--mat-sys-tertiary-container);
-                color: var(--mat-sys-on-tertiary-container);
+                background-color: var(--ui-tertiary-container);
+                color: var(--ui-on-tertiary-container);
             }
             .lib-info-pill[data-variant='tertiary'] .lib-info-pill-dot {
-                background-color: var(--mat-sys-tertiary);
+                background-color: var(--ui-tertiary);
             }
         `,
     ],

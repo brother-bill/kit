@@ -14,7 +14,7 @@ import {
     viewChildren,
     ViewEncapsulation,
 } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import type { PillSelectOption } from './lib-pill-select.types';
 
 /**
@@ -35,7 +35,7 @@ import type { PillSelectOption } from './lib-pill-select.types';
 @Component({
     selector: 'lib-pill-select-panel',
     standalone: true,
-    imports: [Listbox, Option, MatIconModule],
+    imports: [Listbox, Option, LibIconComponent],
     host: {
         class: 'lib-pill-select-panel-host',
         '[style.position]': '"absolute"',
@@ -62,10 +62,10 @@ import type { PillSelectOption } from './lib-pill-select.types';
                     [disabled]="option.disabled || false"
                     class="select-option">
                     @if (option.icon) {
-                    <mat-icon class="option-icon">{{ option.icon }}</mat-icon>
+                    <lib-icon class="option-icon" [name]="option.icon" />
                     }
                     <span class="option-text">{{ option.label }}</span>
-                    <mat-icon class="option-check">check</mat-icon>
+                    <lib-icon class="option-check" name="check" />
                 </div>
                 }
             </div>
@@ -77,8 +77,8 @@ import type { PillSelectOption } from './lib-pill-select.types';
                 padding: 0.5rem;
                 margin-top: 4px;
                 border-radius: 0.5rem;
-                background-color: var(--mat-sys-surface-container);
-                border: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+                background-color: var(--ui-surface-container);
+                border: 1px solid color-mix(in srgb, var(--ui-on-surface) 12%, transparent);
                 box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.3);
                 font-size: 0.9rem;
                 overflow: hidden;
@@ -120,21 +120,21 @@ import type { PillSelectOption } from './lib-pill-select.types';
                     &:hover {
                         background-color: color-mix(
                             in srgb,
-                            var(--mat-sys-on-surface) 8%,
+                            var(--ui-on-surface) 8%,
                             transparent
                         );
                     }
 
                     &[data-active='true'] {
                         outline-offset: -2px;
-                        outline: 2px solid var(--mat-sys-primary);
+                        outline: 2px solid var(--ui-primary);
                     }
 
                     &[aria-selected='true'] {
-                        color: var(--mat-sys-primary);
+                        color: var(--ui-primary);
                         background-color: color-mix(
                             in srgb,
-                            var(--mat-sys-primary) 8%,
+                            var(--ui-primary) 8%,
                             transparent
                         );
                     }
@@ -149,7 +149,7 @@ import type { PillSelectOption } from './lib-pill-select.types';
                     width: 1.25rem;
                     height: 1.25rem;
                     line-height: 1;
-                    color: var(--mat-sys-on-surface-variant);
+                    color: var(--ui-on-surface-variant);
                 }
 
                 .option-check {
@@ -158,7 +158,7 @@ import type { PillSelectOption } from './lib-pill-select.types';
                     height: 1.125rem;
                     line-height: 1;
                     margin-left: auto;
-                    color: var(--mat-sys-primary);
+                    color: var(--ui-primary);
                 }
 
                 .option-text {

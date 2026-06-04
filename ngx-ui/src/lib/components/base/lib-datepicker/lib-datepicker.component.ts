@@ -1,0 +1,202 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    TemplateRef,
+    ViewContainerRef,
+    ViewEncapsulation,
+    booleanAttribute,
+    computed,
+    inject,
+    input,
+    output,
+    signal,
+    viewChild,
+} from '@angular/core';
+import type { OverlayRef } from '@angular/cdk/overlay';
+import { Overlay } from '@angular/cdk/overlay';
+import { TemplatePortal } from '@angular/cdk/portal';
+import { LibCalendarComponent, type LibCalendarView } from '../lib-calendar/lib-calendar.component';
+import type { LibDatepickerInputDirective } from './lib-datepicker-input.directive';
+
+/**
+ * Calendar popup — replaces `mat-datepicker`. Hosts a {@link LibCalendarComponent}
+ * in a CDK Overlay anchored to its registered input ({@link LibDatepickerInputDirective}).
+ * Native `Date`, no `DateAdapter`.
+ *
+ * @example
+ * ```html
+ * <input libInput [libDatepicker]="picker" formControlName="date" />
+ * <lib-datepicker-toggle libSuffix [for]="picker" />
+ * <lib-datepicker #picker />
+ * ```
+ */
+@Component({
+    selector: 'lib-datepicker',
+    standalone: true,
+    exportAs: 'libDatepicker',
+    encapsulation: ViewEncapsulation.None,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [LibCalendarComponent],
+    template: `
+        <ng-template>
+            <div class="lib-datepicker-panel" role="dialog" aria-modal="true" aria-label="Choose date">
+                <lib-calendar
+                    [startAt]="startAt()"
+                    [selected]="displaySelected()"
+                    [minDate]="minDate()"
+                    [maxDate]="maxDate()"
+                    [startView]="startView()"
+                    (selectedChange)="onSelected($event)" />
+                @if (withActions()) {
+                <div class="lib-datepicker-actions"><ng-content /></div>
+                }
+            </div>
+        </ng-template>
+    `,
+    styles: [
+        `
+            .lib-datepicker-panel {
+                background: var(--ui-surface-container-high);
+                color: var(--ui-on-surface);
+                border-radius: 12px;
+                box-shadow:
+                    0 8px 10px -5px rgba(0, 0, 0, 0.2),
+                    0 16px 24px 2px rgba(0, 0, 0, 0.14),
+                    0 6px 30px 5px rgba(0, 0, 0, 0.12);
+                overflow: hidden;
+            }
+            .lib-datepicker-actions {
+                display: flex;
+                align-items: center;
+                gap: 0.5rem;
+                padding: 0.5rem;
+                border-top: 1px solid var(--ui-outline-variant);
+            }
+        `,
+    ],
+})
+export class LibDatepickerComponent {
+    private readonly overlay = inject(Overlay);
+    private readonly viewContainerRef = inject(ViewContainerRef);
+
+    private readonly panelTemplate = viewChild.required(TemplateRef);
+
+    /** View the calendar opens at. */
+    readonly startView = input<LibCalendarView>('month');
+    /** Earliest selectable date. */
+    readonly minDate = input<Date | null>(null);
+    /** Latest selectable date. */
+    readonly maxDate = input<Date | null>(null);
+    /**
+     * Actions mode (mirrors `mat-datepicker-actions`): a day click sets a *pending*
+     * value and keeps the popup open; the consumer commits via `applyPending()` or
+     * discards via `cancel()` (wire its projected footer buttons to those methods).
+     */
+    readonly withActions = input(false, { transform: booleanAttribute });
+
+    readonly opened = output<void>();
+    readonly closed = output<void>();
+
+    readonly isOpen = signal(false);
+
+    private input2: LibDatepickerInputDirective | null = null;
+    private overlayRef?: OverlayRef;
+
+    /** Seeds the calendar's selected/active date from the input on open. */
+    protected readonly selected = signal<Date | null>(null);
+    /** Pending (uncommitted) selection in actions mode. */
+    protected readonly pending = signal<Date | null>(null);
+    /** What the calendar highlights — pending in actions mode, else the committed value. */
+    protected readonly displaySelected = computed(() =>
+        this.withActions() ? this.pending() : this.selected(),
+    );
+    protected readonly startAt = computed(
+        () => this.displaySelected() ?? this.selected() ?? new Date(),
+    );
+
+    constructor() {
+        inject(DestroyRef).onDestroy(() => this.overlayRef?.dispose());
+    }
+
+    /** Called by the input directive to wire the two together. */
+    registerInput(input: LibDatepickerInputDirective): void {
+        this.input2 = input;
+    }
+
+    open(): void {
+        if (this.isOpen() || !this.input2) return;
+        const current = this.input2.getValue();
+        this.selected.set(current);
+        this.pending.set(current);
+
+        this.overlayRef = this.overlay.create({
+            positionStrategy: this.overlay
+                .position()
+                .flexibleConnectedTo(this.input2.elementRef)
+                .withPositions([
+                    { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
+                    { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 },
+                ])
+                .withViewportMargin(8)
+                .withPush(true),
+            scrollStrategy: this.overlay.scrollStrategies.reposition(),
+            hasBackdrop: true,
+            backdropClass: 'cdk-overlay-transparent-backdrop',
+        });
+
+        this.overlayRef.attach(new TemplatePortal(this.panelTemplate(), this.viewContainerRef));
+        this.overlayRef.backdropClick().subscribe(() => this.close());
+        this.overlayRef.keydownEvents().subscribe(event => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                this.close();
+            }
+        });
+
+        this.isOpen.set(true);
+        this.opened.emit();
+
+        // Move focus into the calendar (active or selected day) once rendered.
+        setTimeout(() => {
+            this.overlayRef?.overlayElement
+                .querySelector<HTMLElement>(
+                    '.lib-calendar__cell.is-selected, .lib-calendar__cell.is-active',
+                )
+                ?.focus();
+        }, 0);
+    }
+
+    close(): void {
+        if (!this.isOpen()) return;
+        this.overlayRef?.dispose();
+        this.overlayRef = undefined;
+        this.isOpen.set(false);
+        this.closed.emit();
+        this.input2?.focus();
+    }
+
+    protected onSelected(date: Date): void {
+        if (this.withActions()) {
+            // Hold the pick as pending; the consumer commits via applyPending().
+            this.pending.set(date);
+            return;
+        }
+        this.input2?.selectDate(date);
+        this.close();
+    }
+
+    /** Commit the pending selection (actions mode). Wire a footer "OK"/"Apply" button to this. */
+    applyPending(): void {
+        const pending = this.pending();
+        if (pending) {
+            this.input2?.selectDate(pending);
+        }
+        this.close();
+    }
+
+    /** Discard the pending selection and close (actions mode). Wire a "Cancel" button to this. */
+    cancel(): void {
+        this.close();
+    }
+}

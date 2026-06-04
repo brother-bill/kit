@@ -13,27 +13,21 @@ import {
     ViewEncapsulation,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import {
-    MatDatepicker,
-    MatDatepickerActions,
-    MatDatepickerApply,
-    MatDatepickerCancel,
-    MatDatepickerInput,
-} from '@angular/material/datepicker';
-import { MatIconModule } from '@angular/material/icon';
+import { LibDatepickerComponent } from '../lib-datepicker/lib-datepicker.component';
+import { LibDatepickerInputDirective } from '../lib-datepicker/lib-datepicker-input.directive';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { TranslateModule } from '@ngx-translate/core';
 import { LibBtnDirective } from '../lib-button/lib-btn.directive';
 import { LibOverrideIndicatorComponent } from './lib-override-indicator.component';
 import type { CellEditSaveEvent } from './lib-editable-cell.types';
 
 /**
- * Date editable cell component using mat-datepicker.
+ * Date editable cell component using lib-datepicker (actions mode).
  *
  * Features:
  * - Displays formatted date
  * - Shows override indicator when value differs from original
- * - Opens mat-datepicker on click/Enter/Space
+ * - Opens lib-datepicker on click/Enter/Space
  * - Uses datepicker actions for Cancel/Apply buttons
  *
  * Usage:
@@ -51,13 +45,10 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
     imports: [
         DatePipe,
         FormsModule,
-        MatButtonModule,
-        MatDatepicker,
-        MatDatepickerActions,
-        MatDatepickerApply,
-        MatDatepickerCancel,
-        MatDatepickerInput,
-        MatIconModule,
+        LibBtnDirective,
+        LibDatepickerComponent,
+        LibDatepickerInputDirective,
+        LibIconComponent,
         TranslateModule,
         LibBtnDirective,
         LibOverrideIndicatorComponent,
@@ -78,40 +69,42 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
             <span class="cell-value">
                 {{ displayValue() | date : dateFormat() }}
             </span>
+        </button>
 
-            <!-- Hidden input with datepicker - positioned inside cell for proper popup placement -->
-            <div class="date-input-wrapper">
+        <!-- Datepicker control — sibling of (not nested in) the trigger button, so we
+             don't place interactive elements inside a <button> (WCAG/axe nested-interactive).
+             The CDK overlay anchors to the input element, so popup placement is unaffected. -->
+        <div class="date-input-wrapper">
                 <input
                     #inputElement
-                    matInput
-                    [matDatepicker]="picker"
+                    [libDatepicker]="picker"
                     [ngModel]="editedDate()"
                     (ngModelChange)="onDateChange($event)"
                     [attr.aria-label]="'lib_date_cell.select_date_aria' | translate"
                     class="hidden-date-input" />
-                <mat-datepicker #picker (opened)="onPickerOpened()" (closed)="onPickerClosed()">
-                    <mat-datepicker-actions>
-                        @if (hasOverride()) {
-                        <button
-                            mat-button
-                            libBtn="tertiary"
-                            type="button"
-                            class="undo-btn"
-                            (click)="onUndo()">
-                            <mat-icon>undo</mat-icon>
-                            {{ 'common.undo' | translate }}
-                        </button>
-                        }
-                        <button mat-button libBtn="tertiary" matDatepickerCancel>
-                            {{ 'common.cancel' | translate }}
-                        </button>
-                        <button mat-button libBtn="primary" matDatepickerApply>
-                            {{ 'common.ok' | translate }}
-                        </button>
-                    </mat-datepicker-actions>
-                </mat-datepicker>
+                <lib-datepicker
+                    #picker
+                    withActions
+                    (opened)="onPickerOpened()"
+                    (closed)="onPickerClosed()">
+                    @if (hasOverride()) {
+                    <button appearance="text"
+                        libBtn="tertiary"
+                        type="button"
+                        class="undo-btn"
+                        (click)="onUndo()">
+                        <lib-icon name="undo" />
+                        {{ 'common.undo' | translate }}
+                    </button>
+                    }
+                    <button appearance="text" libBtn="tertiary" type="button" (click)="picker.cancel()">
+                        {{ 'common.cancel' | translate }}
+                    </button>
+                    <button appearance="text" libBtn="primary" type="button" (click)="picker.applyPending()">
+                        {{ 'common.ok' | translate }}
+                    </button>
+                </lib-datepicker>
             </div>
-        </button>
     `,
     styles: [
         `
@@ -143,23 +136,23 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                 &:hover:not(:disabled) {
                     background-color: color-mix(
                         in srgb,
-                        var(--mat-sys-primary, #6750a4) 8%,
+                        var(--ui-primary, #6750a4) 8%,
                         transparent
                     );
                 }
 
                 &:focus-visible {
-                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline: 2px solid var(--ui-primary, #6750a4);
                     outline-offset: -2px;
                 }
 
                 &.is-editing {
                     background-color: color-mix(
                         in srgb,
-                        var(--mat-sys-primary, #6750a4) 12%,
+                        var(--ui-primary, #6750a4) 12%,
                         transparent
                     );
-                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline: 2px solid var(--ui-primary, #6750a4);
                     outline-offset: -2px;
                 }
 
@@ -203,11 +196,9 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                 border: 0;
             }
 
-            /* Style the undo button in datepicker actions */
-            .mat-datepicker-actions {
-                .undo-btn {
-                    margin-right: auto;
-                }
+            /* Push the undo button to the start of the datepicker actions row */
+            .undo-btn {
+                margin-right: auto;
             }
         `,
     ],
@@ -246,7 +237,7 @@ export class LibDateCellComponent {
     inputElement = viewChild<ElementRef<HTMLInputElement>>('inputElement');
 
     /** Reference to the datepicker */
-    picker = viewChild<MatDatepicker<Date>>('picker');
+    picker = viewChild<LibDatepickerComponent>('picker');
 
     /** Whether the cell is in edit mode */
     isEditing = signal(false);
@@ -340,7 +331,7 @@ export class LibDateCellComponent {
         if (date) {
             this.editedDate.set(date);
 
-            // Emit save when date is applied (matDatepickerApply handles the close)
+            // Emit save when date is applied (applyPending commits + closes)
             const dateStr = this.toDateString(date);
             if (dateStr !== this.toDateString(this.value())) {
                 this.save.emit({

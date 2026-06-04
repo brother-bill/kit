@@ -58,15 +58,15 @@ describe('LibMenuComponent', () => {
         expect(labels).toEqual(['Edit', 'Delete', 'Disabled']);
     });
 
-    it('renders a mat-icon for items that supply an icon', () => {
+    it('renders a lib-icon for items that supply an icon', () => {
         setup();
         const fixture = TestBed.createComponent(HostComponent);
         fixture.detectChanges();
         const items = fixture.nativeElement.querySelectorAll('.lib-menu-item');
-        expect(items[0].querySelector('mat-icon')).not.toBeNull();
-        expect(items[1].querySelector('mat-icon')).not.toBeNull();
+        expect(items[0].querySelector('lib-icon')).not.toBeNull();
+        expect(items[1].querySelector('lib-icon')).not.toBeNull();
         // Disabled item has no icon configured.
-        expect(items[2].querySelector('mat-icon')).toBeNull();
+        expect(items[2].querySelector('lib-icon')).toBeNull();
     });
 
     it('clicking an enabled menu item emits itemClick with the item & data', () => {
@@ -78,7 +78,7 @@ describe('LibMenuComponent', () => {
         ) as NodeListOf<HTMLElement>;
         items[0].click();
 
-        // Note: lib-menu intentionally has both a (click) handler AND an (onSelect) handler.
+        // Note: lib-menu intentionally has both a (click) handler AND an (itemSelected) handler.
         // A real click triggers both paths (Angular Aria's selection then click bubbling),
         // so we assert "at least one" rather than "exactly one" — and that every emission is
         // for the correct item. Angular Aria wired both routes intentionally, see comments

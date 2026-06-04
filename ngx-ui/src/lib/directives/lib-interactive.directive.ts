@@ -92,7 +92,7 @@ export class LibInteractiveDirective {
             }
 
             .lib-interactive:focus-visible {
-                outline: 2px solid var(--mat-sys-primary, #6750a4);
+                outline: 2px solid var(--ui-primary, #6750a4);
                 outline-offset: 2px;
             }
 

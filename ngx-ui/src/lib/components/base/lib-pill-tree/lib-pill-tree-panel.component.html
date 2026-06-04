@@ -2,18 +2,18 @@
     <!-- Search input header -->
     @if (searchable()) {
     <div class="search-header">
-        <mat-form-field appearance="fill" subscriptSizing="dynamic">
-            <mat-icon matPrefix>search</mat-icon>
+        <lib-form-field subscriptSizing="dynamic">
+            <lib-icon libPrefix name="search" />
             <input
                 #searchInput
-                matInput
+                libInput
                 type="search"
                 role="searchbox"
                 [placeholder]="searchPlaceholder()"
                 [(ngModel)]="searchQuery"
                 autocomplete="off"
                 [attr.aria-label]="'a11y.search_for' | translate : { label: label() }" />
-        </mat-form-field>
+        </lib-form-field>
     </div>
     }
 
@@ -68,7 +68,7 @@
         <!-- Expand/collapse chevron - purely visual indicator -->
         @if (node.children?.length) {
         <span class="chevron" aria-hidden="true">
-            <mat-icon>{{ treeItem.expanded() ? 'expand_more' : 'chevron_right' }}</mat-icon>
+            <lib-icon [name]="treeItem.expanded() ? 'expand_more' : 'chevron_right'" />
         </span>
         } @else {
         <span class="chevron-spacer"></span>
@@ -76,19 +76,19 @@
 
         <!-- Multi-select: Checkbox - purely visual, synced to selection state -->
         @if (multi()) {
-        <mat-checkbox
+        <lib-checkbox
             [checked]="treeItem.selected()"
             [indeterminate]="isIndeterminate(node)"
             [disabled]="node.disabled"
             tabindex="-1"
             aria-hidden="true"
             class="no-pointer-events">
-        </mat-checkbox>
+        </lib-checkbox>
         }
 
         <!-- Node icon (only for parent nodes with icons) -->
         @if (node.children?.length && node.icon) {
-        <mat-icon class="node-icon" aria-hidden="true">{{ node.icon }}</mat-icon>
+        <lib-icon class="node-icon" aria-hidden="true" [name]="node.icon" />
         }
 
         <!-- Label -->
@@ -96,7 +96,7 @@
 
         <!-- Single-select: Check mark for selected item -->
         @if (!multi() && isSelected(node.value)) {
-        <mat-icon class="check-icon" aria-hidden="true">check</mat-icon>
+        <lib-icon class="check-icon" aria-hidden="true" name="check" />
         }
     </li>
 

@@ -1,0 +1,60 @@
+// Expansion panel — --ui-* tokens, Material-free.
+
+.lib-expansion-panel {
+    display: block;
+    background: var(--ui-surface-container);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.lib-expansion-panel-header {
+    display: block;
+}
+
+.lib-expansion-panel__header {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 1rem;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+        background: var(--ui-surface-container-high);
+    }
+    &:focus-visible {
+        outline: 2px solid var(--ui-primary);
+        outline-offset: -2px;
+    }
+}
+
+.lib-expansion-panel__header-content {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.lib-panel-title {
+    display: flex;
+    align-items: center;
+    font-weight: 500;
+}
+
+.lib-expansion-panel__chevron {
+    flex-shrink: 0;
+    margin-left: 0.5rem;
+    color: var(--ui-on-surface-variant);
+    transition: transform 0.2s ease;
+
+    &.is-open {
+        transform: rotate(180deg);
+    }
+}
+
+.lib-expansion-panel__body {
+    padding: 0 1rem 1rem;
+}

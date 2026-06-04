@@ -1,0 +1,74 @@
+import { TestBed } from '@angular/core/testing';
+import { Component, signal } from '@angular/core';
+import { describe, it, expect } from 'vitest';
+import { LibCalendarComponent, type LibCalendarView } from './lib-calendar.component';
+
+@Component({
+    standalone: true,
+    imports: [LibCalendarComponent],
+    template: `
+        <lib-calendar
+            [startAt]="startAt()"
+            [selected]="selected()"
+            [startView]="startView()"
+            (selectedChange)="picked = $event"
+            (monthSelected)="month = $event" />
+    `,
+})
+class HostComponent {
+    startAt = signal(new Date(2025, 5, 15)); // Jun 15 2025
+    selected = signal<Date | null>(new Date(2025, 5, 15));
+    startView = signal<LibCalendarView>('month');
+    picked: Date | null = null;
+    month: Date | null = null;
+}
+
+describe('LibCalendarComponent', () => {
+    const setup = () => {
+        TestBed.configureTestingModule({ imports: [HostComponent] });
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.detectChanges();
+        return {
+            fixture,
+            cells: () =>
+                Array.from(
+                    fixture.nativeElement.querySelectorAll('.lib-calendar__cell'),
+                ) as HTMLButtonElement[],
+        };
+    };
+
+    it('renders a 6-week day grid with an ARIA grid role', () => {
+        const { fixture, cells } = setup();
+        expect(fixture.nativeElement.querySelector('[role="grid"]')).not.toBeNull();
+        expect(cells().length).toBe(42); // 6 weeks × 7 days
+    });
+
+    it('marks the selected day with aria-selected', () => {
+        const { cells } = setup();
+        const sel = cells().find(c => c.getAttribute('aria-selected') === 'true');
+        expect(sel?.textContent?.trim()).toBe('15');
+    });
+
+    it('emits selectedChange when a day is clicked', () => {
+        const { fixture, cells } = setup();
+        const day20 = cells().find(c => c.textContent?.trim() === '20' && !c.classList.contains('is-other-month'));
+        day20!.click();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.picked?.getDate()).toBe(20);
+    });
+
+    it('emits monthSelected from the year view', () => {
+        const { fixture } = setup();
+        fixture.componentInstance.startView.set('year');
+        const f2 = TestBed.createComponent(HostComponent);
+        f2.componentInstance.startView.set('year');
+        f2.detectChanges();
+        const monthCells = Array.from(
+            f2.nativeElement.querySelectorAll('.lib-calendar__period-cell'),
+        ) as HTMLButtonElement[];
+        expect(monthCells.length).toBe(12);
+        monthCells[2].click(); // March
+        f2.detectChanges();
+        expect(f2.componentInstance.month?.getMonth()).toBe(2);
+    });
+});

@@ -1,86 +1,58 @@
 import { TestBed } from '@angular/core/testing';
-import { Component, signal } from '@angular/core';
-import { describe, it, expect, vi } from 'vitest';
-import type { MatSidenav } from '@angular/material/sidenav';
+import { Component, signal, type WritableSignal } from '@angular/core';
+import { describe, it, expect } from 'vitest';
 import { LibSidenavComponent } from './lib-sidenav.component';
-
-/**
- * NOTE: rendering <mat-sidenav> requires @angular/animations, which is NOT installed in
- * this monorepo. So we don't render the template. Instead we instantiate the component
- * class via TestBed.runInInjectionContext, override the private viewChild signal with a
- * mock MatSidenav, and assert that open/close/toggle proxy correctly.
- */
 
 @Component({
     standalone: true,
-    template: '',
+    imports: [LibSidenavComponent],
+    template: `<lib-sidenav [opened]="opened()" (openedChange)="changes.push($event)" />`,
 })
-class EmptyHost {}
+class HostComponent {
+    opened: WritableSignal<boolean> = signal(false);
+    changes: boolean[] = [];
+}
 
 describe('LibSidenavComponent', () => {
-    it('open() proxies to MatSidenav.open()', () => {
-        TestBed.configureTestingModule({ imports: [EmptyHost] });
-        const sidenav = TestBed.runInInjectionContext(() => new LibSidenavComponent());
-        const fakeMatSidenav = {
-            open: vi.fn().mockReturnValue('opened'),
-            close: vi.fn(),
-            toggle: vi.fn(),
-        } as unknown as MatSidenav;
-        // Replace the private viewChild signal with a function returning our fake.
-        (sidenav as unknown as { innerSidenavRef: () => MatSidenav })['innerSidenavRef'] = () =>
-            fakeMatSidenav;
+    const make = () => {
+        TestBed.configureTestingModule({ imports: [HostComponent] });
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.detectChanges();
+        const sidenav = fixture.debugElement.query(({ name }) => name === 'lib-sidenav')
+            .componentInstance as LibSidenavComponent;
+        return { fixture, sidenav };
+    };
 
-        const result = sidenav.open();
-        expect(fakeMatSidenav.open).toHaveBeenCalledTimes(1);
-        expect(result).toBe('opened');
+    it('open() opens and emits openedChange(true)', () => {
+        const { fixture, sidenav } = make();
+        sidenav.open();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.changes).toEqual([true]);
+        // Drawer reflects open state.
+        expect(
+            (fixture.nativeElement.querySelector('.lib-sidenav') as HTMLElement).classList.contains(
+                'is-open',
+            ),
+        ).toBe(true);
     });
 
-    it('close() proxies to MatSidenav.close()', () => {
-        TestBed.configureTestingModule({ imports: [EmptyHost] });
-        const sidenav = TestBed.runInInjectionContext(() => new LibSidenavComponent());
-        const fakeMatSidenav = {
-            open: vi.fn(),
-            close: vi.fn().mockReturnValue('closed'),
-            toggle: vi.fn(),
-        } as unknown as MatSidenav;
-        (sidenav as unknown as { innerSidenavRef: () => MatSidenav })['innerSidenavRef'] = () =>
-            fakeMatSidenav;
-
-        const result = sidenav.close();
-        expect(fakeMatSidenav.close).toHaveBeenCalledTimes(1);
-        expect(result).toBe('closed');
+    it('close() is a no-op when already closed (no duplicate emit)', () => {
+        const { fixture, sidenav } = make();
+        sidenav.close();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.changes).toEqual([]);
     });
 
-    it('toggle() proxies to MatSidenav.toggle()', () => {
-        TestBed.configureTestingModule({ imports: [EmptyHost] });
-        const sidenav = TestBed.runInInjectionContext(() => new LibSidenavComponent());
-        const fakeMatSidenav = {
-            open: vi.fn(),
-            close: vi.fn(),
-            toggle: vi.fn().mockReturnValue('toggled'),
-        } as unknown as MatSidenav;
-        (sidenav as unknown as { innerSidenavRef: () => MatSidenav })['innerSidenavRef'] = () =>
-            fakeMatSidenav;
-
-        const result = sidenav.toggle();
-        expect(fakeMatSidenav.toggle).toHaveBeenCalledTimes(1);
-        expect(result).toBe('toggled');
+    it('toggle() flips open state and emits each change', () => {
+        const { fixture, sidenav } = make();
+        sidenav.toggle();
+        sidenav.toggle();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.changes).toEqual([true, false]);
     });
 
-    it('matSidenav getter returns the underlying MatSidenav instance', () => {
-        TestBed.configureTestingModule({ imports: [EmptyHost] });
-        const sidenav = TestBed.runInInjectionContext(() => new LibSidenavComponent());
-        const fakeMatSidenav = { tag: 'fake' } as unknown as MatSidenav;
-        (sidenav as unknown as { innerSidenavRef: () => MatSidenav })['innerSidenavRef'] = () =>
-            fakeMatSidenav;
-        expect(sidenav.matSidenav).toBe(fakeMatSidenav);
-    });
-
-    it('exposes the documented set of input signals with sensible defaults', () => {
-        // Smoke test: the input surface area is part of the public API. Defaults guard
-        // against accidental "everything is required" regressions.
-        TestBed.configureTestingModule({ imports: [EmptyHost] });
-        const sidenav = TestBed.runInInjectionContext(() => new LibSidenavComponent());
+    it('exposes the documented input signals with sensible defaults', () => {
+        const { sidenav } = make();
         expect(sidenav.mode()).toBe('over');
         expect(sidenav.opened()).toBe(false);
         expect(sidenav.position()).toBe('start');
@@ -91,7 +63,6 @@ describe('LibSidenavComponent', () => {
         expect(sidenav.fixedBottomGap()).toBe(0);
         expect(sidenav.sections()).toEqual([]);
     });
-});
 
-// Suppress unused-import warning in strict mode.
-void signal;
+    void signal;
+});

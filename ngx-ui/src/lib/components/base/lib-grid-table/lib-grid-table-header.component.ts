@@ -5,7 +5,7 @@ import {
     output,
     ViewEncapsulation,
 } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { TranslateService } from '@ngx-translate/core';
 import { inject } from '@angular/core';
 import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.types';
@@ -18,7 +18,7 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
 @Component({
     selector: 'lib-grid-table-header',
     standalone: true,
-    imports: [MatIconModule],
+    imports: [LibIconComponent],
     host: {
         class: 'lib-grid-table-header',
         '[class.sortable]': 'column().sortable',
@@ -33,15 +33,11 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
     template: `
         <span class="header-text">{{ column().header }}</span>
         @if (column().sortable) {
-        <mat-icon class="sort-icon" [class.active]="sortDirection() !== null">
-            {{
-                sortDirection() === 'asc'
+        <lib-icon class="sort-icon" [class.active]="sortDirection() !== null" [name]="sortDirection() === 'asc'
                     ? 'arrow_upward'
                     : sortDirection() === 'desc'
                     ? 'arrow_downward'
-                    : 'unfold_more'
-            }}
-        </mat-icon>
+                    : 'unfold_more'" />
         } @if (column().filterable) {
         <button
             type="button"
@@ -50,7 +46,7 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
             (click)="onFilterClick($event)"
             [attr.aria-label]="getFilterAriaLabel()"
             tabindex="0">
-            <mat-icon>{{ isFiltered() ? 'filter_alt' : 'filter_alt_off' }}</mat-icon>
+            <lib-icon [name]="isFiltered() ? 'filter_alt' : 'filter_alt_off'" />
         </button>
         }
     `,
@@ -70,7 +66,7 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
                 cursor: pointer;
 
                 &:hover {
-                    background: var(--mat-sys-surface-container-highest, rgba(0, 0, 0, 0.08));
+                    background: var(--ui-surface-container-highest, rgba(0, 0, 0, 0.08));
                 }
             }
 
@@ -80,7 +76,7 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
 
             &:focus-visible {
                 outline: none;
-                background: var(--mat-sys-surface-container-highest, rgba(0, 0, 0, 0.08));
+                background: var(--ui-surface-container-highest, rgba(0, 0, 0, 0.08));
             }
         }
 
@@ -127,11 +123,11 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
             }
 
             &:focus-visible {
-                outline: 2px solid var(--mat-sys-primary, #6750a4);
+                outline: 2px solid var(--ui-primary, #6750a4);
                 outline-offset: 2px;
             }
 
-            mat-icon {
+            lib-icon {
                 font-size: 18px;
                 width: 18px;
                 height: 18px;

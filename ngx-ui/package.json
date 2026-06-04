@@ -4,6 +4,12 @@
     "private": true,
     "scripts": {
         "build": "ng-packagr -p ng-package.json",
+        "storybook": "ng run ngx-ui:storybook",
+        "build-storybook": "ng run ngx-ui:build-storybook",
+        "test-storybook:dev": "test-storybook --url http://localhost:6006",
+        "test-storybook": "concurrently -k -s first -n SB,TEST \"http-server storybook-static -p 6006 --silent\" \"wait-on tcp:127.0.0.1:6006 && test-storybook --url http://localhost:6006\"",
+        "gen:theme": "node scripts/generate-theme.mjs",
+        "gen:icons": "node scripts/generate-icon-sprite.mjs",
         "lint": "eslint .",
         "test": "ng test --watch=false",
         "test:watch": "ng test --watch",
@@ -31,8 +37,11 @@
         "@angular/aria": "^21.0.0",
         "@angular/cdk": "^21.0.0",
         "@angular/common": "^21.0.0",
-        "@angular/core": "^21.0.0",
-        "@angular/material": "^21.0.0"
+        "@angular/core": "^21.0.0"
     },
-    "sideEffects": false
+    "sideEffects": false,
+    "devDependencies": {
+        "@material-design-icons/svg": "^0.14.15",
+        "@material/material-color-utilities": "0.3.0"
+    }
 }

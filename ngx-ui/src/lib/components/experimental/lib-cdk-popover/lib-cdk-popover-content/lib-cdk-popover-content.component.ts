@@ -96,12 +96,12 @@ export class LibCdkPopoverContentComponent<T = unknown> implements AfterViewInit
         // For dialog role (click popovers/menus), use surface-container-high for theme consistency
         const isTooltipStyle = this.role() === 'tooltip';
         const bgColorToUse = isTooltipStyle
-            ? 'var(--mat-sys-inverse-surface, #2d3131)'
-            : this.bgColor() ?? 'var(--mat-sys-surface-container-high, #e6e9e7)';
+            ? 'var(--ui-inverse-surface, #2d3131)'
+            : this.bgColor() ?? 'var(--ui-surface-container-high, #e6e9e7)';
 
         this.resolvedBg = this.resolveCssColor(bgColorToUse);
         this.resolvedFg = isTooltipStyle
-            ? this.resolveCssColor('var(--mat-sys-inverse-on-surface, #eff1f0)')
+            ? this.resolveCssColor('var(--ui-inverse-on-surface, #eff1f0)')
             : this.pickTextColor(this.resolvedBg);
 
         const el = this.popoverPanel.nativeElement;

@@ -1,19 +1,96 @@
-lib-card {
+// Framework-neutral card surface. No Angular Material dependency — all colors
+// come from the generated --ui-* token layer.
+
+.lib-card {
+    display: block;
+    box-sizing: border-box;
+    border-radius: 12px;
+    background-color: var(--ui-surface-container-low, var(--ui-surface));
+    color: var(--ui-on-surface);
+    overflow: hidden;
+}
+
+// --- Appearance variants ---------------------------------------------------
+
+.lib-card--outlined {
+    border: 1px solid var(--ui-outline-variant);
+    box-shadow: none;
+}
+
+.lib-card--raised {
+    border: none;
+    box-shadow:
+        0 1px 2px rgb(0 0 0 / 0.3),
+        0 1px 3px 1px rgb(0 0 0 / 0.15);
+}
+
+.lib-card--filled {
+    border: none;
+    background-color: var(--ui-surface-container-highest);
+}
+
+// --- Slots -----------------------------------------------------------------
+
+.lib-card-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 16px 16px 0;
+}
+
+.lib-card-title {
+    display: block;
+    margin: 0;
+    font: var(--ui-title-medium, 500 1rem / 1.5 inherit);
+    color: var(--ui-on-surface);
+}
+
+.lib-card-subtitle {
+    display: block;
+    margin: 0;
+    font: var(--ui-body-medium, 400 0.875rem / 1.25 inherit);
+    color: var(--ui-on-surface-variant);
+}
+
+.lib-card-content {
+    display: block;
+    padding: 16px;
+}
+
+// When content follows a header, the header already supplies top spacing.
+.lib-card-header + .lib-card-content {
+    padding-top: 8px;
+}
+
+.lib-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 52px;
+    padding: 8px;
+}
+
+.lib-card-footer {
     display: block;
 }
 
-// Frosted glass effect - provides base styling
-// Consumer should use ::ng-deep to apply custom backgrounds
-.mat-mdc-card.lib-card-frosted {
+// --- Frosted glass effect --------------------------------------------------
+// Provides base styling; consumers layer custom backgrounds via their own
+// scoped classes on the host element.
+.lib-card.lib-card-frosted {
     // Subtle border for depth
-    border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 30%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ui-outline-variant) 30%, transparent);
 
     // Subtle shadow for floating effect
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    box-shadow:
+        0 4px 6px -1px rgb(0 0 0 / 0.1),
+        0 2px 4px -2px rgb(0 0 0 / 0.1);
 
     // Dark mode adjustments
     @media (prefers-color-scheme: dark) {
-        border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 20%, transparent);
-        box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -2px rgb(0 0 0 / 0.2);
+        border: 1px solid color-mix(in srgb, var(--ui-outline-variant) 20%, transparent);
+        box-shadow:
+            0 4px 6px -1px rgb(0 0 0 / 0.3),
+            0 2px 4px -2px rgb(0 0 0 / 0.2);
     }
 }

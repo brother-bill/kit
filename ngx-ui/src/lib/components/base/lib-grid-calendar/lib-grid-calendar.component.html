@@ -6,7 +6,7 @@
         [disabled]="!canNavigatePrevious()"
         aria-label="Previous month"
         (click)="previousMonth()">
-        <mat-icon>chevron_left</mat-icon>
+        <lib-icon name="chevron_left" />
     </button>
 
     <h2 class="calendar-month-label">{{ currentMonthLabel() }}</h2>
@@ -17,7 +17,7 @@
         [disabled]="!canNavigateNext()"
         aria-label="Next month"
         (click)="nextMonth()">
-        <mat-icon>chevron_right</mat-icon>
+        <lib-icon name="chevron_right" />
     </button>
 
     <button
@@ -25,14 +25,16 @@
         class="calendar-today-btn"
         aria-label="Go to today"
         (click)="scrollToToday()">
-        <mat-icon>today</mat-icon>
+        <lib-icon name="today" />
     </button>
 </div>
 
-<!-- Weekday Headers (sticky) -->
-<div class="lib-grid-calendar-weekdays" role="row">
+<!-- Weekday Headers (sticky). Presentational: the scrolling day cells below carry
+     their own full aria-labels, and these labels sit outside the day grid, so ARIA
+     row/columnheader roles here would be orphaned (no grid parent → aria-required-parent). -->
+<div class="lib-grid-calendar-weekdays" aria-hidden="true">
     @for (day of weekdays(); track day.long) {
-    <div class="weekday-cell" role="columnheader">
+    <div class="weekday-cell">
         <span class="visually-hidden">{{ day.long }}</span>
         <span aria-hidden="true">{{ day.narrow }}</span>
     </div>
@@ -112,13 +114,13 @@
                             ">
                             <!-- Checkbox for multi-select mode -->
                             @if (selectionMode() === 'multi') {
-                            <mat-checkbox
+                            <lib-checkbox
                                 class="day-checkbox"
                                 [checked]="isDaySelected(cell)"
                                 [indeterminate]="isDayIndeterminate(cell)"
                                 (click)="onCheckboxChange(cell, $event)"
                                 tabindex="-1">
-                            </mat-checkbox>
+                            </lib-checkbox>
                             }
 
                             <span class="day-number">{{ cell.day }}</span>

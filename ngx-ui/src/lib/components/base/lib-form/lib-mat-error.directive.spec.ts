@@ -1,13 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { TranslateService } from '@ngx-translate/core';
 import { describe, it, expect } from 'vitest';
 import { Subject } from 'rxjs';
 import { LibErrorMessagesDirective } from './lib-error-messages.directive';
 import { LibMatErrorDirective } from './lib-mat-error.directive';
+import { LibFormFieldComponent } from '../lib-form-field/lib-form-field.component';
+import { LibInputDirective } from '../lib-form-field/lib-input.directive';
+import { LibErrorComponent } from '../lib-form-field/lib-form-field-parts';
 
 interface FakeTranslateService {
     onLangChange: Subject<unknown>;
@@ -29,17 +30,18 @@ function fakeTranslate(translations: Record<string, string> = {}): FakeTranslate
     standalone: true,
     imports: [
         ReactiveFormsModule,
-        MatFormFieldModule,
-        MatInputModule,
+        LibFormFieldComponent,
+        LibInputDirective,
+        LibErrorComponent,
         LibErrorMessagesDirective,
         LibMatErrorDirective,
     ],
     template: `
         <form [formGroup]="form">
-            <mat-form-field libErrorMessages>
-                <input matInput formControlName="email" />
-                <mat-error libMatError></mat-error>
-            </mat-form-field>
+            <lib-form-field libErrorMessages>
+                <input libInput formControlName="email" />
+                <lib-error libMatError></lib-error>
+            </lib-form-field>
         </form>
     `,
 })
@@ -66,7 +68,7 @@ describe('LibMatErrorDirective', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const errorEl = fixture.nativeElement.querySelector('mat-error') as HTMLElement;
+        const errorEl = fixture.nativeElement.querySelector('lib-error') as HTMLElement;
         expect(errorEl.innerText).toContain('This field is required');
     });
 
@@ -88,7 +90,7 @@ describe('LibMatErrorDirective', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const errorEl = fixture.nativeElement.querySelector('mat-error') as HTMLElement;
+        const errorEl = fixture.nativeElement.querySelector('lib-error') as HTMLElement;
         expect(errorEl.innerText).toContain('Required (translated)');
     });
 
@@ -108,7 +110,7 @@ describe('LibMatErrorDirective', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const errorElInitial = fixture.nativeElement.querySelector('mat-error') as HTMLElement;
+        const errorElInitial = fixture.nativeElement.querySelector('lib-error') as HTMLElement;
         expect(errorElInitial.innerText).toContain('This field is required');
 
         // Now make it valid
@@ -120,7 +122,7 @@ describe('LibMatErrorDirective', () => {
 
         // mat-error may be removed from DOM when there are no errors. If still present,
         // its text should be empty.
-        const errorEl = fixture.nativeElement.querySelector('mat-error') as HTMLElement | null;
+        const errorEl = fixture.nativeElement.querySelector('lib-error') as HTMLElement | null;
         if (errorEl) {
             expect(errorEl.innerText.trim()).toBe('');
         } else {

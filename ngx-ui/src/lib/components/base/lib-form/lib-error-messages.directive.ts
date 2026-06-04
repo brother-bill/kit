@@ -2,21 +2,21 @@
 // Ported from Oblique Design System (github.com/oblique-bit/oblique).
 //
 // Usage:
-// <mat-form-field libErrorMessages>
-//   <mat-label>Email</mat-label>
-//   <input matInput [formControl]="emailControl" />
-//   <mat-error libMatError />
-// </mat-form-field>
+// <lib-form-field libErrorMessages>
+//   <lib-label>Email</lib-label>
+//   <input libInput [formControl]="emailControl" />
+//   <lib-error libMatError />
+// </lib-form-field>
 
 import type { AfterViewInit } from '@angular/core';
 import { DestroyRef, Directive, contentChild, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatInput } from '@angular/material/input';
 import type { ValidationErrors } from '@angular/forms';
 import { FormGroupDirective, NgForm } from '@angular/forms';
-import { MatSelect } from '@angular/material/select';
 import type { Observable } from 'rxjs';
 import { BehaviorSubject, merge } from 'rxjs';
+import { LibInputDirective } from '../lib-form-field/lib-input.directive';
+import { LibSelectComponent } from '../lib-select/lib-select.component';
 
 @Directive({
     selector: '[libErrorMessages]',
@@ -24,8 +24,8 @@ import { BehaviorSubject, merge } from 'rxjs';
     exportAs: 'libErrorMessages',
 })
 export class LibErrorMessagesDirective implements AfterViewInit {
-    private readonly matInput = contentChild(MatInput);
-    private readonly matSelect = contentChild(MatSelect);
+    private readonly libInput = contentChild(LibInputDirective);
+    private readonly libSelect = contentChild(LibSelectComponent);
 
     /**
      * Custom translation-key prefix. When set, error keys missing the default
@@ -52,7 +52,7 @@ export class LibErrorMessagesDirective implements AfterViewInit {
     }
 
     ngAfterViewInit(): void {
-        const ctrl = this.matInput()?.ngControl ?? this.matSelect()?.ngControl;
+        const ctrl = this.libInput()?.ngControl ?? this.libSelect()?.ngControl;
         if (!ctrl) return;
 
         this.errorsSubject.next(ctrl.errors ?? null);

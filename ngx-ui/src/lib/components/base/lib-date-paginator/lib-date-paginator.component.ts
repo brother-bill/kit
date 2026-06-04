@@ -12,10 +12,8 @@ import {
     viewChild,
     ViewEncapsulation,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { provideNativeDateAdapter } from '@angular/material/core';
-import { type MatCalendar, MatDatepickerModule } from '@angular/material/datepicker';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
+import { LibCalendarComponent } from '../lib-calendar/lib-calendar.component';
 import { TranslateModule } from '@ngx-translate/core';
 import type {
     DateRangePresetType,
@@ -53,12 +51,10 @@ export type DatePaginatorDisplayMode =
     imports: [
         CdkConnectedOverlay,
         CdkOverlayOrigin,
-        MatButtonModule,
-        MatIconModule,
-        MatDatepickerModule,
+        LibIconComponent,
+        LibCalendarComponent,
         TranslateModule,
     ],
-    providers: [provideNativeDateAdapter()],
     template: `
         <div class="lib-date-paginator">
             <!-- Previous month button -->
@@ -68,7 +64,7 @@ export type DatePaginatorDisplayMode =
                 [disabled]="!canNavigateArrows()"
                 [attr.aria-label]="'a11y.previous_month' | translate"
                 (click)="previousMonth()">
-                <mat-icon>chevron_left</mat-icon>
+                <lib-icon name="chevron_left" />
             </button>
 
             <!-- Month/Year selector button -->
@@ -84,7 +80,7 @@ export type DatePaginatorDisplayMode =
                 (click)="togglePanel()"
                 (keydown)="onTriggerKeydown($event)">
                 <span class="label-text">{{ displayLabel() }}</span>
-                <mat-icon class="dropdown-icon">expand_more</mat-icon>
+                <lib-icon class="dropdown-icon" name="expand_more" />
             </button>
 
             <!-- Next month button -->
@@ -94,7 +90,7 @@ export type DatePaginatorDisplayMode =
                 [disabled]="!canNavigateArrows()"
                 [attr.aria-label]="'a11y.next_month' | translate"
                 (click)="nextMonth()">
-                <mat-icon>chevron_right</mat-icon>
+                <lib-icon name="chevron_right" />
             </button>
         </div>
 
@@ -115,8 +111,7 @@ export type DatePaginatorDisplayMode =
                 role="dialog"
                 [attr.aria-label]="'a11y.select_month' | translate"
                 (keydown)="onPanelKeydown($event)">
-                <mat-calendar
-                    #calendar
+                <lib-calendar
                     [startAt]="calendarStartDate()"
                     [selected]="calendarSelectedDate()"
                     startView="year"
@@ -143,16 +138,16 @@ export type DatePaginatorDisplayMode =
                 border: none;
                 border-radius: 50%;
                 background: transparent;
-                color: var(--mat-sys-on-surface);
+                color: var(--ui-on-surface);
                 cursor: pointer;
                 transition: background-color 0.15s ease, color 0.15s ease;
 
                 &:hover:not(:disabled) {
-                    background-color: var(--mat-sys-surface-container-high);
+                    background-color: var(--ui-surface-container-high);
                 }
 
                 &:focus-visible {
-                    outline: 2px solid var(--mat-sys-primary);
+                    outline: 2px solid var(--ui-primary);
                     outline-offset: 2px;
                 }
 
@@ -161,7 +156,7 @@ export type DatePaginatorDisplayMode =
                     cursor: default;
                 }
 
-                mat-icon {
+                lib-icon {
                     font-size: 28px;
                     width: 28px;
                     height: 28px;
@@ -178,23 +173,23 @@ export type DatePaginatorDisplayMode =
                 border: none;
                 border-radius: 8px;
                 background: transparent;
-                color: var(--mat-sys-on-surface);
+                color: var(--ui-on-surface);
                 font-size: 1.375rem;
                 font-weight: 600;
                 cursor: pointer;
                 transition: background-color 0.15s ease;
 
                 &:hover {
-                    background-color: var(--mat-sys-surface-container-high);
+                    background-color: var(--ui-surface-container-high);
                 }
 
                 &:focus-visible {
-                    outline: 2px solid var(--mat-sys-primary);
+                    outline: 2px solid var(--ui-primary);
                     outline-offset: 2px;
                 }
 
                 &.is-open {
-                    background-color: var(--mat-sys-surface-container);
+                    background-color: var(--ui-surface-container);
 
                     .dropdown-icon {
                         transform: rotate(180deg);
@@ -211,17 +206,17 @@ export type DatePaginatorDisplayMode =
                     height: 20px;
                     margin-left: -0.125rem;
                     transition: transform 0.15s ease;
-                    color: var(--mat-sys-on-surface-variant);
+                    color: var(--ui-on-surface-variant);
                 }
             }
 
             .date-paginator-panel {
-                background-color: var(--mat-sys-surface-container);
+                background-color: var(--ui-surface-container);
                 border-radius: 12px;
                 box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
                 overflow: hidden;
 
-                mat-calendar {
+                lib-calendar {
                     width: 296px;
                 }
             }
@@ -243,9 +238,6 @@ export class LibDatePaginatorComponent {
 
     /** Reference to the panel element */
     panelElement = viewChild<ElementRef<HTMLElement>>('panelElement');
-
-    /** Reference to the calendar */
-    calendar = viewChild<MatCalendar<Date>>('calendar');
 
     /** Destroy ref for cleanup */
     private destroyRef = inject(DestroyRef);

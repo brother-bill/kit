@@ -1,9 +1,24 @@
 import { InjectionToken } from '@angular/core';
 
 /**
- * Button variant types
+ * Button variant types (colour intent). `warn` maps to the error role and is the
+ * target for migrated Material `color="warn"` destructive buttons.
  */
-export type LibButtonVariant = 'primary' | 'secondary' | 'tertiary';
+export type LibButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'warn' | 'neutral';
+
+/**
+ * Button visual appearance — replaces the Material `mat-*-button` attribute
+ * selectors. Self-sufficient ngx-ui styling, no Angular Material dependency.
+ */
+export type LibButtonAppearance =
+    | 'text'
+    | 'filled'
+    | 'outlined'
+    | 'elevated'
+    | 'tonal'
+    | 'icon'
+    | 'fab'
+    | 'mini-fab';
 
 /**
  * Accessibility validation mode
@@ -50,13 +65,6 @@ export interface LibButtonConfig {
      * @default true
      */
     enforceIconButtonTooltips?: boolean;
-
-    /**
-     * Forbidden Material button variants (validation)
-     * These variants are incompatible with libBtn directive
-     * @default ['mat-raised-button', 'mat-fab', 'mat-mini-fab', 'mat-stroked-button', 'mat-flat-button']
-     */
-    forbiddenVariants?: string[];
 }
 
 /**
@@ -70,13 +78,6 @@ export const DEFAULT_LIB_BUTTON_CONFIG: Required<LibButtonConfig> = {
         strokeWidth: 2,
     },
     enforceIconButtonTooltips: true,
-    forbiddenVariants: [
-        'mat-raised-button',
-        'mat-fab',
-        'mat-mini-fab',
-        'mat-stroked-button',
-        'mat-flat-button',
-    ],
 };
 
 /**

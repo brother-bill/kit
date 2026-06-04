@@ -5,10 +5,10 @@
 // 2. Adds required asterisk (*) to the mat-label
 //
 // Usage:
-// <mat-form-field>
-//   <mat-label>Email</mat-label>
-//   <input matInput formControlName="email" libRequired />
-// </mat-form-field>
+// <lib-form-field>
+//   <lib-label>Email</lib-label>
+//   <input libInput formControlName="email" libRequired />
+// </lib-form-field>
 //
 // Note: The actual validation must be defined in the FormGroup:
 // form = this.fb.group({

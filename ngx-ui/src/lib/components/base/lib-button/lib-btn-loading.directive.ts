@@ -10,7 +10,7 @@ import {
     createComponent,
     EnvironmentInjector,
 } from '@angular/core';
-import { MatProgressSpinner } from '@angular/material/progress-spinner';
+import { LibSpinnerComponent } from '../lib-spinner/lib-spinner.component';
 import { LIB_BUTTON_CONFIG } from './lib-button.config';
 
 /**
@@ -23,17 +23,17 @@ import { LIB_BUTTON_CONFIG } from './lib-button.config';
  * @example
  * ```html
  * <!-- ✅ CORRECT: Use libBtn with [loading] -->
- * <button mat-button libBtn [loading]="isSubmitting">
+ * <button appearance="text" libBtn [loading]="isSubmitting">
  *   Submit
  * </button>
  *
  * <!-- ✅ Icon button with loading -->
- * <button mat-icon-button libBtn [loading]="isDeleting" matTooltip="Delete">
- *   <mat-icon>delete</mat-icon>
+ * <button appearance="icon" libBtn [loading]="isDeleting" libTooltip="Delete">
+ *   <lib-icon name="delete" />
  * </button>
  *
  * <!-- ❌ WRONG: Don't use this directive directly -->
- * <button mat-button libBtnLoading [loading]="isSubmitting">
+ * <button libBtn="neutral" appearance="text" libBtnLoading [loading]="isSubmitting">
  *   Submit
  * </button>
  * ```
@@ -73,7 +73,7 @@ export class LibBtnLoadingDirective implements OnDestroy {
      */
     loadingLabel = input<string>();
 
-    private spinnerRef?: ComponentRef<MatProgressSpinner>;
+    private spinnerRef?: ComponentRef<LibSpinnerComponent>;
     private originalDisabled?: boolean;
     private originalAriaLabel: string | null = null;
 
@@ -142,18 +142,17 @@ export class LibBtnLoadingDirective implements OnDestroy {
 
     private createSpinner(): void {
         // Create spinner component
-        this.spinnerRef = createComponent(MatProgressSpinner, {
+        this.spinnerRef = createComponent(LibSpinnerComponent, {
             environmentInjector: this.injector,
             elementInjector: this.viewContainerRef.injector,
         });
 
-        // Configure spinner using instance property (required for dynamic components)
+        // Configure spinner via signal inputs (setInput is required for dynamic components)
         const diameter = this.loadingDiameter() ?? this.config?.loadingDefaults?.diameter ?? 20;
         const strokeWidth = this.config?.loadingDefaults?.strokeWidth ?? 2;
 
-        this.spinnerRef.instance.diameter = diameter;
-        this.spinnerRef.instance.strokeWidth = strokeWidth;
-        this.spinnerRef.instance.mode = 'indeterminate';
+        this.spinnerRef.setInput('diameter', diameter);
+        this.spinnerRef.setInput('strokeWidth', strokeWidth);
 
         // Trigger change detection for the dynamically created component
         this.spinnerRef.changeDetectorRef.detectChanges();

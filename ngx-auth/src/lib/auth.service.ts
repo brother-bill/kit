@@ -1,6 +1,7 @@
 // apps/client-time/src/app/core/services/auth.service.ts
 import type { OnDestroy } from '@angular/core';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, PLATFORM_ID } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import type { Observable } from 'rxjs';
 import { BehaviorSubject, EMPTY, firstValueFrom, of } from 'rxjs';
@@ -29,6 +30,7 @@ export class AuthService implements OnDestroy {
     private readonly router = inject(Router);
     private readonly authConfig = inject(AUTH_CONFIG);
     private readonly generatedAuthService = inject(GeneratedAuthService);
+    private readonly platformId = inject(PLATFORM_ID);
 
     private readonly currentUserSubject = new BehaviorSubject<CurrentUser | null>(null);
     private readonly isSignedInSubject = new BehaviorSubject<boolean>(false);
@@ -42,6 +44,12 @@ export class AuthService implements OnDestroy {
     readonly isSignedIn$ = this.isSignedInSubject.asObservable();
 
     async initAuth(): Promise<void> {
+        // Skip auth initialization on server - will run after hydration
+        if (!isPlatformBrowser(this.platformId)) {
+            this.isInitialized$.next(true);
+            return;
+        }
+
         this.checkAuthStatus();
         this.setupTokenRefresh();
     }

@@ -115,9 +115,9 @@ describe('LibAlertBannerComponent', () => {
             fixture.componentInstance.variant.set(variant);
             fixture.detectChanges();
             const icon = fixture.nativeElement.querySelector(
-                '.lib-alert-banner-icon mat-icon',
+                '.lib-alert-banner-icon lib-icon',
             ) as HTMLElement;
-            expect(icon.textContent!.trim()).toBe(expectedIcon);
+            expect(icon.getAttribute('data-icon')).toBe(expectedIcon);
             fixture.destroy();
         }
     });

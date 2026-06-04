@@ -6,8 +6,8 @@ import {
     output,
     ViewEncapsulation,
 } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
-import { MatButtonModule } from '@angular/material/button';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
+import { LibBtnDirective } from '../lib-button/lib-btn.directive';
 import { TranslateModule } from '@ngx-translate/core';
 
 export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutral';
@@ -28,7 +28,7 @@ export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutra
 @Component({
     selector: 'lib-alert-banner',
     standalone: true,
-    imports: [MatIconModule, MatButtonModule, TranslateModule],
+    imports: [LibIconComponent, LibBtnDirective, TranslateModule],
     exportAs: 'libAlertBanner',
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,7 +39,7 @@ export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutra
             [attr.role]="bannerRole()"
             [attr.aria-live]="bannerAriaLive()">
             <div class="lib-alert-banner-icon" aria-hidden="true">
-                <mat-icon>{{ iconName() }}</mat-icon>
+                <lib-icon [name]="iconName()" />
             </div>
 
             <div class="lib-alert-banner-content">
@@ -51,12 +51,12 @@ export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutra
                 <ng-content select="[libAlertAction]" />
 
                 @if (dismissible()) {
-                <button
-                    mat-icon-button
+                <button libBtn="neutral" appearance="icon"
+                   
                     class="lib-alert-banner-dismiss"
                     (click)="onDismiss()"
                     [attr.aria-label]="'a11y.dismiss_alert' | translate">
-                    <mat-icon>close</mat-icon>
+                    <lib-icon name="close" />
                 </button>
                 }
             </div>
@@ -80,7 +80,7 @@ export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutra
                 justify-content: center;
             }
 
-            .lib-alert-banner-icon mat-icon {
+            .lib-alert-banner-icon lib-icon {
                 font-size: 1.25rem;
                 width: 1.25rem;
                 height: 1.25rem;
@@ -134,82 +134,82 @@ export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutra
 
             /* Success variant */
             .lib-alert-banner[data-variant='success'] {
-                background-color: var(--mat-sys-success-container);
-                color: var(--mat-sys-on-success-container);
-                border-color: var(--mat-sys-success);
+                background-color: var(--ui-success-container);
+                color: var(--ui-on-success-container);
+                border-color: var(--ui-success);
             }
             .lib-alert-banner[data-variant='success'] .lib-alert-banner-icon {
-                color: var(--mat-sys-success);
+                color: var(--ui-success);
             }
             .lib-alert-banner[data-variant='success'] [libAlertAction] {
-                color: var(--mat-sys-success);
+                color: var(--ui-success);
             }
             .lib-alert-banner[data-variant='success'] [libAlertAction]:hover {
-                background-color: color-mix(in srgb, var(--mat-sys-success) 15%, transparent);
+                background-color: color-mix(in srgb, var(--ui-success) 15%, transparent);
             }
 
             /* Error variant */
             .lib-alert-banner[data-variant='error'] {
-                background-color: var(--mat-sys-error-container);
-                color: var(--mat-sys-on-error-container);
-                border-color: var(--mat-sys-error);
+                background-color: var(--ui-error-container);
+                color: var(--ui-on-error-container);
+                border-color: var(--ui-error);
             }
             .lib-alert-banner[data-variant='error'] .lib-alert-banner-icon {
-                color: var(--mat-sys-error);
+                color: var(--ui-error);
             }
             .lib-alert-banner[data-variant='error'] [libAlertAction] {
-                color: var(--mat-sys-error);
+                color: var(--ui-error);
             }
             .lib-alert-banner[data-variant='error'] [libAlertAction]:hover {
-                background-color: color-mix(in srgb, var(--mat-sys-error) 15%, transparent);
+                background-color: color-mix(in srgb, var(--ui-error) 15%, transparent);
             }
 
             /* Warn variant */
             .lib-alert-banner[data-variant='warn'] {
-                background-color: var(--mat-sys-warn-container);
-                color: var(--mat-sys-on-warn-container);
-                border-color: var(--mat-sys-warn);
+                background-color: var(--ui-warn-container);
+                color: var(--ui-on-warn-container);
+                border-color: var(--ui-warn);
             }
             .lib-alert-banner[data-variant='warn'] .lib-alert-banner-icon {
-                color: var(--mat-sys-warn);
+                color: var(--ui-warn);
             }
             .lib-alert-banner[data-variant='warn'] [libAlertAction] {
-                color: var(--mat-sys-on-warn-container);
+                color: var(--ui-on-warn-container);
             }
             .lib-alert-banner[data-variant='warn'] [libAlertAction]:hover {
-                background-color: color-mix(in srgb, var(--mat-sys-warn) 15%, transparent);
+                background-color: color-mix(in srgb, var(--ui-warn) 15%, transparent);
             }
 
             /* Info variant */
             .lib-alert-banner[data-variant='info'] {
-                background-color: var(--mat-sys-info-container);
-                color: var(--mat-sys-on-info-container);
-                border-color: var(--mat-sys-info);
+                background-color: var(--ui-info-container);
+                color: var(--ui-on-info-container);
+                border-color: var(--ui-info);
             }
             .lib-alert-banner[data-variant='info'] .lib-alert-banner-icon {
-                color: var(--mat-sys-info);
+                color: var(--ui-info);
             }
             .lib-alert-banner[data-variant='info'] [libAlertAction] {
-                color: var(--mat-sys-info);
+                color: var(--ui-info);
             }
             .lib-alert-banner[data-variant='info'] [libAlertAction]:hover {
-                background-color: color-mix(in srgb, var(--mat-sys-info) 15%, transparent);
+                background-color: color-mix(in srgb, var(--ui-info) 15%, transparent);
             }
 
             /* Neutral variant */
             .lib-alert-banner[data-variant='neutral'] {
-                background-color: var(--mat-sys-surface-container-high);
-                color: var(--mat-sys-on-surface);
-                border-color: var(--mat-sys-outline-variant);
+                background-color: var(--ui-surface-container-high);
+                color: var(--ui-on-surface);
+                border-color: var(--ui-outline-variant);
             }
             .lib-alert-banner[data-variant='neutral'] .lib-alert-banner-icon {
-                color: var(--mat-sys-on-surface-variant);
+                color: var(--ui-on-surface-variant);
             }
             .lib-alert-banner[data-variant='neutral'] [libAlertAction] {
-                color: var(--mat-sys-primary);
+                color: var(--ui-primary);
             }
             .lib-alert-banner[data-variant='neutral'] [libAlertAction]:hover {
-                background-color: color-mix(in srgb, var(--mat-sys-primary) 15%, transparent);
+                background-color: color-mix(in srgb, var(--ui-primary) 15%, transparent);
             }
         `,
     ],

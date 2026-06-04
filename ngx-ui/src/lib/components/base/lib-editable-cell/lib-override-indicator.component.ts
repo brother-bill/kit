@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, ViewEncapsulation } from '@angular/core';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import { LibToolTipDirective } from '../lib-tooltip/lib-tooltip.directive';
 
 /**
  * Override indicator component - displays a small triangle on the top-right
@@ -18,13 +18,13 @@ import { MatTooltipModule } from '@angular/material/tooltip';
  */
 @Component({
     selector: 'lib-override-indicator',
-    imports: [MatTooltipModule],
+    imports: [LibToolTipDirective],
     template: `
         @if (show()) {
         <div
             class="lib-override-indicator"
-            [matTooltip]="tooltip()"
-            matTooltipPosition="above"
+            [libTooltip]="tooltip()"
+            libTooltipPosition="above"
             aria-hidden="true"></div>
         }
     `,

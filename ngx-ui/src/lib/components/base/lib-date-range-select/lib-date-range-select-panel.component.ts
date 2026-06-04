@@ -13,10 +13,15 @@ import {
     viewChildren,
     ViewEncapsulation,
 } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
-import { MatDatepickerModule, DateRange } from '@angular/material/datepicker';
-import { provideNativeDateAdapter } from '@angular/material/core';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
+import { LibCalendarComponent } from '../lib-calendar/lib-calendar.component';
 import { TranslateModule } from '@ngx-translate/core';
+
+/** Simple start/end range tuple (replaces Material's `DateRange<Date>`). */
+interface CalendarRange {
+    start: Date | null;
+    end: Date | null;
+}
 
 /** Preset type for quick date selection */
 export type DateRangePresetType =
@@ -59,8 +64,7 @@ export interface DateRangePreset {
 @Component({
     selector: 'lib-date-range-select-panel',
     standalone: true,
-    imports: [Listbox, Option, MatIconModule, MatDatepickerModule, TranslateModule],
-    providers: [provideNativeDateAdapter()],
+    imports: [Listbox, Option, LibIconComponent, LibCalendarComponent, TranslateModule],
     host: {
         class: 'lib-date-range-select-panel-host',
         '[style.position]': '"absolute"',
@@ -112,7 +116,7 @@ export class LibDateRangeSelectPanelComponent {
     selectedPreset = signal<string[]>([]);
 
     /** Current calendar selection range for inline calendar */
-    calendarRange = signal<DateRange<Date>>(new DateRange<Date>(null, null));
+    calendarRange = signal<CalendarRange>({ start: null, end: null });
 
     /** Whether we're selecting the start or end date */
     protected selectingEnd = false;
@@ -179,10 +183,10 @@ export class LibDateRangeSelectPanelComponent {
             const val = this.value();
             if (val) {
                 this.selectedPreset.set(val.preset ? [val.preset] : []);
-                this.calendarRange.set(new DateRange<Date>(val.start, val.end));
+                this.calendarRange.set({ start: val.start, end: val.end });
             } else {
                 this.selectedPreset.set([]);
-                this.calendarRange.set(new DateRange<Date>(null, null));
+                this.calendarRange.set({ start: null, end: null });
             }
         });
 
@@ -218,7 +222,7 @@ export class LibDateRangeSelectPanelComponent {
         const { start, end } = this.getDateRangeFromPreset(preset!);
 
         // Update calendar range to show the dates
-        this.calendarRange.set(new DateRange<Date>(start, end));
+        this.calendarRange.set({ start: start, end: end });
 
         // Emit the value
         const newValue: DateRangeValue = { preset, start, end };
@@ -237,7 +241,7 @@ export class LibDateRangeSelectPanelComponent {
 
         if (!this.selectingEnd || !currentRange.start) {
             // First click or no start date - set start date
-            this.calendarRange.set(new DateRange<Date>(date, null));
+            this.calendarRange.set({ start: date, end: null });
             this.selectingEnd = true;
         } else {
             // Second click - set end date (swap if needed)
@@ -254,7 +258,7 @@ export class LibDateRangeSelectPanelComponent {
                 newEnd = date;
             }
 
-            this.calendarRange.set(new DateRange<Date>(newStart, newEnd));
+            this.calendarRange.set({ start: newStart, end: newEnd });
             this.selectingEnd = false;
 
             // Clear preset when manually selecting dates
@@ -298,7 +302,7 @@ export class LibDateRangeSelectPanelComponent {
     clear(): void {
         this.value.set(null);
         this.selectedPreset.set([]);
-        this.calendarRange.set(new DateRange<Date>(null, null));
+        this.calendarRange.set({ start: null, end: null });
         this.selectingEnd = false;
         // valueChange is automatically emitted by the model signal
     }

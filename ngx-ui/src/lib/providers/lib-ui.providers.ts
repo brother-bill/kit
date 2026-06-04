@@ -1,20 +1,9 @@
 import type { EnvironmentProviders, Provider } from '@angular/core';
-import { importProvidersFrom } from '@angular/core';
 import type { LibButtonConfig } from '../components/base/lib-button/lib-button.config';
 import { provideLibButtonConfig } from '../components/base/lib-button/lib-button.config';
 import type { LibA11yConfig } from '../config/lib-a11y.config';
 import { provideLibA11yConfig } from '../config/lib-a11y.config';
 import { provideLibA11yValidation } from '../a11y/lib-a11y.provider';
-import { MAT_BUTTON_CONFIG } from '@angular/material/button';
-import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
-import { MAT_TOOLTIP_DEFAULT_OPTIONS } from '@angular/material/tooltip';
-import { MAT_DIALOG_DEFAULT_OPTIONS } from '@angular/material/dialog';
-import { MAT_SNACK_BAR_DEFAULT_OPTIONS } from '@angular/material/snack-bar';
-import { MAT_SELECT_CONFIG } from '@angular/material/select';
-import {
-    MAT_PROGRESS_SPINNER_DEFAULT_OPTIONS,
-    MatProgressSpinnerModule,
-} from '@angular/material/progress-spinner';
 
 /**
  * Configuration interface for the entire ngx-ui library
@@ -29,12 +18,6 @@ export interface LibUiConfig {
      * Accessibility configuration
      */
     a11y?: Partial<LibA11yConfig>;
-
-    /**
-     * Whether to apply Material Design overrides
-     * @default true
-     */
-    applyMaterialOverrides?: boolean;
 }
 
 /**
@@ -112,73 +95,6 @@ export function provideLibUi(config?: LibUiConfig): (Provider | EnvironmentProvi
                 customRules: config?.a11y?.customRules,
                 excludeRules: config?.a11y?.excludeRules,
             }),
-        );
-    }
-
-    // Material Design overrides
-    const applyMaterialOverrides = config?.applyMaterialOverrides !== false;
-    if (applyMaterialOverrides) {
-        providers.push(
-            {
-                provide: MAT_BUTTON_CONFIG,
-                useValue: {
-                    disabledInteractive: true,
-                },
-            },
-            {
-                provide: MAT_FORM_FIELD_DEFAULT_OPTIONS,
-                useValue: {
-                    appearance: 'outline',
-                    // subscriptSizing defaults to 'fixed' (Material default — reserves vertical
-                    // space for error messages so the form layout doesn't shift when validation
-                    // errors appear/disappear). An earlier iteration set 'dynamic' which collapsed
-                    // the subscript area when empty — that produced tighter layouts but caused
-                    // jumpy form rendering as users interacted with fields. Reverted to default.
-                    floatLabel: 'always',
-                },
-            },
-            {
-                provide: MAT_TOOLTIP_DEFAULT_OPTIONS,
-                useValue: {
-                    disableTooltipInteractivity: false,
-                    showDelay: 300,
-                    hideDelay: 0,
-                    touchendHideDelay: 1500,
-                },
-            },
-            {
-                provide: MAT_DIALOG_DEFAULT_OPTIONS,
-                useValue: {
-                    restoreFocus: true,
-                    ariaModal: true,
-                    autoFocus: 'first-tabbable',
-                    // hasBackdrop defaults to true in MatDialog — no need to set explicitly.
-                },
-            },
-            {
-                provide: MAT_SNACK_BAR_DEFAULT_OPTIONS,
-                useValue: {
-                    politeness: 'polite',
-                    duration: 5000,
-                    horizontalPosition: 'center',
-                    verticalPosition: 'bottom',
-                },
-            },
-            {
-                provide: MAT_SELECT_CONFIG,
-                useValue: {
-                    typeaheadDebounceInterval: 200,
-                },
-            },
-            {
-                provide: MAT_PROGRESS_SPINNER_DEFAULT_OPTIONS,
-                useValue: {
-                    diameter: config?.button?.loadingDefaults?.diameter ?? 20,
-                    strokeWidth: config?.button?.loadingDefaults?.strokeWidth ?? 2,
-                },
-            },
-            // Import MatProgressSpinnerModule so it's available for dynamic component creation
-            importProvidersFrom(MatProgressSpinnerModule),
         );
     }
 

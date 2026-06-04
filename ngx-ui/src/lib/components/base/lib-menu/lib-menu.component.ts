@@ -14,8 +14,8 @@ import {
 } from '@angular/core';
 import { A11yModule } from '@angular/cdk/a11y';
 import { Menu, MenuItem, MenuTrigger } from '@angular/aria/menu';
-import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import type { LibMenuItem, LibMenuClickEvent } from './lib-menu.types';
 
 /**
@@ -29,7 +29,7 @@ import type { LibMenuItem, LibMenuClickEvent } from './lib-menu.types';
  * Usage:
  * ```html
  * <button ngMenuTrigger [menu]="actionMenu.menu">
- *     <mat-icon>more_vert</mat-icon>
+ *     <lib-icon name="more_vert" />
  * </button>
  * <lib-menu
  *     #actionMenu
@@ -43,7 +43,7 @@ import type { LibMenuItem, LibMenuClickEvent } from './lib-menu.types';
     exportAs: 'libMenu',
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [Menu, MenuItem, MatIconModule, TranslateModule, A11yModule],
+    imports: [Menu, MenuItem, LibIconComponent, TranslateModule, A11yModule],
     templateUrl: './lib-menu.component.html',
     styleUrl: './lib-menu.component.scss',
 })
@@ -109,7 +109,7 @@ export class LibMenuComponent implements OnDestroy {
 
     /**
      * Handle menu item selection.
-     * Called by Angular Aria's (onSelect) event.
+     * Called by Angular Aria's (itemSelected) event.
      */
     onItemSelect(item: LibMenuItem): void {
         // Selection is now handled by onItemClick to work with portaling

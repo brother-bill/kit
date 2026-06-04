@@ -1,0 +1,101 @@
+// Accessible checkbox — native input drives behaviour; the box is presentational.
+
+.lib-checkbox {
+    display: inline-block;
+}
+
+.lib-checkbox__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    min-height: 24px; // WCAG 2.5.8 target size
+    color: var(--ui-on-surface);
+
+    &.lib-checkbox--before {
+        flex-direction: row-reverse;
+    }
+}
+
+// Native input: visually hidden but still the focusable, AT-exposed control.
+.lib-checkbox__native {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.lib-checkbox__box {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+    border: 2px solid var(--ui-outline);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ui-on-primary);
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease;
+}
+
+.lib-checkbox__check {
+    font-size: 16px;
+    opacity: 0;
+    transform: scale(0.6);
+    transition:
+        opacity 0.1s ease,
+        transform 0.1s ease;
+}
+
+.lib-checkbox__dash {
+    width: 10px;
+    height: 2px;
+    background: currentColor;
+}
+
+// Checked / indeterminate: filled box.
+.lib-checkbox__native:checked + .lib-checkbox__box,
+.lib-checkbox__native:indeterminate + .lib-checkbox__box {
+    background: var(--ui-primary);
+    border-color: var(--ui-primary);
+}
+.lib-checkbox__native:checked + .lib-checkbox__box .lib-checkbox__check {
+    opacity: 1;
+    transform: scale(1);
+}
+
+// Keyboard focus ring (WCAG focus-visible).
+.lib-checkbox__native:focus-visible + .lib-checkbox__box {
+    outline: 2px solid var(--ui-primary);
+    outline-offset: 2px;
+}
+
+// Disabled.
+.lib-checkbox__native:disabled + .lib-checkbox__box {
+    border-color: color-mix(in srgb, var(--ui-on-surface) 38%, transparent);
+}
+.lib-checkbox__native:disabled:checked + .lib-checkbox__box {
+    background: color-mix(in srgb, var(--ui-on-surface) 38%, transparent);
+}
+.lib-checkbox__native:disabled ~ .lib-checkbox__text {
+    color: color-mix(in srgb, var(--ui-on-surface) 38%, transparent);
+}
+.lib-checkbox__label:has(.lib-checkbox__native:disabled) {
+    cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lib-checkbox__box,
+    .lib-checkbox__check {
+        transition: none;
+    }
+}

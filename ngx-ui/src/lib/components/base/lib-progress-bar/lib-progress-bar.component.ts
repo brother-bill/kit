@@ -1,34 +1,120 @@
-import { ChangeDetectionStrategy, Component, input, ViewEncapsulation } from '@angular/core';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { ChangeDetectionStrategy, Component, computed, input, ViewEncapsulation } from '@angular/core';
 
 export type ProgressBarMode = 'determinate' | 'indeterminate' | 'buffer' | 'query';
 export type ProgressBarColor = 'primary' | 'accent' | 'warn';
 
+/**
+ * Framework-neutral linear progress indicator. Pure CSS + ARIA `progressbar`
+ * role — no Angular Material dependency. Colors come from the `--ui-*` token
+ * layer.
+ *
+ * Modes mirror the previous Material-backed API:
+ * - `determinate` / `buffer` expose `value` (and `bufferValue`) and announce
+ *   `aria-valuenow`.
+ * - `indeterminate` / `query` animate continuously and omit `aria-valuenow`.
+ */
 @Component({
     selector: 'lib-progress-bar',
     standalone: true,
     exportAs: 'libProgressBar',
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatProgressBarModule],
     template: `
-        <mat-progress-bar
-            [mode]="mode()"
-            [value]="value()"
-            [bufferValue]="bufferValue()"
-            [color]="color()"
-            [class]="customClass()"
-            [attr.aria-label]="ariaLabel() || null"
-            [attr.aria-labelledby]="ariaLabelledby() || null"
-            [attr.aria-valuetext]="ariaValueText() || null">
-        </mat-progress-bar>
+        @if (mode() === 'buffer') {
+            <div class="lib-progress-bar__buffer" [style.width.%]="bufferValue()"></div>
+        }
+        <div class="lib-progress-bar__fill" [style.width.%]="fillWidth()"></div>
     `,
     styles: `
         lib-progress-bar {
+            --lib-pb-color: var(--ui-primary);
+            --lib-pb-track: color-mix(in srgb, var(--lib-pb-color) 24%, transparent);
             display: block;
+            position: relative;
             width: 100%;
+            height: 4px;
+            overflow: hidden;
+            background-color: var(--lib-pb-track);
+            border-radius: 2px;
+        }
+
+        lib-progress-bar.lib-progress-bar--accent {
+            --lib-pb-color: var(--ui-tertiary);
+        }
+
+        lib-progress-bar.lib-progress-bar--warn {
+            --lib-pb-color: var(--ui-error);
+        }
+
+        .lib-progress-bar__fill,
+        .lib-progress-bar__buffer {
+            position: absolute;
+            inset: 0 auto 0 0;
+            height: 100%;
+            background-color: var(--lib-pb-color);
+        }
+
+        .lib-progress-bar__buffer {
+            background-color: color-mix(in srgb, var(--lib-pb-color) 40%, transparent);
+        }
+
+        .lib-progress-bar--determinate .lib-progress-bar__fill,
+        .lib-progress-bar--buffer .lib-progress-bar__fill {
+            transition: width 0.2s ease;
+        }
+
+        /* Indeterminate / query: a segment sweeps across the track. */
+        .lib-progress-bar--indeterminate .lib-progress-bar__fill,
+        .lib-progress-bar--query .lib-progress-bar__fill {
+            width: 100%;
+            transform-origin: left center;
+            animation: lib-progress-bar-indeterminate 2s cubic-bezier(0.65, 0.815, 0.735, 0.395)
+                infinite;
+        }
+
+        /* 'query' is just the indeterminate sweep running in the opposite direction. */
+        .lib-progress-bar--query .lib-progress-bar__fill {
+            animation-direction: reverse;
+        }
+
+        @keyframes lib-progress-bar-indeterminate {
+            0% {
+                transform: translateX(-100%) scaleX(0.4);
+            }
+            50% {
+                transform: translateX(20%) scaleX(0.6);
+            }
+            100% {
+                transform: translateX(110%) scaleX(0.4);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .lib-progress-bar--indeterminate .lib-progress-bar__fill,
+            .lib-progress-bar--query .lib-progress-bar__fill {
+                animation-duration: 0s;
+                transform: none;
+                width: 100%;
+                opacity: 0.6;
+            }
         }
     `,
+    host: {
+        role: 'progressbar',
+        'aria-valuemin': '0',
+        'aria-valuemax': '100',
+        '[class.lib-progress-bar--determinate]': "mode() === 'determinate'",
+        '[class.lib-progress-bar--indeterminate]': "mode() === 'indeterminate'",
+        '[class.lib-progress-bar--buffer]': "mode() === 'buffer'",
+        '[class.lib-progress-bar--query]': "mode() === 'query'",
+        '[class.lib-progress-bar--accent]': "color() === 'accent'",
+        '[class.lib-progress-bar--warn]': "color() === 'warn'",
+        '[class]': 'customClass()',
+        '[attr.aria-valuenow]': 'valueNow()',
+        '[attr.aria-label]': 'ariaLabel() || null',
+        '[attr.aria-labelledby]': 'ariaLabelledby() || null',
+        '[attr.aria-valuetext]': 'ariaValueText() || null',
+    },
 })
 export class LibProgressBarComponent {
     /**
@@ -54,7 +140,7 @@ export class LibProgressBarComponent {
     color = input<ProgressBarColor>('primary');
 
     /**
-     * Custom CSS class to apply to the progress bar.
+     * Custom CSS class to apply to the progress bar host.
      */
     customClass = input<string>('');
 
@@ -76,4 +162,14 @@ export class LibProgressBarComponent {
      * percentage alone is meaningless without context.
      */
     ariaValueText = input<string>('');
+
+    /** Width of the primary fill for determinate/buffer modes. */
+    protected readonly fillWidth = computed(() =>
+        this.mode() === 'determinate' || this.mode() === 'buffer' ? this.value() : 100,
+    );
+
+    /** aria-valuenow is only meaningful for the value-bearing modes. */
+    protected readonly valueNow = computed(() =>
+        this.mode() === 'determinate' || this.mode() === 'buffer' ? this.value() : null,
+    );
 }

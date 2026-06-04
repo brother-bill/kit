@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import { LibToolTipDirective } from '../lib-tooltip/lib-tooltip.directive';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { LibBtnDirective } from './lib-btn.directive';
 
@@ -25,8 +24,8 @@ describe('LibIconBtnDirective', () => {
     it('warns when an icon-only mat-icon-button has no aria-label and no tooltip', async () => {
         @Component({
             standalone: true,
-            imports: [LibBtnDirective, MatButtonModule],
-            template: `<button mat-icon-button libBtn>X</button>`,
+            imports: [LibBtnDirective, LibBtnDirective],
+            template: `<button appearance="icon" libBtn>X</button>`,
         })
         class BareIconHost {}
 
@@ -44,8 +43,8 @@ describe('LibIconBtnDirective', () => {
     it('does NOT warn when the icon-button has an aria-label', async () => {
         @Component({
             standalone: true,
-            imports: [LibBtnDirective, MatButtonModule],
-            template: `<button mat-icon-button libBtn aria-label="Delete">X</button>`,
+            imports: [LibBtnDirective, LibBtnDirective],
+            template: `<button appearance="icon" libBtn aria-label="Delete">X</button>`,
         })
         class LabelledIconHost {}
 
@@ -64,8 +63,8 @@ describe('LibIconBtnDirective', () => {
     it('adapts MatTooltip aria-describedby into aria-labelledby', async () => {
         @Component({
             standalone: true,
-            imports: [LibBtnDirective, MatButtonModule, MatTooltipModule],
-            template: `<button mat-icon-button libBtn matTooltip="Tip">X</button>`,
+            imports: [LibBtnDirective, LibBtnDirective, LibToolTipDirective],
+            template: `<button appearance="icon" libBtn libTooltip="Tip">X</button>`,
         })
         class TooltipHost {}
 

@@ -117,23 +117,23 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                 &:hover:not(:disabled):not(.is-editing) {
                     background-color: color-mix(
                         in srgb,
-                        var(--mat-sys-primary, #6750a4) 8%,
+                        var(--ui-primary, #6750a4) 8%,
                         transparent
                     );
                 }
 
                 &:focus-visible:not(.is-editing) {
-                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline: 2px solid var(--ui-primary, #6750a4);
                     outline-offset: -2px;
                 }
 
                 &.is-editing {
                     background-color: color-mix(
                         in srgb,
-                        var(--mat-sys-primary, #6750a4) 12%,
+                        var(--ui-primary, #6750a4) 12%,
                         transparent
                     );
-                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline: 2px solid var(--ui-primary, #6750a4);
                     outline-offset: -2px;
                 }
 
@@ -143,11 +143,11 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                 }
 
                 &.is-negative .cell-value {
-                    color: var(--mat-sys-error, #f44336);
+                    color: var(--ui-error, #f44336);
                 }
 
                 &.is-positive .cell-value {
-                    color: var(--mat-sys-success, #4caf50);
+                    color: var(--ui-success, #4caf50);
                 }
 
                 &.has-override .cell-value {

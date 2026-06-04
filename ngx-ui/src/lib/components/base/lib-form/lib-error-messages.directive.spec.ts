@@ -1,20 +1,20 @@
 import { TestBed } from '@angular/core/testing';
 import { Component, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { describe, it, expect } from 'vitest';
 import { firstValueFrom, skip } from 'rxjs';
 import { LibErrorMessagesDirective } from './lib-error-messages.directive';
+import { LibFormFieldComponent } from '../lib-form-field/lib-form-field.component';
+import { LibInputDirective } from '../lib-form-field/lib-input.directive';
 
 @Component({
     standalone: true,
-    imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, LibErrorMessagesDirective],
+    imports: [ReactiveFormsModule, LibFormFieldComponent, LibInputDirective, LibErrorMessagesDirective],
     template: `
         <form [formGroup]="form">
-            <mat-form-field libErrorMessages>
-                <input matInput formControlName="x" />
-            </mat-form-field>
+            <lib-form-field libErrorMessages>
+                <input libInput formControlName="x" />
+            </lib-form-field>
         </form>
     `,
 })
@@ -64,16 +64,13 @@ describe('LibErrorMessagesDirective', () => {
         @Component({
             standalone: true,
             imports: [
-                ReactiveFormsModule,
-                MatFormFieldModule,
-                MatInputModule,
-                LibErrorMessagesDirective,
+                ReactiveFormsModule, LibFormFieldComponent, LibInputDirective, LibErrorMessagesDirective,
             ],
             template: `
                 <form [formGroup]="form" (ngSubmit)="onSubmit()">
-                    <mat-form-field libErrorMessages>
-                        <input matInput formControlName="x" />
-                    </mat-form-field>
+                    <lib-form-field libErrorMessages>
+                        <input libInput formControlName="x" />
+                    </lib-form-field>
                     <button type="submit" id="submit">Go</button>
                 </form>
             `,

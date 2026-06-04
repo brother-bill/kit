@@ -1,0 +1,5 @@
+{
+  "_comment": "Names whose classic Material Icons SVG lives under a non-default style folder, or which don't exist in the classic set and need an approved substitute. Keyed by the name used in templates; value picks the source file + style folder from @material-design-icons/svg.",
+  "info_outline": { "style": "outlined", "file": "info" },
+  "account_balance_off": { "style": "filled", "file": "account_balance" }
+}

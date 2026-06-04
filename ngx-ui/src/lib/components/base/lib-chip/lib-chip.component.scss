@@ -1,0 +1,56 @@
+// Static display chip — --ui-* tokens, Material-free.
+
+// Row container (replaces mat-chip-set).
+.lib-chip-set {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.lib-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    height: 32px;
+    padding: 0 0.75rem;
+    border-radius: 8px;
+    box-sizing: border-box;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    background: var(--ui-surface-container-high);
+    color: var(--ui-on-surface-variant);
+
+    lib-icon {
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+    }
+
+    // Colour variants (outlined-tint style)
+    &.lib-chip--primary {
+        background: var(--ui-primary-container);
+        color: var(--ui-on-primary-container);
+    }
+    &.lib-chip--warn {
+        background: var(--ui-error-container);
+        color: var(--ui-on-error-container);
+    }
+    &.lib-chip--accent {
+        background: var(--ui-tertiary-container);
+        color: var(--ui-on-tertiary-container);
+    }
+
+    // Filled emphasis (highlighted / selected)
+    &.lib-chip--emphasis {
+        background: var(--ui-primary);
+        color: var(--ui-on-primary);
+
+        &.lib-chip--warn {
+            background: var(--ui-error);
+            color: var(--ui-on-error);
+        }
+    }
+}

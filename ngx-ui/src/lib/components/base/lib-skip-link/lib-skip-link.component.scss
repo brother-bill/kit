@@ -27,12 +27,12 @@
         width: auto;
         height: auto;
         padding: 0.75rem 1.25rem;
-        background: var(--mat-sys-surface-container, #ffffff);
-        color: var(--mat-sys-on-surface, #000000);
+        background: var(--ui-surface-container, #ffffff);
+        color: var(--ui-on-surface, #000000);
         font-weight: 500;
         text-decoration: underline;
         border-radius: 4px;
-        outline: 3px solid var(--mat-sys-primary, #0066cc);
+        outline: 3px solid var(--ui-primary, #0066cc);
         outline-offset: 2px;
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
         overflow: visible;

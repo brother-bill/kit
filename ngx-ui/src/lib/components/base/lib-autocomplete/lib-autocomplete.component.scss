@@ -1,0 +1,36 @@
+// Autocomplete panel — --ui-* tokens, Material-free.
+
+.lib-autocomplete-panel {
+    max-height: 256px;
+    overflow-y: auto;
+    background: var(--ui-surface-container);
+    color: var(--ui-on-surface);
+    border-radius: 8px;
+    box-shadow:
+        0 4px 6px -2px rgba(0, 0, 0, 0.16),
+        0 8px 24px -4px rgba(0, 0, 0, 0.2);
+    padding: 0.25rem 0;
+}
+
+.lib-autocomplete-option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    min-height: 44px;
+    box-sizing: border-box;
+    cursor: pointer;
+
+    &:hover:not(.is-disabled) {
+        background: var(--ui-surface-container-high);
+    }
+    &:focus,
+    &:focus-visible {
+        outline: none;
+        background: color-mix(in srgb, var(--ui-primary) 12%, transparent);
+    }
+    &.is-disabled {
+        opacity: 0.6;
+        cursor: default;
+    }
+}

@@ -11,7 +11,7 @@ import {
     type TemplateRef,
     ViewEncapsulation,
 } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { NgTemplateOutlet } from '@angular/common';
 import { LibCellEditPanelComponent } from './lib-cell-edit-panel.component';
 import { LibOverrideIndicatorComponent } from './lib-override-indicator.component';
@@ -77,7 +77,7 @@ export interface ObjectCellEditorContext<T> {
     imports: [
         CdkOverlayOrigin,
         NgTemplateOutlet,
-        MatIconModule,
+        LibIconComponent,
         LibCellEditPanelComponent,
         LibOverrideIndicatorComponent,
     ],
@@ -101,7 +101,7 @@ export interface ObjectCellEditorContext<T> {
                 [ngTemplateOutlet]="template"
                 [ngTemplateOutletContext]="displayContext()" />
             } @else { @if (icon()) {
-            <mat-icon class="cell-icon">{{ icon() }}</mat-icon>
+            <lib-icon class="cell-icon" [name]="icon()" />
             }
             <span class="cell-value">
                 {{ displayText() || placeholder() }}
@@ -160,23 +160,23 @@ export interface ObjectCellEditorContext<T> {
                 &:hover:not(:disabled) {
                     background-color: color-mix(
                         in srgb,
-                        var(--mat-sys-primary, #6750a4) 8%,
+                        var(--ui-primary, #6750a4) 8%,
                         transparent
                     );
                 }
 
                 &:focus-visible {
-                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline: 2px solid var(--ui-primary, #6750a4);
                     outline-offset: -2px;
                 }
 
                 &.is-editing {
                     background-color: color-mix(
                         in srgb,
-                        var(--mat-sys-primary, #6750a4) 12%,
+                        var(--ui-primary, #6750a4) 12%,
                         transparent
                     );
-                    outline: 2px solid var(--mat-sys-primary, #6750a4);
+                    outline: 2px solid var(--ui-primary, #6750a4);
                     outline-offset: -2px;
                 }
 
@@ -186,7 +186,7 @@ export interface ObjectCellEditorContext<T> {
                 }
 
                 &.is-placeholder .cell-value {
-                    color: var(--mat-sys-on-surface-variant, #49454e);
+                    color: var(--ui-on-surface-variant, #49454e);
                     font-style: italic;
                 }
 
@@ -198,7 +198,7 @@ export interface ObjectCellEditorContext<T> {
                     font-size: 1.125rem;
                     width: 1.125rem;
                     height: 1.125rem;
-                    color: var(--mat-sys-on-surface-variant, #49454e);
+                    color: var(--ui-on-surface-variant, #49454e);
                     flex-shrink: 0;
                 }
 

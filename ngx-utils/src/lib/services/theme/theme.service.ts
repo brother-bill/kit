@@ -1,8 +1,8 @@
 import type { OnDestroy } from '@angular/core';
-import { inject, Injectable, signal, computed } from '@angular/core';
+import { inject, Injectable, signal, computed, PLATFORM_ID } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { BehaviorSubject, combineLatest, map, Subject, takeUntil, tap } from 'rxjs';
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 
 /**
  * Theme Mode - Controls light/dark color scheme
@@ -47,6 +47,7 @@ export interface ThemeConfig {
 })
 export class ThemeService implements OnDestroy {
     private document = inject(DOCUMENT);
+    private platformId = inject(PLATFORM_ID);
     private destroy$ = new Subject<void>();
     private initialized$ = new BehaviorSubject(false);
 
@@ -164,6 +165,11 @@ export class ThemeService implements OnDestroy {
     // ==========================================
 
     private applyTheme(config: ThemeConfig): void {
+        // Skip on server - theme will be applied after hydration
+        if (!isPlatformBrowser(this.platformId)) {
+            return;
+        }
+
         const { mode, look } = config;
         const root = this.document.documentElement;
 
@@ -184,6 +190,11 @@ export class ThemeService implements OnDestroy {
     }
 
     private getInitialMode(): ThemeMode {
+        // Return default on server
+        if (!isPlatformBrowser(this.platformId)) {
+            return ThemeMode.LIGHT;
+        }
+
         const savedMode = localStorage.getItem(THEME_MODE_KEY);
         if (!savedMode) {
             const prefersDark = this.document.defaultView?.matchMedia(
@@ -195,6 +206,11 @@ export class ThemeService implements OnDestroy {
     }
 
     private getInitialLook(): ThemeLook {
+        // Return default on server
+        if (!isPlatformBrowser(this.platformId)) {
+            return ThemeLook.MATERIAL;
+        }
+
         const savedLook = localStorage.getItem(THEME_LOOK_KEY);
         return this.isValidLook(savedLook) ? savedLook : ThemeLook.MATERIAL;
     }

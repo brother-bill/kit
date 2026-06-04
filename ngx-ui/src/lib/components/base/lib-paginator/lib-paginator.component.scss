@@ -1,0 +1,62 @@
+// Paginator — --ui-* tokens, Material-free.
+
+.lib-paginator {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1rem;
+    padding: 0.5rem 0.25rem;
+    color: var(--ui-on-surface-variant);
+    font-size: 0.75rem;
+}
+
+.lib-paginator__size {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.lib-paginator__size-select {
+    appearance: auto;
+    border: 1px solid var(--ui-outline);
+    border-radius: 6px;
+    background: var(--ui-surface);
+    color: var(--ui-on-surface);
+    font: inherit;
+    padding: 0.25rem 0.5rem;
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 2px solid var(--ui-primary);
+        outline-offset: 1px;
+    }
+}
+
+.lib-paginator__range {
+    font-variant-numeric: tabular-nums;
+}
+
+.lib-paginator__nav {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ui-on-surface-variant);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        background: var(--ui-surface-container-high);
+    }
+    &:focus-visible {
+        outline: 2px solid var(--ui-primary);
+        outline-offset: 2px;
+    }
+    &:disabled {
+        opacity: 0.38;
+        cursor: default;
+    }
+}

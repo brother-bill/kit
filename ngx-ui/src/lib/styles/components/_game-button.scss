@@ -37,26 +37,26 @@
         --lib-game-btn-font-size: var(--lib-game-menu-font-size, 1rem);
         --lib-game-btn-padding: 8px 20px;
         --lib-game-btn-min-height: 44px;
-        --lib-game-btn-focus-ring: var(--mat-sys-primary, #ffd84d);
+        --lib-game-btn-focus-ring: var(--ui-primary, #ffd84d);
         --lib-game-btn-active-translate: 1px 1px;
-        --lib-game-btn-bg-primary: var(--mat-sys-primary, #ffd84d);
-        --lib-game-btn-color-primary: var(--mat-sys-on-primary, #000000);
+        --lib-game-btn-bg-primary: var(--ui-primary, #ffd84d);
+        --lib-game-btn-color-primary: var(--ui-on-primary, #000000);
     }
 
     .look-material {
         --lib-game-btn-bg: transparent;
-        --lib-game-btn-color: var(--mat-sys-on-surface, currentColor);
-        --lib-game-btn-border-color: var(--mat-sys-outline, currentColor);
+        --lib-game-btn-color: var(--ui-on-surface, currentColor);
+        --lib-game-btn-border-color: var(--ui-outline, currentColor);
         --lib-game-btn-border-width: 1px;
         --lib-game-btn-radius: 8px;
         --lib-game-btn-font-family: var(--font-family-base, inherit);
         --lib-game-btn-font-size: 1rem;
         --lib-game-btn-padding: 10px 16px;
         --lib-game-btn-min-height: 44px;
-        --lib-game-btn-focus-ring: var(--mat-sys-primary, #1976d2);
+        --lib-game-btn-focus-ring: var(--ui-primary, #1976d2);
         --lib-game-btn-active-translate: 0 0;
-        --lib-game-btn-bg-primary: var(--mat-sys-primary, #1976d2);
-        --lib-game-btn-color-primary: var(--mat-sys-on-primary, #ffffff);
+        --lib-game-btn-bg-primary: var(--ui-primary, #1976d2);
+        --lib-game-btn-color-primary: var(--ui-on-primary, #ffffff);
     }
 }
 

@@ -12,11 +12,11 @@
 // the control's error params.
 //
 // Usage:
-// <mat-form-field libErrorMessages>
-//   <mat-label>Email</mat-label>
-//   <input matInput [formControl]="emailControl" />
-//   <mat-error libMatError />
-// </mat-form-field>
+// <lib-form-field libErrorMessages>
+//   <lib-label>Email</lib-label>
+//   <input libInput [formControl]="emailControl" />
+//   <lib-error libMatError />
+// </lib-form-field>
 
 import type { OnInit } from '@angular/core';
 import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';

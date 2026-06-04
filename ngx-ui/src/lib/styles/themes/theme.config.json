@@ -1,0 +1,8 @@
+{
+  "$comment": "Seed config for the ngx-ui token generator. Edit then run `npm run gen:theme -w @singularity/ngx-ui`. `seed` drives the whole M3 palette via the HCT algorithm, so light/dark + AA contrast are guaranteed by construction. `contrast`: 0=standard, 0.5=medium, 1=high. Set tertiary/secondary/neutral to a hex to override the auto-derived hue, or null to derive from the seed. Each app may ship its own copy of this file + its own generated partial; this is the ngx-ui default (cyan, matching the previous Material default).",
+  "seed": "#00acc1",
+  "tertiary": "#f97316",
+  "secondary": null,
+  "neutral": null,
+  "contrast": 0
+}

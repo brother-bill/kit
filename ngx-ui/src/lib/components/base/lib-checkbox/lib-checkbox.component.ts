@@ -1,0 +1,121 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    ViewEncapsulation,
+    booleanAttribute,
+    computed,
+    effect,
+    inject,
+    input,
+    output,
+    signal,
+} from '@angular/core';
+import { NgControl, type ControlValueAccessor } from '@angular/forms';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
+
+let nextId = 0;
+
+/**
+ * Accessible checkbox — native `<input type="checkbox">` for built-in keyboard
+ * and AT support, with a custom `--ui-*` themed box. No Angular Material
+ * dependency. Replaces `mat-checkbox`. Implements `ControlValueAccessor`
+ * (`formControlName` / `[(ngModel)]`).
+ *
+ * @example
+ * ```html
+ * <lib-checkbox formControlName="pending">Show pending</lib-checkbox>
+ * ```
+ */
+@Component({
+    selector: 'lib-checkbox',
+    standalone: true,
+    exportAs: 'libCheckbox',
+    encapsulation: ViewEncapsulation.None,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [LibIconComponent],
+    template: `
+        <label class="lib-checkbox__label" [class.lib-checkbox--before]="labelPosition() === 'before'">
+            <input
+                type="checkbox"
+                class="lib-checkbox__native"
+                [id]="inputId"
+                [attr.aria-label]="ariaLabel()"
+                [checked]="checkedState()"
+                [indeterminate]="indeterminate()"
+                [disabled]="disabled()"
+                (change)="toggle($event)"
+                (blur)="onTouched()" />
+            <span class="lib-checkbox__box" aria-hidden="true">
+                @if (indeterminate()) {
+                    <span class="lib-checkbox__dash"></span>
+                } @else {
+                    <lib-icon class="lib-checkbox__check" name="check" />
+                }
+            </span>
+            <span class="lib-checkbox__text"><ng-content /></span>
+        </label>
+    `,
+    styleUrl: './lib-checkbox.component.scss',
+    host: { class: 'lib-checkbox' },
+})
+export class LibCheckboxComponent implements ControlValueAccessor {
+    private readonly ngControl = inject(NgControl, { optional: true, self: true });
+
+    /** Checked state for non-form usage (mat-checkbox `[checked]`). Ignored when a
+     * form control is bound. */
+    readonly checkedInput = input(false, { transform: booleanAttribute, alias: 'checked' });
+    /** Place the label before the box instead of after. */
+    readonly labelPosition = input<'before' | 'after'>('after');
+    /** Indeterminate (tri-state) display. */
+    readonly indeterminate = input(false, { transform: booleanAttribute });
+    /** Disabled override for non-form usage. */
+    readonly disabledInput = input(false, { transform: booleanAttribute, alias: 'disabled' });
+    /**
+     * Accessible name for icon-only / label-less usage (e.g. a "select all" header
+     * checkbox). Forwarded to the native `<input>` so the name lands on the actual
+     * control — `aria-label` on the host `<lib-checkbox>` is prohibited (no role)
+     * and would not label the input. Bind with `[aria-label]="..."`.
+     */
+    readonly ariaLabel = input<string | null>(null, { alias: 'aria-label' });
+
+    /** Emits the new checked state on user toggle (mat-checkbox `change`-like). */
+    readonly change = output<boolean>();
+
+    readonly inputId = `lib-checkbox-${nextId++}`;
+
+    protected readonly checkedState = signal(false);
+    private readonly _disabled = signal(false);
+    readonly disabled = computed(() => this._disabled() || this.disabledInput());
+
+    protected onChange: (value: boolean) => void = () => {};
+    protected onTouched: () => void = () => {};
+
+    constructor() {
+        if (this.ngControl) {
+            this.ngControl.valueAccessor = this;
+        } else {
+            // No form control: the `[checked]` input is the source of truth.
+            effect(() => this.checkedState.set(this.checkedInput()));
+        }
+    }
+
+    protected toggle(event: Event): void {
+        const value = (event.target as HTMLInputElement).checked;
+        this.checkedState.set(value);
+        this.onChange(value);
+        this.change.emit(value);
+    }
+
+    writeValue(value: boolean): void {
+        this.checkedState.set(!!value);
+    }
+    registerOnChange(fn: (value: boolean) => void): void {
+        this.onChange = fn;
+    }
+    registerOnTouched(fn: () => void): void {
+        this.onTouched = fn;
+    }
+    setDisabledState(isDisabled: boolean): void {
+        this._disabled.set(isDisabled);
+    }
+}

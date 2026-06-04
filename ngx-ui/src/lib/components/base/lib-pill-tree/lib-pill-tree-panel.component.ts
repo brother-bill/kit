@@ -1,4 +1,5 @@
 import { Tree, TreeItem, TreeItemGroup } from '@angular/aria/tree';
+import { LibFormFieldComponent, LibInputDirective, LibPrefixDirective } from '../lib-form-field';
 import { NgTemplateOutlet } from '@angular/common';
 import {
     afterRenderEffect,
@@ -17,10 +18,8 @@ import {
     ViewEncapsulation,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MatIconModule } from '@angular/material/icon';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
+import { LibCheckboxComponent } from '../lib-checkbox/lib-checkbox.component';
 import { _IdGenerator } from '@angular/cdk/a11y';
 import { TranslateModule } from '@ngx-translate/core';
 import type { PillTreeNode, PillTreeChangeEvent } from './lib-pill-tree.types';
@@ -62,15 +61,16 @@ interface InternalTreeNode extends PillTreeNode {
     selector: 'lib-pill-tree-panel',
     standalone: true,
     imports: [
+        LibFormFieldComponent,
+        LibInputDirective,
+        LibPrefixDirective,
         FormsModule,
         NgTemplateOutlet,
         Tree,
         TreeItem,
         TreeItemGroup,
-        MatIconModule,
-        MatCheckboxModule,
-        MatFormFieldModule,
-        MatInputModule,
+        LibIconComponent,
+        LibCheckboxComponent,
         TranslateModule,
     ],
     host: {

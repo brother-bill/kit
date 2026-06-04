@@ -1,7 +1,7 @@
-import { Directive, ElementRef, inject, input } from '@angular/core';
+import { Directive, inject, input } from '@angular/core';
 import { LibIconBtnDirective } from './lib-icon-btn.directive';
 import { LibBtnLoadingDirective } from './lib-btn-loading.directive';
-import type { LibButtonVariant } from './lib-button.config';
+import type { LibButtonVariant, LibButtonAppearance } from './lib-button.config';
 import { LIB_BUTTON_CONFIG, DEFAULT_LIB_BUTTON_CONFIG } from './lib-button.config';
 
 /**
@@ -23,38 +23,38 @@ import { LIB_BUTTON_CONFIG, DEFAULT_LIB_BUTTON_CONFIG } from './lib-button.confi
  * Usage:
  * ```html
  * <!-- Recommended: mat-button with variant styling -->
- * <button mat-button libBtn>Click me</button>
- * <button mat-button libBtn="secondary">Cancel</button>
+ * <button appearance="text" libBtn>Click me</button>
+ * <button appearance="text" libBtn="secondary">Cancel</button>
  *
  * <!-- Also supported: Material variants (functionality only) -->
- * <button mat-raised-button libBtn [loading]="true">Submit</button>
- * <button mat-fab libBtn [loading]="isLoading">
- *   <mat-icon>add</mat-icon>
+ * <button appearance="elevated" libBtn [loading]="true">Submit</button>
+ * <button appearance="fab" libBtn [loading]="isLoading">
+ *   <lib-icon name="add" />
  * </button>
  *
  * <!-- Button with icon at start -->
- * <button mat-button libBtn>
- *   <mat-icon>arrow_back</mat-icon>
+ * <button appearance="text" libBtn>
+ *   <lib-icon name="arrow_back" />
  *   Back
  * </button>
  *
  * <!-- Button with icon at end (use Material's iconPositionEnd) -->
- * <button mat-button libBtn>
+ * <button appearance="text" libBtn>
  *   Next
- *   <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+ *   <lib-icon iconPositionEnd name="arrow_forward" />
  * </button>
  *
  * <!-- Button with loading state -->
- * <button mat-button libBtn [loading]="isSubmitting">Submit</button>
+ * <button appearance="text" libBtn [loading]="isSubmitting">Submit</button>
  *
  * <!-- Icon button with accessibility -->
- * <button mat-icon-button libBtn matTooltip="Delete">
- *   <mat-icon>delete</mat-icon>
+ * <button appearance="icon" libBtn libTooltip="Delete">
+ *   <lib-icon name="delete" />
  * </button>
  *
  * <!-- Icon button with loading -->
- * <button mat-icon-button libBtn [loading]="isDeleting" matTooltip="Delete">
- *   <mat-icon>delete</mat-icon>
+ * <button appearance="icon" libBtn [loading]="isDeleting" libTooltip="Delete">
+ *   <lib-icon name="delete" />
  * </button>
  * ```
  *
@@ -78,10 +78,20 @@ import { LIB_BUTTON_CONFIG, DEFAULT_LIB_BUTTON_CONFIG } from './lib-button.confi
     standalone: true,
     exportAs: 'libBtn',
     host: {
-        class: 'lib-btn mat-primary',
-        '[class.lib-btn-primary]': '_isPrimary()',
-        '[class.lib-btn-secondary]': '_isSecondary()',
-        '[class.lib-btn-tertiary]': '_isTertiary()',
+        class: 'lib-btn',
+        '[class.lib-btn--primary]': "libBtn() === 'primary'",
+        '[class.lib-btn--secondary]': "libBtn() === 'secondary'",
+        '[class.lib-btn--tertiary]': "libBtn() === 'tertiary'",
+        '[class.lib-btn--warn]': "libBtn() === 'warn'",
+        '[class.lib-btn--neutral]': "libBtn() === 'neutral'",
+        '[class.lib-btn--text]': "appearance() === 'text'",
+        '[class.lib-btn--filled]': "appearance() === 'filled'",
+        '[class.lib-btn--outlined]': "appearance() === 'outlined'",
+        '[class.lib-btn--elevated]': "appearance() === 'elevated'",
+        '[class.lib-btn--tonal]': "appearance() === 'tonal'",
+        '[class.lib-btn--icon]': "appearance() === 'icon'",
+        '[class.lib-btn--fab]': "appearance() === 'fab'",
+        '[class.lib-btn--mini-fab]': "appearance() === 'mini-fab'",
     },
     hostDirectives: [
         LibIconBtnDirective,
@@ -92,43 +102,26 @@ import { LIB_BUTTON_CONFIG, DEFAULT_LIB_BUTTON_CONFIG } from './lib-button.confi
     ],
 })
 export class LibBtnDirective {
-    private readonly element = inject(ElementRef<HTMLElement>);
     private readonly config = inject(LIB_BUTTON_CONFIG, { optional: true });
 
     /**
-     * Button variant - controls the visual style
-     * Can be set as attribute value: libBtn="secondary"
-     * Defaults to 'primary' or config.defaultVariant
-     * Empty string (when used as bare attribute) coerces to default
+     * Button colour intent. Set as the attribute value: `libBtn="secondary"`.
+     * Bare `libBtn` coerces to the configured default ('primary').
      */
-    libBtn = input<LibButtonVariant, LibButtonVariant | ''>('primary', {
-        transform: (value: LibButtonVariant | '') =>
-            value === '' ? DEFAULT_LIB_BUTTON_CONFIG.defaultVariant : value,
-    });
+    libBtn = input<LibButtonVariant, LibButtonVariant | ''>(
+        DEFAULT_LIB_BUTTON_CONFIG.defaultVariant,
+        {
+            transform: (value: LibButtonVariant | '') =>
+                value === ''
+                    ? (this.config?.defaultVariant ?? DEFAULT_LIB_BUTTON_CONFIG.defaultVariant)
+                    : value,
+        },
+    );
 
     /**
-     * Material button variants whose own strong styling would clash with libBtn's
-     * variant styling. When the host element carries one of these attributes,
-     * libBtn applies functionality (loading, icon-btn a11y) but skips variant classes.
-     *
-     * Resolved once at construction since the host's static attributes don't change.
+     * Visual appearance. Replaces Material's `mat-*-button` selectors:
+     * text=`mat-button`, filled=`mat-flat-button`, outlined=`mat-stroked-button`,
+     * elevated=`mat-raised-button`, icon=`mat-icon-button`, fab/mini-fab=`mat-fab`/`mat-mini-fab`.
      */
-    private readonly hasMaterialVariant: boolean = (() => {
-        const forbidden =
-            this.config?.forbiddenVariants ?? DEFAULT_LIB_BUTTON_CONFIG.forbiddenVariants;
-        const el = this.element.nativeElement;
-        return forbidden.some(v => el.hasAttribute(v));
-    })();
-
-    protected _isPrimary(): boolean {
-        return !this.hasMaterialVariant && this.libBtn() === 'primary';
-    }
-
-    protected _isSecondary(): boolean {
-        return !this.hasMaterialVariant && this.libBtn() === 'secondary';
-    }
-
-    protected _isTertiary(): boolean {
-        return !this.hasMaterialVariant && this.libBtn() === 'tertiary';
-    }
+    appearance = input<LibButtonAppearance>('text');
 }

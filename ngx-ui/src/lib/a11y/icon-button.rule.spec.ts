@@ -9,7 +9,7 @@ function makeButton(html: string): HTMLButtonElement {
 
 describe('iconButtonRule', () => {
     it('flags an icon-only button without aria-label', () => {
-        const btn = makeButton(`<button mat-icon-button><mat-icon>delete</mat-icon></button>`);
+        const btn = makeButton(`<button libBtn="neutral" appearance="icon"><lib-icon name="delete" /></button>`);
         const result = iconButtonRule.validate(btn);
         expect(result).not.toBeNull();
         expect(result!.severity).toBe('error');
@@ -18,28 +18,30 @@ describe('iconButtonRule', () => {
 
     it('passes a button with aria-label set', () => {
         const btn = makeButton(
-            `<button mat-icon-button aria-label="Delete"><mat-icon>delete</mat-icon></button>`,
+            `<button libBtn="neutral" appearance="icon" aria-label="Delete"><lib-icon name="delete" /></button>`,
         );
         expect(iconButtonRule.validate(btn)).toBeNull();
     });
 
     it('passes a button with aria-labelledby set', () => {
         const btn = makeButton(
-            `<button mat-icon-button aria-labelledby="some-id"><mat-icon>delete</mat-icon></button>`,
+            `<button libBtn="neutral" appearance="icon" aria-labelledby="some-id"><lib-icon name="delete" /></button>`,
         );
         expect(iconButtonRule.validate(btn)).toBeNull();
     });
 
     it('passes a button with title set', () => {
         const btn = makeButton(
-            `<button mat-icon-button title="Delete item"><mat-icon>delete</mat-icon></button>`,
+            `<button libBtn="neutral" appearance="icon" title="Delete item"><lib-icon name="delete" /></button>`,
         );
         expect(iconButtonRule.validate(btn)).toBeNull();
     });
 
     it('passes a button with visible text alongside the icon', () => {
+        // Explicit closing tag: the browser's innerHTML parser ignores self-closing
+        // on custom elements, which would otherwise swallow the trailing text node.
         const btn = makeButton(
-            `<button mat-icon-button><mat-icon>delete</mat-icon> Delete</button>`,
+            `<button libBtn="neutral" appearance="icon"><lib-icon name="delete"></lib-icon> Delete</button>`,
         );
         expect(iconButtonRule.validate(btn)).toBeNull();
     });

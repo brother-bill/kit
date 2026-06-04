@@ -7,8 +7,7 @@ import {
     isDevMode,
     afterNextRender,
 } from '@angular/core';
-import { MatIconButton } from '@angular/material/button';
-import { MatTooltip } from '@angular/material/tooltip';
+import { LibToolTipDirective } from '../lib-tooltip/lib-tooltip.directive';
 import { LIB_BUTTON_CONFIG } from './lib-button.config';
 
 /**
@@ -21,18 +20,18 @@ import { LIB_BUTTON_CONFIG } from './lib-button.config';
  * @example
  * ```html
  * <!-- ✅ CORRECT: Use libBtn (this directive is auto-applied) -->
- * <button mat-icon-button libBtn matTooltip="Delete">
- *   <mat-icon>delete</mat-icon>
+ * <button appearance="icon" libBtn libTooltip="Delete">
+ *   <lib-icon name="delete" />
  * </button>
  *
  * <!-- ❌ WRONG: Don't use libIconBtn directly -->
- * <button mat-icon-button libIconBtn matTooltip="Delete">
- *   <mat-icon>delete</mat-icon>
+ * <button libBtn="neutral" appearance="icon" libIconBtn libTooltip="Delete">
+ *   <lib-icon name="delete" />
  * </button>
  * ```
  *
  * Features:
- * - Automatically detects icon buttons (MatIconButton)
+ * - Automatically detects icon buttons (libBtn appearance="icon")
  * - Validates presence of accessible text (aria-label, aria-labelledby, or tooltip)
  * - Adapts aria-labelledby from tooltip's aria-describedby
  * - Provides development-time warnings for accessibility issues
@@ -45,11 +44,14 @@ import { LIB_BUTTON_CONFIG } from './lib-button.config';
     standalone: true,
 })
 export class LibIconBtnDirective implements OnDestroy {
-    private readonly isIconButton = Boolean(inject(MatIconButton, { optional: true }));
-    private readonly hasTooltip = Boolean(inject(MatTooltip, { optional: true }));
-    private readonly renderer = inject(Renderer2);
     private readonly element = inject(ElementRef<HTMLButtonElement>);
+    private readonly hasTooltip = Boolean(inject(LibToolTipDirective, { optional: true }));
+    private readonly renderer = inject(Renderer2);
     private readonly config = inject(LIB_BUTTON_CONFIG, { optional: true });
+    // Icon buttons are `libBtn appearance="icon"`; detect via the host attribute
+    // (avoids a circular import with LibBtnDirective, which host-applies this one).
+    private readonly isIconButton =
+        this.element.nativeElement.getAttribute('appearance') === 'icon';
 
     private observer?: MutationObserver;
 
@@ -77,7 +79,7 @@ export class LibIconBtnDirective implements OnDestroy {
 
                 if (!hasAriaLabel && !hasAriaLabelledby && a11yMode !== 'off') {
                     const message =
-                        'Icon button lacks accessible text. Consider adding a tooltip (matTooltip), aria-label, or aria-labelledby for improved usability and accessibility.';
+                        'Icon button lacks accessible text. Consider adding a tooltip (libTooltip), aria-label, or aria-labelledby for improved usability and accessibility.';
 
                     if (a11yMode === 'strict') {
                         console.error('[lib-icon-btn]', message, button);
@@ -93,7 +95,7 @@ export class LibIconBtnDirective implements OnDestroy {
     }
 
     /**
-     * Observes changes to aria-describedby attribute (set by MatTooltip)
+     * Observes changes to aria-describedby attribute (set by LibToolTipDirective)
      * and adapts it to aria-labelledby for better accessibility.
      *
      * This follows Material Design accessibility best practices where

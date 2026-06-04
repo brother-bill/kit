@@ -19,7 +19,7 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
                 height: var(--toolbar-height, 64px);
                 padding: 0 var(--spacing-md, 1rem);
                 /* No background - inherits from parent sidenav layout */
-                color: var(--mat-sys-on-surface);
+                color: var(--ui-on-surface);
                 gap: var(--spacing-md, 1rem);
             }
         `,
