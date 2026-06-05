@@ -92,8 +92,8 @@ export class LibCdkPopoverContentComponent<T = unknown> implements AfterViewInit
     public ngAfterViewInit() {
         this.createComponent();
 
-        // For tooltip role (hover tooltips), use inverse surface colors like Material
-        // For dialog role (click popovers/menus), use surface-container-high for theme consistency
+        // For tooltip role (hover tooltips), use inverse surface colors.
+        // For dialog role (click popovers/menus), use surface-container-high for theme consistency.
         const isTooltipStyle = this.role() === 'tooltip';
         const bgColorToUse = isTooltipStyle
             ? 'var(--ui-inverse-surface, #2d3131)'
@@ -140,7 +140,7 @@ export class LibCdkPopoverContentComponent<T = unknown> implements AfterViewInit
         const host = this.popoverPanel.nativeElement;
         let fromCss = getComputedStyle(host).getPropertyValue(varName).trim();
 
-        // 2. If not found, try document root (where Material theme vars are usually defined)
+        // 2. If not found, try document root (where theme vars are defined)
         if (!fromCss) {
             fromCss = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
         }

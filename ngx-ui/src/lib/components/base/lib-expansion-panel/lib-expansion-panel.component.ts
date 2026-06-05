@@ -24,9 +24,8 @@ export interface LibExpansionPanel {
 export const LIB_EXPANSION_PANEL = new InjectionToken<LibExpansionPanel>('LIB_EXPANSION_PANEL');
 
 /**
- * Independent collapsible panel — replaces `mat-expansion-panel` (no accordion
- * single-open coordination, matching how the repo uses it). The body is only in
- * the DOM while expanded. `--ui-*` themed.
+ * Independent collapsible panel. No accordion single-open coordination.
+ * The body is only in the DOM while expanded. `--ui-*` themed.
  *
  * @example
  * ```html
@@ -74,7 +73,7 @@ export class LibExpansionPanelComponent implements LibExpansionPanel {
     }
 }
 
-/** Clickable header for {@link LibExpansionPanelComponent}. Replaces `mat-expansion-panel-header`. */
+/** Clickable header for {@link LibExpansionPanelComponent}. */
 @Component({
     selector: 'lib-expansion-panel-header',
     standalone: true,
@@ -102,7 +101,7 @@ export class LibExpansionPanelHeaderComponent {
     protected readonly panel = inject(LIB_EXPANSION_PANEL);
 }
 
-/** Title slot inside a header. Replaces `mat-panel-title`. */
+/** Title slot inside a header. */
 @Component({
     selector: 'lib-panel-title',
     standalone: true,

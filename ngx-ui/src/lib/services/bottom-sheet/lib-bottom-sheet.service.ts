@@ -4,7 +4,7 @@ import { Overlay } from '@angular/cdk/overlay';
 import type { ComponentType } from '@angular/cdk/portal';
 import type { Observable } from 'rxjs';
 
-/** Data token for a bottom sheet's content component. Replaces `MAT_BOTTOM_SHEET_DATA`. */
+/** Data token for a bottom sheet's content component. */
 export const LIB_BOTTOM_SHEET_DATA = new InjectionToken<unknown>('LIB_BOTTOM_SHEET_DATA');
 
 export interface LibBottomSheetConfig<D = unknown> {
@@ -14,7 +14,7 @@ export interface LibBottomSheetConfig<D = unknown> {
     ariaLabel?: string;
 }
 
-/** Handle to an open bottom sheet — mirrors the `MatBottomSheetRef` API in use. */
+/** Handle to an open bottom sheet. */
 export class LibBottomSheetRef<T = unknown, R = unknown> {
     constructor(private readonly cdkRef: DialogRef<R, T>) {}
 
@@ -30,9 +30,9 @@ export class LibBottomSheetRef<T = unknown, R = unknown> {
 }
 
 /**
- * Bottom sheet on CDK Dialog (bottom-anchored, full-width) — no Angular Material.
- * Replaces `MatBottomSheet`. Provides {@link LibBottomSheetRef} +
- * {@link LIB_BOTTOM_SHEET_DATA} into the opened component.
+ * Bottom sheet on CDK Dialog (bottom-anchored, full-width). Provides
+ * {@link LibBottomSheetRef} + {@link LIB_BOTTOM_SHEET_DATA} into the opened
+ * component.
  */
 @Injectable({ providedIn: 'root' })
 export class LibBottomSheetService {

@@ -5,28 +5,20 @@ import type { LibButtonVariant, LibButtonAppearance } from './lib-button.config'
 import { LIB_BUTTON_CONFIG, DEFAULT_LIB_BUTTON_CONFIG } from './lib-button.config';
 
 /**
- * Directive that applies functionality and styling to Material buttons.
- * Inspired by Oblique's ObButtonDirective.
+ * Directive that applies variant styling, loading state, and accessibility
+ * validation to `<button>` elements. Inspired by Oblique's ObButtonDirective.
  *
  * Features:
- * - Applies variant-specific styling (primary, secondary, tertiary) to mat-button/mat-icon-button
- * - Provides loading state management for ALL button types
- * - Provides accessibility validation for ALL button types
+ * - Applies variant-specific styling (primary, secondary, tertiary)
+ * - Loading state management for ALL button types
+ * - Accessibility validation for ALL button types
  * - Icon button accessibility via hostDirectives
  * - Respects global configuration
  *
- * Styling Behavior:
- * - mat-button, mat-icon-button: Gets full styling + functionality
- * - mat-raised-button, mat-fab, mat-stroked-button, mat-flat-button: Gets functionality only
- *   (variant styling is skipped to avoid conflicts with Material's built-in styles)
- *
  * Usage:
  * ```html
- * <!-- Recommended: mat-button with variant styling -->
  * <button appearance="text" libBtn>Click me</button>
  * <button appearance="text" libBtn="secondary">Cancel</button>
- *
- * <!-- Also supported: Material variants (functionality only) -->
  * <button appearance="elevated" libBtn [loading]="true">Submit</button>
  * <button appearance="fab" libBtn [loading]="isLoading">
  *   <lib-icon name="add" />
@@ -38,10 +30,10 @@ import { LIB_BUTTON_CONFIG, DEFAULT_LIB_BUTTON_CONFIG } from './lib-button.confi
  *   Back
  * </button>
  *
- * <!-- Button with icon at end (use Material's iconPositionEnd) -->
+ * <!-- Button with icon at end -->
  * <button appearance="text" libBtn>
  *   Next
- *   <lib-icon iconPositionEnd name="arrow_forward" />
+ *   <lib-icon name="arrow_forward" />
  * </button>
  *
  * <!-- Button with loading state -->
@@ -119,9 +111,7 @@ export class LibBtnDirective {
     );
 
     /**
-     * Visual appearance. Replaces Material's `mat-*-button` selectors:
-     * text=`mat-button`, filled=`mat-flat-button`, outlined=`mat-stroked-button`,
-     * elevated=`mat-raised-button`, icon=`mat-icon-button`, fab/mini-fab=`mat-fab`/`mat-mini-fab`.
+     * Visual appearance: text, filled, outlined, elevated, tonal, icon, fab, mini-fab.
      */
     appearance = input<LibButtonAppearance>('text');
 }

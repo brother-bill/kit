@@ -12,7 +12,7 @@ export interface PillFilterOption {
     /** Optional description (used in search) */
     description?: string;
 
-    /** Optional icon (Material icon name) */
+    /** Optional icon name */
     icon?: string;
 
     /** Whether this option is disabled */

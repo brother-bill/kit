@@ -35,7 +35,7 @@ export interface LibSidenavNavItem {
     /** Router link path */
     route?: string;
 
-    /** Optional icon name (Material icon) */
+    /** Optional icon name */
     icon?: string;
 
     /** Whether the item is disabled */

@@ -7,8 +7,7 @@ import {
 } from '@angular/core';
 
 /**
- * Framework-neutral separator line, themed with `--ui-outline-variant`. No
- * Angular Material dependency. Replaces `mat-divider`.
+ * Framework-neutral separator line, themed with `--ui-outline-variant`.
  *
  * @example
  * ```html

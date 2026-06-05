@@ -1,7 +1,7 @@
 // Mat Error Directive
 // Ported from Oblique Design System (github.com/oblique-bit/oblique).
 //
-// Automatically populates mat-error elements with translated validation
+// Automatically populates lib-error elements with translated validation
 // messages. Translation lookup order:
 //   1. `i18n.validation.<errorKey>`
 //   2. `<prefix><errorKey>` where prefix is the parent `[libErrorMessages]`'s

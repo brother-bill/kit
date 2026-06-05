@@ -1,14 +1,13 @@
 import { InjectionToken } from '@angular/core';
 
 /**
- * Button variant types (colour intent). `warn` maps to the error role and is the
- * target for migrated Material `color="warn"` destructive buttons.
+ * Button variant types (colour intent). `warn` maps to the error role and is used
+ * for destructive actions.
  */
 export type LibButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'warn' | 'neutral';
 
 /**
- * Button visual appearance — replaces the Material `mat-*-button` attribute
- * selectors. Self-sufficient ngx-ui styling, no Angular Material dependency.
+ * Button visual appearance. Self-sufficient ngx-ui styling via `--ui-*` tokens.
  */
 export type LibButtonAppearance =
     | 'text'

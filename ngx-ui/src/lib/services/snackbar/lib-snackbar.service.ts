@@ -19,7 +19,7 @@ export interface LibSnackbarConfig {
     panelClass?: string | string[];
 }
 
-/** Handle to an open snackbar. Mirrors the bits of `MatSnackBarRef` in use. */
+/** Handle to an open snackbar. */
 export class LibSnackbarRef {
     private readonly _afterDismissed = new Subject<void>();
     private readonly _onAction = new Subject<void>();
@@ -110,9 +110,8 @@ export class LibSnackbarComponent {
 }
 
 /**
- * Toast notifications on CDK Overlay (bottom-centre) — no Angular Material.
- * Replaces `MatSnackBar`. `open(message, action?, config?)` mirrors the
- * Material signature and returns a {@link LibSnackbarRef}.
+ * Toast notifications (CDK Overlay, bottom-centre).
+ * `open(message, action?, config?)` returns a {@link LibSnackbarRef}.
  */
 @Injectable({ providedIn: 'root' })
 export class LibSnackbarService {

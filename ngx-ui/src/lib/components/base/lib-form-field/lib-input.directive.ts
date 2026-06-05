@@ -17,9 +17,9 @@ import { LIB_FORM_FIELD_CONTROL, type LibFormFieldControl } from './lib-form-fie
 let nextId = 0;
 
 /**
- * Native input/textarea control for {@link LibFormFieldComponent}. Replaces
- * Material's `matInput`. Tracks focus/empty/disabled/required/error as signals
- * and provides itself as the field's {@link LIB_FORM_FIELD_CONTROL}.
+ * Native input/textarea control for {@link LibFormFieldComponent}. Tracks
+ * focus/empty/disabled/required/error as signals and provides itself as the
+ * field's {@link LIB_FORM_FIELD_CONTROL}.
  *
  * @example
  * ```html

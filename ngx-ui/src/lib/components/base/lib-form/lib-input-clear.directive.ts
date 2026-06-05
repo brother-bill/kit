@@ -3,8 +3,8 @@
 //
 // ⚠️ ACCESSIBILITY: The directive does NOT add an `aria-label` to the host
 // button. The consumer MUST provide one — the inner `<lib-icon name="` is
-// auto-`aria-hidden` by Material, so without a label the button has no
-// accessible name. Pass a translated label:
+// aria-hidden, so without a label the button has no accessible name.
+// Pass a translated label:
 //
 // <lib-form-field>
 //   <input libInput [formControl]="control" />
@@ -57,7 +57,7 @@ export class LibInputClearDirective implements OnInit {
     private readonly destroyRef = inject(DestroyRef);
 
     constructor() {
-        // Ensure matInput got resolved beforehand
+        // Ensure the input control got resolved beforehand
         setTimeout(() => {
             this.addParentClass('lib-text-control');
         });

@@ -1,19 +1,20 @@
 # Form Components & Directives
 
-This form system has been ported from the Oblique Design System and adapted for the Singularity ngx-ui library. It provides a comprehensive set of directives and styles for working with Angular Material form fields.
+This form system is a self-contained part of ngx-ui built on Angular Aria and CDK with `--ui-*` design tokens. It provides the `<lib-form-field>` wrapper, its content parts, and a set of directives for common input behaviours.
 
 ## Features
 
-- **Input Clear**: Add a clear button to form inputs
-- **Number Formatting**: Automatic number formatting with configurable decimal places
-- **Error Messages**: Automatic error message display with translation support
-- **Required Indicator**: Auto-detect required validators and show asterisk (*)
-- **Form Field Sizing**: `.lib-form-sm`, `.lib-form-lg` wrapper classes for consistent sizing
-- **Comprehensive Styles**: Full Material form field styling with prefixes, suffixes, and error states
+- **Form field chrome**: `<lib-form-field>` with floating label, focus ring, error subscript, prefix/suffix slots
+- **Input binding**: `[libInput]` directive wires native inputs and textareas into the field
+- **Input Clear**: `[libInputClear]` adds a clear button to any input
+- **Number Formatting**: `[libNumberFormat]` — automatic decimal formatting on blur
+- **Error Messages**: `[libErrorMessages]` + `[libMatError]` — auto-populate `<lib-error>` with translated validation messages
+- **Required Indicator**: `[libRequired]` — auto-detects `Validators.required` and adds `aria-required` + visual asterisk
+- **Form Field Sizing**: `.lib-form-sm` / `.lib-form-lg` wrapper classes
 
 ## Installation
 
-No external dependencies required! All directives work with Angular's built-in validators and forms.
+No external dependencies beyond the ngx-ui package. All directives work with Angular's built-in validators and forms.
 
 ### Importing Styles
 
@@ -25,84 +26,171 @@ In your application's main styles file, import the ngx-ui theme which includes f
 @include ngx-ui.ngx-ui-theme();
 ```
 
+## Core Parts
+
+The form field is composed from these pieces:
+
+| Symbol | Kind | Selector / token | Role |
+|---|---|---|---|
+| `LibFormFieldComponent` | Component | `lib-form-field` | Outer chrome — label, focus ring, subscript |
+| `LibLabelComponent` | Component | `lib-label` | Floating label text |
+| `LibHintComponent` | Component | `lib-hint` | Helper text in the subscript row |
+| `LibErrorComponent` | Component | `lib-error` | Error message in the subscript row (`role="alert"`) |
+| `LibPrefixDirective` | Directive | `[libPrefix]` | Content slot before the control |
+| `LibSuffixDirective` | Directive | `[libSuffix]` | Content slot after the control |
+| `LibInputDirective` | Directive | `input[libInput]`, `textarea[libInput]` | Wires a native input/textarea as the field control |
+| `LIB_FORM_FIELD_CONTROL` | Token | — | Injection token for custom control implementations |
+
 ## Usage Examples
 
-### 1. Input Clear Directive
-
-Add a clear button to any form input:
+### 1. Basic Text Input
 
 ```typescript
-import {LibInputClearDirective} from '@singularity/ngx-ui';
+import {LibFormFieldComponent, LibLabelComponent, LibInputDirective, LibErrorComponent, LibHintComponent} from '@singularity/ngx-ui';
 
 @Component({
-  imports: [LibInputClearDirective, MatFormFieldModule, MatInputModule],
-  // ...
+  imports: [
+    ReactiveFormsModule,
+    LibFormFieldComponent,
+    LibLabelComponent,
+    LibInputDirective,
+    LibHintComponent,
+    LibErrorComponent,
+  ],
 })
 ```
 
 ```html
-<mat-form-field>
-  <mat-label>Search</mat-label>
-  <input matInput [formControl]="searchControl" />
-  <button
-    type="button"
-    [libInputClear]="searchControl"
-    (cleared)="onCleared($event)"
-  >
-    <mat-icon>close</mat-icon>
-    <span class="sr-only">Clear</span>
-  </button>
-</mat-form-field>
+<lib-form-field>
+  <lib-label>Email</lib-label>
+  <input libInput type="email" [formControl]="emailControl" />
+  <lib-hint>We never share your email</lib-hint>
+  <lib-error>Enter a valid email address</lib-error>
+</lib-form-field>
 ```
 
-#### Options:
-- `[libInputClear]`: The form control (AbstractControl, NgModel, or HTMLInputElement) - **Required**
-- `[focusOnClear]`: Whether to focus input after clearing (default: true)
-- `[datePickerRef]`: Optional MatDatepicker reference for datepicker inputs
-- `(cleared)`: Event emitted when the clear button is clicked
+`<lib-error>` is only shown when the control is in an error state (invalid + touched/dirty). `<lib-hint>` is shown otherwise.
 
-### 2. Number Format Directive
+### 2. Prefixes and Suffixes
 
-Automatically format numbers with configurable decimal places:
+```html
+<!-- Icon prefix -->
+<lib-form-field>
+  <lib-label>Username</lib-label>
+  <lib-icon name="person" libPrefix />
+  <input libInput type="text" [formControl]="usernameControl" />
+</lib-form-field>
+
+<!-- Text suffix -->
+<lib-form-field>
+  <lib-label>Distance</lib-label>
+  <input libInput type="number" [formControl]="distanceControl" />
+  <span libSuffix>km</span>
+</lib-form-field>
+
+<!-- Both prefix and suffix -->
+<lib-form-field>
+  <lib-label>Price</lib-label>
+  <span libPrefix>$</span>
+  <input libInput type="number" [formControl]="priceControl" />
+  <span libSuffix>USD</span>
+</lib-form-field>
+```
+
+### 3. Input Clear Directive
+
+Add a clear button to any form input. The directive does **not** add an accessible name to the button — you must provide one.
+
+```typescript
+import {LibInputClearDirective} from '@singularity/ngx-ui';
+```
+
+```html
+<lib-form-field>
+  <lib-label>Search</lib-label>
+  <input libInput [formControl]="searchControl" />
+  <button
+    type="button"
+    libSuffix
+    [libInputClear]="searchControl"
+    [attr.aria-label]="'a11y.clear_input' | translate"
+    (cleared)="onCleared($event)"
+  >
+    <lib-icon name="close" />
+  </button>
+</lib-form-field>
+```
+
+Alternatively use a visually-hidden text span:
+
+```html
+<button type="button" libSuffix [libInputClear]="searchControl">
+  <lib-icon name="close" />
+  <span class="cdk-visually-hidden">{{ 'a11y.clear_input' | translate }}</span>
+</button>
+```
+
+#### Options
+
+| Input/Output | Type | Default | Description |
+|---|---|---|---|
+| `[libInputClear]` | `AbstractControl \| NgModel \| HTMLInputElement` | — | **Required.** The control to clear |
+| `[focusOnClear]` | `boolean` | `true` | Focus the input after clearing (only works for `HTMLInputElement`) |
+| `(cleared)` | `EventEmitter<MouseEvent>` | — | Emitted when the clear button is clicked |
+
+### 4. Number Format Directive
+
+Formats a numeric input to a fixed number of decimal places on blur.
 
 ```typescript
 import {LibNumberFormatDirective} from '@singularity/ngx-ui';
 ```
 
 ```html
-<mat-form-field>
-  <mat-label>Price</mat-label>
+<lib-form-field>
+  <lib-label>Price</lib-label>
+  <span libPrefix>$</span>
   <input
-    matInput
+    libInput
     libNumberFormat
     [decimals]="2"
     [persistent]="true"
-    [formControl]="priceControl"
     type="number"
+    [formControl]="priceControl"
   />
-</mat-form-field>
+</lib-form-field>
 ```
 
-#### Options:
-- `[decimals]`: Number of decimal places (default: 2)
-- `[persistent]`: If true, updates the form control value. If false, only updates display (default: true)
+#### Options
 
-### 3. Error Messages with Angular Validators
+| Input | Type | Default | Description |
+|---|---|---|---|
+| `[decimals]` | `number` | `2` | Number of decimal places |
+| `[persistent]` | `boolean` | `true` | If `true`, updates the form control value on blur. If `false`, updates only the displayed text |
 
-Automatically display translated validation errors using Angular's built-in validators:
+### 5. Automatic Error Messages
+
+`[libErrorMessages]` watches the bound control and exposes an `errors$` observable. `[libMatError]` listens to that observable and writes translated messages into the host `<lib-error>`.
 
 ```typescript
 import {
   LibErrorMessagesDirective,
   LibMatErrorDirective,
 } from '@singularity/ngx-ui';
-import {Validators} from '@angular/forms';
 
 @Component({
-  // ...
+  imports: [
+    ReactiveFormsModule,
+    LibFormFieldComponent,
+    LibLabelComponent,
+    LibInputDirective,
+    LibErrorComponent,
+    LibErrorMessagesDirective,
+    LibMatErrorDirective,
+  ],
 })
 export class MyComponent {
-  form = this.fb.group({
+  readonly form = inject(FormBuilder).group({
     email: ['', [Validators.required, Validators.email]],
     age: [null, [Validators.required, Validators.min(18), Validators.max(120)]],
     username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(20)]],
@@ -112,25 +200,28 @@ export class MyComponent {
 
 ```html
 <form [formGroup]="form">
-  <mat-form-field [libErrorMessages]>
-    <mat-label>Email</mat-label>
-    <input matInput formControlName="email" type="email" />
-    <mat-error />  <!-- Auto-populated with error message -->
-  </mat-form-field>
+  <lib-form-field libErrorMessages>
+    <lib-label>Email</lib-label>
+    <input libInput formControlName="email" type="email" />
+    <lib-error libMatError />  <!-- auto-populated with translated message -->
+  </lib-form-field>
 
-  <mat-form-field [libErrorMessages]>
-    <mat-label>Age</mat-label>
-    <input matInput formControlName="age" type="number" />
-    <mat-error />
-  </mat-form-field>
+  <lib-form-field libErrorMessages>
+    <lib-label>Age</lib-label>
+    <input libInput formControlName="age" type="number" />
+    <lib-error libMatError />
+  </lib-form-field>
 
-  <mat-form-field [libErrorMessages]>
-    <mat-label>Username</mat-label>
-    <input matInput formControlName="username" type="text" />
-    <mat-error />
-  </mat-form-field>
+  <lib-form-field libErrorMessages>
+    <lib-label>Username</lib-label>
+    <input libInput formControlName="username" type="text" />
+    <lib-hint>3–20 characters</lib-hint>
+    <lib-error libMatError />
+  </lib-form-field>
 </form>
 ```
+
+`[libErrorMessages]` **must** be used inside an `NgForm` or `FormGroupDirective` parent — it throws if neither is found.
 
 #### Translation Keys
 
@@ -152,104 +243,89 @@ Error messages use the pattern `i18n.validation.{errorKey}`. Add these to your t
 }
 ```
 
-If translations are missing, sensible defaults are used automatically.
+If a translation key is missing, a sensible English default is used.
 
-### 4. Required Indicator Directive
+#### Custom Translation Prefix
 
-Automatically detect required validators and add visual indicators:
+Per-field or app-wide fallback prefix for translation keys not found under `i18n.validation.*`:
+
+```html
+<!-- per-field prefix -->
+<lib-form-field [libErrorMessages] prefix="my_form.errors.">
+  ...
+</lib-form-field>
+```
+
+```typescript
+// app-wide prefix (ApplicationConfig)
+import {LIB_MAT_ERROR_PREFIX} from '@singularity/ngx-ui';
+
+{ provide: LIB_MAT_ERROR_PREFIX, useValue: 'my_app.errors.' }
+```
+
+Translation lookup order:
+1. `i18n.validation.<errorKey>`
+2. `<prefix><errorKey>` (per-field prefix, then app-wide prefix)
+3. Built-in English default
+
+### 6. Required Indicator Directive
+
+Automatically detects `Validators.required` on the bound control, sets `aria-required="true"`, and adds a visual `*` marker to the nearest `<lib-label>` inside the enclosing `<lib-form-field>`.
 
 ```typescript
 import {LibRequiredDirective} from '@singularity/ngx-ui';
-import {Validators} from '@angular/forms';
-
-@Component({
-  // ...
-})
-export class MyComponent {
-  form = this.fb.group({
-    email: ['', [Validators.required, Validators.email]],  // Has required validator
-    phone: ['']  // Optional field
-  });
-}
 ```
 
 ```html
 <form [formGroup]="form">
-  <!-- Shows asterisk (*) automatically -->
-  <mat-form-field>
-    <mat-label>Email</mat-label>
-    <input matInput formControlName="email" libRequired />
-  </mat-form-field>
+  <!-- Asterisk shown automatically -->
+  <lib-form-field>
+    <lib-label>Email</lib-label>
+    <input libInput formControlName="email" libRequired />
+  </lib-form-field>
 
   <!-- No asterisk -->
-  <mat-form-field>
-    <mat-label>Phone (Optional)</mat-label>
-    <input matInput formControlName="phone" />
-  </mat-form-field>
+  <lib-form-field>
+    <lib-label>Phone (Optional)</lib-label>
+    <input libInput formControlName="phone" />
+  </lib-form-field>
 </form>
 ```
 
-The directive:
-- ✅ Auto-detects `Validators.required` in the FormControl
-- ✅ Adds `aria-required="true"` for accessibility
-- ✅ Adds the asterisk (*) to the label (matches Material's native behavior)
-- ✅ Updates dynamically if validators change
-- ✅ Zero configuration needed
-
-### 5. Form Field Sizing
-
-Control form field sizes with wrapper classes:
+Valid selector forms:
 
 ```html
-<!-- Small forms -->
-<div class="lib-form-sm">
-  <mat-form-field>
-    <mat-label>Small Input</mat-label>
-    <input matInput type="text" />
-  </mat-form-field>
-</div>
-
-<!-- Default size (no wrapper needed) -->
-<mat-form-field>
-  <mat-label>Default Input</mat-label>
-  <input matInput type="text" />
-</mat-form-field>
-
-<!-- Large forms -->
-<div class="lib-form-lg">
-  <mat-form-field>
-    <mat-label>Large Input</mat-label>
-    <input matInput type="text" />
-  </mat-form-field>
-</div>
+<input libInput formControlName="x" libRequired />
+<input libInput [formControl]="ctrl" libRequired />
+<input libInput [(ngModel)]="value" libRequired />
 ```
 
-### 6. Prefixes and Suffixes
+The directive watches `statusChanges` and updates the marker dynamically if validators are added or removed at runtime.
 
-Material form fields support prefixes and suffixes with proper styling:
+### 7. Form Field Sizing
 
 ```html
-<!-- Icon prefix -->
-<mat-form-field>
-  <mat-label>Username</mat-label>
-  <input matInput type="text" />
-  <mat-icon matIconPrefix>person</mat-icon>
-</mat-form-field>
+<!-- Small -->
+<div class="lib-form-sm">
+  <lib-form-field>
+    <lib-label>Small Input</lib-label>
+    <input libInput type="text" />
+  </lib-form-field>
+</div>
 
-<!-- Text suffix -->
-<mat-form-field>
-  <mat-label>Distance</mat-label>
-  <input matInput type="number" />
-  <span matTextSuffix>km</span>
-</mat-form-field>
+<!-- Default (no wrapper needed) -->
+<lib-form-field>
+  <lib-label>Default Input</lib-label>
+  <input libInput type="text" />
+</lib-form-field>
 
-<!-- Both prefix and suffix -->
-<mat-form-field>
-  <mat-label>Price</mat-label>
-  <input matInput type="number" />
-  <span matTextPrefix>$</span>
-  <span matTextSuffix>USD</span>
-</mat-form-field>
+<!-- Large -->
+<div class="lib-form-lg">
+  <lib-form-field>
+    <lib-label>Large Input</lib-label>
+    <input libInput type="text" />
+  </lib-form-field>
+</div>
 ```
 
 ## Complete Example
@@ -257,10 +333,14 @@ Material form fields support prefixes and suffixes with proper styling:
 ```typescript
 import {Component, inject} from '@angular/core';
 import {FormBuilder, ReactiveFormsModule, Validators} from '@angular/forms';
-import {MatFormFieldModule} from '@angular/material/form-field';
-import {MatInputModule} from '@angular/material/input';
-import {MatIconModule} from '@angular/material/icon';
 import {
+  LibFormFieldComponent,
+  LibLabelComponent,
+  LibHintComponent,
+  LibErrorComponent,
+  LibInputDirective,
+  LibPrefixDirective,
+  LibSuffixDirective,
   LibInputClearDirective,
   LibNumberFormatDirective,
   LibErrorMessagesDirective,
@@ -272,9 +352,13 @@ import {
   selector: 'app-user-form',
   imports: [
     ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatIconModule,
+    LibFormFieldComponent,
+    LibLabelComponent,
+    LibHintComponent,
+    LibErrorComponent,
+    LibInputDirective,
+    LibPrefixDirective,
+    LibSuffixDirective,
     LibInputClearDirective,
     LibNumberFormatDirective,
     LibErrorMessagesDirective,
@@ -283,45 +367,51 @@ import {
   ],
   template: `
     <form [formGroup]="form" (ngSubmit)="onSubmit()">
-      <!-- Email with clear button and required indicator -->
-      <mat-form-field [libErrorMessages]>
-        <mat-label>Email</mat-label>
-        <input matInput formControlName="email" type="email" libRequired />
-        <button type="button" [libInputClear]="form.controls.email">
-          <mat-icon>close</mat-icon>
-        </button>
-        <mat-error />
-      </mat-form-field>
 
-      <!-- Price with number formatting and prefix -->
-      <mat-form-field [libErrorMessages]>
-        <mat-label>Price</mat-label>
+      <!-- Email: required indicator + clear button + auto error -->
+      <lib-form-field libErrorMessages>
+        <lib-label>Email</lib-label>
+        <input libInput formControlName="email" type="email" libRequired />
+        <button
+          type="button"
+          libSuffix
+          [libInputClear]="form.controls.email"
+          [attr.aria-label]="'Clear email'"
+        >
+          <lib-icon name="close" />
+        </button>
+        <lib-error libMatError />
+      </lib-form-field>
+
+      <!-- Price: prefix + number formatting + required -->
+      <lib-form-field libErrorMessages>
+        <lib-label>Price</lib-label>
+        <span libPrefix>$</span>
         <input
-          matInput
+          libInput
           libNumberFormat
           [decimals]="2"
           formControlName="price"
           type="number"
           libRequired
         />
-        <span matTextPrefix>$</span>
-        <mat-error />
-      </mat-form-field>
+        <lib-error libMatError />
+      </lib-form-field>
 
-      <!-- Username with length validation -->
-      <mat-form-field [libErrorMessages]>
-        <mat-label>Username</mat-label>
-        <input matInput formControlName="username" type="text" libRequired />
-        <mat-hint>3-20 characters</mat-hint>
-        <mat-error />
-      </mat-form-field>
+      <!-- Username: hint + length validation -->
+      <lib-form-field libErrorMessages>
+        <lib-label>Username</lib-label>
+        <input libInput formControlName="username" type="text" libRequired />
+        <lib-hint>3–20 characters</lib-hint>
+        <lib-error libMatError />
+      </lib-form-field>
 
-      <!-- Optional phone number -->
-      <mat-form-field [libErrorMessages]>
-        <mat-label>Phone (Optional)</mat-label>
-        <input matInput formControlName="phone" type="tel" />
-        <mat-error />
-      </mat-form-field>
+      <!-- Optional phone -->
+      <lib-form-field libErrorMessages>
+        <lib-label>Phone (Optional)</lib-label>
+        <input libInput formControlName="phone" type="tel" />
+        <lib-error libMatError />
+      </lib-form-field>
 
       <button type="submit" [disabled]="form.invalid">Submit</button>
     </form>
@@ -347,31 +437,21 @@ export class UserFormComponent {
 
 ## Custom Validators
 
-You can create custom validators and they'll work seamlessly with the error message system:
+Custom validators are automatically picked up by the error message system. Provide translations at `i18n.validation.<key>` (or the fallback prefix):
 
 ```typescript
-// Custom validator
 function ageValidator(control: AbstractControl): ValidationErrors | null {
   const value = control.value;
   if (!value) return null;
-
-  if (value < 18) {
-    return { 'age.tooYoung': { min: 18, actual: value } };
-  }
-  if (value > 120) {
-    return { 'age.tooOld': { max: 120, actual: value } };
-  }
-
+  if (value < 18) return { 'age.tooYoung': { min: 18, actual: value } };
+  if (value > 120) return { 'age.tooOld': { max: 120, actual: value } };
   return null;
 }
 
-// Use in form
-form = this.fb.group({
-  age: [null, [Validators.required, ageValidator]]
+readonly form = this.fb.group({
+  age: [null, [Validators.required, ageValidator]],
 });
 ```
-
-Add translations:
 
 ```json
 {
@@ -386,9 +466,32 @@ Add translations:
 }
 ```
 
-## SCSS Variables & Mixins
+## Custom Controls (LibFormFieldControl)
 
-The form system includes comprehensive SCSS variables and mixins:
+To wire a custom control (e.g. a date-picker CVA) into `<lib-form-field>`, implement the `LibFormFieldControl` interface and provide yourself via the `LIB_FORM_FIELD_CONTROL` token:
+
+```typescript
+import {LIB_FORM_FIELD_CONTROL, type LibFormFieldControl} from '@singularity/ngx-ui';
+
+@Component({
+  providers: [{provide: LIB_FORM_FIELD_CONTROL, useExisting: MyPickerComponent}],
+})
+export class MyPickerComponent implements LibFormFieldControl {
+  readonly controlId = 'my-picker';
+  readonly focused: Signal<boolean>;
+  readonly empty: Signal<boolean>;
+  readonly disabled: Signal<boolean>;
+  readonly required: Signal<boolean>;
+  readonly errorState: Signal<boolean>;
+  readonly controlType = 'input' as const;
+  setDescribedByIds(ids: string[]): void { /* wire aria-describedby */ }
+  focus(): void { /* focus the inner element */ }
+}
+```
+
+The form-field then handles the floating label, focus ring, and subscript entirely through the interface — no internal knowledge of the control type required.
+
+## SCSS Variables & Mixins
 
 ### Using Variables
 
@@ -416,67 +519,112 @@ The form system includes comprehensive SCSS variables and mixins:
 @use '@singularity/ngx-ui/styles/core/mixins/layout' as layout;
 
 .my-component {
-  // Mobile-first responsive design
-  @include layout.lib-media-breakpoint-up(md) {
-    width: 50%;
-  }
-
-  @include layout.lib-media-breakpoint-down(sm) {
-    width: 100%;
-  }
+  @include layout.lib-media-breakpoint-up(md) { width: 50%; }
+  @include layout.lib-media-breakpoint-down(sm) { width: 100%; }
 }
 ```
 
 ### Available Breakpoints
 
-- `xs`: 0px
-- `sm`: 600px
-- `md`: 905px
-- `lg`: 1240px
-- `xl`: 1440px
+- `xs`: 0px — `sm`: 600px — `md`: 905px — `lg`: 1240px — `xl`: 1440px
 
 ## Accessibility
 
-All form directives follow WCAG 2.1 AA guidelines:
+All components follow WCAG 2.1 AA:
 
-- ✅ Proper ARIA attributes (`aria-required`, `aria-invalid`, etc.)
-- ✅ Keyboard navigation support
-- ✅ Screen reader announcements for error messages
-- ✅ Focus management
-- ✅ Visual indicators for required fields
-- ✅ Error messages announced on validation
+- Proper `aria-required`, `aria-invalid`, `aria-describedby` wiring managed automatically
+- `<lib-error>` carries `role="alert"` and `aria-live="polite"` for screen-reader announcements
+- `aria-describedby` on the input is kept in sync with active `<lib-hint>` and `<lib-error>` ids
+- `[libInputClear]` button must receive an accessible name from the consumer (see example above)
+- `[libRequired]` adds `aria-required="true"` and a visual `*` marker
 
 ## API Reference
 
-### LibInputClearDirective
-
-| Input/Output | Type | Default | Description |
-|--------------|------|---------|-------------|
-| `[libInputClear]` | `AbstractControl \| NgModel \| HTMLInputElement` | - | **Required.** The form control to clear |
-| `[focusOnClear]` | `boolean` | `true` | Whether to focus the input after clearing |
-| `[datePickerRef]` | `MatDatepicker` | - | Optional datepicker reference |
-| `(cleared)` | `EventEmitter<MouseEvent>` | - | Emitted when clear button is clicked |
-
-### LibNumberFormatDirective
+### LibFormFieldComponent (`lib-form-field`)
 
 | Input | Type | Default | Description |
-|-------|------|---------|-------------|
-| `[decimals]` | `number` | `2` | Number of decimal places |
-| `[persistent]` | `boolean` | `true` | If true, updates form control. If false, only display |
+|---|---|---|---|
+| `[reserveSubscript]` | `boolean` | `true` | Hold space for the subscript row even when empty (prevents layout shift) |
 
-### LibErrorMessagesDirective
+### LibHintComponent (`lib-hint`)
+
+| Input | Type | Default | Description |
+|---|---|---|---|
+| `[id]` | `string` | auto | Stable id used by `aria-describedby` |
+| `[align]` | `'start' \| 'end'` | `'start'` | Position the hint at the start or end of the subscript row |
+
+### LibErrorComponent (`lib-error`)
+
+| Input | Type | Default | Description |
+|---|---|---|---|
+| `[id]` | `string` | auto | Stable id used by `aria-describedby` |
+
+### LibInputDirective (`input[libInput]`, `textarea[libInput]`)
+
+| Input | Type | Default | Description |
+|---|---|---|---|
+| `[id]` | `string` | auto | Override the auto-generated control id |
+| `[disabled]` | `boolean` | `false` | Disabled state for non-form usages |
+| `[required]` | `boolean` | `false` | Required state for non-form usages |
+
+### LibInputClearDirective (`[libInputClear]`)
+
+| Input/Output | Type | Default | Description |
+|---|---|---|---|
+| `[libInputClear]` | `AbstractControl \| NgModel \| HTMLInputElement` | — | **Required.** The control to clear |
+| `[focusOnClear]` | `boolean` | `true` | Focus the input after clearing (HTMLInputElement only) |
+| `(cleared)` | `EventEmitter<MouseEvent>` | — | Emitted when the button is clicked |
+
+### LibNumberFormatDirective (`[libNumberFormat]`)
+
+| Input | Type | Default | Description |
+|---|---|---|---|
+| `[decimals]` | `number` | `2` | Number of decimal places |
+| `[persistent]` | `boolean` | `true` | `true`: updates form control on blur; `false`: updates display only |
+
+### LibErrorMessagesDirective (`[libErrorMessages]`)
+
+| Input | Type | Description |
+|---|---|---|
+| `[prefix]` | `string \| undefined` | Per-field translation-key prefix (fallback after `i18n.validation.*`) |
 
 | Property | Type | Description |
-|----------|------|-------------|
+|---|---|---|
 | `errors$` | `Observable<ValidationErrors \| null>` | Observable of current validation errors |
 
-### LibRequiredDirective
+### LibMatErrorDirective (`[libMatError]`)
 
-No inputs needed - automatically detects `Validators.required` on the control.
+No inputs. Place on a `<lib-error>` inside a `[libErrorMessages]` field — reads `errors$` from the parent and renders translated messages into the element.
+
+### LIB_MAT_ERROR_PREFIX (injection token)
+
+App-wide default translation-key prefix. Provide once in `ApplicationConfig`:
+
+```typescript
+{provide: LIB_MAT_ERROR_PREFIX, useValue: 'my_app.errors.'}
+```
+
+## Migrating from Angular Material
+
+Historical reference for projects porting from `@angular/material` form fields.
+
+| Angular Material | ngx-ui replacement |
+|---|---|
+| `mat-form-field` | `lib-form-field` |
+| `mat-label` | `lib-label` |
+| `mat-error` | `lib-error` |
+| `mat-hint` | `lib-hint` |
+| `matInput` | `libInput` |
+| `matIconPrefix` / `matTextPrefix` | `libPrefix` |
+| `matIconSuffix` / `matTextSuffix` | `libSuffix` |
+| `MatFormFieldModule` | `LibFormFieldComponent` + parts (standalone imports) |
+| `MatInputModule` | `LibInputDirective` |
+
+`@angular/material` is not installed in this project — the imports above are the only supported API.
 
 ## Credits
 
-This form system was ported from the [Oblique Design System](https://oblique.bit.admin.ch/) and adapted for use in the Singularity project with modern Angular patterns and best practices.
+Directive logic ported from the [Oblique Design System](https://oblique.bit.admin.ch/) and adapted for the Singularity project with modern Angular zoneless patterns and ngx-ui design tokens.
 
 ## License
 

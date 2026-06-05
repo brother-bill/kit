@@ -7,8 +7,8 @@ import {
 } from '@angular/core';
 
 /**
- * Static display chip — replaces `mat-chip` for read-only tag/status/badge usage.
- * (The repo uses chips display-only: no listbox/grid/remove behaviour.) Visual
+ * Static display chip for read-only tag/status/badge usage.
+ * (Display-only: no listbox/grid/remove behaviour.) Visual
  * variants via `color`; `highlighted`/`selected` give the filled emphasis style.
  * Consumers may still target `lib-chip` (with their own classes) for bespoke colours.
  *
@@ -36,8 +36,8 @@ import {
 export class LibChipComponent {
     /** Colour variant. Empty = neutral surface chip. */
     readonly color = input<'primary' | 'warn' | 'accent' | ''>('');
-    /** Filled emphasis style (mirrors Material's `highlighted`). */
+    /** Filled emphasis style. */
     readonly highlighted = input(false, { transform: booleanAttribute });
-    /** Filled emphasis style (mirrors Material's `selected`). */
+    /** Filled emphasis style. */
     readonly selected = input(false, { transform: booleanAttribute });
 }

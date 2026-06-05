@@ -8,9 +8,9 @@ import {
 } from '@angular/core';
 
 /**
- * Overlay count/dot badge — replaces Material's `matBadge`. Renders a positioned
+ * Overlay count/dot badge. Renders a positioned
  * `<span class="lib-badge">` inside the host (host gets `position: relative`).
- * `--ui-*` themed. Mirrors the `matBadge*` input names.
+ * `--ui-*` themed.
  *
  * @example
  * ```html

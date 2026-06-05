@@ -27,12 +27,9 @@
  * @include theme.look();
  * ```
  *
- * @example Custom Material Palette
- * ```scss
- * @use '@angular/material' as mat;
- * @use '@singularity/ngx-ui/styles/themes/material' as theme;
- * @include theme.look($palette: mat.$blue-palette);
- * ```
+ * Brand colors come from the generated `--ui-*` tokens
+ * (`themes/theme.config.json` → `npm run gen:theme`), not from a palette
+ * argument. There is no `@angular/material` dependency.
  */
 
 // Export individual modules for advanced usage
@@ -48,14 +45,15 @@
 
 // ==========================================
 // COMBINED THEME MIXIN
-// Includes both Material and Retro looks
+// Emits both the "material" and "retro" looks
 // ==========================================
-/// @param {Map} $primary - Primary palette (default: cyan from Angular Material)
-/// @param {Map} $tertiary - Tertiary palette (default: orange from Angular Material)
+/// @param {Map} $primary - Deprecated/ignored. Colors come from the generated
+///   `--ui-*` tokens; kept only for call-site back-compat.
+/// @param {Map} $tertiary - Deprecated/ignored (see $primary).
 /// @param {String} $typography - Typography config (default: Roboto)
 /// @param {Number} $density - Density scale (default: 0)
 @mixin theme($primary: null, $tertiary: null, $typography: Roboto, $density: 0) {
-    // Apply Material look with custom or default palettes
+    // Apply the "material" look (palettes are ignored; see param docs)
     @if $primary and $tertiary {
         @include material.look($primary, $tertiary, $typography, $density);
         // Apply Retro look with same palettes (for color consistency)

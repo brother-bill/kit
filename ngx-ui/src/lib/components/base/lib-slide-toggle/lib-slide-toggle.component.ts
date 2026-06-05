@@ -16,9 +16,9 @@ let nextId = 0;
 
 /**
  * Accessible switch — native `<input type="checkbox" role="switch">` with a custom
- * `--ui-*` themed track/thumb. Replaces `mat-slide-toggle`. Implements
- * `ControlValueAccessor` (`formControlName` / `[(ngModel)]`) and supports the
- * non-form `[checked]` + `(change)` API.
+ * `--ui-*` themed track/thumb. Implements `ControlValueAccessor`
+ * (`formControlName` / `[(ngModel)]`) and supports the non-form
+ * `[checked]` + `(change)` API.
  *
  * @example
  * ```html
@@ -65,7 +65,7 @@ export class LibSlideToggleComponent implements ControlValueAccessor {
     /** Accessible label when there's no projected text content. */
     readonly ariaLabel = input<string>('', { alias: 'aria-label' });
 
-    /** Emits the new checked state on user toggle (mat-slide-toggle `change`-like). */
+    /** Emits the new checked state on user toggle. */
     readonly change = output<boolean>();
 
     readonly inputId = `lib-slide-toggle-${nextId++}`;

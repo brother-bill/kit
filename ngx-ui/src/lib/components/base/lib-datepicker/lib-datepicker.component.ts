@@ -20,9 +20,9 @@ import { LibCalendarComponent, type LibCalendarView } from '../lib-calendar/lib-
 import type { LibDatepickerInputDirective } from './lib-datepicker-input.directive';
 
 /**
- * Calendar popup — replaces `mat-datepicker`. Hosts a {@link LibCalendarComponent}
- * in a CDK Overlay anchored to its registered input ({@link LibDatepickerInputDirective}).
- * Native `Date`, no `DateAdapter`.
+ * Calendar popup. Hosts a {@link LibCalendarComponent} in a CDK Overlay
+ * anchored to its registered input ({@link LibDatepickerInputDirective}).
+ * Native `Date`, no external date adapter.
  *
  * @example
  * ```html
@@ -89,9 +89,9 @@ export class LibDatepickerComponent {
     /** Latest selectable date. */
     readonly maxDate = input<Date | null>(null);
     /**
-     * Actions mode (mirrors `mat-datepicker-actions`): a day click sets a *pending*
-     * value and keeps the popup open; the consumer commits via `applyPending()` or
-     * discards via `cancel()` (wire its projected footer buttons to those methods).
+     * Actions mode: a day click sets a *pending* value and keeps the popup open;
+     * the consumer commits via `applyPending()` or discards via `cancel()`
+     * (wire projected footer buttons to those methods).
      */
     readonly withActions = input(false, { transform: booleanAttribute });
 

@@ -30,7 +30,7 @@ export const iconButtonRule: ValidationRule = {
                     element,
                     fix: () => {
                         // Auto-fix based on icon name. lib-icon exposes its name via
-                        // the data-icon attribute; mat-icon used its text content.
+                        // the data-icon attribute.
                         const icon = element.querySelector('mat-icon, lib-icon');
                         const iconName = icon?.getAttribute('data-icon') ?? icon?.textContent ?? '';
                         if (iconName.trim()) {

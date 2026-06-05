@@ -135,9 +135,9 @@
 // FORM FIELD COMPONENT
 // ==========================================
 @mixin form-field-theme() {
-    // Material applies a 38% on-surface color to disabled inputs but ships no
-    // equivalent rule for `<span matTextPrefix>` / `matTextSuffix`. Mirror it
-    // so e.g. a `$` prefix visually matches the disabled number it precedes.
+    // A disabled input renders at 38% on-surface, but that rule doesn't cover
+    // its text prefix/suffix. Mirror it so e.g. a `$` prefix visually matches
+    // the disabled number it precedes.
     .mat-mdc-form-field.mat-form-field-disabled {
         .mat-mdc-form-field-text-prefix,
         .mat-mdc-form-field-text-suffix {
@@ -145,10 +145,10 @@
         }
     }
 
-    // In form fields with a text prefix or suffix, Material positions the
-    // resting (unfloated) label at `top: calc(container-height/2)` which
-    // doesn't account for text metrics, so the label sits a few pixels below
-    // the prefix's text baseline. A small upward translate aligns them.
+    // In form fields with a text prefix or suffix, the resting (unfloated)
+    // label sits at `top: calc(container-height/2)`, which doesn't account for
+    // text metrics, so it lands a few pixels below the prefix's text baseline.
+    // A small upward translate aligns them.
     // Scoped to prefix/suffix fields only so plain inputs stay untouched.
     .mat-mdc-form-field:has(.mat-mdc-form-field-text-prefix),
     .mat-mdc-form-field:has(.mat-mdc-form-field-text-suffix) {
@@ -211,8 +211,7 @@
 
     // Anchor the handle flush with the host's edge — `right: -3px` would
     // protrude past the host and surface as a horizontal scrollbar on any
-    // ancestor with `overflow: auto` (e.g. Material's
-    // `.mat-drawer-inner-container`). 6px sitting fully inside is grabbable.
+    // ancestor with `overflow: auto`. 6px sitting fully inside is grabbable.
     .lib-resize-handle--right {
         right: 0;
     }
@@ -231,8 +230,8 @@
 // ==========================================
 // OVERLAY / DIALOG / TOOLTIP UTILITIES
 // ==========================================
-// Cross-cutting overlay rules that need to live globally because Material's
-// CDK overlays render at the document root, outside any component's view
+// Cross-cutting overlay rules that need to live globally because CDK
+// overlays render at the document root, outside any component's view
 // encapsulation scope.
 @mixin overlay-theme() {
     // Multi-line tooltip support — `MatTooltip` collapses whitespace by

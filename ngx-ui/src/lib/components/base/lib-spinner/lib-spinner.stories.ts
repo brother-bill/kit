@@ -3,9 +3,9 @@ import { moduleMetadata } from '@storybook/angular';
 import { LibSpinnerComponent } from './lib-spinner.component';
 
 /**
- * `lib-spinner` is an indeterminate CSS spinner with `role="progressbar"`
- * (replaces `mat-spinner`). It inherits its colour from `currentColor`. Provide
- * `label` for an accessible name when the spinner stands alone.
+ * `lib-spinner` is an indeterminate CSS spinner with `role="progressbar"`.
+ * It inherits its colour from `currentColor`. Provide `label` for an
+ * accessible name when the spinner stands alone.
  */
 const meta: Meta<LibSpinnerComponent> = {
     title: 'Base/Spinner',

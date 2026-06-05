@@ -24,7 +24,7 @@ export const LIB_BUTTON_TOGGLE_GROUP = new InjectionToken<LibButtonToggleGroup>(
 );
 
 /**
- * Single-select segmented control group — replaces `mat-button-toggle-group`.
+ * Single-select segmented control group.
  * `ControlValueAccessor` (`formControlName` / `[(ngModel)]`) + a non-form `[value]`
  * input. WCAG: `role="radiogroup"` with `role="radio"` children.
  *
@@ -99,7 +99,7 @@ export class LibButtonToggleGroupComponent implements ControlValueAccessor, LibB
     }
 }
 
-/** One option in a {@link LibButtonToggleGroupComponent}. Replaces `mat-button-toggle`. */
+/** One option in a {@link LibButtonToggleGroupComponent}. */
 @Component({
     selector: 'lib-button-toggle',
     standalone: true,

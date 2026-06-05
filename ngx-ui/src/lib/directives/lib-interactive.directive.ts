@@ -3,7 +3,7 @@ import { Directive, ElementRef, inject, input, effect } from '@angular/core';
 /**
  * Directive that makes custom elements keyboard accessible and adds consistent focus styling.
  *
- * Use this for custom interactive elements that aren't standard buttons or Material components.
+ * Use this for custom interactive elements that aren't standard buttons or lib-ui components.
  * It handles:
  * - Adding tabindex="0" for keyboard focusability
  * - Adding role="button" (configurable)

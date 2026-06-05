@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { LibBtnDirective } from './lib-btn.directive';
 
 // LibIconBtnDirective is auto-applied via LibBtnDirective's hostDirectives,
-// so we test it through a `mat-icon-button libBtn` host.
+// so we test it through a `libBtn appearance="icon"` host.
 
 describe('LibIconBtnDirective', () => {
     let warnSpy: ReturnType<typeof vi.spyOn>;
@@ -21,7 +21,7 @@ describe('LibIconBtnDirective', () => {
         errorSpy.mockRestore();
     });
 
-    it('warns when an icon-only mat-icon-button has no aria-label and no tooltip', async () => {
+    it('warns when an icon-only button has no aria-label and no tooltip', async () => {
         @Component({
             standalone: true,
             imports: [LibBtnDirective, LibBtnDirective],
@@ -60,7 +60,7 @@ describe('LibIconBtnDirective', () => {
         expect(iconBtnWarnings).toHaveLength(0);
     });
 
-    it('adapts MatTooltip aria-describedby into aria-labelledby', async () => {
+    it('adapts tooltip aria-describedby into aria-labelledby', async () => {
         @Component({
             standalone: true,
             imports: [LibBtnDirective, LibBtnDirective, LibToolTipDirective],
@@ -74,7 +74,7 @@ describe('LibIconBtnDirective', () => {
         await fixture.whenStable();
 
         const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
-        // MatTooltip itself sets aria-describedby via cdk's AriaDescriber; trigger another
+        // LibToolTipDirective sets aria-describedby via CDK's AriaDescriber; trigger another
         // mutation here in case the original event already drained the observer's queue.
         const existing = button.getAttribute('aria-describedby');
         if (!existing?.includes('cdk-describedby-message')) {

@@ -27,12 +27,11 @@ function ensureSprite(doc: Document): void {
 
 /**
  * Framework-neutral icon, rendered from an inline SVG sprite of classic Material
- * Icons (see `icon-sprite.generated.ts`). No Angular Material / icon-font
- * dependency. Inherits colour from `currentColor` and sizes via `font-size`
- * (1em), so it drops in wherever `mat-icon` was.
+ * Icons (see `icon-sprite.generated.ts`). No icon-font dependency. Inherits
+ * colour from `currentColor` and sizes via `font-size` (1em).
  *
- * Decorative by default (`aria-hidden`), matching `mat-icon`. Provide
- * `ariaLabel` to expose it as a labelled `img` to assistive tech.
+ * Decorative by default (`aria-hidden`). Provide `ariaLabel` to expose it as
+ * a labelled `img` to assistive tech.
  *
  * @example
  * ```html

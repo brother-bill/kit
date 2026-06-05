@@ -34,9 +34,8 @@ describe('LibBtnLoadingDirective (via libBtn host)', () => {
         fixture.detectChanges();
 
         const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
-        // aria-busy + spinner are the load-bearing accessible cues. mat-button's own
-        // `disabled` reflection is Material's concern — the directive's contract is the
-        // ARIA semantics + the inserted spinner.
+        // aria-busy + spinner are the load-bearing accessible cues; the directive's
+        // contract is the ARIA semantics + the inserted spinner.
         expect(button.getAttribute('aria-busy')).toBe('true');
         expect(button.querySelector('lib-spinner')).not.toBeNull();
     });

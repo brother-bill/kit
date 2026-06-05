@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { LibDialogRef } from './lib-dialog-ref';
 
-/** Dialog heading. Replaces `mat-dialog-title`. Applied to a heading element. */
+/** Dialog heading. Applied to a heading element. */
 @Directive({
     selector: '[libDialogTitle]',
     standalone: true,
@@ -16,7 +16,7 @@ import { LibDialogRef } from './lib-dialog-ref';
 })
 export class LibDialogTitleDirective {}
 
-/** Scrollable dialog body. Replaces `<mat-dialog-content>`. */
+/** Scrollable dialog body. */
 @Component({
     selector: 'lib-dialog-content',
     standalone: true,
@@ -27,7 +27,7 @@ export class LibDialogTitleDirective {}
 })
 export class LibDialogContentComponent {}
 
-/** Dialog action bar. Replaces `<mat-dialog-actions>`. */
+/** Dialog action bar. */
 @Component({
     selector: 'lib-dialog-actions',
     standalone: true,
@@ -39,9 +39,8 @@ export class LibDialogContentComponent {}
 export class LibDialogActionsComponent {}
 
 /**
- * Closes the enclosing dialog when activated. Replaces `mat-dialog-close`.
- * Optionally returns a result: `<button libDialogClose>` or
- * `<button [libDialogClose]="result">`.
+ * Closes the enclosing dialog when activated. Optionally returns a result:
+ * `<button libDialogClose>` or `<button [libDialogClose]="result">`.
  */
 @Directive({
     selector: '[libDialogClose]',

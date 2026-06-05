@@ -6,8 +6,8 @@ import {
 } from './lib-button-toggle.component';
 
 /**
- * `lib-button-toggle-group` is a single-select segmented control (replaces
- * `mat-button-toggle-group`). It renders as a `role="radiogroup"` with
+ * `lib-button-toggle-group` is a single-select segmented control. It renders
+ * as a `role="radiogroup"` with
  * `role="radio"` children, and supports a non-form `[value]` input. The group
  * needs an `aria-label` so the radiogroup has an accessible name.
  */

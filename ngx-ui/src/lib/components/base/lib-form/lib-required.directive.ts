@@ -2,7 +2,7 @@
 //
 // Automatically detects if a form control has Validators.required and:
 // 1. Adds aria-required attribute
-// 2. Adds required asterisk (*) to the mat-label
+// 2. Adds required asterisk (*) to the form-field label
 //
 // Usage:
 // <lib-form-field>
@@ -84,7 +84,6 @@ export class LibRequiredDirective implements AfterViewInit {
         });
     }
 
-    // Mimics the behavior of Material for required fields
     private addRequiredMarkerToLabel(): void {
         const matFormField = this.host.nativeElement.closest('.mat-mdc-form-field');
         if (!matFormField) {

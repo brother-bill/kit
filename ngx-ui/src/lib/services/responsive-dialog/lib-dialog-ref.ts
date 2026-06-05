@@ -3,9 +3,9 @@ import type { DialogRef } from '@angular/cdk/dialog';
 import type { Observable } from 'rxjs';
 
 /**
- * Material-shaped wrapper around CDK's {@link DialogRef} so consumers keep the
- * familiar `afterClosed()` / `close()` API and the `<Component, Result>` generic
- * order. No Angular Material dependency — CDK Dialog only.
+ * Wrapper around CDK's {@link DialogRef} exposing the familiar
+ * `afterClosed()` / `close()` API with the `<Component, Result>` generic order.
+ * CDK Dialog only.
  *
  * Provided into each opened dialog by {@link ResponsiveDialogService}.
  */
@@ -22,7 +22,7 @@ export class LibDialogRef<T = unknown, R = unknown> {
         this.cdkRef.close(result);
     }
 
-    /** Emits the result once when the dialog closes (mat-style alias for `closed`). */
+    /** Emits the result once when the dialog closes (alias for CDK `closed`). */
     afterClosed(): Observable<R | undefined> {
         return this.cdkRef.closed;
     }
@@ -38,7 +38,7 @@ export class LibDialogRef<T = unknown, R = unknown> {
     }
 }
 
-/** Injection token for the data passed to a dialog. Replaces `MAT_DIALOG_DATA`. */
+/** Injection token for the data passed to a dialog. */
 export const LIB_DIALOG_DATA = new InjectionToken<unknown>('LIB_DIALOG_DATA');
 
 /** Subset of dialog options consumers use; maps onto CDK's DialogConfig. */

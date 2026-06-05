@@ -190,8 +190,8 @@ import type {
              * browsers render as inline. When laid out as a flex item with
              * display: inline, the box doesn't establish a block formatting
              * context and its block-level children can compute widths that
-             * surface as horizontal overflow on ancestor scroll containers
-             * (here: Material's .mat-drawer-inner-container). Forcing
+             * surface as horizontal overflow on ancestor scroll containers.
+             * Forcing
              * display: block makes the host take its allotted flex width and
              * lets overflow: hidden on parents actually bound nested content.
              */
@@ -372,7 +372,7 @@ import type {
                 font-variant-numeric: tabular-nums;
             }
 
-            /* Use higher specificity to override Material's default text color */
+            /* Use higher specificity for balance color overrides */
             .lib-sidenav-nav button[libListItem] .lib-sidenav-nav-item-balance.balance-positive {
                 color: var(--ui-success) !important;
             }

@@ -3,9 +3,9 @@ import { moduleMetadata } from '@storybook/angular';
 import { LibProgressBarComponent } from './lib-progress-bar.component';
 
 /**
- * `lib-progress-bar` is a linear progress indicator with `role="progressbar"`
- * (replaces the Material-backed bar). `determinate`/`buffer` modes expose `value`
- * and announce `aria-valuenow`; `indeterminate`/`query` animate continuously.
+ * `lib-progress-bar` is a linear progress indicator with `role="progressbar"`.
+ * `determinate`/`buffer` modes expose `value` and announce `aria-valuenow`;
+ * `indeterminate`/`query` animate continuously.
  * Always supply `ariaLabel` so screen readers know what the progress represents.
  */
 const meta: Meta<LibProgressBarComponent> = {

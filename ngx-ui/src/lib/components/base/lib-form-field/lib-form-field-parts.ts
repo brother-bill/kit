@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, Directive, ViewEncapsulation, input
 let hintId = 0;
 let errorId = 0;
 
-/** Floating label for a {@link LibFormFieldComponent}. Replaces `mat-label`. */
+/** Floating label for a {@link LibFormFieldComponent}. */
 @Component({
     selector: 'lib-label',
     standalone: true,
@@ -14,7 +14,7 @@ let errorId = 0;
 })
 export class LibLabelComponent {}
 
-/** Helper text shown beneath the control. Replaces `mat-hint`. */
+/** Helper text shown beneath the control. */
 @Component({
     selector: 'lib-hint',
     standalone: true,
@@ -34,7 +34,7 @@ export class LibHintComponent {
     readonly align = input<'start' | 'end'>('start');
 }
 
-/** Validation error message. Replaces `mat-error`. Announced via `role="alert"`. */
+/** Validation error message. Announced via `role="alert"`. */
 @Component({
     selector: 'lib-error',
     standalone: true,
@@ -53,7 +53,7 @@ export class LibErrorComponent {
     readonly id = input(`lib-error-${errorId++}`);
 }
 
-/** Content placed before the control inside the field box. Replaces `matPrefix`. */
+/** Content placed before the control inside the field box. */
 @Directive({
     selector: '[libPrefix]',
     standalone: true,
@@ -61,7 +61,7 @@ export class LibErrorComponent {
 })
 export class LibPrefixDirective {}
 
-/** Content placed after the control inside the field box. Replaces `matSuffix`. */
+/** Content placed after the control inside the field box. */
 @Directive({
     selector: '[libSuffix]',
     standalone: true,

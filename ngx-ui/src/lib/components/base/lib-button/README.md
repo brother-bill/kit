@@ -1,403 +1,364 @@
 # libBtn Directive
 
-The `libBtn` directive provides a consistent, accessible button system for Angular applications, extending Angular Material buttons with variant styling and automatic accessibility enhancements.
+The `libBtn` directive applies self-contained ngx-ui styling to native `<button>` and `<a>` elements via `--ui-*` design tokens. No Angular Material dependency — no `MatButtonModule`, no `mat-button` attribute, no `<mat-icon>`.
 
 ## Features
 
-- 🎨 **Variant System**: Primary, secondary, and tertiary button variants
-- ♿ **Automatic Accessibility**: Icon buttons automatically enforce accessible labels
-- ⚙️ **Global Configuration**: Configure defaults globally via dependency injection
-- 🔧 **Material Integration**: Seamlessly extends Angular Material buttons
-- 🎯 **Type-Safe**: Full TypeScript support with type definitions
-- 📋 **ESLint Support**: Custom ESLint rules for enforcing best practices
+- 🎨 **Variant System**: `primary`, `secondary`, `tertiary`, `warn`, `neutral` colour intents
+- 🖼️ **Appearance System**: `text`, `filled`, `outlined`, `elevated`, `tonal`, `icon`, `fab`, `mini-fab`
+- ♿ **Automatic Accessibility**: Icon buttons automatically enforce an accessible label at dev time
+- ⏳ **Loading State**: Built-in spinner with `[loading]`, automatic `disabled` + `aria-busy` management
+- ⚙️ **Global Configuration**: Configure defaults via `provideLibButtonConfig()`
+- 🎯 **Type-Safe**: Full TypeScript definitions for variants and appearances
 
 ## Quick Start
 
-### 1. Installation
+### 1. Import the Directive
 
-```bash
-npm install @your-org/ngx-ui
-```
-
-### 2. Configuration
-
-Configure ngx-ui in your `app.config.ts`:
-
-```typescript
-import { ApplicationConfig } from '@angular/core';
-import { provideLibUi } from '@your-org/ngx-ui';
-
-export const appConfig: ApplicationConfig = {
-  providers: [
-    provideLibUi({
-      button: {
-        defaultVariant: 'primary',
-        a11yMode: 'warn',
-        enforceIconButtonTooltips: true
-      },
-      a11y: {
-        enabled: true,
-        showVisualIndicators: true
-      }
-    })
-  ]
-};
-```
-
-### 3. Import Directives
+`LibBtnDirective` is a standalone directive. Import it (plus any helpers you need) directly in your component:
 
 ```typescript
 import { Component } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { LibBtnDirective } from '@your-org/ngx-ui';
+import { LibBtnDirective } from '@singularity/ngx-ui';
+import { LibIconComponent } from '@singularity/ngx-ui';
+import { LibToolTipDirective } from '@singularity/ngx-ui';
 
 @Component({
   selector: 'app-example',
   standalone: true,
-  imports: [
-    MatButtonModule,
-    MatIconModule,
-    MatTooltipModule,
-    LibBtnDirective
-  ],
+  imports: [LibBtnDirective, LibIconComponent, LibToolTipDirective],
   template: `
-    <button mat-button libBtn>Primary Button</button>
-    <button mat-button libBtn="secondary">Secondary Button</button>
-    <button mat-icon-button libBtn matTooltip="Delete">
-      <mat-icon>delete</mat-icon>
+    <button libBtn>Primary Button</button>
+    <button libBtn="secondary">Cancel</button>
+    <button appearance="icon" libBtn libTooltip="Delete">
+      <lib-icon name="delete" />
     </button>
   `
 })
 export class ExampleComponent {}
 ```
 
+> There is no `MatButtonModule` or any other Material import required.
+
+### 2. (Optional) Global Configuration
+
+Override defaults in `app.config.ts`:
+
+```typescript
+import { ApplicationConfig } from '@angular/core';
+import { provideLibButtonConfig } from '@singularity/ngx-ui';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideLibButtonConfig({
+      defaultVariant: 'primary',   // 'primary' | 'secondary' | 'tertiary' | 'warn' | 'neutral'
+      a11yMode: 'warn',            // 'strict' | 'warn' | 'off'
+      enforceIconButtonTooltips: true,
+      loadingDefaults: {
+        diameter: 20,
+        strokeWidth: 2,
+      },
+    }),
+  ],
+};
+```
+
 ## Usage Examples
 
 ### Basic Button Variants
 
+The directive value sets the colour intent. Bare `libBtn` resolves to the configured default (`'primary'`).
+
 ```html
-<!-- Primary variant (default) -->
-<button mat-button libBtn>Save</button>
+<!-- Primary (default) -->
+<button libBtn>Save</button>
 
-<!-- Secondary variant -->
-<button mat-button libBtn="secondary">Cancel</button>
+<!-- Secondary -->
+<button libBtn="secondary">Cancel</button>
 
-<!-- Tertiary variant -->
-<button mat-button libBtn="tertiary">Learn More</button>
+<!-- Tertiary -->
+<button libBtn="tertiary">Learn More</button>
+
+<!-- Warn — for destructive actions -->
+<button libBtn="warn">Delete Account</button>
+
+<!-- Neutral -->
+<button libBtn="neutral">Dismiss</button>
 ```
 
 ### Button Appearances
 
-Combine with Material button appearances:
+The `appearance` attribute controls the visual style. Default is `text`.
 
 ```html
-<!-- Filled buttons (default) -->
-<button mat-button libBtn>Filled Primary</button>
+<!-- Text (default) -->
+<button appearance="text" libBtn>Text Button</button>
 
-<!-- Outlined buttons -->
-<button mat-button="outlined" libBtn>Outlined Primary</button>
-<button mat-button="outlined" libBtn="secondary">Outlined Secondary</button>
+<!-- Filled -->
+<button appearance="filled" libBtn>Filled Primary</button>
+<button appearance="filled" libBtn="secondary">Filled Secondary</button>
 
-<!-- Elevated buttons -->
-<button mat-button="elevated" libBtn>Elevated Primary</button>
+<!-- Outlined -->
+<button appearance="outlined" libBtn>Outlined Primary</button>
+<button appearance="outlined" libBtn="secondary">Outlined Secondary</button>
 
-<!-- Tonal buttons -->
-<button mat-button="tonal" libBtn>Tonal Primary</button>
+<!-- Elevated -->
+<button appearance="elevated" libBtn>Elevated</button>
+
+<!-- Tonal -->
+<button appearance="tonal" libBtn>Tonal</button>
+```
+
+### Buttons with Icons
+
+Icons use `<lib-icon name="...">` (not `<mat-icon>`). Place before or after the label text.
+
+```html
+<!-- Icon at start -->
+<button appearance="text" libBtn>
+  <lib-icon name="arrow_back" />
+  Back
+</button>
+
+<!-- Icon at end -->
+<button appearance="text" libBtn>
+  Next
+  <lib-icon name="arrow_forward" />
+</button>
+
+<!-- FAB -->
+<button appearance="fab" libBtn>
+  <lib-icon name="add" />
+</button>
+
+<!-- Mini FAB -->
+<button appearance="mini-fab" libBtn>
+  <lib-icon name="edit" />
+</button>
 ```
 
 ### Icon Buttons
 
-Icon buttons automatically enforce accessibility:
+Icon-only buttons use `appearance="icon"`. They **must** have an accessible label — use `libTooltip`, `aria-label`, or `aria-labelledby`. `LibIconBtnDirective` (auto-applied via `hostDirectives`) promotes the tooltip text into `aria-labelledby` automatically.
 
 ```html
-<!-- ✅ Good: Has tooltip -->
-<button mat-icon-button libBtn matTooltip="Delete item">
-  <mat-icon>delete</mat-icon>
+<!-- ✅ Correct: tooltip provides the accessible name -->
+<button appearance="icon" libBtn libTooltip="Delete item">
+  <lib-icon name="delete" />
 </button>
 
-<!-- ✅ Good: Has aria-label -->
-<button mat-icon-button libBtn aria-label="Edit item">
-  <mat-icon>edit</mat-icon>
+<!-- ✅ Correct: explicit aria-label -->
+<button appearance="icon" libBtn aria-label="Edit item">
+  <lib-icon name="edit" />
 </button>
 
-<!-- ⚠️ Warning: Missing accessible label (dev mode warning) -->
-<button mat-icon-button libBtn>
-  <mat-icon>close</mat-icon>
+<!-- ⚠️ Dev-mode warning: missing accessible label -->
+<button appearance="icon" libBtn>
+  <lib-icon name="close" />
 </button>
 ```
+
+Tooltips use `libTooltip="..."` (string) or `[libTooltip]="expression"` for dynamic labels — **not** `matTooltip`.
 
 ### Loading States
 
-Using the existing `lib-button` component for loading:
+Add `[loading]="..."` directly on the button. When `true`, the directive:
+- Injects a `<lib-spinner>` spinner as the first child
+- Sets `disabled` on the native element
+- Sets `aria-busy="true"` for screen readers
 
-```typescript
-@Component({
-  template: `
-    <lib-button
-      [loading]="isLoading"
-      [disabled]="isLoading"
-      (clicked)="handleClick()">
-      Submit
-    </lib-button>
-  `
-})
-export class MyComponent {
-  isLoading = false;
+```html
+<!-- Regular button with loading -->
+<button appearance="filled" libBtn [loading]="isSubmitting">
+  Submit
+</button>
 
-  async handleClick() {
-    this.isLoading = true;
-    await this.submitForm();
-    this.isLoading = false;
-  }
-}
+<!-- Icon button with loading -->
+<button appearance="icon" libBtn [loading]="isDeleting" libTooltip="Delete">
+  <lib-icon name="delete" />
+</button>
+
+<!-- FAB with loading -->
+<button appearance="fab" libBtn [loading]="isLoading">
+  <lib-icon name="add" />
+</button>
 ```
+
+Optional loading inputs (also set on the `<button>` element):
+
+| Input | Type | Default | Description |
+|---|---|---|---|
+| `[loading]` | `boolean` | `false` | Show spinner and disable |
+| `[loadingDiameter]` | `number` | `20` (from config) | Spinner diameter in px |
+| `[loadingLabel]` | `string` | — | Replaces `aria-label` while loading |
 
 ### Anchor Links
 
-The directive works with anchor elements too:
+The directive works on `<a>` elements too:
 
 ```html
-<a mat-button libBtn href="/home">Home</a>
-<a mat-button libBtn="secondary" href="/about">About</a>
+<a appearance="text" libBtn href="/home">Home</a>
+<a appearance="outlined" libBtn="secondary" href="/about">About</a>
 ```
 
-## Configuration
+## API Reference
 
-### Global Configuration
+### `LibBtnDirective` — selector `[libBtn]`
 
-Configure button behavior globally:
+| Input | Type | Default | Description |
+|---|---|---|---|
+| `libBtn` | `LibButtonVariant \| ''` | `'primary'` | Colour intent: `'primary'` \| `'secondary'` \| `'tertiary'` \| `'warn'` \| `'neutral'` |
+| `appearance` | `LibButtonAppearance` | `'text'` | Visual style: `'text'` \| `'filled'` \| `'outlined'` \| `'elevated'` \| `'tonal'` \| `'icon'` \| `'fab'` \| `'mini-fab'` |
+| `[loading]` | `boolean` | `false` | Show loading spinner (via `LibBtnLoadingDirective`) |
+| `[loadingDiameter]` | `number` | global default | Spinner size override |
+| `[loadingLabel]` | `string` | — | `aria-label` while loading |
+
+`exportAs: 'libBtn'`
+
+Host directives applied automatically (never use directly):
+- `LibIconBtnDirective` — accessible-name validation for `appearance="icon"` buttons
+- `LibBtnLoadingDirective` — spinner lifecycle, `disabled`, `aria-busy`
+
+### `LibButtonConfig`
+
+| Property | Type | Default | Description |
+|---|---|---|---|
+| `defaultVariant` | `LibButtonVariant` | `'primary'` | Fallback when bare `libBtn` is used |
+| `a11yMode` | `'strict' \| 'warn' \| 'off'` | `'warn'` | How to surface icon-button a11y violations |
+| `enforceIconButtonTooltips` | `boolean` | `true` | Whether to warn on icon buttons missing a label |
+| `loadingDefaults.diameter` | `number` | `20` | Default spinner diameter |
+| `loadingDefaults.strokeWidth` | `number` | `2` | Default spinner stroke width |
+
+## Accessibility
+
+### Icon button rule
+
+When `appearance="icon"` and `enforceIconButtonTooltips` is `true` (the default), `LibIconBtnDirective` checks (in dev mode) that the button has one of:
+
+1. `libTooltip` — promoted from `aria-describedby` to `aria-labelledby` automatically
+2. `aria-label`
+3. `aria-labelledby`
+
+Violation behaviour depends on `a11yMode`:
+
+| Mode | Effect |
+|---|---|
+| `strict` | `console.error` + red outline on the button |
+| `warn` (default) | `console.warn` only |
+| `off` | No validation |
+
+### Loading state
+
+`[loading]="true"` sets `aria-busy="true"` and `disabled` simultaneously, ensuring the button is unreachable by assistive technology while the operation is in progress. Restore is automatic when `loading` returns `false`.
+
+### Best Practices
+
+1. **Always provide a tooltip or `aria-label` on icon buttons.**
+   ```html
+   <button appearance="icon" libBtn libTooltip="Close dialog">
+     <lib-icon name="close" />
+   </button>
+   ```
+
+2. **Match the variant to the action's importance.**
+   - `primary` — main / positive action (Save, Submit, Confirm)
+   - `secondary` — alternative / neutral action (Cancel, Back)
+   - `tertiary` — low-emphasis action (Learn More, Skip)
+   - `warn` — destructive action (Delete, Remove)
+   - `neutral` — de-emphasised (Dismiss, Later)
+
+3. **Use semantic HTML.**
+   ```html
+   <button type="submit" appearance="filled" libBtn>Submit Form</button>
+   <a appearance="text" libBtn href="/help">Help</a>
+   ```
+
+4. **Use strict mode in development.**
+   ```typescript
+   provideLibButtonConfig({
+     a11yMode: isDevMode() ? 'strict' : 'warn',
+   })
+   ```
+
+## Configuration — Component Level
+
+Override defaults for a subtree by providing `LIB_BUTTON_CONFIG` in a component's `providers`:
 
 ```typescript
-// app.config.ts
-import { provideLibUi } from '@your-org/ngx-ui';
-
-export const appConfig: ApplicationConfig = {
-  providers: [
-    provideLibUi({
-      button: {
-        // Default variant for all buttons
-        defaultVariant: 'secondary',
-
-        // Accessibility mode: 'strict' | 'warn' | 'off'
-        a11yMode: 'strict',
-
-        // Enforce tooltips on icon buttons
-        enforceIconButtonTooltips: true,
-
-        // Loading state defaults
-        loadingDefaults: {
-          diameter: 20,
-          labelPrefix: 'Loading',
-          strokeWidth: 2
-        },
-
-        // Forbidden Material variants (validation)
-        forbiddenVariants: [
-          'mat-raised-button',
-          'mat-fab',
-          'mat-mini-fab'
-        ]
-      }
-    })
-  ]
-};
-```
-
-### Component-Level Configuration
-
-You can also configure per-component:
-
-```typescript
-import { Component } from '@angular/core';
-import { provideLibButton } from '@your-org/ngx-ui';
+import { LIB_BUTTON_CONFIG } from '@singularity/ngx-ui';
 
 @Component({
-  selector: 'app-custom',
   providers: [
-    provideLibButton({
-      defaultVariant: 'tertiary',
-      a11yMode: 'off'
-    })
+    {
+      provide: LIB_BUTTON_CONFIG,
+      useValue: { defaultVariant: 'tertiary', a11yMode: 'off' },
+    },
   ],
-  template: `...`
+  template: `...`,
 })
 export class CustomComponent {}
 ```
 
-## Accessibility Modes
-
-### `strict` Mode
-
-Logs errors and applies visual indicators:
-
-```typescript
-a11yMode: 'strict'
-```
-
-- Icon buttons without labels: ❌ Console error + red outline
-- Forbidden variants: ❌ Console error
-
-### `warn` Mode (Default)
-
-Logs warnings only:
-
-```typescript
-a11yMode: 'warn'
-```
-
-- Icon buttons without labels: ⚠️ Console warning
-- Forbidden variants: ⚠️ Console warning
-
-### `off` Mode
-
-Disables all validation:
-
-```typescript
-a11yMode: 'off'
-```
-
-- No validation or warnings
-
-## ESLint Integration
-
-Add ESLint rules for compile-time checking:
-
-```javascript
-// eslint.config.mjs
-import ngxUiPlugin from '@your-org/ngx-ui/eslint-plugin';
-
-export default [
-  {
-    files: ['**/*.html'],
-    plugins: {
-      'ngx-ui': ngxUiPlugin
-    },
-    rules: {
-      'ngx-ui/button-accessibility': 'error',
-      'ngx-ui/icon-button-label': 'error',
-      'ngx-ui/prefer-lib-btn': 'warn'
-    }
-  }
-];
-```
-
-## Architecture
-
-The button system uses Angular's `hostDirectives` feature for composition:
-
-```
-libBtn (styling + variants)
-  └── libIconBtn (accessibility)
-        └── Automatic tooltip/aria-label validation
-```
-
-This follows Oblique's pattern of separating concerns:
-- `libBtn`: Handles visual styling and variant management
-- `libIconBtn`: Handles icon button accessibility requirements
-
-## Migration Guide
-
-### From Plain Material Buttons
-
-```diff
-- <button mat-button>Click me</button>
-+ <button mat-button libBtn>Click me</button>
-
-- <button mat-button color="accent">Secondary</button>
-+ <button mat-button libBtn="secondary">Secondary</button>
-```
-
-### From lib-button Component
-
-The new directives complement the existing `lib-button` component:
-
-```html
-<!-- Use directive for simple buttons -->
-<button mat-button libBtn>Simple</button>
-
-<!-- Use component for loading states -->
-<lib-button [loading]="isLoading">Submit</lib-button>
-```
-
-## Best Practices
-
-1. **Always use tooltips on icon buttons**
-   ```html
-   <button mat-icon-button libBtn matTooltip="Clear">
-     <mat-icon>clear</mat-icon>
-   </button>
-   ```
-
-2. **Choose appropriate variants**
-   - Primary: Main actions (Submit, Save)
-   - Secondary: Alternative actions (Cancel, Back)
-   - Tertiary: Less important actions (Learn More, Skip)
-
-3. **Use semantic HTML**
-   ```html
-   <button type="submit" mat-button libBtn>Submit Form</button>
-   <a mat-button libBtn href="/help">Help</a>
-   ```
-
-4. **Enable strict mode in development**
-   ```typescript
-   a11yMode: isDevMode() ? 'strict' : 'warn'
-   ```
-
-## API Reference
-
-### LibBtnDirective
-
-| Input | Type | Default | Description |
-|-------|------|---------|-------------|
-| `libBtn` | `'primary' \| 'secondary' \| 'tertiary'` | `'primary'` | Button variant |
-
-### LibIconBtnDirective
-
-This directive is automatically included via `hostDirectives` and requires no additional configuration.
-
-### Configuration Types
-
-See [lib-button.config.ts](../../config/lib-button.config.ts) for complete type definitions.
-
 ## Troubleshooting
 
-### Icon buttons showing warnings
+### Icon button warning in dev mode
 
-**Problem:** Getting warnings about missing accessible labels.
+**Symptom:** `[lib-icon-btn] Icon button lacks accessible text.`
 
-**Solution:** Add `matTooltip` or `aria-label`:
+**Fix:** Add `libTooltip`, `aria-label`, or `aria-labelledby`:
 ```html
-<button mat-icon-button libBtn matTooltip="Delete">
-  <mat-icon>delete</mat-icon>
+<!-- Before -->
+<button appearance="icon" libBtn>
+  <lib-icon name="delete" />
+</button>
+
+<!-- After -->
+<button appearance="icon" libBtn libTooltip="Delete">
+  <lib-icon name="delete" />
 </button>
 ```
 
 ### Styles not applying
 
-**Problem:** Button variant styles not showing.
+**Symptom:** Button renders unstyled.
 
-**Solution:** Import the styles in your global stylesheet:
+**Fix:** Ensure ngx-ui styles are imported in your global stylesheet:
 ```scss
-@import '@your-org/ngx-ui/styles';
+@use '@singularity/ngx-ui/styles';
 ```
 
-### Forbidden variant errors
+### Loading spinner not appearing
 
-**Problem:** Getting errors about forbidden Material variants.
+**Symptom:** `[loading]="true"` has no effect.
 
-**Solution:** Use `mat-button` or `mat-icon-button` instead of deprecated variants:
-```diff
-- <button mat-raised-button libBtn>Click</button>
-+ <button mat-button libBtn>Click</button>
+**Fix:** The `loading` input is forwarded from `LibBtnLoadingDirective` via `hostDirectives`. Confirm you are binding to the element that carries `libBtn`:
+```html
+<!-- Correct: [loading] on the same element as libBtn -->
+<button appearance="filled" libBtn [loading]="isSubmitting">Submit</button>
 ```
 
-## Contributing
+---
 
-See [CONTRIBUTING.md](../../../CONTRIBUTING.md) for development guidelines.
+## Migrating from `mat-button` (historical reference)
 
-## License
+> This section is for porting code written against the old `@angular/material` integration.
+> All `mat-*` attributes and imports have been **fully removed**. The table below maps the old
+> Material API to the current ngx-ui API.
 
-MIT
+| Old (Material) | New (ngx-ui) |
+|---|---|
+| `import { MatButtonModule }` | `import { LibBtnDirective }` |
+| `<button mat-button>` | `<button appearance="text" libBtn>` |
+| `<button mat-raised-button>` | `<button appearance="elevated" libBtn>` |
+| `<button mat-flat-button>` | `<button appearance="filled" libBtn>` |
+| `<button mat-stroked-button>` | `<button appearance="outlined" libBtn>` |
+| `<button mat-icon-button>` | `<button appearance="icon" libBtn>` |
+| `<button mat-fab>` | `<button appearance="fab" libBtn>` |
+| `<button mat-mini-fab>` | `<button appearance="mini-fab" libBtn>` |
+| `color="primary"` | `libBtn` (or `libBtn="primary"`) |
+| `color="accent"` | `libBtn="secondary"` |
+| `color="warn"` | `libBtn="warn"` |
+| `matTooltip="..."` | `libTooltip="..."` |
+| `<mat-icon>name</mat-icon>` | `<lib-icon name="name" />` |
+| `import { MatTooltipModule }` | `import { LibToolTipDirective }` |
+| `import { MatIconModule }` | `import { LibIconComponent }` |

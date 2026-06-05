@@ -4,10 +4,9 @@ export type LibCardAppearance = 'outlined' | 'raised' | 'filled';
 
 /**
  * A framework-neutral presentational card, built on `--ui-*` tokens with no
- * Angular Material dependency. Compose with the slot components below
- * (`lib-card-header`, `lib-card-title`, `lib-card-subtitle`, `lib-card-content`,
- * `lib-card-actions`, `lib-card-footer`) — they mirror the old `mat-card-*`
- * slots so consumer markup stays familiar.
+ * Angular Material dependency. Compose with the slot components below:
+ * `lib-card-header`, `lib-card-title`, `lib-card-subtitle`, `lib-card-content`,
+ * `lib-card-actions`, `lib-card-footer`.
  *
  * @example
  * ```html

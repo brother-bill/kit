@@ -16,15 +16,14 @@ import { LibExternalLinkDirective } from './lib-external-link/lib-external-link.
  * - `LibExternalLinkDirective` — auto-applies `target="_blank"` + `rel` +
  *   "opens in new tab" SR affordance to external `<a>` elements.
  *
- * ## Why there's no `LibMatIconDirective` here
+ * ## Why there's no global icon directive here
  *
- * An earlier iteration added a global-selector directive on `<mat-icon>` to
- * default-hide decorative icons via `aria-hidden="true"`. That was redundant:
- * **Angular Material's `MatIcon` component already sets `aria-hidden="true"`
- * on every icon host whose author didn't specify the attribute** (see
- * `node_modules/@angular/material/fesm2022/icon.mjs` — constructor). Decorative
- * behavior is the framework default; meaningful icons require explicit
- * `aria-hidden="false"` + `aria-label` from the author.
+ * An earlier iteration added a global-selector directive to default-hide
+ * decorative icons via `aria-hidden="true"`. That's unnecessary now:
+ * **`LibIconComponent` sets `aria-hidden="true"` on its own host unless the
+ * author passes an `ariaLabel`** (see `lib-icon/lib-icon.component.ts`).
+ * Decorative behavior is the component default; meaningful icons opt in with
+ * an `ariaLabel`, which exposes a labelled `role="img"`.
  *
  * Runtime dev validation of icon-button accessible-name wiring is already
  * provided by `iconButtonRule` (see `libs/ngx-ui/src/lib/a11y/`), registered

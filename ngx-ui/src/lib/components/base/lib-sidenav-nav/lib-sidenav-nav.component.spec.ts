@@ -125,8 +125,8 @@ describe('LibSidenavNavComponent', () => {
     });
 
     it('onSecondaryActionClick emits with isSecondaryAction=true and prefers secondaryActionData', () => {
-        // We can't render isCollapsible sections (mat-expansion-panel needs @angular/animations,
-        // which isn't installed). Instead, verify the component method's contract directly.
+        // We can't easily render isCollapsible sections in this unit test.
+        // Instead, verify the component method's contract directly.
         setup();
         const fixture = TestBed.createComponent(HostComponent);
         fixture.componentInstance.sections.set([{ title: 'Empty', items: [] }]);

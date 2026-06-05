@@ -3,8 +3,8 @@ import { moduleMetadata } from '@storybook/angular';
 import { LibChipComponent } from './lib-chip.component';
 
 /**
- * `lib-chip` is a static, read-only display chip (replaces `mat-chip` for
- * tag/status/badge usage). Colour variants via `color`; `highlighted`/`selected`
+ * `lib-chip` is a static, read-only display chip for tag/status/badge usage.
+ * Colour variants via `color`; `highlighted`/`selected`
  * apply the filled emphasis style.
  */
 const meta: Meta<LibChipComponent> = {

@@ -12,10 +12,9 @@ import { LIB_FORM_FIELD_CONTROL } from './lib-form-field-control';
 import { LibHintComponent, LibErrorComponent } from './lib-form-field-parts';
 
 /**
- * Framework-neutral outlined form field — floating label, focus ring, error
- * subscript, prefix/suffix slots — with no Angular Material dependency. Replaces
- * `mat-form-field` (outlined appearance). Composes with {@link LibInputDirective}
- * (or lib-select) via the {@link LIB_FORM_FIELD_CONTROL} token.
+ * Outlined form field — floating label, focus ring, error subscript,
+ * prefix/suffix slots. Composes with {@link LibInputDirective} (or lib-select)
+ * via the {@link LIB_FORM_FIELD_CONTROL} token.
  *
  * @example
  * ```html

@@ -1,5 +1,5 @@
 // lib-pill-tree - Hierarchical tree select with Angular Aria
-// Using Material Design theme variables
+// --ui-* design tokens
 
 // ============================================================================
 // HOST STYLES
@@ -372,7 +372,7 @@
     .tree-item mat-checkbox {
         flex-shrink: 0;
 
-        // Compact checkbox sizing using Material tokens
+        // Compact checkbox sizing
         --mdc-checkbox-state-layer-size: 1.25rem;
         --mat-checkbox-state-layer-size: 1.25rem;
         --mat-checkbox-touch-target-display: none;

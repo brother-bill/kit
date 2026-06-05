@@ -98,8 +98,7 @@ export class LibIconBtnDirective implements OnDestroy {
      * Observes changes to aria-describedby attribute (set by LibToolTipDirective)
      * and adapts it to aria-labelledby for better accessibility.
      *
-     * This follows Material Design accessibility best practices where
-     * tooltips on icon buttons should be used as the primary label.
+     * Tooltips on icon buttons serve as the primary accessible label.
      */
     private observeAriaDescribedbyChange(button: HTMLButtonElement): void {
         this.observer = new MutationObserver(mutations => {

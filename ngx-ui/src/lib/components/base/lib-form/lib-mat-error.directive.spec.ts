@@ -120,7 +120,7 @@ describe('LibMatErrorDirective', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        // mat-error may be removed from DOM when there are no errors. If still present,
+        // lib-error may be removed from DOM when there are no errors. If still present,
         // its text should be empty.
         const errorEl = fixture.nativeElement.querySelector('lib-error') as HTMLElement | null;
         if (errorEl) {

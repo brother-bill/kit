@@ -3,8 +3,8 @@ import { moduleMetadata } from '@storybook/angular';
 import { LibIconComponent } from './lib-icon.component';
 
 /**
- * `lib-icon` renders a classic Material icon from an inline SVG sprite (replaces
- * `mat-icon`). Icons are decorative by default (`aria-hidden`); supply `ariaLabel`
+ * `lib-icon` renders a classic Material icon from an inline SVG sprite.
+ * Icons are decorative by default (`aria-hidden`); supply `ariaLabel`
  * to expose the icon as a labelled `img` to assistive tech.
  */
 const meta: Meta<LibIconComponent> = {

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, Directive, ViewEncapsulation } from '@angular/core';
 
 /**
- * List container — replaces `mat-list` / `mat-nav-list` / `mat-action-list`.
+ * List container for plain, navigation, and action lists.
  * Items are any element carrying `libListItem` (`<a>`, `<button>`, `<div>`).
  * `--ui-*` themed; layout slots via the marker directives below.
  *
@@ -26,7 +26,7 @@ import { ChangeDetectionStrategy, Component, Directive, ViewEncapsulation } from
 })
 export class LibListComponent {}
 
-/** Row inside a {@link LibListComponent}. Replaces the `mat-list-item` directive. */
+/** Row inside a {@link LibListComponent}. */
 @Directive({
     selector: '[libListItem]',
     standalone: true,
@@ -34,7 +34,7 @@ export class LibListComponent {}
 })
 export class LibListItemDirective {}
 
-/** Leading icon slot. Replaces `matListItemIcon`. */
+/** Leading icon slot. */
 @Directive({ selector: '[libListItemIcon]', standalone: true, host: { class: 'lib-list-item__icon' } })
 export class LibListItemIconDirective {}
 
@@ -42,14 +42,14 @@ export class LibListItemIconDirective {}
 @Directive({ selector: '[libListItemText]', standalone: true, host: { class: 'lib-list-item__text' } })
 export class LibListItemTextDirective {}
 
-/** Primary text. Replaces `matListItemTitle`. */
+/** Primary text. */
 @Directive({ selector: '[libListItemTitle]', standalone: true, host: { class: 'lib-list-item__title' } })
 export class LibListItemTitleDirective {}
 
-/** Secondary text. Replaces `matListItemLine`. */
+/** Secondary text. */
 @Directive({ selector: '[libListItemLine]', standalone: true, host: { class: 'lib-list-item__line' } })
 export class LibListItemLineDirective {}
 
-/** Trailing content (right-aligned). Replaces `matListItemMeta`. */
+/** Trailing content (right-aligned). */
 @Directive({ selector: '[libListItemMeta]', standalone: true, host: { class: 'lib-list-item__meta' } })
 export class LibListItemMetaDirective {}

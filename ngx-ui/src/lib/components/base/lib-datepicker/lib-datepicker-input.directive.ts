@@ -4,9 +4,8 @@ import type { LibDatepickerComponent } from './lib-datepicker.component';
 import { formatDate, parseDate } from './date-format';
 
 /**
- * Value accessor for a `lib-datepicker` text input. Replaces Material's
- * `MatDatepickerInput`: holds a `Date | null`, formats it for display, parses
- * typed input, and is driven by the calendar popup.
+ * Value accessor for a `lib-datepicker` text input. Holds a `Date | null`,
+ * formats it for display, parses typed input, and is driven by the calendar popup.
  *
  * Provides `NG_VALUE_ACCESSOR` (overrides the native input's default accessor),
  * so `formControlName`/`ngModel` bind to a `Date`. Designed to sit alongside
@@ -45,7 +44,7 @@ export class LibDatepickerInputDirective implements ControlValueAccessor {
 
     constructor() {
         // Register with the popup once its reference resolves (declarative
-        // alternative to a Material-style @Input setter side effect).
+        // signal alternative to an @Input setter side effect).
         effect(() => this.datepicker()?.registerInput(this));
     }
 

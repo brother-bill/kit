@@ -1,7 +1,6 @@
 /**
- * Minimal date parse/format for {@link LibDatepickerInputDirective} — mirrors the
- * native Material date adapter's default display (en-US `MM/DD/YYYY`). No
- * `DateAdapter`; keeps lib-datepicker framework-neutral.
+ * Minimal date parse/format for {@link LibDatepickerInputDirective}. Uses
+ * en-US `MM/DD/YYYY` display format. No external date adapter dependency.
  */
 
 /** Format a `Date` as `MM/DD/YYYY` (empty string for null/invalid). */

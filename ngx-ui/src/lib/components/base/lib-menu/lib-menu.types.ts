@@ -2,7 +2,7 @@ export interface LibMenuItem {
     /** Label text for the menu item */
     label: string;
 
-    /** Optional icon name (Material icon) */
+    /** Optional icon name */
     icon?: string;
 
     /** Whether the item is disabled */

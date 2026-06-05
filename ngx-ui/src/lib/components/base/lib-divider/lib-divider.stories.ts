@@ -3,9 +3,9 @@ import { moduleMetadata } from '@storybook/angular';
 import { LibDividerComponent } from './lib-divider.component';
 
 /**
- * `lib-divider` is a framework-neutral separator line (replaces `mat-divider`),
- * rendered with `role="separator"`. Defaults to a horizontal rule; set
- * `vertical` for a vertical separator.
+ * `lib-divider` is a framework-neutral separator line rendered with
+ * `role="separator"`. Defaults to a horizontal rule; set `vertical` for a
+ * vertical separator.
  */
 const meta: Meta<LibDividerComponent> = {
     title: 'Base/Divider',

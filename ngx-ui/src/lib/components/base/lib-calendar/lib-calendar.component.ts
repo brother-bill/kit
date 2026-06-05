@@ -46,8 +46,7 @@ const YEARS_PER_PAGE = 24;
 
 /**
  * Framework-neutral calendar — day / month / year views, full keyboard support
- * and an ARIA `grid`. No Angular Material / DateAdapter; uses native `Date`.
- * Replaces `mat-calendar`.
+ * and an ARIA `grid`. Uses native `Date`; no DateAdapter required.
  */
 @Component({
     selector: 'lib-calendar',

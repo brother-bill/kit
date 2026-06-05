@@ -17,7 +17,7 @@ let nextId = 0;
 
 /**
  * One tab. Projects its content into a deferred `<ng-template>` so only the active
- * panel is rendered. Replaces `mat-tab`.
+ * panel is rendered.
  */
 @Component({
     selector: 'lib-tab',
@@ -33,8 +33,8 @@ export class LibTabComponent {
 }
 
 /**
- * Tab group — replaces `mat-tab-group`. ARIA `tablist`/`tab`/`tabpanel` with
- * roving-tabindex arrow-key navigation. Two-way `[(selectedIndex)]`.
+ * Tab group. ARIA `tablist`/`tab`/`tabpanel` with roving-tabindex arrow-key
+ * navigation. Two-way `[(selectedIndex)]`.
  *
  * @example
  * ```html

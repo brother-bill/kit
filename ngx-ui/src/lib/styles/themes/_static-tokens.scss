@@ -1,9 +1,8 @@
 // ============================================================
 // Static design tokens (mode-independent)
-// Replaces the typography + elevation tokens that mat.theme() used to
-// emit. Hand-authored M3 defaults (Roboto). Source of truth is --ui-*;
-// each gets a --mat-sys-* alias for back-compat during the migration.
-// Add more type scales here as components need them.
+// Hand-authored M3 typography + elevation defaults (Roboto) — the non-color
+// token scaffolding. Source of truth is --ui-*; each gets a --mat-sys-* alias
+// for back-compat. Add more type scales here as components need them.
 // ============================================================
 
 /// M3 type scale. Emits the scales the codebase consumes (title-medium,

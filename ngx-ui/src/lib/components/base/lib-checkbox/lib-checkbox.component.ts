@@ -18,7 +18,7 @@ let nextId = 0;
 /**
  * Accessible checkbox — native `<input type="checkbox">` for built-in keyboard
  * and AT support, with a custom `--ui-*` themed box. No Angular Material
- * dependency. Replaces `mat-checkbox`. Implements `ControlValueAccessor`
+ * dependency. Implements `ControlValueAccessor`
  * (`formControlName` / `[(ngModel)]`).
  *
  * @example
@@ -61,8 +61,7 @@ let nextId = 0;
 export class LibCheckboxComponent implements ControlValueAccessor {
     private readonly ngControl = inject(NgControl, { optional: true, self: true });
 
-    /** Checked state for non-form usage (mat-checkbox `[checked]`). Ignored when a
-     * form control is bound. */
+    /** Checked state for non-form usage. Ignored when a form control is bound. */
     readonly checkedInput = input(false, { transform: booleanAttribute, alias: 'checked' });
     /** Place the label before the box instead of after. */
     readonly labelPosition = input<'before' | 'after'>('after');
@@ -78,7 +77,7 @@ export class LibCheckboxComponent implements ControlValueAccessor {
      */
     readonly ariaLabel = input<string | null>(null, { alias: 'aria-label' });
 
-    /** Emits the new checked state on user toggle (mat-checkbox `change`-like). */
+    /** Emits the new checked state on user toggle. */
     readonly change = output<boolean>();
 
     readonly inputId = `lib-checkbox-${nextId++}`;

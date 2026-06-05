@@ -82,7 +82,7 @@
 
     // ==========================================
     // LIGHT MODE (.look-retro.light)
-    // Uses Material's light theme colors
+    // Shares the generated --ui-* light palette
     // ==========================================
     html.look-retro.light {
         color-scheme: light;
@@ -106,7 +106,7 @@
 
     // ==========================================
     // DARK MODE (.look-retro.dark)
-    // Uses Material's dark theme colors
+    // Shares the generated --ui-* dark palette
     // ==========================================
     html.look-retro.dark {
         color-scheme: dark;

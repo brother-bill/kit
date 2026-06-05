@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 
-/** Emitted on page change — shape-compatible with Material's `PageEvent`. */
+/** Emitted on page change. */
 export interface LibPageEvent {
     pageIndex: number;
     previousPageIndex: number;
@@ -19,7 +19,7 @@ export interface LibPageEvent {
 }
 
 /**
- * Paginator — replaces `mat-paginator`. Page-size select + range label + prev/next.
+ * Paginator — page-size select + range label + prev/next.
  * `--ui-*` themed, native `<select>` for the size (keyboard + AT for free).
  *
  * @example
@@ -103,7 +103,7 @@ export class LibPaginatorComponent {
 
     protected onSizeChange(event: Event): void {
         const newSize = Number((event.target as HTMLSelectElement).value);
-        // Keep the first visible row stable across size changes (Material behaviour).
+        // Keep the first visible row stable across size changes.
         const firstRow = this.pageIndex() * this.pageSize();
         const previousPageIndex = this.pageIndex();
         this.pageSize.set(newSize);

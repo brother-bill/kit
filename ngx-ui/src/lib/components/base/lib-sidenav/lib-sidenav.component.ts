@@ -17,12 +17,11 @@ import type {
 } from '../lib-sidenav-nav/lib-sidenav-nav.types';
 
 /**
- * App-shell sidenav — Material-free. `side` mode docks the drawer as an in-flow
- * flex column (so content reflows automatically, no margin recompute); `over`
- * mode floats it as an absolutely-positioned overlay with an optional backdrop.
- * Replaces the old `mat-sidenav`-backed version; the public API
- * (mode/opened/position/rail/resizable/sections + open/close/toggle + outputs)
- * is preserved. `--ui-*` themed.
+ * App-shell sidenav. `side` mode docks the drawer as an in-flow flex column
+ * (so content reflows automatically, no margin recompute); `over` mode floats
+ * it as an absolutely-positioned overlay with an optional backdrop. `--ui-*`
+ * themed. Public API: mode/opened/position/rail/resizable/sections +
+ * open/close/toggle + outputs.
  */
 @Component({
     selector: 'lib-sidenav',

@@ -1,9 +1,21 @@
-# ngx-ui: Angular Material → Aria/CDK Migration
+# ngx-ui: Angular Material → Aria/CDK Migration (✅ COMPLETE — archived log)
 
-> Working doc. Goal: make `libs/ngx-ui` a framework-neutral, reusable design
-> system by removing `@angular/material` entirely and rebuilding components on
-> `@angular/aria` + `@angular/cdk`, while keeping accessible, well-thought-out
-> light/dark theming. Started 2026-05-31.
+> **Status: DONE (2026-06-02). `@angular/material` is fully removed** — 0 source
+> imports, 0 `package.json` declarations, not in `node_modules`. `libs/ngx-ui` is
+> now a framework-neutral design system built on `@angular/aria` + `@angular/cdk`
+> with the `--ui-*` token system, keeping accessible light/dark theming.
+>
+> **This file is a historical record** of that migration (2026-05-31 → 2026-06-02),
+> kept for the design decisions and codemod gotchas it captured. The dated
+> sections below are a chronological log: their "Next / Remaining / Phase 4 / TODO"
+> notes describe what was still open *at that point in the log* — all of it landed
+> by the completion section at the bottom. **Do not read them as open work.**
+>
+> For the current theming system and how to use it, see
+> [`guidelines/frontend/theming/design-tokens.md`](../../../guidelines/frontend/theming/design-tokens.md).
+> The original goal: make `libs/ngx-ui` a framework-neutral, reusable design system
+> by removing `@angular/material` entirely and rebuilding on `@angular/aria` +
+> `@angular/cdk`, while keeping accessible, well-thought-out light/dark theming.
 
 ## Why we're doing this
 
@@ -82,7 +94,7 @@ tokens — then `@angular/material` can be uninstalled.
 ## Files added/changed in Phases 1–2 (NOT yet committed)
 
 Added (all in `libs/ngx-ui/`):
-- `scripts/generate-theme.mjs` — token generator. Run: `npm run gen:theme -w @singularity/ngx-ui`
+- `scripts/generate-theme.mjs` — token generator. Run: `pnpm --filter @singularity/ngx-ui run gen:theme`
 - `scripts/rename-tokens.mjs` — one-off `--mat-sys-*`→`--ui-*` color rename (dry-run by default, `--apply` to write)
 - `src/lib/styles/themes/theme.config.json` — **the seed config** (seed `#00acc1`, tertiary `#f97316`, contrast 0). Edit + regenerate to rebrand.
 - `src/lib/styles/themes/_generated-colors.scss` — GENERATED. 49 light + 49 dark `--ui-*` roles + the `mat-sys-aliases()` mixin. Do not hand-edit.
@@ -149,7 +161,7 @@ Changed:
         outlined/info; `account_balance_off`→account_balance). `lib-icon` injects
         the sprite once and renders `<use href="#mi-NAME">`; `currentColor` fill,
         1em sizing, decorative (`aria-hidden`) by default like `mat-icon`, `ariaLabel`
-        → `role="img"`. **Re-run `npm run gen:icons -w @singularity/ngx-ui` to add
+        → `role="img"`. **Re-run `pnpm --filter @singularity/ngx-ui run gen:icons` to add
         icons** (missing names render blank, never fatal). Exported (+ `LibIconName`,
         `LIB_ICON_NAMES`). Spec (5 tests).
       - [x] `lib-menu` (4/16). Behavior was ALREADY Angular Aria (`Menu`/`MenuItem`/

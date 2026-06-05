@@ -7,12 +7,10 @@ import {
 } from '@angular/core';
 
 /**
- * Framework-neutral indeterminate spinner. Pure CSS, sized by `diameter` /
+ * Indeterminate circular progress spinner. Pure CSS, sized by `diameter` /
  * `strokeWidth`, coloured by `currentColor` so it inherits the surrounding text
- * colour (ideal inside buttons). No Angular Material dependency.
- *
- * Replaces `mat-spinner` / `mat-progress-spinner` (indeterminate). For a linear
- * indicator use {@link LibProgressBarComponent} instead.
+ * colour (ideal inside buttons). For a linear indicator use
+ * {@link LibProgressBarComponent} instead.
  */
 @Component({
     selector: 'lib-spinner',

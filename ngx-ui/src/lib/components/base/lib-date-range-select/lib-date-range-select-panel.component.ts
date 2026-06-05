@@ -17,7 +17,7 @@ import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibCalendarComponent } from '../lib-calendar/lib-calendar.component';
 import { TranslateModule } from '@ngx-translate/core';
 
-/** Simple start/end range tuple (replaces Material's `DateRange<Date>`). */
+/** Simple start/end range tuple. */
 interface CalendarRange {
     start: Date | null;
     end: Date | null;

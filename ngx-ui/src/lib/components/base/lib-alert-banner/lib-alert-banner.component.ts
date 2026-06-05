@@ -240,7 +240,7 @@ export class LibAlertBannerComponent {
         return this.variant() === 'error' ? 'assertive' : 'polite';
     });
 
-    /** Material icon name for the current variant; falls back to the `icon` input then `'info'`. */
+    /** Icon name for the current variant; falls back to the `icon` input then `'info'`. */
     protected readonly iconName = computed(() => {
         switch (this.variant()) {
             case 'success':

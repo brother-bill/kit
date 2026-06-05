@@ -21,9 +21,7 @@ export type LibTooltipPosition = 'above' | 'below' | 'left' | 'right' | 'before'
 const TOOLTIP_OFFSET = 8;
 
 /**
- * Accessible tooltip directive built on CDK Overlay + `AriaDescriber` — no
- * Angular Material dependency. Drop-in replacement for the old `MatTooltip`-backed
- * directive: same `libTooltip*` input names.
+ * Accessible tooltip directive built on CDK Overlay + `AriaDescriber`.
  *
  * - Shows on hover and keyboard focus; hides on blur, mouse-leave, or Escape.
  * - Screen-reader text is exposed via `aria-describedby` (always available, not
@@ -71,9 +69,8 @@ export class LibToolTipDirective {
     libTooltipClass = input<string | string[]>('');
 
     /**
-     * Accepted for API compatibility with the previous Material-backed directive.
-     * Origin-anchored positioning is not implemented; the tooltip always anchors
-     * to the trigger element.
+     * Accepted for API compatibility. Origin-anchored positioning is not
+     * implemented; the tooltip always anchors to the trigger element.
      */
     libTooltipPositionAtOrigin = input<boolean, BooleanInput>(false, {
         transform: coerceBooleanProperty,

@@ -28,8 +28,7 @@ let nextSelectId = 0;
 
 /**
  * Single-select dropdown — combobox + listbox pattern, ARIA `aria-activedescendant`
- * keyboard model, no Angular Material dependency. Replaces `mat-select` with
- * content-projected {@link LibOptionComponent} (`lib-option`). Implements
+ * keyboard model. Content-projected {@link LibOptionComponent} (`lib-option`). Implements
  * `ControlValueAccessor` and composes with {@link LibFormFieldComponent} via the
  * {@link LIB_FORM_FIELD_CONTROL} token.
  *
@@ -120,11 +119,11 @@ export class LibSelectComponent
     readonly ngControl = inject(NgControl, { optional: true, self: true });
     private readonly destroyRef = inject(DestroyRef);
 
-    /** One-way value for non-form usage (mat-select `[value]`). Ignored when a
-     * form control is bound — the control drives the value then. */
+    /** One-way value for non-form usage. Ignored when a form control is bound
+     * — the control drives the value then. */
     readonly valueInput = input<unknown>(undefined, { alias: 'value' });
 
-    /** Emitted when the selection changes; mirrors mat-select's `{ value }` shape. */
+    /** Emitted when the selection changes; shape is `{ value }`. */
     readonly selectionChange = output<{ value: unknown }>();
     /** Two-way `[(value)]` support for non-form usage. */
     readonly valueChange = output<unknown>();
@@ -302,7 +301,7 @@ export class LibSelectComponent
         this._value.set(v);
         this.onChange(v); // CVA (form usage)
         this.valueChange.emit(v); // [(value)] (non-form)
-        this.selectionChange.emit({ value: v }); // mat-select-compatible $event.value
+        this.selectionChange.emit({ value: v }); // $event.value
         this.markTouched();
         this.close();
     }

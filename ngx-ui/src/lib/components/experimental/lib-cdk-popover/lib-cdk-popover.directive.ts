@@ -5,8 +5,8 @@
  * from `index.ts`. Consumers should import via the explicit path. The API may
  * change without a major-version bump until we're confident in its shape.
  *
- * Use Material's `MatTooltip` / `MatMenu` / `MatDialog` or CDK's `CdkConnectedOverlay`
- * directly for stable overlay needs.
+ * Use `lib-tooltip`, `lib-cdk-popover` (click/dialog), or CDK's
+ * `CdkConnectedOverlay` directly for stable overlay needs.
  */
 import type { ComponentRef, OnDestroy, Type } from '@angular/core';
 import {

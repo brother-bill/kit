@@ -1,7 +1,7 @@
 /**
- * Minimal native-`Date` drop-in for the subset of Angular Material's `DateAdapter`
- * + `MatDateFormats` that {@link LibGridCalendarComponent} uses — so the component
- * can drop `@angular/material/core` without rewriting its ~70 call sites.
+ * Minimal native-`Date` date adapter providing the small date-manipulation +
+ * formatting API surface that {@link LibGridCalendarComponent} needs. No
+ * `DateAdapter` framework dependency — plain `Date` + `Intl.DateTimeFormat`.
  */
 
 type DayNameStyle = 'long' | 'short' | 'narrow';

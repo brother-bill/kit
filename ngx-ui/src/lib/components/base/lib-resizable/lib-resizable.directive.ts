@@ -195,8 +195,7 @@ export class LibResizableDirective {
             this.renderer.setStyle(this.host, cssVar, `${width}px`, RendererStyleFlags2.DashCase);
         } else {
             // Default: write width directly (back-compat for resizable panels
-            // in flex containers — the inline style is read by flex layout
-            // and by Angular Material's drawer-margin calc).
+            // in flex containers — the inline style is read by flex layout).
             this.renderer.setStyle(this.host, 'width', `${width}px`);
         }
         this.renderer.setStyle(this.host, 'flex', `0 0 ${width}px`);

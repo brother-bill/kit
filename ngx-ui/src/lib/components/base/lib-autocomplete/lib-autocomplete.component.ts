@@ -18,7 +18,7 @@ import type { OverlayRef } from '@angular/cdk/overlay';
 import { Overlay } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
 
-/** Material-compatible option-selected payload. */
+/** Option-selected event payload. */
 export interface LibAutocompleteSelectedEvent<T = unknown> {
     option: { value: T };
 }
@@ -31,7 +31,7 @@ export interface LibAutocompleteHost {
 export const LIB_AUTOCOMPLETE = new InjectionToken<LibAutocompleteHost>('LIB_AUTOCOMPLETE');
 
 /**
- * Autocomplete panel — replaces `mat-autocomplete`. A CDK-overlay listbox of
+ * Autocomplete panel. A CDK-overlay listbox of
  * projected {@link LibAutocompleteOptionComponent}s, anchored under the input via
  * {@link LibAutocompleteTriggerDirective}. `--ui-*` themed.
  *
@@ -97,7 +97,7 @@ export class LibAutocompleteComponent implements LibAutocompleteHost {
     }
 }
 
-/** One autocomplete option. Replaces `mat-option` (inside an autocomplete). */
+/** One autocomplete option. */
 @Component({
     selector: 'lib-autocomplete-option',
     standalone: true,
@@ -130,7 +130,7 @@ export class LibAutocompleteOptionComponent {
 
 /**
  * Connects an `<input>` to a {@link LibAutocompleteComponent}, opening a CDK
- * overlay (width-matched to the input) on focus/typing. Replaces `matAutocomplete`.
+ * overlay (width-matched to the input) on focus/typing.
  */
 @Directive({
     selector: 'input[libAutocomplete]',

@@ -10,7 +10,7 @@ import type { LibDatepickerComponent } from './lib-datepicker.component';
 
 /**
  * Calendar-icon button that opens its associated {@link LibDatepickerComponent}.
- * Replaces `mat-datepicker-toggle`. Place in a form-field suffix slot:
+ * Place in a form-field suffix slot:
  *
  * @example
  * ```html
