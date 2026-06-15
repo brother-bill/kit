@@ -5,10 +5,19 @@
  * These work with any theme preset.
  */
 
+// The `[libBtn]` directive can't ship CSS via styleUrl, so its full stylesheet
+// is exposed as a mixin here and emitted by `components()` below.
+@use '../components/base/lib-button/lib-btn.directive' as lib-btn;
+
 // ==========================================
 // BUTTON COMPONENT
 // ==========================================
 @mixin button-theme() {
+    // Full `[libBtn]` stylesheet (appearances, radius, icon-button circle,
+    // cursor, hover state layer). Lives in the directive's own .scss, emitted
+    // here because directives can't use styleUrl.
+    @include lib-btn.button-component-theme();
+
     :root {
         button,
         a {
@@ -21,7 +30,10 @@
         }
     }
 
-    // Custom button styling
+    // Typography/density layer on top of the directive's structural styles.
+    // Shadows are deliberately NOT set here — the attribute selector would
+    // outrank `.lib-btn--elevated`/`--fab` and flatten their elevation. Each
+    // appearance owns its own box-shadow in the directive stylesheet.
     button[libBtn],
     button[libIconBtn] {
         font-family: var(--button-font-family);
@@ -30,12 +42,7 @@
         text-transform: var(--button-text-transform);
         letter-spacing: var(--button-letter-spacing);
         min-height: var(--button-min-height);
-
-        @if var(--button-shadow) != none {
-            box-shadow: var(--button-shadow);
-        }
     }
-
 }
 
 // ==========================================
@@ -64,10 +71,18 @@
     // CDK Dialog (@angular/cdk/dialog) renders an unstyled `.cdk-dialog-container`.
     // ngx-ui owns the surface chrome here — no Angular Material dialog.
     .cdk-dialog-container {
-        display: block;
+        // Bounded flex column so long content scrolls INSIDE the dialog while
+        // the title and actions stay pinned. `display: block` + `max-height:
+        // inherit` (which resolved to `none` on desktop) let the whole surface
+        // grow past the viewport and never scroll.
+        display: flex;
+        flex-direction: column;
         box-sizing: border-box;
         max-width: 100%;
-        max-height: inherit;
+        // dvh resolves against the viewport, so this always bounds the dialog
+        // (a percentage would resolve against the auto-height overlay pane and
+        // leave the surface unbounded → never scrolls).
+        max-height: 85dvh;
         padding: var(--spacing-lg, 1.5rem);
         border-radius: var(--dialog-radius, 12px);
         background: var(--ui-surface-container-high, var(--ui-surface));
@@ -76,24 +91,60 @@
             0 8px 24px rgb(0 0 0 / 0.2),
             0 2px 8px rgb(0 0 0 / 0.12);
         outline: none;
-        overflow: auto;
+        // Form-field floating labels notch their outline by painting the
+        // dialog's own surface colour; tell them what that is.
+        --lff-notch-bg: var(--ui-surface-container-high, var(--ui-surface));
+    }
+
+    // CDK renders the dialog COMPONENT (e.g. <app-foo-dialog>) as the single
+    // element child of the container (via `<ng-template cdkPortalOutlet/>`).
+    // That host sits between the flex container and the title/content/actions,
+    // so without making it a flex column too, `.lib-dialog__content`'s
+    // `flex: 1 1 auto` has no flex parent and never gets a bounded height to
+    // scroll within. Stretch it to fill and let it shrink.
+    .cdk-dialog-container > * {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: 100%;
+        box-sizing: border-box;
     }
 
     .lib-dialog__title {
+        flex: 0 0 auto;
         margin: 0 0 var(--spacing-md, 1rem);
-        font: var(--ui-title-large, 600 1.25rem / 1.6 inherit);
+        // Explicit props — NOT `font: var(--ui-title-large, … inherit)`: that
+        // token is undefined and `inherit` is illegal as the family in a `font`
+        // shorthand, so the whole declaration was being dropped (unstyled
+        // title). These survive any global heading reset.
+        font-size: var(--ui-title-large-size, 1.375rem);
+        font-weight: var(--ui-title-large-weight, 600);
+        line-height: 1.4;
         color: var(--ui-on-surface);
     }
 
     .lib-dialog__content {
+        // The scroll region. `min-height: 0` is what actually lets a flex child
+        // shrink below its content size and scroll.
+        flex: 1 1 auto;
+        min-height: 0;
         display: block;
         // A floated outline label renders above the field border, so give the
         // first content element a little headroom under the title.
         padding-top: var(--spacing-sm, 0.5rem);
         overflow: auto;
+        // `overflow: auto` clips at the padding box, which would cut off the
+        // focus ring / outline of controls flush against the edge (e.g. a
+        // checkbox on the left). A little inline padding, pulled back with a
+        // matching negative margin, gives rings room while keeping content
+        // visually aligned with the title and actions.
+        padding-inline: 4px;
+        margin-inline: -4px;
     }
 
     .lib-dialog__actions {
+        flex: 0 0 auto;
         display: flex;
         align-items: center;
         justify-content: flex-end;
@@ -135,25 +186,13 @@
 // FORM FIELD COMPONENT
 // ==========================================
 @mixin form-field-theme() {
-    // A disabled input renders at 38% on-surface, but that rule doesn't cover
-    // its text prefix/suffix. Mirror it so e.g. a `$` prefix visually matches
-    // the disabled number it precedes.
-    .mat-mdc-form-field.mat-form-field-disabled {
-        .mat-mdc-form-field-text-prefix,
-        .mat-mdc-form-field-text-suffix {
+    // A disabled input renders dimmed, but that doesn't cover its text
+    // prefix/suffix. Mirror it so e.g. a `$` prefix visually matches the
+    // disabled value it precedes.
+    .lib-form-field--disabled {
+        .lib-form-field__prefix,
+        .lib-form-field__suffix {
             color: color-mix(in srgb, var(--ui-on-surface) 38%, transparent);
-        }
-    }
-
-    // In form fields with a text prefix or suffix, the resting (unfloated)
-    // label sits at `top: calc(container-height/2)`, which doesn't account for
-    // text metrics, so it lands a few pixels below the prefix's text baseline.
-    // A small upward translate aligns them.
-    // Scoped to prefix/suffix fields only so plain inputs stay untouched.
-    .mat-mdc-form-field:has(.mat-mdc-form-field-text-prefix),
-    .mat-mdc-form-field:has(.mat-mdc-form-field-text-suffix) {
-        .mdc-floating-label:not(.mdc-floating-label--float-above) {
-            translate: 0 -3px;
         }
     }
 }
@@ -234,18 +273,15 @@
 // overlays render at the document root, outside any component's view
 // encapsulation scope.
 @mixin overlay-theme() {
-    // Multi-line tooltip support — `MatTooltip` collapses whitespace by
+    // Multi-line tooltip support — the tooltip collapses whitespace by
     // default; this preserves `\n` so consumers can render multi-line text.
     .multiline-tooltip {
         white-space: pre-line !important;
     }
 
-    // `ResponsiveDialogService` sets this panelClass on phone breakpoints so
-    // dialogs go full-screen edge-to-edge.
-    .mobile-fullscreen-dialog .mat-mdc-dialog-surface {
-        border-radius: 0 !important;
-        max-height: 100dvh !important;
-    }
+    // (Mobile full-screen sizing is handled on .cdk-dialog-container in
+    // dialog-theme(); the old .mat-mdc-dialog-surface rule targeted Angular
+    // Material's removed dialog surface and was a no-op.)
 }
 
 // ==========================================

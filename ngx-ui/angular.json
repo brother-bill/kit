@@ -53,9 +53,19 @@
                         }
                     }
                 },
+                "storybook-host": {
+                    "builder": "@angular-devkit/build-angular:browser",
+                    "options": {
+                        "outputPath": "dist/ngx-ui-storybook-host",
+                        "index": ".storybook/host/index.html",
+                        "main": ".storybook/host/main.ts",
+                        "tsConfig": ".storybook/tsconfig.json"
+                    }
+                },
                 "storybook": {
                     "builder": "@storybook/angular:start-storybook",
                     "options": {
+                        "browserTarget": "ngx-ui:storybook-host",
                         "configDir": ".storybook",
                         "tsConfig": ".storybook/tsconfig.json",
                         "compodoc": false,
@@ -69,6 +79,7 @@
                 "build-storybook": {
                     "builder": "@storybook/angular:build-storybook",
                     "options": {
+                        "browserTarget": "ngx-ui:storybook-host",
                         "configDir": ".storybook",
                         "tsConfig": ".storybook/tsconfig.json",
                         "compodoc": false,

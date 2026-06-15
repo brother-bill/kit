@@ -1,4 +1,5 @@
 import type { EnvironmentProviders, Provider } from '@angular/core';
+import { OVERLAY_DEFAULT_CONFIG } from '@angular/cdk/overlay';
 import type { LibButtonConfig } from '../components/base/lib-button/lib-button.config';
 import { provideLibButtonConfig } from '../components/base/lib-button/lib-button.config';
 import type { LibA11yConfig } from '../config/lib-a11y.config';
@@ -75,7 +76,17 @@ export interface LibUiConfig {
  * ```
  */
 export function provideLibUi(config?: LibUiConfig): (Provider | EnvironmentProviders)[] {
-    const providers: (Provider | EnvironmentProviders)[] = [];
+    const providers: (Provider | EnvironmentProviders)[] = [
+        // Render CDK overlays (dialogs, connected dropdowns) with normal z-index
+        // stacking instead of the browser top layer (CDK's default since v20).
+        // Top-layer overlays paint above ALL z-indexed content, including
+        // third-party modals like Plaid/Stripe (which use very high z-indexes we
+        // can't control) — that left those modals hidden *behind* our dialogs.
+        // With z-index stacking they layer correctly. ngx-ui floating UI that
+        // must sit above dialogs (lib-menu, lib-select) uses the top layer
+        // itself, so it still wins.
+        { provide: OVERLAY_DEFAULT_CONFIG, useValue: { usePopover: false } },
+    ];
 
     // Button configuration
     if (config?.button) {

@@ -6,20 +6,27 @@
 }
 
 .lib-list-item {
+    // Layout knobs are exposed as custom properties so consumers (e.g. the
+    // sidenav rail) can re-theme density/shape WITHOUT !important overrides.
+    --lib-list-item-padding-block: 0.25rem;
+    --lib-list-item-padding-inline: 1rem;
+    --lib-list-item-min-height: 48px;
+    --lib-list-item-radius: 8px;
+
     display: flex;
     align-items: center;
     gap: 0.5rem;
     width: 100%;
     box-sizing: border-box;
-    min-height: 48px;
-    padding: 0.25rem 1rem;
+    min-height: var(--lib-list-item-min-height);
+    padding: var(--lib-list-item-padding-block) var(--lib-list-item-padding-inline);
     border: none;
     background: transparent;
     color: var(--ui-on-surface);
     font: inherit;
     text-align: left;
     text-decoration: none;
-    border-radius: 8px;
+    border-radius: var(--lib-list-item-radius);
 
     // Interactive items (anchors / buttons)
     &:is(a, button) {

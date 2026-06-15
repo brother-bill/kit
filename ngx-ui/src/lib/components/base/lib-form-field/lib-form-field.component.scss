@@ -6,6 +6,11 @@
     width: 100%;
     --lff-border: var(--ui-outline);
     --lff-label: var(--ui-on-surface-variant);
+    // Colour painted behind the floated label to "notch" the outline. Must
+    // match the field's backdrop, so containers on a non-base surface (e.g. a
+    // dialog uses --ui-surface-container-high) override this var; see
+    // dialog-theme() in styles/_components.scss.
+    --lff-notch-bg: var(--ui-surface);
 }
 
 .lib-form-field__box {
@@ -32,8 +37,12 @@
 }
 
 // The control itself (input/textarea/select trigger).
-.lib-form-field .lib-input,
-.lib-form-field__infix ::ng-deep .lib-input {
+// NOTE: no `::ng-deep` here. This component is ViewEncapsulation.None, so
+// `.lib-form-field .lib-input` is already a global selector that matches the
+// projected control. A `::ng-deep` variant in the selector list caused the
+// whole rule to be dropped at build time → inputs rendered with default UA
+// chrome (border/white box). Plain descendant selectors are correct here.
+.lib-form-field .lib-input {
     width: 100%;
     border: none;
     outline: none;
@@ -42,10 +51,45 @@
     font: inherit;
     padding: 0.875rem 0;
     min-width: 0;
+    // Strip the UA control chrome (number/date/search paint their own opaque
+    // box otherwise, which doesn't match the flat outlined field).
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: textfield;
+}
+
+// number: remove the spin buttons so the field reads as a plain text box.
+.lib-form-field .lib-input::-webkit-outer-spin-button,
+.lib-form-field .lib-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+// date/time: tint the picker indicator with the field's text colour and make
+// it a clear click target instead of the default black UA glyph.
+.lib-form-field .lib-input::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    color: var(--ui-on-surface-variant);
+    opacity: 0.8;
+}
+
+// search: drop the UA cancel "x" (the field provides its own affordances).
+.lib-form-field .lib-input::-webkit-search-decoration,
+.lib-form-field .lib-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
 }
 
 textarea.lib-input {
     resize: vertical;
+}
+
+// Hide the native placeholder while the label is in its resting (centered)
+// position so the two don't overlap; reveal it once the label floats up.
+.lib-form-field:not(.lib-form-field--floating) .lib-input::placeholder {
+    color: transparent;
+}
+.lib-form-field--floating .lib-input::placeholder {
+    color: var(--ui-on-surface-variant);
 }
 
 // --- Floating label --------------------------------------------------------
@@ -69,7 +113,7 @@ textarea.lib-input {
     // Lift onto the border line and shrink; the background "notches" the outline.
     transform: translateY(-50%) translateY(-24px) scale(0.75);
     padding: 0 0.25rem;
-    background: var(--ui-surface);
+    background: var(--lff-notch-bg);
     pointer-events: auto;
 }
 

@@ -34,11 +34,15 @@ const meta: Meta<LibSelectComponent> = {
     },
     args: { placeholder: 'Choose an account', disabledInput: false, requiredInput: false },
     render: (args) => ({
-        props: args,
+        // Map args to template-only prop names. Assigning args whose keys match
+        // the component's signal-input property names (placeholder/disabledInput/
+        // requiredInput) clobbers those input functions on the instance, so
+        // `this.requiredInput()` throws and aborts change detection on interaction.
+        props: { ph: args.placeholder, dis: args.disabledInput, req: args.requiredInput },
         template: `
             <lib-form-field style="width: 320px;">
                 <lib-label>Account</lib-label>
-                <lib-select [placeholder]="placeholder" [disabled]="disabledInput" [required]="requiredInput">
+                <lib-select [placeholder]="ph" [disabled]="dis" [required]="req">
                     <lib-option value="checking">Checking</lib-option>
                     <lib-option value="savings">Savings</lib-option>
                     <lib-option value="credit">Credit card</lib-option>

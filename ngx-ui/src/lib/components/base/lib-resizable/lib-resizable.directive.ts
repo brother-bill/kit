@@ -2,6 +2,7 @@ import {
     afterNextRender,
     DestroyRef,
     Directive,
+    effect,
     ElementRef,
     inject,
     input,
@@ -94,7 +95,32 @@ export class LibResizableDirective {
             this.createHandle();
             this.restoreWidth();
         });
+
+        // When the directive is disabled (e.g. the sidenav collapses to a rail),
+        // clear the inline width styles we wrote. `applyWidth` sets an inline
+        // `flex: 0 0 <px>` whose flex-basis would otherwise beat the host's own
+        // width rule (even `!important`) and pin the panel at its expanded size.
+        // Re-enabling restores the persisted/resized width.
+        effect(() => {
+            if (this.disabled()) {
+                this.clearInlineWidth();
+            } else {
+                this.restoreWidth();
+            }
+        });
+
         this.destroyRef.onDestroy(() => this.disposeHandle());
+    }
+
+    /** Remove the inline width styles so a host stylesheet rule can take over. */
+    private clearInlineWidth(): void {
+        const cssVar = this.cssVar();
+        if (cssVar) {
+            this.renderer.removeStyle(this.host, cssVar, RendererStyleFlags2.DashCase);
+        } else {
+            this.renderer.removeStyle(this.host, 'width');
+        }
+        this.renderer.removeStyle(this.host, 'flex');
     }
 
     private createHandle(): void {

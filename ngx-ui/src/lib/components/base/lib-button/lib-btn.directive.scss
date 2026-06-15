@@ -1,7 +1,12 @@
 // Self-sufficient button styling for the `libBtn` directive — no Angular Material
 // dependency. Colour comes from the generated `--ui-*` token layer; per-variant
 // roles are exposed as `--lb-*` custom properties consumed by each appearance.
+//
+// `[libBtn]` is a directive, so it cannot ship CSS via `styleUrl`. Instead these
+// rules are exposed as a mixin and emitted globally by the look (see
+// `styles/_components.scss` → `components()`), scoped under `html.look-*`.
 
+@mixin button-component-theme() {
 .lib-btn {
     // Default (primary) role tokens; overridden per variant below.
     --lb-main: var(--ui-primary);
@@ -191,6 +196,12 @@
 
 .lib-btn.lib-btn-loading {
     pointer-events: none;
+    // The loading directive sets `disabled`, which would fade the button (and
+    // its spinner) to opacity 0.38 — on text/outlined buttons that makes the
+    // spinner effectively invisible. A loading button is "busy", not disabled:
+    // keep it at full opacity so the spinner reads clearly. Same specificity as
+    // `.lib-btn:disabled`, declared later, so it wins without !important.
+    opacity: 1;
 
     .lib-btn-spinner {
         display: inline-flex;
@@ -214,4 +225,5 @@
     > lib-icon {
         opacity: 0;
     }
+}
 }

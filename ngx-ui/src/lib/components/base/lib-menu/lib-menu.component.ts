@@ -210,9 +210,31 @@ export class LibMenuComponent implements OnDestroy {
             this.originalParent = menuEl.parentElement;
             this.originalNextSibling = menuEl.nextSibling;
 
-            // Move to body
-            document.body.appendChild(menuEl);
+            // Move out of any clipping/stacking ancestor. We prefer the CDK
+            // overlay container (shared stacking with dialogs); fall back to body.
+            const portalTarget =
+                document.querySelector<HTMLElement>('.cdk-overlay-container') ?? document.body;
+            portalTarget.appendChild(menuEl);
+            menuEl.style.pointerEvents = 'auto';
             menuEl.classList.add('lib-menu-portaled');
+
+            // CDK dialogs render in the browser TOP LAYER (`popover="manual"`),
+            // which paints above ALL z-indexed content — so no z-index can lift
+            // the menu above an open dialog. The only reliable fix is to put the
+            // menu in the top layer too: later-shown popovers stack above earlier
+            // ones, so a menu opened over a dialog lands above it. Feature-detected;
+            // when unsupported, the z-index set in updatePosition() is the fallback.
+            const el = menuEl as HTMLElement & {
+                showPopover?: () => void;
+            };
+            if (typeof el.showPopover === 'function') {
+                menuEl.setAttribute('popover', 'manual');
+                try {
+                    el.showPopover();
+                } catch {
+                    /* already showing / detached — ignore */
+                }
+            }
             this.isPortaled.set(true);
 
             // Calculate position relative to trigger
@@ -251,13 +273,27 @@ export class LibMenuComponent implements OnDestroy {
         this.repositionCleanup?.();
         this.repositionCleanup = null;
 
+        // Leave the top layer before returning to the normal DOM.
+        const el = menuEl as HTMLElement & { hidePopover?: () => void };
+        if (menuEl.hasAttribute('popover')) {
+            try {
+                el.hidePopover?.();
+            } catch {
+                /* not showing — ignore */
+            }
+            menuEl.removeAttribute('popover');
+        }
+
         // Remove portaled class and reset inline styles
         menuEl.classList.remove('lib-menu-portaled');
         menuEl.style.position = '';
         menuEl.style.top = '';
         menuEl.style.left = '';
         menuEl.style.right = '';
+        menuEl.style.bottom = '';
+        menuEl.style.margin = '';
         menuEl.style.zIndex = '';
+        menuEl.style.pointerEvents = '';
     }
 
     /**
@@ -293,10 +329,14 @@ export class LibMenuComponent implements OnDestroy {
         top = Math.max(8, Math.min(top, viewportHeight - menuRect.height - 8));
         left = Math.max(8, Math.min(left, viewportWidth - menuRect.width - 8));
 
-        // Apply styles
+        // Apply styles. `margin`/`right`/`bottom` reset the UA popover centering
+        // (`:popover-open { inset: 0; margin: auto }`) so top/left positioning wins.
         menuEl.style.position = 'fixed';
         menuEl.style.top = `${top}px`;
         menuEl.style.left = `${left}px`;
+        menuEl.style.right = 'auto';
+        menuEl.style.bottom = 'auto';
+        menuEl.style.margin = '0';
         menuEl.style.zIndex = '1000';
     }
 

@@ -202,11 +202,11 @@ import type {
             .lib-sidenav-nav {
                 padding: 0;
 
-                /* Slight border-radius for hover/selection states */
+                /* Nav items manage their own icon insets, so zero the list's
+                   horizontal padding via its themeable var (no !important;
+                   keeps the default 8px radius). */
                 .lib-list-item {
-                    padding-left: 0 !important;
-                    padding-right: 0 !important;
-                    border-radius: 8px !important;
+                    --lib-list-item-padding-inline: 0;
                 }
             }
 
@@ -219,25 +219,28 @@ import type {
                    on-surface-variant gives the muted heading look at 8.5:1. */
                 color: var(--ui-on-surface-variant);
                 /* 8px left to align with icon start */
-                padding: 0.75rem 0 0.5rem 8px !important;
+                padding: 0.75rem 0 0.5rem 8px;
                 line-height: 1.5;
                 margin: 0;
             }
 
-            /* Expansion panel styling */
-            .lib-sidenav-nav-expansion {
-                box-shadow: none !important;
-                background: transparent !important;
-                margin: 0 !important;
-                border-radius: 8px !important;
+            /* Expansion panel styling. Prefixed with .lib-sidenav-nav to outrank
+               the panel component's own .lib-expansion-panel rule (equal
+               specificity otherwise), removing the need for !important. */
+            .lib-sidenav-nav .lib-sidenav-nav-expansion {
+                box-shadow: none;
+                background: transparent;
+                margin: 0;
+                border-radius: 8px;
             }
 
+            /* Already more specific than .lib-expansion-panel__header. */
             .lib-sidenav-nav-expansion-header .lib-expansion-panel__header {
                 /* Right padding for chevron icon */
-                padding: 0 8px 0 0 !important;
-                height: 48px !important;
-                min-height: 48px !important;
-                border-radius: 8px !important;
+                padding: 0 8px 0 0;
+                height: 48px;
+                min-height: 48px;
+                border-radius: 8px;
             }
 
             /* Hover effect for expansion panel header */
@@ -279,9 +282,10 @@ import type {
                 color: var(--ui-error);
             }
 
-            /* Items within expansion panel */
-            .lib-sidenav-nav-section-items {
-                padding: 0 !important;
+            /* Items within expansion panel. Prefixed to outrank the .lib-list
+               host padding (equal specificity otherwise) without !important. */
+            .lib-sidenav-nav .lib-sidenav-nav-section-items {
+                padding: 0;
                 background: transparent;
             }
 
@@ -291,7 +295,7 @@ import type {
                 font-weight: 500;
                 text-transform: uppercase;
                 opacity: 0.7;
-                padding: 0.5rem 1rem 0.25rem 1rem !important;
+                padding: 0.5rem 1rem 0.25rem 1rem;
                 line-height: 1.5;
             }
 
@@ -323,20 +327,22 @@ import type {
                 width: 24px;
                 height: 24px;
                 /* 8px from button edge, 16px gap to text */
-                margin-left: 8px !important;
-                margin-right: 16px !important;
+                margin-left: 8px;
+                margin-right: 16px;
                 flex-shrink: 0;
             }
 
-            /* Dot icon styling for account items (inside expansion panels) */
+            /* Dot icon styling for account items (inside expansion panels).
+               Same specificity as the rule above but declared later, so the
+               dot margins win for section-item icons via source order. */
             .lib-sidenav-nav-section-items .lib-list-item lib-icon[libListItemIcon] {
                 font-size: 8px;
                 width: 8px;
                 height: 8px;
                 /* Center the 8px dot in same visual space as 24px icon */
                 /* 8px + 24px + 16px = 48px, so dot: 16px + 8px + 24px = 48px */
-                margin-left: 16px !important;
-                margin-right: 24px !important;
+                margin-left: 16px;
+                margin-right: 24px;
             }
 
             /* Stacked text column (label + sublabel) */
@@ -374,11 +380,11 @@ import type {
 
             /* Use higher specificity for balance color overrides */
             .lib-sidenav-nav button[libListItem] .lib-sidenav-nav-item-balance.balance-positive {
-                color: var(--ui-success) !important;
+                color: var(--ui-success);
             }
 
             .lib-sidenav-nav button[libListItem] .lib-sidenav-nav-item-balance.balance-negative {
-                color: var(--ui-error) !important;
+                color: var(--ui-error);
             }
 
             /* List item adjustments */
@@ -391,9 +397,10 @@ import type {
                 margin: 0.5rem 0;
             }
 
-            /* Expansion panel body */
+            /* Expansion panel body (already more specific than
+               .lib-expansion-panel__body). */
             .lib-sidenav-nav-expansion .lib-expansion-panel__body {
-                padding: 0 !important;
+                padding: 0;
             }
 
             /* Dark mode hover effects */

@@ -43,6 +43,10 @@ export class ResponsiveDialogService {
               }
             : {
                   maxWidth: config?.maxWidth ?? '95vw',
+                  // Bound the overlay pane so the container's max-height has a
+                  // definite reference and long content scrolls within the
+                  // dialog instead of overflowing the viewport.
+                  maxHeight: config?.maxHeight ?? '85dvh',
                   panelClass: ['lib-dialog-panel', ...normalizeClass(config?.panelClass)],
               };
 

@@ -3,6 +3,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    ElementRef,
     ViewEncapsulation,
     booleanAttribute,
     computed,
@@ -13,6 +14,7 @@ import {
     input,
     output,
     signal,
+    viewChild,
 } from '@angular/core';
 import { NgControl, Validators, type ControlValueAccessor } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -80,6 +82,7 @@ let nextSelectId = 0;
         </button>
 
         <div
+            #panel
             class="lib-select__panel"
             [class.lib-select__panel--open]="isOpen()"
             role="listbox"
@@ -94,7 +97,6 @@ let nextSelectId = 0;
         class: 'lib-select',
         '[class.lib-select--open]': 'isOpen()',
         '[class.lib-select--disabled]': 'disabled()',
-        '(focusout)': 'onFocusOut($event)',
     },
 })
 export class LibSelectComponent
@@ -118,6 +120,8 @@ export class LibSelectComponent
     /** Bound NgControl, self-wired in the constructor (CVA without the provider). */
     readonly ngControl = inject(NgControl, { optional: true, self: true });
     private readonly destroyRef = inject(DestroyRef);
+    private readonly host = inject(ElementRef<HTMLElement>).nativeElement;
+    private readonly panelRef = viewChild<ElementRef<HTMLElement>>('panel');
 
     /** One-way value for non-form usage. Ignored when a form control is bound
      * — the control drives the value then. */
@@ -148,6 +152,13 @@ export class LibSelectComponent
             // No form control: the `[value]` input is the source of truth.
             effect(() => this._value.set(this.valueInput()));
         }
+
+        // Make sure the global listeners never outlive an open panel.
+        this.destroyRef.onDestroy(() => {
+            document.removeEventListener('pointerdown', this.onOutsidePointer, true);
+            window.removeEventListener('scroll', this.reposition, true);
+            window.removeEventListener('resize', this.reposition);
+        });
     }
 
     ngOnInit(): void {
@@ -171,7 +182,11 @@ export class LibSelectComponent
 
     // --- LibFormFieldControl ---
     readonly focused = this._focused.asReadonly();
-    readonly empty = computed(() => this._value() == null || this._value() === '');
+    // "Empty" means no option is selected — NOT that the raw value is null. A
+    // valid selection can carry a null/'' value (e.g. a "-- No Category --"
+    // option) and still has a visible label; treating it as empty would keep
+    // the floating label centered, overlapping that label text.
+    readonly empty = computed(() => !this.selectedOption());
     readonly disabled = computed(() => this._disabled() || this.disabledInput());
     readonly required = computed(() => {
         this.tick();
@@ -218,11 +233,25 @@ export class LibSelectComponent
         if (this.disabled()) return;
         this.activeOption.set(this.selectedOption() ?? this.firstEnabled());
         this.isOpen.set(true);
+        // Position + wire close/reposition listeners once the panel is visible.
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => {
+                if (!this.isOpen()) return;
+                this.positionPanel();
+                document.addEventListener('pointerdown', this.onOutsidePointer, true);
+                window.addEventListener('scroll', this.reposition, true);
+                window.addEventListener('resize', this.reposition);
+            });
+        }
     }
 
     protected close(): void {
         this.isOpen.set(false);
         this.activeOption.set(null);
+        document.removeEventListener('pointerdown', this.onOutsidePointer, true);
+        window.removeEventListener('scroll', this.reposition, true);
+        window.removeEventListener('resize', this.reposition);
+        this.resetPanelStyles();
     }
 
     protected onFocus(focused: boolean): void {
@@ -231,22 +260,75 @@ export class LibSelectComponent
 
     protected onBlur(): void {
         this.markTouched();
+        // The form-field's focused state follows the trigger. Closing/selecting
+        // refocuses the trigger, so the highlight stays correct.
+        this._focused.set(false);
     }
 
-    protected onFocusOut(event: FocusEvent): void {
-        // Close + blur only when focus truly leaves the component.
-        const next = event.relatedTarget as Node | null;
-        const host = (event.currentTarget as HTMLElement) ?? null;
-        if (!next || !host?.contains(next)) {
+    // NOTE: the panel is deliberately NOT closed on `focusout`. Clicking a
+    // non-focusable option moves focus to <body>, which (especially inside a
+    // dialog's focus context) reports a non-null relatedTarget and would close
+    // the panel before the option's click can select. Closing is driven instead
+    // by an outside pointer press, Escape, Tab, and selection — none of which
+    // misfire on an in-panel interaction like dragging the scrollbar.
+
+    /** Close on a pointer press anywhere outside the trigger + panel. */
+    private readonly onOutsidePointer = (event: PointerEvent): void => {
+        const target = event.target as Node | null;
+        if (target && !this.host.contains(target)) {
             this._focused.set(false);
             this.close();
         }
+    };
+
+    private readonly reposition = (): void => this.positionPanel();
+
+    /**
+     * Position the panel as a viewport-fixed layer anchored to the trigger, so
+     * it escapes the dialog's scroll container (an in-flow/absolute panel would
+     * grow the dialog's scrollHeight and add a scrollbar to the *dialog* instead
+     * of the panel). On narrow viewports it spans the width with a capped height.
+     */
+    private positionPanel(): void {
+        const trigger = this.host.querySelector('.lib-select__trigger') as HTMLElement | null;
+        const panel = this.panelRef()?.nativeElement;
+        if (!trigger || !panel) return;
+        const r = trigger.getBoundingClientRect();
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        panel.style.position = 'fixed';
+        panel.style.zIndex = '1000';
+
+        if (vw <= 600) {
+            // Mobile: near-full-width sheet anchored under the trigger, clamped.
+            const margin = 12;
+            panel.style.left = `${margin}px`;
+            panel.style.right = `${margin}px`;
+            panel.style.width = 'auto';
+            panel.style.maxHeight = '50vh';
+            const h = Math.min(panel.scrollHeight, vh * 0.5);
+            const top = r.bottom + 4 + h > vh - margin ? Math.max(margin, vh - margin - h) : r.bottom + 4;
+            panel.style.top = `${top}px`;
+        } else {
+            panel.style.left = `${r.left}px`;
+            panel.style.right = 'auto';
+            panel.style.width = `${r.width}px`;
+            panel.style.maxHeight = '16rem';
+            const h = panel.offsetHeight;
+            const top = r.bottom + 4 + h > vh - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4;
+            panel.style.top = `${top}px`;
+        }
+    }
+
+    private resetPanelStyles(): void {
+        const panel = this.panelRef()?.nativeElement;
+        // The only inline styles on the panel are the ones positionPanel() sets.
+        if (panel) panel.style.cssText = '';
     }
 
     protected onPanelClick(event: MouseEvent): void {
         const target = (event.target as HTMLElement).closest('lib-option');
-        if (!target) return;
-        const opt = this.options().find(o => o.nativeElement === target);
+        const opt = target ? this.options().find(o => o.nativeElement === target) : null;
         if (opt && !opt.disabled()) this.selectOption(opt);
     }
 
@@ -304,6 +386,9 @@ export class LibSelectComponent
         this.selectionChange.emit({ value: v }); // $event.value
         this.markTouched();
         this.close();
+        // A click selection blurs the trigger (the option isn't focusable);
+        // restore focus so keyboard use continues and the field stays highlighted.
+        this.focus();
     }
 
     private markTouched(): void {

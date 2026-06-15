@@ -11,12 +11,19 @@
  * substitute), then re-run. Missing icons are reported and skipped, never fatal.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const iconDir = join(here, '../src/lib/components/base/lib-icon');
-const pkgRoot = join(here, '../../../node_modules/@material-design-icons/svg');
+
+// Resolve the package via Node's resolver rather than a hardcoded relative
+// path: under pnpm the dependency lives in libs/ngx-ui/node_modules (not the
+// repo root), so `../../../node_modules` silently resolves to nothing and the
+// sprite regenerates empty. createRequire walks node_modules correctly.
+const require = createRequire(import.meta.url);
+const pkgRoot = dirname(require.resolve('@material-design-icons/svg/package.json'));
 
 const names = JSON.parse(readFileSync(join(iconDir, 'icon-names.json'), 'utf8'));
 const overrides = JSON.parse(readFileSync(join(iconDir, 'icon-overrides.json'), 'utf8'));

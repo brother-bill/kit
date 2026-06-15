@@ -3,11 +3,16 @@ import {
     Component,
     ViewEncapsulation,
     computed,
+    effect,
     inject,
     input,
+    isDevMode,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { ICON_SPRITE, type LibIconName } from './icon-sprite.generated';
+import { ICON_SPRITE, LIB_ICON_NAMES, type LibIconName } from './icon-sprite.generated';
+
+/** Fast membership check for the dev-only unknown-icon warning. */
+const KNOWN_ICONS = new Set<string>(LIB_ICON_NAMES);
 
 /** Ensures the icon sprite is present in the document exactly once. */
 let spriteInjected = false;
@@ -91,5 +96,19 @@ export class LibIconComponent {
 
     constructor() {
         ensureSprite(inject(DOCUMENT));
+
+        // Dev-only: surface a name that isn't baked into the sprite (renders an
+        // empty box). Add it to icon-names.json and run `gen:icons`.
+        if (isDevMode()) {
+            effect(() => {
+                const n = this.name();
+                if (n && !KNOWN_ICONS.has(n)) {
+                    console.warn(
+                        `[lib-icon] Unknown icon "${n}" — not in the sprite, so it renders nothing. ` +
+                            `Add it to libs/ngx-ui/src/lib/components/base/lib-icon/icon-names.json and run \`gen:icons\`.`,
+                    );
+                }
+            });
+        }
     }
 }
