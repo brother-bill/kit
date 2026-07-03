@@ -12,8 +12,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-
-let nextId = 0;
+import { Tab, TabContent, TabList, TabPanel, Tabs } from '@angular/aria/tabs';
 
 /**
  * One tab. Projects its content into a deferred `<ng-template>` so only the active
@@ -33,8 +32,11 @@ export class LibTabComponent {
 }
 
 /**
- * Tab group. ARIA `tablist`/`tab`/`tabpanel` with roving-tabindex arrow-key
- * navigation. Two-way `[(selectedIndex)]`.
+ * Tab group. Built on Angular Aria's tabs primitives (`ngTabs`/`ngTabList`/
+ * `ngTab`/`ngTabPanel`): tablist semantics, roving-tabindex arrow keys (with
+ * wrap + Home/End), and tab↔panel ARIA wiring all come from Aria. The
+ * consumer API is unchanged: two-way `[(selectedIndex)]` with projected
+ * `<lib-tab label>` children.
  *
  * @example
  * ```html
@@ -50,34 +52,40 @@ export class LibTabComponent {
     exportAs: 'libTabs',
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NgTemplateOutlet],
+    imports: [NgTemplateOutlet, Tabs, TabList, Tab, TabPanel, TabContent],
     template: `
-        <div class="lib-tabs__list" role="tablist">
+        <div ngTabs>
+            <div
+                class="lib-tabs__list"
+                ngTabList
+                [wrap]="true"
+                [selectedTab]="selectedValue()"
+                (selectedTabChange)="onSelectedValueChange($event)">
+                @for (tab of tabs(); track $index; let i = $index) {
+                    <button
+                        type="button"
+                        class="lib-tabs__tab"
+                        ngTab
+                        [value]="'' + i"
+                        [class.is-active]="i === selectedIndex()">
+                        {{ tab.label() }}
+                    </button>
+                }
+            </div>
             @for (tab of tabs(); track $index; let i = $index) {
-                <button
-                    type="button"
-                    role="tab"
-                    class="lib-tabs__tab"
-                    [id]="tabId(i)"
-                    [class.is-active]="i === selectedIndex()"
-                    [attr.aria-selected]="i === selectedIndex()"
-                    [attr.aria-controls]="panelId(i)"
-                    [attr.tabindex]="i === selectedIndex() ? 0 : -1"
-                    (click)="select(i)"
-                    (keydown)="onKeydown($event, i)">
-                    {{ tab.label() }}
-                </button>
+                <!-- preserveContent=false keeps the old contract: only the
+                     active panel's content exists in the DOM. -->
+                <div
+                    class="lib-tabs__panel"
+                    ngTabPanel
+                    [value]="'' + i"
+                    [preserveContent]="false">
+                    <ng-template ngTabContent>
+                        <ng-container [ngTemplateOutlet]="tab.content()" />
+                    </ng-template>
+                </div>
             }
         </div>
-        @if (activeTab(); as tab) {
-            <div
-                role="tabpanel"
-                class="lib-tabs__panel"
-                [id]="panelId(selectedIndex())"
-                [attr.aria-labelledby]="tabId(selectedIndex())">
-                <ng-container [ngTemplateOutlet]="tab.content()" />
-            </div>
-        }
     `,
     styleUrl: './lib-tabs.component.scss',
     host: { class: 'lib-tabs' },
@@ -89,35 +97,13 @@ export class LibTabsComponent {
     readonly selectedIndexChange = output<number>();
 
     protected readonly selectedIndex = linkedSignal(() => this.selectedIndexInput());
-    protected readonly activeTab = computed(() => this.tabs()[this.selectedIndex()]);
+    /** Aria selects by value; we use the stringified index. */
+    protected readonly selectedValue = computed(() => '' + this.selectedIndex());
 
-    private readonly uid = nextId++;
-    protected tabId = (i: number) => `lib-tab-${this.uid}-${i}`;
-    protected panelId = (i: number) => `lib-tabpanel-${this.uid}-${i}`;
-
-    protected select(index: number): void {
-        if (index === this.selectedIndex()) return;
+    protected onSelectedValueChange(value: unknown): void {
+        const index = Number(value);
+        if (Number.isNaN(index) || index === this.selectedIndex()) return;
         this.selectedIndex.set(index);
         this.selectedIndexChange.emit(index);
-    }
-
-    protected onKeydown(event: KeyboardEvent, index: number): void {
-        const count = this.tabs().length;
-        let next: number | null = null;
-        switch (event.key) {
-            case 'ArrowRight': next = (index + 1) % count; break;
-            case 'ArrowLeft': next = (index - 1 + count) % count; break;
-            case 'Home': next = 0; break;
-            case 'End': next = count - 1; break;
-            default: return;
-        }
-        event.preventDefault();
-        this.select(next);
-        const list = event.currentTarget as HTMLElement;
-        queueMicrotask(() => {
-            list.parentElement
-                ?.querySelectorAll<HTMLElement>('.lib-tabs__tab')
-                [next!]?.focus();
-        });
     }
 }

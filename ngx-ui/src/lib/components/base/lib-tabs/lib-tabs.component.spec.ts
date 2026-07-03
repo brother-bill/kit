@@ -37,7 +37,9 @@ describe('LibTabsComponent', () => {
         const tabs = fixture.nativeElement.querySelectorAll(
             '.lib-tabs__tab',
         ) as NodeListOf<HTMLButtonElement>;
-        tabs[1].click();
+        // Angular Aria's TabList selects on pointerdown (a real click implies
+        // it; element.click() alone doesn't synthesize pointer events here).
+        tabs[1].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
         fixture.detectChanges();
         expect(fixture.componentInstance.index()).toBe(1);
         expect(fixture.nativeElement.querySelector('.body').textContent).toBe('Second');

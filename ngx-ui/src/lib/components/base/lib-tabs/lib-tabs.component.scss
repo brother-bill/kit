@@ -48,4 +48,10 @@
 
 .lib-tabs__panel {
     padding-top: 1rem;
+
+    // Aria's TabPanel marks inactive panels `inert` (interaction/AT hiding
+    // only) — the visual hiding is ours.
+    &[inert] {
+        display: none;
+    }
 }
