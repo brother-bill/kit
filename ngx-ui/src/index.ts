@@ -46,6 +46,7 @@ export * from './lib/components/base/lib-sidenav/lib-sidenav.component';
 export * from './lib/components/base/lib-sidenav-nav/lib-sidenav-nav.types';
 export * from './lib/components/base/lib-toolbar/lib-toolbar.component';
 export * from './lib/components/base/lib-tooltip/lib-tooltip.directive';
+export * from './lib/components/base/lib-panel-stack/lib-panel-stack.component';
 export * from './lib/components/base/lib-pill-filter/lib-pill-filter.types';
 export * from './lib/components/base/lib-pill-select/lib-pill-select.types';
 export * from './lib/components/base/lib-pill-select/lib-pill-select-panel.component';
