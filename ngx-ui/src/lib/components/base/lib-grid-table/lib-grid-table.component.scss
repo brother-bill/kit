@@ -161,15 +161,12 @@
                 }
 
                 // Compact checkbox sizing to fit in 52px row
-                mat-checkbox {
+                lib-checkbox {
                     display: flex;
                     align-items: center;
                     justify-content: center;
                     width: 100%;
                     height: 100%;
-                    --mdc-checkbox-state-layer-size: 1.5rem;
-                    --mat-checkbox-state-layer-size: 1.5rem;
-                    --mat-checkbox-touch-target-display: none;
 
                     // Match cell focus outline when checkbox input is focused
                     &:focus-within {
@@ -263,6 +260,31 @@ tr.full-width-row {
 
     &.clickable {
         cursor: pointer;
+    }
+}
+
+// Header select-all checkbox: lives in the separate header-table, so the
+// tbody-scoped `td.checkbox-cell` centering never matches it.
+th.checkbox-cell {
+    width: 40px;
+    min-width: 40px;
+    max-width: 40px;
+
+    > lib-checkbox {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+
+        &:focus-within {
+            outline: 2px solid var(--ui-outline, #79747e);
+            outline-offset: -2px;
+            border-radius: 4px;
+        }
+
+        input:focus {
+            outline: none;
+        }
     }
 }
 

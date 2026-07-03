@@ -143,8 +143,22 @@
     }
     &.is-range-start,
     &.is-range-end {
-        background: var(--ui-primary);
         color: var(--ui-on-primary);
+
+        // The endpoint circle must be an ::after, not the button's own
+        // `background`: the cell is its own stacking context (z-index: 0), so
+        // its background always paints BELOW the negative-z ::before bar,
+        // which would sandwich the light bar between the primary fill and the
+        // on-primary text. Two -1 pseudos paint in tree order, so the ::after
+        // circle correctly covers the ::before bar.
+        &::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            border-radius: 50%;
+            background: var(--ui-primary);
+        }
     }
 }
 

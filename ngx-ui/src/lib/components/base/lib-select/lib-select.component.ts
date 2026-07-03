@@ -369,6 +369,11 @@ export class LibSelectComponent
             case 'Escape':
                 if (this.isOpen()) {
                     event.preventDefault();
+                    // The panel is inline (not a CDK overlay), so it's invisible to
+                    // the CDK OverlayKeyboardDispatcher: without stopping propagation
+                    // the Escape bubbles to <body> and the dispatcher hands it to the
+                    // topmost overlay — a containing dialog, which then closes.
+                    event.stopPropagation();
                     this.close();
                 }
                 break;

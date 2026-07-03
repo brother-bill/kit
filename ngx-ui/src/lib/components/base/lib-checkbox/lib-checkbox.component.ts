@@ -7,6 +7,7 @@ import {
     effect,
     inject,
     input,
+    numberAttribute,
     output,
     signal,
 } from '@angular/core';
@@ -40,6 +41,8 @@ let nextId = 0;
                 class="lib-checkbox__native"
                 [id]="inputId"
                 [attr.aria-label]="ariaLabel()"
+                [attr.tabindex]="tabIndex()"
+                [attr.aria-hidden]="ariaHidden() || null"
                 [checked]="checkedState()"
                 [indeterminate]="indeterminate()"
                 [disabled]="disabled()"
@@ -76,6 +79,22 @@ export class LibCheckboxComponent implements ControlValueAccessor {
      * and would not label the input. Bind with `[aria-label]="..."`.
      */
     readonly ariaLabel = input<string | null>(null, { alias: 'aria-label' });
+    /**
+     * Forwarded to the native `<input>` so composite widgets (roving-tabindex
+     * trees/grids) can take the checkbox out of the tab order with
+     * `tabindex="-1"`. Without this the inner input keeps its default
+     * `tabindex=0` and every checkbox becomes a Tab stop.
+     */
+    readonly tabIndex = input(null, {
+        alias: 'tabindex',
+        transform: (value: unknown) => (value == null ? null : numberAttribute(value)),
+    });
+    /**
+     * Forwarded to the native `<input>`. Set when the checkbox is a purely
+     * visual duplicate of state already exposed by a parent composite widget
+     * (e.g. `aria-selected` on a treeitem) — pair with `tabindex="-1"`.
+     */
+    readonly ariaHidden = input(false, { transform: booleanAttribute, alias: 'aria-hidden' });
 
     /** Emits the new checked state on user toggle. */
     readonly change = output<boolean>();

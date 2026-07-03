@@ -9,7 +9,7 @@ import {
     input,
 } from '@angular/core';
 import { LIB_FORM_FIELD_CONTROL } from './lib-form-field-control';
-import { LibHintComponent, LibErrorComponent } from './lib-form-field-parts';
+import { LibHintComponent, LibErrorComponent, LibLabelComponent } from './lib-form-field-parts';
 
 /**
  * Outlined form field — floating label, focus ring, error subscript,
@@ -57,6 +57,7 @@ import { LibHintComponent, LibErrorComponent } from './lib-form-field-parts';
     styleUrl: './lib-form-field.component.scss',
     host: {
         class: 'lib-form-field',
+        '[class.lib-form-field--no-label]': '!label()',
         '[class.lib-form-field--floating]': 'shouldFloat()',
         '[class.lib-form-field--focused]': 'control()?.focused()',
         '[class.lib-form-field--invalid]': 'control()?.errorState()',
@@ -68,6 +69,13 @@ export class LibFormFieldComponent {
     readonly reserveSubscript = input(true);
 
     protected readonly control = contentChild(LIB_FORM_FIELD_CONTROL);
+    /**
+     * Label-less usage (placeholder-only fields, e.g. a search/command bar):
+     * without this the resting-state placeholder-hiding rule (which exists so
+     * the placeholder and the resting label don't overlap) makes the
+     * placeholder — the field's only affordance — permanently invisible.
+     */
+    protected readonly label = contentChild(LibLabelComponent);
     private readonly hints = contentChildren(LibHintComponent);
     private readonly errors = contentChildren(LibErrorComponent);
 
