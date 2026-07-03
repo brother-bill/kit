@@ -16,6 +16,7 @@ import {
 import type { OverlayRef } from '@angular/cdk/overlay';
 import { Overlay } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
+import { FocusTrapFactory, type FocusTrap } from '@angular/cdk/a11y';
 import { LibCalendarComponent, type LibCalendarView } from '../lib-calendar/lib-calendar.component';
 import type { LibDatepickerInputDirective } from './lib-datepicker-input.directive';
 
@@ -79,6 +80,8 @@ import type { LibDatepickerInputDirective } from './lib-datepicker-input.directi
 export class LibDatepickerComponent {
     private readonly overlay = inject(Overlay);
     private readonly viewContainerRef = inject(ViewContainerRef);
+    private readonly focusTrapFactory = inject(FocusTrapFactory);
+    private focusTrap: FocusTrap | null = null;
 
     private readonly panelTemplate = viewChild.required(TemplateRef);
 
@@ -150,25 +153,41 @@ export class LibDatepickerComponent {
         this.overlayRef.keydownEvents().subscribe(event => {
             if (event.key === 'Escape') {
                 event.preventDefault();
+                // Consume the key so a containing dialog can't also close.
+                event.stopPropagation();
                 this.close();
             }
         });
 
+        // The panel is role="dialog": trap Tab inside it while open. Without
+        // this the pane sits at the end of the overlay container and Tab
+        // walks out to <body>.
+        this.focusTrap = this.focusTrapFactory.create(this.overlayRef.overlayElement);
+
         this.isOpen.set(true);
         this.opened.emit();
 
-        // Move focus into the calendar (active or selected day) once rendered.
-        setTimeout(() => {
-            this.overlayRef?.overlayElement
-                .querySelector<HTMLElement>(
+        // Move focus into the calendar once rendered: prefer the selected/
+        // active day, then the roving-tabindex cell, then the period button
+        // (the panel's first focusable). rAF (not setTimeout) so the class
+        // bindings the selector relies on have been rendered.
+        requestAnimationFrame(() => {
+            const pane = this.overlayRef?.overlayElement;
+            if (!pane) return;
+            const target =
+                pane.querySelector<HTMLElement>(
                     '.lib-calendar__cell.is-selected, .lib-calendar__cell.is-active',
-                )
-                ?.focus();
-        }, 0);
+                ) ??
+                pane.querySelector<HTMLElement>('.lib-calendar__cell[tabindex="0"]') ??
+                pane.querySelector<HTMLElement>('.lib-calendar__period');
+            target?.focus();
+        });
     }
 
     close(): void {
         if (!this.isOpen()) return;
+        this.focusTrap?.destroy();
+        this.focusTrap = null;
         this.overlayRef?.dispose();
         this.overlayRef = undefined;
         this.isOpen.set(false);

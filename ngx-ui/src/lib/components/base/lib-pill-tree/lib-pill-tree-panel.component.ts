@@ -7,8 +7,7 @@ import {
     ChangeDetectorRef,
     Component,
     computed,
-    DestroyRef,
-    ElementRef,
+    type ElementRef,
     inject,
     input,
     model,
@@ -18,6 +17,7 @@ import {
     ViewEncapsulation,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { createLibOverlay } from '../../../overlay/lib-overlay-controller';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibCheckboxComponent } from '../lib-checkbox/lib-checkbox.component';
 import { _IdGenerator } from '@angular/cdk/a11y';
@@ -75,13 +75,6 @@ interface InternalTreeNode extends PillTreeNode {
     ],
     host: {
         class: 'lib-pill-tree-panel-host',
-        '[style.position]': '"absolute"',
-        '[style.top]': '"100%"',
-        '[style.left]': '"0"',
-        '[style.zIndex]': '"1000"',
-        '[style.width]': '"0"',
-        '[style.height]': '"0"',
-        '[style.overflow]': '"visible"',
     },
     templateUrl: './lib-pill-tree-panel.component.html',
     styleUrls: ['./lib-pill-tree-panel.component.scss'],
@@ -137,17 +130,14 @@ export class LibPillTreePanelComponent {
     /** Reference to the search input */
     searchInputEl = viewChild<ElementRef<HTMLInputElement>>('searchInput');
 
+    /** The popup element lifted into the overlay while open */
+    private readonly popupEl = viewChild.required<ElementRef<HTMLElement>>('popup');
+
     /** Unique ID generator */
     private idGenerator = inject(_IdGenerator);
 
     /** Unique ID for the tree (for aria-controls) */
     treeId = this.idGenerator.getId('lib-pill-tree-');
-
-    /** Element ref for outside click detection */
-    private elementRef = inject(ElementRef);
-
-    /** Destroy ref for cleanup */
-    private destroyRef = inject(DestroyRef);
 
     /** Change detector ref for manual change detection */
     private cdr = inject(ChangeDetectorRef);
@@ -161,8 +151,23 @@ export class LibPillTreePanelComponent {
     /** Internal mutable tree nodes */
     protected treeNodes = signal<InternalTreeNode[]>([]);
 
-    /** Cleanup function for document listeners */
-    private cleanupListeners: (() => void) | null = null;
+    /**
+     * Shared floating-panel behavior: CDK-overlay positioning, focus trap
+     * (Tab cycles inside the panel instead of walking out and closing it),
+     * Escape (topmost-overlay only), outside-pointer dismissal, focus restore.
+     */
+    private readonly overlay = createLibOverlay({
+        panelClass: 'lib-pill-tree-overlay',
+        initialFocus: () => {
+            if (this.searchable()) return this.searchInputEl()?.nativeElement;
+            // Roving tabindex: the active tree item is the one tabbable element.
+            return this.treeRef()?.element.querySelector<HTMLElement>('[tabindex="0"]');
+        },
+        onClosed: () => {
+            this.isOpen.set(false);
+            this.searchQuery.set('');
+        },
+    });
 
     /** Filtered tree nodes based on search query */
     protected filteredNodes = computed(() => {
@@ -344,28 +349,6 @@ export class LibPillTreePanelComponent {
             this.lastValueSnapshot = [...currentValues];
         });
 
-        // Focus management when popup opens/closes
-        afterRenderEffect(() => {
-            const open = this.isOpen();
-            if (open) {
-                // Focus search input or tree when popup opens
-                setTimeout(() => {
-                    if (this.searchable()) {
-                        this.searchInputEl()?.nativeElement.focus();
-                    } else {
-                        this.treeRef()?.element.focus();
-                    }
-                }, 50);
-                this.setupKeyboardHandlers();
-            } else {
-                this.cleanupKeyboardHandlers();
-            }
-        });
-
-        // Cleanup on destroy
-        this.destroyRef.onDestroy(() => {
-            this.cleanupKeyboardHandlers();
-        });
     }
 
     /** Check if a value corresponds to a parent node (has children) */
@@ -388,180 +371,93 @@ export class LibPillTreePanelComponent {
     /** Toggle the popup open/closed */
     togglePopup(): void {
         if (this.disabled()) return;
-        this.isOpen.update(v => !v);
+        if (this.isOpen()) {
+            this.closePopup();
+        } else {
+            this.openPopup();
+        }
     }
 
     /** Open the popup */
     openPopup(): void {
-        if (this.disabled()) return;
+        if (this.disabled() || this.isOpen()) return;
         this.isOpen.set(true);
+        this.overlay.open({
+            trigger: this.triggerElement() ?? null,
+            element: this.popupEl().nativeElement,
+        });
     }
 
     /** Close the popup and optionally return focus to trigger */
     closePopup(returnFocus = true): void {
-        this.isOpen.set(false);
-        this.searchQuery.set('');
-        if (returnFocus) {
-            setTimeout(() => this.triggerElement()?.focus(), 0);
+        this.overlay.close({ restoreFocus: returnFocus });
+    }
+
+    /**
+     * Panel-internal key handling. Escape, Tab containment (focus trap),
+     * outside clicks, and focus restore are handled by the shared overlay
+     * controller; what remains is search<->tree hand-off and tree ergonomics.
+     */
+    protected onPanelKeydown(event: KeyboardEvent): void {
+        const target = event.target as HTMLElement;
+        const isInSearch = target.closest('.search-header') !== null;
+
+        // Up/Down from search focuses the tree without scrolling (item is already in view)
+        if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && isInSearch) {
+            event.preventDefault();
+            event.stopPropagation();
+            const treeEl = this.treeRef()?.element;
+            const scrollContainer = treeEl?.closest('.tree-body') as HTMLElement | null;
+            // Reset scroll after focus to counteract any automatic scroll-into-view
+            treeEl?.focus({ preventScroll: true });
+            requestAnimationFrame(() => {
+                if (scrollContainer) scrollContainer.scrollTop = 0;
+            });
+            return;
         }
-    }
 
-    /** Setup keyboard, click, and focusout handlers for the popup */
-    private setupKeyboardHandlers(): void {
-        const keyHandler = (event: KeyboardEvent) => {
-            if (!this.isOpen()) return;
+        // Enter in search focuses tree
+        if (event.key === 'Enter' && isInSearch) {
+            event.preventDefault();
+            this.treeRef()?.element.focus();
+            return;
+        }
 
-            // Escape always closes
-            if (event.key === 'Escape') {
+        // Enter on parent nodes toggles expand/collapse
+        if (event.key === 'Enter') {
+            const treeEl = this.treeRef()?.element;
+            if (!treeEl) return;
+
+            const activeItemEl: HTMLElement | null = treeEl.querySelector('[data-active="true"]');
+            if (!activeItemEl) return;
+
+            const nodeValue = activeItemEl.getAttribute('data-value');
+            if (!nodeValue) return;
+
+            const node = this.findNodeByValue(nodeValue);
+            if (!node || node.disabled) return;
+
+            if (node.children?.length) {
                 event.preventDefault();
-                event.stopPropagation();
-                this.closePopup();
-                return;
-            }
-
-            const target = event.target as HTMLElement;
-            const isInSearch = target.closest('.search-header') !== null;
-
-            // Shift+Tab from search closes and lets browser handle navigation
-            if (event.key === 'Tab' && event.shiftKey && isInSearch) {
-                this.isOpen.set(false);
-                this.searchQuery.set('');
-                return;
-            }
-
-            // Left/Right from search input: close and navigate to adjacent grid pill
-            if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && isInSearch) {
-                event.preventDefault();
-                event.stopPropagation();
-                this.isOpen.set(false);
-                this.searchQuery.set('');
-
-                // Re-dispatch arrow key on trigger so grid handles navigation
-                const trigger = this.triggerElement();
-                if (trigger) {
-                    trigger.focus();
-                    trigger.dispatchEvent(
-                        new KeyboardEvent('keydown', {
-                            key: event.key,
-                            code: event.code,
-                            bubbles: true,
-                            cancelable: true,
-                        }),
-                    );
-                }
-                return;
-            }
-
-            // Up/Down from search focuses the tree without scrolling (item is already in view)
-            if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && isInSearch) {
-                event.preventDefault();
-                event.stopPropagation();
-                const treeEl = this.treeRef()?.element;
-                const scrollContainer = treeEl?.closest('.tree-body') as HTMLElement | null;
-                // Reset scroll after focus to counteract any automatic scroll-into-view
-                treeEl?.focus({ preventScroll: true });
-                requestAnimationFrame(() => {
-                    if (scrollContainer) scrollContainer.scrollTop = 0;
-                });
-                return;
-            }
-
-            // Enter in search focuses tree
-            if (event.key === 'Enter' && isInSearch) {
-                event.preventDefault();
-                this.treeRef()?.element.focus();
-                return;
-            }
-
-            // Enter on parent nodes toggles expand/collapse
-            if (event.key === 'Enter') {
-                const treeEl = this.treeRef()?.element;
-                if (!treeEl) return;
-
-                const activeItemEl: HTMLElement | null =
-                    treeEl.querySelector('[data-active="true"]');
-                if (!activeItemEl) return;
-
-                const nodeValue = activeItemEl.getAttribute('data-value');
-                if (!nodeValue) return;
-
-                const node = this.findNodeByValue(nodeValue);
-                if (!node || node.disabled) return;
-
-                if (node.children?.length) {
-                    event.preventDefault();
-                    event.stopImmediatePropagation();
-                    setTimeout(() => {
-                        node.expanded = !node.expanded;
-                        this.cdr.detectChanges();
-                    }, 0);
-                    return;
-                }
-            }
-
-            // Scroll active item into view during tree navigation (not from search)
-            const isInTree = (event.target as HTMLElement).closest('.tree-list') !== null;
-            if (
-                isInTree &&
-                ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(
-                    event.key,
-                )
-            ) {
-                requestAnimationFrame(() => {
-                    this.treeRef()?.scrollActiveItemIntoView({ block: 'nearest' });
-                });
-            }
-        };
-
-        const clickHandler = (event: MouseEvent) => {
-            const target = event.target as HTMLElement;
-            const triggerEl = this.triggerElement();
-            const hostEl = this.elementRef.nativeElement;
-            // Check if click is inside this component's popup or trigger
-            if (!hostEl.contains(target) && !triggerEl?.contains(target)) {
-                // Don't return focus to trigger - let browser handle focus naturally
-                this.closePopup(false);
-            }
-        };
-
-        // Close when focus leaves the panel entirely
-        const focusoutHandler = (event: FocusEvent) => {
-            if (!this.isOpen()) return;
-
-            const relatedTarget = event.relatedTarget as HTMLElement | null;
-            const hostEl = this.elementRef.nativeElement;
-            const triggerEl = this.triggerElement();
-
-            // Close if focus moves outside panel and trigger
-            if (
-                !relatedTarget ||
-                (!hostEl.contains(relatedTarget) && !triggerEl?.contains(relatedTarget))
-            ) {
+                event.stopImmediatePropagation();
                 setTimeout(() => {
-                    if (
-                        !hostEl.contains(document.activeElement) &&
-                        !triggerEl?.contains(document.activeElement)
-                    ) {
-                        this.closePopup(false);
-                    }
+                    node.expanded = !node.expanded;
+                    this.cdr.detectChanges();
                 }, 0);
+                return;
             }
-        };
+        }
 
-        document.addEventListener('keydown', keyHandler, true);
-        document.addEventListener('click', clickHandler, true);
-        this.elementRef.nativeElement.addEventListener('focusout', focusoutHandler);
-        this.cleanupListeners = () => {
-            document.removeEventListener('keydown', keyHandler, true);
-            document.removeEventListener('click', clickHandler, true);
-            this.elementRef.nativeElement.removeEventListener('focusout', focusoutHandler);
-        };
-    }
-
-    /** Cleanup keyboard handlers */
-    private cleanupKeyboardHandlers(): void {
-        this.cleanupListeners?.();
-        this.cleanupListeners = null;
+        // Scroll active item into view during tree navigation (not from search)
+        const isInTree = target.closest('.tree-list') !== null;
+        if (
+            isInTree &&
+            ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)
+        ) {
+            requestAnimationFrame(() => {
+                this.treeRef()?.scrollActiveItemIntoView({ block: 'nearest' });
+            });
+        }
     }
 
     /** Create internal nodes with mutable expanded state */

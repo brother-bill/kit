@@ -28,9 +28,10 @@ describe('LibSelectComponent', () => {
         return {
             fixture,
             trigger: () => fixture.nativeElement.querySelector('.lib-select__trigger') as HTMLButtonElement,
-            panel: () => fixture.nativeElement.querySelector('.lib-select__panel') as HTMLElement,
-            options: () =>
-                Array.from(fixture.nativeElement.querySelectorAll('lib-option')) as HTMLElement[],
+            // While open, the panel is lifted into the CDK overlay container,
+            // so panel/options must be queried document-wide.
+            panel: () => document.querySelector('.lib-select__panel') as HTMLElement,
+            options: () => Array.from(document.querySelectorAll('lib-option')) as HTMLElement[],
         };
     };
 

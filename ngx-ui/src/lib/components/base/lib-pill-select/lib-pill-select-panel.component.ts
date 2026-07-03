@@ -4,9 +4,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    DestroyRef,
-    ElementRef,
-    inject,
+    type ElementRef,
     input,
     model,
     signal,
@@ -14,6 +12,7 @@ import {
     viewChildren,
     ViewEncapsulation,
 } from '@angular/core';
+import { createLibOverlay } from '../../../overlay/lib-overlay-controller';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import type { PillSelectOption } from './lib-pill-select.types';
 
@@ -38,16 +37,13 @@ import type { PillSelectOption } from './lib-pill-select.types';
     imports: [Listbox, Option, LibIconComponent],
     host: {
         class: 'lib-pill-select-panel-host',
-        '[style.position]': '"absolute"',
-        '[style.top]': '"100%"',
-        '[style.left]': '"0"',
-        '[style.zIndex]': '"1000"',
-        '[style.width]': '"0"',
-        '[style.height]': '"0"',
-        '[style.overflow]': '"visible"',
     },
     template: `
-        <div class="lib-pill-select-popup" [class.is-open]="isOpen()">
+        <div
+            #popup
+            class="lib-pill-select-popup"
+            [class.is-open]="isOpen()"
+            (keydown)="onPanelKeydown($event)">
             <div
                 ngListbox
                 selectionMode="explicit"
@@ -75,7 +71,6 @@ import type { PillSelectOption } from './lib-pill-select.types';
         `
             .lib-pill-select-popup {
                 padding: 0.5rem;
-                margin-top: 4px;
                 border-radius: 0.5rem;
                 background-color: var(--ui-surface-container);
                 border: 1px solid color-mix(in srgb, var(--ui-on-surface) 12%, transparent);
@@ -84,9 +79,8 @@ import type { PillSelectOption } from './lib-pill-select.types';
                 overflow: hidden;
                 box-sizing: border-box;
                 width: max-content;
-                min-width: 100%;
 
-                /* Hidden state */
+                /* Hidden state (while parked in the host, i.e. closed) */
                 display: none;
 
                 &.is-open {
@@ -199,11 +193,8 @@ export class LibPillSelectPanelComponent {
     /** Reference to options */
     optionRefs = viewChildren<Option<string>>(Option);
 
-    /** Element ref for outside click detection */
-    private elementRef = inject(ElementRef);
-
-    /** Destroy ref for cleanup */
-    private destroyRef = inject(DestroyRef);
+    /** The popup element lifted into the overlay while open */
+    private readonly popupEl = viewChild.required<ElementRef<HTMLElement>>('popup');
 
     /** Whether the popup is open */
     isOpen = signal(false);
@@ -211,8 +202,24 @@ export class LibPillSelectPanelComponent {
     /** Internal selected values array (listbox expects array) */
     selectedValues = signal<string[]>([]);
 
-    /** Cleanup function for document listeners */
-    private cleanupListeners: (() => void) | null = null;
+    /**
+     * Shared floating-panel behavior: CDK-overlay positioning, focus trap,
+     * Escape (topmost-overlay only), outside-pointer dismissal, focus restore.
+     */
+    private readonly overlay = createLibOverlay({
+        panelClass: 'lib-pill-select-overlay',
+        initialFocus: () => {
+            // Roving tabindex: focus the active option (or the first).
+            const refs = this.optionRefs();
+            const active = refs.find(opt => opt.active()) ?? refs[0];
+            return active?.element;
+        },
+        onClosed: () => {
+            this.isOpen.set(false);
+            // Reset scroll position for next open
+            this.listbox()?.element.scrollTo(0, 0);
+        },
+    });
 
     /** Computed display value */
     displayValue = computed(() => {
@@ -236,45 +243,6 @@ export class LibPillSelectPanelComponent {
             const val = this.value();
             this.selectedValues.set(val ? [val] : []);
         });
-
-        // Focus management when popup opens/closes
-        afterRenderEffect(() => {
-            const open = this.isOpen();
-            if (open) {
-                setTimeout(() => {
-                    // With focusMode="roving", focus the active option directly
-                    const optionRefs = this.optionRefs();
-                    if (optionRefs.length === 0) return;
-                    const activeOption = optionRefs.find(opt => opt.active()) ?? optionRefs[0];
-                    const el = activeOption.element;
-
-                    // Focus without scrolling first
-                    el.focus({ preventScroll: true });
-
-                    // Only scroll if element is outside the visible scroll area
-                    const container = this.listbox()?.element;
-                    if (container) {
-                        const containerRect = container.getBoundingClientRect();
-                        const elRect = el.getBoundingClientRect();
-                        const isAbove = elRect.top < containerRect.top;
-                        const isBelow = elRect.bottom > containerRect.bottom;
-                        if (isAbove || isBelow) {
-                            el.scrollIntoView({ block: 'nearest' });
-                        }
-                    }
-                }, 50);
-                this.setupEventHandlers();
-            } else {
-                this.cleanupEventHandlers();
-                // Reset scroll position
-                this.listbox()?.element.scrollTo(0, 0);
-            }
-        });
-
-        // Cleanup on destroy
-        this.destroyRef.onDestroy(() => {
-            this.cleanupEventHandlers();
-        });
     }
 
     /** Handle selection change from listbox */
@@ -290,21 +258,26 @@ export class LibPillSelectPanelComponent {
     /** Toggle the popup open/closed */
     toggle(): void {
         if (this.disabled()) return;
-        this.isOpen.update(v => !v);
+        if (this.isOpen()) {
+            this.close();
+        } else {
+            this.open();
+        }
     }
 
     /** Open the popup */
     open(): void {
-        if (this.disabled()) return;
+        if (this.disabled() || this.isOpen()) return;
         this.isOpen.set(true);
+        this.overlay.open({
+            trigger: this.triggerElement() ?? null,
+            element: this.popupEl().nativeElement,
+        });
     }
 
     /** Close the popup and optionally return focus to trigger */
     close(returnFocus = true): void {
-        this.isOpen.set(false);
-        if (returnFocus) {
-            setTimeout(() => this.triggerElement()?.focus(), 0);
-        }
+        this.overlay.close({ restoreFocus: returnFocus });
     }
 
     /** Clear selection */
@@ -323,111 +296,25 @@ export class LibPillSelectPanelComponent {
     }
 
     /**
-     * Setup keyboard, click, and focusout handlers.
-     *
-     * Key handling strategy:
-     * - Capture phase (true): Escape, Tab, Left/Right - we handle before Angular Aria
-     * - Bubble phase (false): Up/Down/Home/End - Angular Aria handles first, then we stop propagation
-     *
-     * This ensures listbox arrow navigation works while preventing grid from also responding.
+     * Escape, Tab containment, outside clicks, and focus restore are all
+     * handled by the shared overlay controller. The only panel-specific key
+     * behavior left is Left/Right: the pill triggers live in a roving
+     * `ngGrid` row, so horizontal arrows close the popup and hand the key
+     * back to the trigger for grid navigation.
      */
-    private setupEventHandlers(): void {
-        const keyHandler = (event: KeyboardEvent) => {
-            if (!this.isOpen()) return;
-
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                event.stopPropagation();
-                this.close();
-                return;
-            }
-
-            if (event.key === 'Tab') {
-                this.close(false);
-                return;
-            }
-
-            // Left/Right: close popup and navigate to adjacent grid pill
-            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-                event.preventDefault();
-                event.stopPropagation();
-                this.isOpen.set(false);
-
-                // Re-dispatch on trigger so grid handles navigation
-                const trigger = this.triggerElement();
-                if (trigger) {
-                    trigger.focus();
-                    trigger.dispatchEvent(
-                        new KeyboardEvent('keydown', {
-                            key: event.key,
-                            code: event.code,
-                            bubbles: true,
-                            cancelable: true,
-                        }),
-                    );
-                }
-                return;
-            }
-        };
-
-        // Runs after Angular Aria listbox handles arrow navigation
-        const arrowKeyHandler = (event: KeyboardEvent) => {
-            if (!this.isOpen()) return;
-
-            // Prevent grid from also handling vertical navigation
-            if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
-                event.stopPropagation();
-            }
-        };
-
-        const clickHandler = (event: MouseEvent) => {
-            const target = event.target as HTMLElement;
-            const hostEl = this.elementRef.nativeElement;
-            const triggerEl = this.triggerElement();
-            if (!hostEl.contains(target) && !triggerEl?.contains(target)) {
-                this.close();
-            }
-        };
-
-        const focusoutHandler = (event: FocusEvent) => {
-            if (!this.isOpen()) return;
-
-            const relatedTarget = event.relatedTarget as HTMLElement | null;
-            const hostEl = this.elementRef.nativeElement;
-            const triggerEl = this.triggerElement();
-
-            // Close if focus moves outside panel and trigger
-            if (
-                !relatedTarget ||
-                (!hostEl.contains(relatedTarget) && !triggerEl?.contains(relatedTarget))
-            ) {
-                setTimeout(() => {
-                    if (
-                        !hostEl.contains(document.activeElement) &&
-                        !triggerEl?.contains(document.activeElement)
-                    ) {
-                        this.close(false);
-                    }
-                }, 0);
-            }
-        };
-
-        document.addEventListener('keydown', keyHandler, true);
-        document.addEventListener('keydown', arrowKeyHandler, false);
-        document.addEventListener('click', clickHandler, true);
-        this.elementRef.nativeElement.addEventListener('focusout', focusoutHandler);
-
-        this.cleanupListeners = () => {
-            document.removeEventListener('keydown', keyHandler, true);
-            document.removeEventListener('keydown', arrowKeyHandler, false);
-            document.removeEventListener('click', clickHandler, true);
-            this.elementRef.nativeElement.removeEventListener('focusout', focusoutHandler);
-        };
-    }
-
-    /** Cleanup event handlers */
-    private cleanupEventHandlers(): void {
-        this.cleanupListeners?.();
-        this.cleanupListeners = null;
+    protected onPanelKeydown(event: KeyboardEvent): void {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        event.stopPropagation();
+        const trigger = this.triggerElement();
+        this.close();
+        trigger?.dispatchEvent(
+            new KeyboardEvent('keydown', {
+                key: event.key,
+                code: event.code,
+                bubbles: true,
+                cancelable: true,
+            }),
+        );
     }
 }

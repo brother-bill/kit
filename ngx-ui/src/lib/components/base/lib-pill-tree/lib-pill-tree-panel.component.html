@@ -1,4 +1,9 @@
-<div class="lib-pill-tree-popup" [class.is-open]="isOpen()" [class.single-select]="!multi()">
+<div
+    #popup
+    class="lib-pill-tree-popup"
+    [class.is-open]="isOpen()"
+    [class.single-select]="!multi()"
+    (keydown)="onPanelKeydown($event)">
     <!-- Search input header -->
     @if (searchable()) {
     <div class="search-header">

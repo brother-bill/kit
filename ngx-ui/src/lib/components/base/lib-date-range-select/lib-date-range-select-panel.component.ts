@@ -4,15 +4,15 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    DestroyRef,
-    ElementRef,
-    inject,
+    type ElementRef,
     input,
     model,
     signal,
+    viewChild,
     viewChildren,
     ViewEncapsulation,
 } from '@angular/core';
+import { createLibOverlay } from '../../../overlay/lib-overlay-controller';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibCalendarComponent } from '../lib-calendar/lib-calendar.component';
 import { TranslateModule } from '@ngx-translate/core';
@@ -67,13 +67,6 @@ export interface DateRangePreset {
     imports: [Listbox, Option, LibIconComponent, LibCalendarComponent, TranslateModule],
     host: {
         class: 'lib-date-range-select-panel-host',
-        '[style.position]': '"absolute"',
-        '[style.top]': '"100%"',
-        '[style.left]': '"0"',
-        '[style.zIndex]': '"1000"',
-        '[style.width]': '"0"',
-        '[style.height]': '"0"',
-        '[style.overflow]': '"visible"',
     },
     templateUrl: './lib-date-range-select-panel.component.html',
     styleUrls: ['./lib-date-range-select-panel.component.scss'],
@@ -103,11 +96,8 @@ export class LibDateRangeSelectPanelComponent {
     /** Reference to preset options */
     optionRefs = viewChildren<Option<string>>(Option);
 
-    /** Element ref for outside click detection */
-    private elementRef = inject(ElementRef);
-
-    /** Destroy ref for cleanup */
-    private destroyRef = inject(DestroyRef);
+    /** The popup element lifted into the overlay while open */
+    private readonly popupEl = viewChild.required<ElementRef<HTMLElement>>('popup');
 
     /** Whether the popup is open */
     isOpen = signal(false);
@@ -121,8 +111,22 @@ export class LibDateRangeSelectPanelComponent {
     /** Whether we're selecting the start or end date */
     protected selectingEnd = false;
 
-    /** Cleanup function for document listeners */
-    private cleanupListeners: (() => void) | null = null;
+    /**
+     * Shared floating-panel behavior. Outside-click dismissal happens at
+     * pointerdown against the overlay pane, so the calendar re-rendering the
+     * clicked day button mid-selection can no longer read as an
+     * "outside" click (the old contains()-based check closed the panel while
+     * picking a custom range).
+     */
+    private readonly overlay = createLibOverlay({
+        panelClass: 'lib-date-range-select-overlay',
+        initialFocus: () => {
+            const refs = this.optionRefs();
+            const active = refs.find(opt => opt.active()) ?? refs[0];
+            return active?.element;
+        },
+        onClosed: () => this.isOpen.set(false),
+    });
 
     /** Generate preset options with dynamic labels based on current date */
     readonly presetOptions = computed<DateRangePreset[]>(() => {
@@ -190,27 +194,6 @@ export class LibDateRangeSelectPanelComponent {
             }
         });
 
-        // Focus management when popup opens/closes
-        afterRenderEffect(() => {
-            const open = this.isOpen();
-            if (open) {
-                setTimeout(() => {
-                    // Focus the first preset option or the listbox
-                    const optionRefs = this.optionRefs();
-                    if (optionRefs.length === 0) return;
-                    const activeOption = optionRefs.find(opt => opt.active()) ?? optionRefs[0];
-                    activeOption.element.focus({ preventScroll: true });
-                }, 50);
-                this.setupEventHandlers();
-            } else {
-                this.cleanupEventHandlers();
-            }
-        });
-
-        // Cleanup on destroy
-        this.destroyRef.onDestroy(() => {
-            this.cleanupEventHandlers();
-        });
     }
 
     /** Handle preset selection change from listbox */
@@ -281,21 +264,26 @@ export class LibDateRangeSelectPanelComponent {
     /** Toggle the popup open/closed */
     toggle(): void {
         if (this.disabled()) return;
-        this.isOpen.update(v => !v);
+        if (this.isOpen()) {
+            this.close();
+        } else {
+            this.open();
+        }
     }
 
     /** Open the popup */
     open(): void {
-        if (this.disabled()) return;
+        if (this.disabled() || this.isOpen()) return;
         this.isOpen.set(true);
+        this.overlay.open({
+            trigger: this.triggerElement() ?? null,
+            element: this.popupEl().nativeElement,
+        });
     }
 
     /** Close the popup and optionally return focus to trigger */
     close(returnFocus = true): void {
-        this.isOpen.set(false);
-        if (returnFocus) {
-            setTimeout(() => this.triggerElement()?.focus(), 0);
-        }
+        this.overlay.close({ restoreFocus: returnFocus });
     }
 
     /** Clear selection */
@@ -384,118 +372,27 @@ export class LibDateRangeSelectPanelComponent {
         }).format(date);
     }
 
-    /** Setup keyboard, click, and focusout handlers */
-    private setupEventHandlers(): void {
-        const keyHandler = (event: KeyboardEvent) => {
-            if (!this.isOpen()) return;
+    /**
+     * Escape, Tab containment, outside clicks, and focus restore are handled
+     * by the shared overlay controller. Left/Right from the preset listbox
+     * still closes and hands the key back to the trigger's roving grid row.
+     */
+    protected onPanelKeydown(event: KeyboardEvent): void {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        const target = event.target as HTMLElement;
+        if (target.closest('[ngListbox]') === null) return; // calendar handles its own arrows
 
-            const target = event.target as HTMLElement;
-            const hostEl = this.elementRef.nativeElement;
-
-            // Only handle if target is inside this component
-            if (!hostEl.contains(target)) return;
-
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                event.stopPropagation();
-                this.close();
-                return;
-            }
-
-            // Shift+Tab from listbox (first element) closes and lets browser handle navigation
-            const isInListbox = target.closest('[ngListbox]') !== null;
-            if (event.key === 'Tab' && event.shiftKey && isInListbox) {
-                this.close(false);
-                return;
-            }
-
-            // Left/Right from listbox: close popup and navigate to adjacent grid pill
-            if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && isInListbox) {
-                event.preventDefault();
-                event.stopPropagation();
-                this.isOpen.set(false);
-
-                // Re-dispatch on trigger so grid handles navigation
-                const trigger = this.triggerElement();
-                if (trigger) {
-                    trigger.focus();
-                    trigger.dispatchEvent(
-                        new KeyboardEvent('keydown', {
-                            key: event.key,
-                            code: event.code,
-                            bubbles: true,
-                            cancelable: true,
-                        }),
-                    );
-                }
-                return;
-            }
-        };
-
-        // Runs after Angular Aria listbox handles arrow navigation
-        const arrowKeyHandler = (event: KeyboardEvent) => {
-            if (!this.isOpen()) return;
-
-            const target = event.target as HTMLElement;
-            const hostEl = this.elementRef.nativeElement;
-            if (!hostEl.contains(target)) return;
-
-            // Prevent grid from also handling vertical navigation in listbox
-            const isInListbox = target.closest('[ngListbox]') !== null;
-            if (isInListbox && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
-                event.stopPropagation();
-            }
-        };
-
-        const clickHandler = (event: MouseEvent) => {
-            const target = event.target as HTMLElement;
-            const hostEl = this.elementRef.nativeElement;
-            const triggerEl = this.triggerElement();
-
-            if (!hostEl.contains(target) && !triggerEl?.contains(target)) {
-                this.close();
-            }
-        };
-
-        const focusoutHandler = (event: FocusEvent) => {
-            if (!this.isOpen()) return;
-
-            const relatedTarget = event.relatedTarget as HTMLElement | null;
-            const hostEl = this.elementRef.nativeElement;
-            const triggerEl = this.triggerElement();
-
-            // Close if focus moves outside panel and trigger
-            if (
-                !relatedTarget ||
-                (!hostEl.contains(relatedTarget) && !triggerEl?.contains(relatedTarget))
-            ) {
-                setTimeout(() => {
-                    if (
-                        !hostEl.contains(document.activeElement) &&
-                        !triggerEl?.contains(document.activeElement)
-                    ) {
-                        this.close(false);
-                    }
-                }, 0);
-            }
-        };
-
-        document.addEventListener('keydown', keyHandler, true);
-        document.addEventListener('keydown', arrowKeyHandler, false);
-        document.addEventListener('click', clickHandler, true);
-        this.elementRef.nativeElement.addEventListener('focusout', focusoutHandler);
-
-        this.cleanupListeners = () => {
-            document.removeEventListener('keydown', keyHandler, true);
-            document.removeEventListener('keydown', arrowKeyHandler, false);
-            document.removeEventListener('click', clickHandler, true);
-            this.elementRef.nativeElement.removeEventListener('focusout', focusoutHandler);
-        };
-    }
-
-    /** Cleanup event handlers */
-    private cleanupEventHandlers(): void {
-        this.cleanupListeners?.();
-        this.cleanupListeners = null;
+        event.preventDefault();
+        event.stopPropagation();
+        const trigger = this.triggerElement();
+        this.close();
+        trigger?.dispatchEvent(
+            new KeyboardEvent('keydown', {
+                key: event.key,
+                code: event.code,
+                bubbles: true,
+                cancelable: true,
+            }),
+        );
     }
 }

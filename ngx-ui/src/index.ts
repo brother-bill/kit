@@ -46,7 +46,6 @@ export * from './lib/components/base/lib-sidenav/lib-sidenav.component';
 export * from './lib/components/base/lib-sidenav-nav/lib-sidenav-nav.types';
 export * from './lib/components/base/lib-toolbar/lib-toolbar.component';
 export * from './lib/components/base/lib-tooltip/lib-tooltip.directive';
-// `lib-cdk-popover` is experimental — import from the explicit path if needed.
 export * from './lib/components/base/lib-pill-filter/lib-pill-filter.types';
 export * from './lib/components/base/lib-pill-select/lib-pill-select.types';
 export * from './lib/components/base/lib-pill-select/lib-pill-select-panel.component';
@@ -100,6 +99,11 @@ export * from './lib/services/virtual-scroll';
 // Form Components and Directives
 // ========================================
 export * from './lib/components/base/lib-form';
+
+// ========================================
+// Overlay primitive (floating panels: positioning, focus trap, dismissal)
+// ========================================
+export * from './lib/overlay/lib-overlay-controller';
 
 // ========================================
 // Accessibility

@@ -19,6 +19,7 @@ import {
 import { NgControl, Validators, type ControlValueAccessor } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { merge } from 'rxjs';
+import { createLibOverlay } from '../../../overlay/lib-overlay-controller';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibOptionComponent, LIB_SELECT_HOST, type LibSelectHost } from './lib-option.component';
 import {
@@ -153,12 +154,6 @@ export class LibSelectComponent
             effect(() => this._value.set(this.valueInput()));
         }
 
-        // Make sure the global listeners never outlive an open panel.
-        this.destroyRef.onDestroy(() => {
-            document.removeEventListener('pointerdown', this.onOutsidePointer, true);
-            window.removeEventListener('scroll', this.reposition, true);
-            window.removeEventListener('resize', this.reposition);
-        });
     }
 
     ngOnInit(): void {
@@ -230,28 +225,18 @@ export class LibSelectComponent
     }
 
     protected open(): void {
-        if (this.disabled()) return;
+        if (this.disabled() || this.isOpen()) return;
+        const panel = this.panelRef()?.nativeElement;
+        if (!panel) return;
         this.activeOption.set(this.selectedOption() ?? this.firstEnabled());
         this.isOpen.set(true);
-        // Position + wire close/reposition listeners once the panel is visible.
-        if (typeof requestAnimationFrame === 'function') {
-            requestAnimationFrame(() => {
-                if (!this.isOpen()) return;
-                this.positionPanel();
-                document.addEventListener('pointerdown', this.onOutsidePointer, true);
-                window.addEventListener('scroll', this.reposition, true);
-                window.addEventListener('resize', this.reposition);
-            });
-        }
+        // Combobox pattern: focus stays on the trigger (aria-activedescendant
+        // points at the options), so the overlay must not trap or move focus.
+        this.panelOverlay.open({ trigger: this.host, element: panel });
     }
 
     protected close(): void {
-        this.isOpen.set(false);
-        this.activeOption.set(null);
-        document.removeEventListener('pointerdown', this.onOutsidePointer, true);
-        window.removeEventListener('scroll', this.reposition, true);
-        window.removeEventListener('resize', this.reposition);
-        this.resetPanelStyles();
+        this.panelOverlay.close({ restoreFocus: false });
     }
 
     protected onFocus(focused: boolean): void {
@@ -269,62 +254,20 @@ export class LibSelectComponent
     // non-focusable option moves focus to <body>, which (especially inside a
     // dialog's focus context) reports a non-null relatedTarget and would close
     // the panel before the option's click can select. Closing is driven instead
-    // by an outside pointer press, Escape, Tab, and selection — none of which
-    // misfire on an in-panel interaction like dragging the scrollbar.
-
-    /** Close on a pointer press anywhere outside the trigger + panel. */
-    private readonly onOutsidePointer = (event: PointerEvent): void => {
-        const target = event.target as Node | null;
-        if (target && !this.host.contains(target)) {
-            this._focused.set(false);
-            this.close();
-        }
-    };
-
-    private readonly reposition = (): void => this.positionPanel();
-
-    /**
-     * Position the panel as a viewport-fixed layer anchored to the trigger, so
-     * it escapes the dialog's scroll container (an in-flow/absolute panel would
-     * grow the dialog's scrollHeight and add a scrollbar to the *dialog* instead
-     * of the panel). On narrow viewports it spans the width with a capped height.
-     */
-    private positionPanel(): void {
-        const trigger = this.host.querySelector('.lib-select__trigger') as HTMLElement | null;
-        const panel = this.panelRef()?.nativeElement;
-        if (!trigger || !panel) return;
-        const r = trigger.getBoundingClientRect();
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
-        panel.style.position = 'fixed';
-        panel.style.zIndex = '1000';
-
-        if (vw <= 600) {
-            // Mobile: near-full-width sheet anchored under the trigger, clamped.
-            const margin = 12;
-            panel.style.left = `${margin}px`;
-            panel.style.right = `${margin}px`;
-            panel.style.width = 'auto';
-            panel.style.maxHeight = '50vh';
-            const h = Math.min(panel.scrollHeight, vh * 0.5);
-            const top = r.bottom + 4 + h > vh - margin ? Math.max(margin, vh - margin - h) : r.bottom + 4;
-            panel.style.top = `${top}px`;
-        } else {
-            panel.style.left = `${r.left}px`;
-            panel.style.right = 'auto';
-            panel.style.width = `${r.width}px`;
-            panel.style.maxHeight = '16rem';
-            const h = panel.offsetHeight;
-            const top = r.bottom + 4 + h > vh - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4;
-            panel.style.top = `${top}px`;
-        }
-    }
-
-    private resetPanelStyles(): void {
-        const panel = this.panelRef()?.nativeElement;
-        // The only inline styles on the panel are the ones positionPanel() sets.
-        if (panel) panel.style.cssText = '';
-    }
+    // by an outside pointer press (evaluated by the overlay controller),
+    // Escape, Tab, and selection — none of which misfire on an in-panel
+    // interaction like dragging the scrollbar.
+    private readonly panelOverlay = createLibOverlay({
+        panelClass: 'lib-select-overlay',
+        matchTriggerWidth: 'exact',
+        trapFocus: false,
+        restoreFocus: false,
+        initialFocus: 'none',
+        onClosed: () => {
+            this.isOpen.set(false);
+            this.activeOption.set(null);
+        },
+    });
 
     protected onPanelClick(event: MouseEvent): void {
         const target = (event.target as HTMLElement).closest('lib-option');

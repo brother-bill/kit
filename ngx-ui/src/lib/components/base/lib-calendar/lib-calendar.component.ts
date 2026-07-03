@@ -1,8 +1,11 @@
 import {
+    afterNextRender,
     ChangeDetectionStrategy,
     Component,
+    Injector,
     ViewEncapsulation,
     computed,
+    inject,
     input,
     linkedSignal,
     output,
@@ -308,6 +311,8 @@ export class LibCalendarComponent {
         }
     }
 
+    private readonly injector = inject(Injector);
+
     protected selectDay(date: Date): void {
         if (this.isDisabled(date)) return;
         this.active.set(date);
@@ -350,12 +355,17 @@ export class LibCalendarComponent {
                 return;
         }
         event.preventDefault();
+        // Capture the grid element now: `event.currentTarget` is nulled once
+        // dispatch completes, so reading it inside a deferred callback
+        // silently no-ops — which left focus behind on the old month's
+        // (destroyed) button whenever navigation crossed a month boundary.
+        const grid = event.currentTarget as HTMLElement;
         this.active.set(clampDate(startOfDay(next), this.minDate(), this.maxDate()));
-        // move focus to the newly active cell after render
-        queueMicrotask(() => {
-            (event.currentTarget as HTMLElement)
-                ?.querySelector<HTMLElement>('.lib-calendar__cell.is-active')
-                ?.focus();
-        });
+        // Move focus to the newly active cell after the re-render. The grid
+        // container survives month changes; only the day cells regenerate.
+        afterNextRender(
+            () => grid.querySelector<HTMLElement>('.lib-calendar__cell.is-active')?.focus(),
+            { injector: this.injector },
+        );
     }
 }

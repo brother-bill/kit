@@ -19,10 +19,10 @@ lib-menu {
     // Hidden by default when inline (not portaled)
     display: none;
 
-    // Base panel styles (apply when portaled)
+    // Base panel styles (apply when lifted into the overlay pane)
     &.lib-menu-portaled {
         display: block;
-        position: fixed; // Ensure fixed positioning
+        position: static; // the CDK overlay pane does the positioning
         min-width: 160px;
         max-width: 280px; // Reasonable max width for menus
         width: max-content; // Size to content, not parent

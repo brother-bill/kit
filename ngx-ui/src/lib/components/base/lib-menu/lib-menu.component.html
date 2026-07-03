@@ -3,9 +3,7 @@
     #menu="ngMenu"
     #menuElement
     (itemSelected)="onItemSelect($event)"
-    class="lib-menu-panel"
-    cdkTrapFocus
-    [cdkTrapFocusAutoCapture]="focusTrapEnabled()">
+    class="lib-menu-panel">
     @for (item of items(); track $index) { @if (item.separator) {
     <div class="lib-menu-separator" role="separator"></div>
     } @else {

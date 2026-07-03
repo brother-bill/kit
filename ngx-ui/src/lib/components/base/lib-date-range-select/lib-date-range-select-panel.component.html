@@ -1,4 +1,8 @@
-<div class="lib-date-range-select-popup" [class.is-open]="isOpen()">
+<div
+    #popup
+    class="lib-date-range-select-popup"
+    [class.is-open]="isOpen()"
+    (keydown)="onPanelKeydown($event)">
     <!-- Preset Options -->
     <div
         ngListbox
