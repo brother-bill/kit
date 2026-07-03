@@ -1,7 +1,7 @@
 import { InjectionToken } from '@angular/core';
 
 /**
- * App-wide default translation-key prefix used by `LibMatErrorDirective`
+ * App-wide default translation-key prefix used by `LibValidationErrorDirective`
  * when the built-in `i18n.validation.<key>` translation is missing.
  *
  * Example: set to `'my_app.errors.'` and errors not found under
@@ -9,7 +9,7 @@ import { InjectionToken } from '@angular/core';
  *
  * Provide once in your `ApplicationConfig`:
  * ```ts
- * { provide: LIB_MAT_ERROR_PREFIX, useValue: 'my_app.errors.' }
+ * { provide: LIB_VALIDATION_ERROR_PREFIX, useValue: 'my_app.errors.' }
  * ```
  */
-export const LIB_MAT_ERROR_PREFIX = new InjectionToken<string>('LIB_MAT_ERROR_PREFIX');
+export const LIB_VALIDATION_ERROR_PREFIX = new InjectionToken<string>('LIB_VALIDATION_ERROR_PREFIX');

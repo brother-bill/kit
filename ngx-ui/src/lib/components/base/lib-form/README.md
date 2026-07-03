@@ -8,7 +8,7 @@ This form system is a self-contained part of ngx-ui built on Angular Aria and CD
 - **Input binding**: `[libInput]` directive wires native inputs and textareas into the field
 - **Input Clear**: `[libInputClear]` adds a clear button to any input
 - **Number Formatting**: `[libNumberFormat]` — automatic decimal formatting on blur
-- **Error Messages**: `[libErrorMessages]` + `[libMatError]` — auto-populate `<lib-error>` with translated validation messages
+- **Error Messages**: `[libErrorMessages]` + `[libValidationError]` — auto-populate `<lib-error>` with translated validation messages
 - **Required Indicator**: `[libRequired]` — auto-detects `Validators.required` and adds `aria-required` + visual asterisk
 - **Form Field Sizing**: `.lib-form-sm` / `.lib-form-lg` wrapper classes
 
@@ -170,12 +170,12 @@ import {LibNumberFormatDirective} from '@singularity/ngx-ui';
 
 ### 5. Automatic Error Messages
 
-`[libErrorMessages]` watches the bound control and exposes an `errors$` observable. `[libMatError]` listens to that observable and writes translated messages into the host `<lib-error>`.
+`[libErrorMessages]` watches the bound control and exposes an `errors$` observable. `[libValidationError]` listens to that observable and writes translated messages into the host `<lib-error>`.
 
 ```typescript
 import {
   LibErrorMessagesDirective,
-  LibMatErrorDirective,
+  LibValidationErrorDirective,
 } from '@singularity/ngx-ui';
 
 @Component({
@@ -186,7 +186,7 @@ import {
     LibInputDirective,
     LibErrorComponent,
     LibErrorMessagesDirective,
-    LibMatErrorDirective,
+    LibValidationErrorDirective,
   ],
 })
 export class MyComponent {
@@ -203,20 +203,20 @@ export class MyComponent {
   <lib-form-field libErrorMessages>
     <lib-label>Email</lib-label>
     <input libInput formControlName="email" type="email" />
-    <lib-error libMatError />  <!-- auto-populated with translated message -->
+    <lib-error libValidationError />  <!-- auto-populated with translated message -->
   </lib-form-field>
 
   <lib-form-field libErrorMessages>
     <lib-label>Age</lib-label>
     <input libInput formControlName="age" type="number" />
-    <lib-error libMatError />
+    <lib-error libValidationError />
   </lib-form-field>
 
   <lib-form-field libErrorMessages>
     <lib-label>Username</lib-label>
     <input libInput formControlName="username" type="text" />
     <lib-hint>3–20 characters</lib-hint>
-    <lib-error libMatError />
+    <lib-error libValidationError />
   </lib-form-field>
 </form>
 ```
@@ -258,9 +258,9 @@ Per-field or app-wide fallback prefix for translation keys not found under `i18n
 
 ```typescript
 // app-wide prefix (ApplicationConfig)
-import {LIB_MAT_ERROR_PREFIX} from '@singularity/ngx-ui';
+import {LIB_VALIDATION_ERROR_PREFIX} from '@singularity/ngx-ui';
 
-{ provide: LIB_MAT_ERROR_PREFIX, useValue: 'my_app.errors.' }
+{ provide: LIB_VALIDATION_ERROR_PREFIX, useValue: 'my_app.errors.' }
 ```
 
 Translation lookup order:
@@ -344,7 +344,7 @@ import {
   LibInputClearDirective,
   LibNumberFormatDirective,
   LibErrorMessagesDirective,
-  LibMatErrorDirective,
+  LibValidationErrorDirective,
   LibRequiredDirective,
 } from '@singularity/ngx-ui';
 
@@ -362,7 +362,7 @@ import {
     LibInputClearDirective,
     LibNumberFormatDirective,
     LibErrorMessagesDirective,
-    LibMatErrorDirective,
+    LibValidationErrorDirective,
     LibRequiredDirective,
   ],
   template: `
@@ -380,7 +380,7 @@ import {
         >
           <lib-icon name="close" />
         </button>
-        <lib-error libMatError />
+        <lib-error libValidationError />
       </lib-form-field>
 
       <!-- Price: prefix + number formatting + required -->
@@ -395,7 +395,7 @@ import {
           type="number"
           libRequired
         />
-        <lib-error libMatError />
+        <lib-error libValidationError />
       </lib-form-field>
 
       <!-- Username: hint + length validation -->
@@ -403,14 +403,14 @@ import {
         <lib-label>Username</lib-label>
         <input libInput formControlName="username" type="text" libRequired />
         <lib-hint>3–20 characters</lib-hint>
-        <lib-error libMatError />
+        <lib-error libValidationError />
       </lib-form-field>
 
       <!-- Optional phone -->
       <lib-form-field libErrorMessages>
         <lib-label>Phone (Optional)</lib-label>
         <input libInput formControlName="phone" type="tel" />
-        <lib-error libMatError />
+        <lib-error libValidationError />
       </lib-form-field>
 
       <button type="submit" [disabled]="form.invalid">Submit</button>
@@ -592,16 +592,16 @@ All components follow WCAG 2.1 AA:
 |---|---|---|
 | `errors$` | `Observable<ValidationErrors \| null>` | Observable of current validation errors |
 
-### LibMatErrorDirective (`[libMatError]`)
+### LibValidationErrorDirective (`[libValidationError]`)
 
 No inputs. Place on a `<lib-error>` inside a `[libErrorMessages]` field — reads `errors$` from the parent and renders translated messages into the element.
 
-### LIB_MAT_ERROR_PREFIX (injection token)
+### LIB_VALIDATION_ERROR_PREFIX (injection token)
 
 App-wide default translation-key prefix. Provide once in `ApplicationConfig`:
 
 ```typescript
-{provide: LIB_MAT_ERROR_PREFIX, useValue: 'my_app.errors.'}
+{provide: LIB_VALIDATION_ERROR_PREFIX, useValue: 'my_app.errors.'}
 ```
 
 ## Migrating from Angular Material

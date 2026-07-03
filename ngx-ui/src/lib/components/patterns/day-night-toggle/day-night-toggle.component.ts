@@ -1,10 +1,12 @@
-import type { ElementRef, OnDestroy } from '@angular/core';
-import { ChangeDetectionStrategy, Component, ViewChild, output, input } from '@angular/core';
+import type { ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, output, input, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Observable, Subject } from 'rxjs';
+import { Observable } from 'rxjs';
 
 /**
- *
+ * Skeuomorphic day/night (light/dark mode) toggle — an illustrated sun/moon
+ * switch. The hardcoded colors in its stylesheet are the artwork (night sky,
+ * moon, stars), deliberately theme-independent.
  */
 @Component({
     selector: 'lib-day-night-toggle',
@@ -14,20 +16,14 @@ import { Observable, Subject } from 'rxjs';
     styleUrls: ['./day-night-toggle.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DayNightToggleComponent implements OnDestroy {
-    @ViewChild('toggleCheckbox', { static: true }) toggleCheckbox!: ElementRef;
+export class DayNightToggleComponent {
+    private readonly toggleCheckbox =
+        viewChild.required<ElementRef<HTMLInputElement>>('toggleCheckbox');
     readonly isChecked$ = input<Observable<boolean>>(new Observable());
     readonly checked = output<boolean>();
 
-    private destroy$ = new Subject<void>();
-
-    ngOnDestroy(): void {
-        this.destroy$.next();
-        this.destroy$.complete();
-    }
-
     toggle($e?: Event): void {
         $e?.stopPropagation();
-        this.checked.emit(this.toggleCheckbox.nativeElement.checked);
+        this.checked.emit(this.toggleCheckbox().nativeElement.checked);
     }
 }

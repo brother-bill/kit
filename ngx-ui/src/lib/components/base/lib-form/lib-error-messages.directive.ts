@@ -5,7 +5,7 @@
 // <lib-form-field libErrorMessages>
 //   <lib-label>Email</lib-label>
 //   <input libInput [formControl]="emailControl" />
-//   <lib-error libMatError />
+//   <lib-error libValidationError />
 // </lib-form-field>
 
 import type { AfterViewInit } from '@angular/core';

@@ -1,4 +1,4 @@
-import { Component, inject, input, isDevMode } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, isDevMode } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
 import type { LibSkipLinkTarget } from './lib-skip-link.types';
@@ -53,6 +53,7 @@ import type { LibSkipLinkTarget } from './lib-skip-link.types';
         </nav>
     `,
     styleUrl: './lib-skip-link.component.scss',
+    changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LibSkipLinkComponent {
     private readonly doc = inject(DOCUMENT);

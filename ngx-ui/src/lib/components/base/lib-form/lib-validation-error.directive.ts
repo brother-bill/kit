@@ -1,11 +1,11 @@
-// Mat Error Directive
+// Validation Error Directive
 // Ported from Oblique Design System (github.com/oblique-bit/oblique).
 //
 // Automatically populates lib-error elements with translated validation
 // messages. Translation lookup order:
 //   1. `i18n.validation.<errorKey>`
 //   2. `<prefix><errorKey>` where prefix is the parent `[libErrorMessages]`'s
-//      `prefix` input, else the app-wide `LIB_MAT_ERROR_PREFIX` token.
+//      `prefix` input, else the app-wide `LIB_VALIDATION_ERROR_PREFIX` token.
 //   3. Built-in English default message.
 //
 // Parameters in translations (e.g. `{{requiredLength}}`) are substituted from
@@ -15,7 +15,7 @@
 // <lib-form-field libErrorMessages>
 //   <lib-label>Email</lib-label>
 //   <input libInput [formControl]="emailControl" />
-//   <lib-error libMatError />
+//   <lib-error libValidationError />
 // </lib-form-field>
 
 import type { OnInit } from '@angular/core';
@@ -23,19 +23,19 @@ import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { ValidationErrors } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
-import { LIB_MAT_ERROR_PREFIX } from './lib-error-messages.config';
+import { LIB_VALIDATION_ERROR_PREFIX } from './lib-error-messages.config';
 import { LibErrorMessagesDirective } from './lib-error-messages.directive';
 
 @Directive({
-    selector: '[libMatError]',
+    selector: '[libValidationError]',
     standalone: true,
 })
-export class LibMatErrorDirective implements OnInit {
+export class LibValidationErrorDirective implements OnInit {
     private readonly parent = inject(LibErrorMessagesDirective, { optional: true });
     private readonly el = inject(ElementRef<HTMLElement>);
     private readonly translate = inject(TranslateService);
     private readonly destroyRef = inject(DestroyRef);
-    private readonly globalPrefix = inject(LIB_MAT_ERROR_PREFIX, { optional: true });
+    private readonly globalPrefix = inject(LIB_VALIDATION_ERROR_PREFIX, { optional: true });
 
     private lastErrors: ValidationErrors | null = null;
 

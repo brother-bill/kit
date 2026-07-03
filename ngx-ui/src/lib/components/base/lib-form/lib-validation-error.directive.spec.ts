@@ -5,7 +5,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { describe, it, expect } from 'vitest';
 import { Subject } from 'rxjs';
 import { LibErrorMessagesDirective } from './lib-error-messages.directive';
-import { LibMatErrorDirective } from './lib-mat-error.directive';
+import { LibValidationErrorDirective } from './lib-validation-error.directive';
 import { LibFormFieldComponent } from '../lib-form-field/lib-form-field.component';
 import { LibInputDirective } from '../lib-form-field/lib-input.directive';
 import { LibErrorComponent } from '../lib-form-field/lib-form-field-parts';
@@ -34,13 +34,13 @@ function fakeTranslate(translations: Record<string, string> = {}): FakeTranslate
         LibInputDirective,
         LibErrorComponent,
         LibErrorMessagesDirective,
-        LibMatErrorDirective,
+        LibValidationErrorDirective,
     ],
     template: `
         <form [formGroup]="form">
             <lib-form-field libErrorMessages>
                 <input libInput formControlName="email" />
-                <lib-error libMatError></lib-error>
+                <lib-error libValidationError></lib-error>
             </lib-form-field>
         </form>
     `,
@@ -51,7 +51,7 @@ class HostComponent {
     });
 }
 
-describe('LibMatErrorDirective', () => {
+describe('LibValidationErrorDirective', () => {
     it('falls back to English default when translation key is missing', async () => {
         const fake = fakeTranslate();
         TestBed.configureTestingModule({
