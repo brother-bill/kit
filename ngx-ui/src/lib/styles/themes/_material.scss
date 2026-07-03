@@ -90,15 +90,12 @@
         @include static.typography();
         @include static.elevation();
 
-        // 2. Our brand colors (source of truth) ...
+        // 2. Our brand colors (source of truth).
         @include gen.colors-light();
-        // 3. ... plus --mat-sys-<color> → --ui-<color> aliases for any remaining
-        //    token references in app/lib CSS.
-        @include gen.mat-sys-aliases();
 
         background-color: var(--ui-surface);
         color: var(--ui-on-surface);
-        font: var(--mat-sys-body-medium);
+        font: var(--ui-body-medium);
     }
 
     // ==========================================
@@ -111,11 +108,10 @@
         @include static.elevation();
 
         @include gen.colors-dark();
-        @include gen.mat-sys-aliases();
 
         background-color: var(--ui-surface);
         color: var(--ui-on-surface);
-        font: var(--mat-sys-body-medium);
+        font: var(--ui-body-medium);
     }
 
     // Component styles when Material look is active

@@ -1,7 +1,6 @@
 // ============================================================
 // Static design tokens (mode-independent)
 // Hand-authored M3 typography + elevation defaults (Roboto) — the non-color
-// token scaffolding. Source of truth is --ui-*; each gets a --mat-sys-* alias
 // for back-compat. Add more type scales here as components need them.
 // ============================================================
 
@@ -11,7 +10,6 @@
 @mixin typography() {
     // Shared family
     --ui-font-family: Roboto, 'Helvetica Neue', sans-serif;
-    --mat-sys-font-family: var(--ui-font-family);
 
     // title-medium (16/24, 500)
     --ui-title-medium-font: var(--ui-font-family);
@@ -20,12 +18,6 @@
     --ui-title-medium-weight: 500;
     --ui-title-medium-tracking: 0.009375rem;
     --ui-title-medium: var(--ui-title-medium-weight) var(--ui-title-medium-size) / var(--ui-title-medium-line-height) var(--ui-font-family);
-    --mat-sys-title-medium-font: var(--ui-title-medium-font);
-    --mat-sys-title-medium-size: var(--ui-title-medium-size);
-    --mat-sys-title-medium-line-height: var(--ui-title-medium-line-height);
-    --mat-sys-title-medium-weight: var(--ui-title-medium-weight);
-    --mat-sys-title-medium-tracking: var(--ui-title-medium-tracking);
-    --mat-sys-title-medium: var(--ui-title-medium);
 
     // body-medium (14/20, 400)
     --ui-body-medium-font: var(--ui-font-family);
@@ -34,12 +26,6 @@
     --ui-body-medium-weight: 400;
     --ui-body-medium-tracking: 0.015625rem;
     --ui-body-medium: var(--ui-body-medium-weight) var(--ui-body-medium-size) / var(--ui-body-medium-line-height) var(--ui-font-family);
-    --mat-sys-body-medium-font: var(--ui-body-medium-font);
-    --mat-sys-body-medium-size: var(--ui-body-medium-size);
-    --mat-sys-body-medium-line-height: var(--ui-body-medium-line-height);
-    --mat-sys-body-medium-weight: var(--ui-body-medium-weight);
-    --mat-sys-body-medium-tracking: var(--ui-body-medium-tracking);
-    --mat-sys-body-medium: var(--ui-body-medium);
 
     // label-small (11/16, 500)
     --ui-label-small-font: var(--ui-font-family);
@@ -48,12 +34,6 @@
     --ui-label-small-weight: 500;
     --ui-label-small-tracking: 0.03125rem;
     --ui-label-small: var(--ui-label-small-weight) var(--ui-label-small-size) / var(--ui-label-small-line-height) var(--ui-font-family);
-    --mat-sys-label-small-font: var(--ui-label-small-font);
-    --mat-sys-label-small-size: var(--ui-label-small-size);
-    --mat-sys-label-small-line-height: var(--ui-label-small-line-height);
-    --mat-sys-label-small-weight: var(--ui-label-small-weight);
-    --mat-sys-label-small-tracking: var(--ui-label-small-tracking);
-    --mat-sys-label-small: var(--ui-label-small);
 }
 
 /// M3 elevation levels. Shadow color uses the themed --ui-shadow so it
@@ -65,10 +45,4 @@
     --ui-level3: 0px 1px 3px 0px rgba(0, 0, 0, 0.3), 0px 4px 8px 3px rgba(0, 0, 0, 0.15);
     --ui-level4: 0px 2px 3px 0px rgba(0, 0, 0, 0.3), 0px 6px 10px 4px rgba(0, 0, 0, 0.15);
     --ui-level5: 0px 4px 4px 0px rgba(0, 0, 0, 0.3), 0px 8px 12px 6px rgba(0, 0, 0, 0.15);
-    --mat-sys-level0: var(--ui-level0);
-    --mat-sys-level1: var(--ui-level1);
-    --mat-sys-level2: var(--ui-level2);
-    --mat-sys-level3: var(--ui-level3);
-    --mat-sys-level4: var(--ui-level4);
-    --mat-sys-level5: var(--ui-level5);
 }

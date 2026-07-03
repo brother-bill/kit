@@ -92,7 +92,6 @@
         @include static.elevation();
 
         @include gen.colors-light();
-        @include gen.mat-sys-aliases();
 
         // Retro shadow colors derived from theme tokens
         --retro-shadow-light: var(--ui-surface-bright);
@@ -115,7 +114,6 @@
         @include static.elevation();
 
         @include gen.colors-dark();
-        @include gen.mat-sys-aliases();
 
         // Retro shadow colors derived from theme tokens
         --retro-shadow-light: var(--ui-surface-bright);

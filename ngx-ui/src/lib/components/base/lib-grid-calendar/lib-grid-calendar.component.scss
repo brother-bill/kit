@@ -1,7 +1,7 @@
 // ============================================
 // lib-grid-calendar Component Styles
 // ============================================
-// Themed with --ui-* / --mat-sys-* design tokens.
+// Themed with --ui-* design tokens.
 // Supports both material and retro themes via CSS custom properties.
 
 // Accessibility utility
@@ -23,7 +23,7 @@
     height: 100%;
     background-color: var(--ui-surface);
     color: var(--ui-on-surface);
-    font-family: var(--mat-sys-body-medium-font, inherit);
+    font-family: var(--ui-body-medium-font, inherit);
 
     // CSS Custom Properties for theming
     --calendar-header-height: 48px;
@@ -64,9 +64,9 @@
 
 .calendar-month-label {
     margin: 0;
-    font-size: var(--mat-sys-title-medium-size, 1rem);
-    font-weight: var(--mat-sys-title-medium-weight, 500);
-    letter-spacing: var(--mat-sys-title-medium-tracking, 0.15px);
+    font-size: var(--ui-title-medium-size, 1rem);
+    font-weight: var(--ui-title-medium-weight, 500);
+    letter-spacing: var(--ui-title-medium-tracking, 0.15px);
     flex: 1;
     text-align: center;
 }
@@ -443,32 +443,12 @@
 }
 
 // ============================================
-// Retro Theme Overrides
-// ============================================
-:host-context(.retro-theme) {
-    .lib-grid-calendar {
-        --calendar-today-bg: var(--electric-violet, #7c3aed);
-        --calendar-today-color: #fff;
-        --calendar-selected-bg: var(--senary-contrast, #e5e7eb);
-        --calendar-inflow-color: var(--hot-pink, #ec4899);
-        --calendar-outflow-color: var(--electric-violet, #7c3aed);
-    }
-
-    .lib-grid-calendar-weekdays {
-        background-image: var(--pink-to-purple-horizontal-gradient);
-        background-clip: text;
-        -webkit-background-clip: text;
-
-        .weekday-cell {
-            color: transparent;
-        }
-    }
-}
-
-// ============================================
 // Dark Mode Adjustments
 // ============================================
-@media (prefers-color-scheme: dark) {
+// Keyed off the app's ThemeService `.dark` class, not
+// prefers-color-scheme — the OS preference must not override an explicit
+// in-app light theme choice.
+:host-context(.dark) {
     .lib-grid-calendar {
         // Use higher elevation surface for visible hover effect
         --calendar-hover-bg: var(--ui-surface-container-high);
