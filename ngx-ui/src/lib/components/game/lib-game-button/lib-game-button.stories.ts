@@ -24,7 +24,16 @@ const meta: Meta<LibGameButtonDirective> = {
     args: { variant: 'primary' },
     render: (args) => ({
         props: args,
-        template: `<button libGameBtn [variant]="variant">Confirm</button>`,
+        // Game UI sits on the game-menu backdrop, and the button's default
+        // text/border color is coupled to it (--lib-game-btn-color falls back
+        // to --lib-game-menu-color, which retro fixes at white against its
+        // dark panel). Rendering on the raw catalog page background is
+        // unrepresentative and fails axe contrast in retro/light.
+        template: `
+            <div style="background: var(--lib-game-menu-bg, #1a1a2e); padding: 1.5rem; display: inline-block;">
+                <button libGameBtn [variant]="variant">Confirm</button>
+            </div>
+        `,
     }),
 };
 

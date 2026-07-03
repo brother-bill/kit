@@ -85,3 +85,29 @@ export const Required: Story = {
         `,
     }),
 };
+
+/**
+ * Label-less usage (search/command bars): the placeholder is the only
+ * affordance and must stay visible in the resting state. Regression story
+ * for refactor-2026-07 bug I, where the floating-label placeholder-hiding
+ * rule made it permanently transparent.
+ */
+export const NoLabelPlaceholderOnly: Story = {
+    render: (args) => ({
+        props: args,
+        template: `
+            <lib-form-field [reserveSubscript]="reserveSubscript" style="width: 320px;">
+                <input libInput placeholder="Ask about your transactions" aria-label="Ask about your transactions" />
+            </lib-form-field>
+        `,
+    }),
+    play: async ({ canvasElement }) => {
+        const { expect, waitFor } = await import('storybook/test');
+        const input = canvasElement.querySelector<HTMLInputElement>('input.lib-input');
+        await waitFor(() => {
+            const color = getComputedStyle(input!, '::placeholder').color;
+            // Must not be transparent while resting with no label to float.
+            expect(color).not.toMatch(/transparent|rgba\(0,\s*0,\s*0,\s*0\)/);
+        });
+    },
+};

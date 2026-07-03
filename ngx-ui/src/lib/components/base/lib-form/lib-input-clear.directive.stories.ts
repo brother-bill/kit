@@ -11,8 +11,10 @@ import { LibIconComponent } from '../lib-icon/lib-icon.component';
 /**
  * `libInputClear` turns a `<button>` into a clear-the-field affordance bound to a
  * reactive control. The button needs its own accessible name — the directive does
- * NOT add one — so a `cdk-visually-hidden` text alternative is provided here. The
- * input itself is labelled by the `lib-form-field` `<lib-label>`.
+ * NOT add one — so an `.sr-only` text alternative is provided here (the library's
+ * visually-hidden utility from `a11y-utilities()`; `cdk-visually-hidden` is a
+ * class name only, CDK ships no CSS for it). The input itself is labelled by the
+ * `lib-form-field` `<lib-label>`.
  */
 @Component({
     selector: 'lib-input-clear-demo',
@@ -32,7 +34,7 @@ import { LibIconComponent } from '../lib-icon/lib-icon.component';
             <input libInput [formControl]="control" placeholder="Type then clear…" />
             <button libSuffix type="button" [libInputClear]="control">
                 <lib-icon name="close" />
-                <span class="cdk-visually-hidden">Clear search</span>
+                <span class="sr-only">Clear search</span>
             </button>
         </lib-form-field>
     `,

@@ -94,3 +94,57 @@ export const SingleSelect: Story = {
 };
 
 export const Disabled: Story = { args: { disabled: true } };
+
+/**
+ * Keyboard contract for the open filter panel (refactor-2026-07 bug A):
+ * opening moves focus into the panel (search input first); Tab stays
+ * trapped inside the panel; the tree is a single roving tab stop (the
+ * checkboxes are not focusable); Escape closes and restores the trigger.
+ */
+export const KeyboardTrapAndEscape: Story = {
+    play: async ({ canvasElement }) => {
+        const { expect, userEvent, waitFor } = await import('storybook/test');
+        const trigger = canvasElement.querySelector<HTMLButtonElement>('button')!;
+
+        await userEvent.click(trigger);
+
+        // The panel lives in the CDK overlay container while open.
+        await waitFor(
+            () => {
+                const search = document.querySelector<HTMLInputElement>(
+                    '.cdk-overlay-container .lib-pill-tree-popup input',
+                );
+                expect(search).toBeTruthy();
+                expect(document.activeElement).toBe(search);
+            },
+            { timeout: 3000 },
+        );
+
+        const popup = document.querySelector<HTMLElement>(
+            '.cdk-overlay-container .lib-pill-tree-popup',
+        )!;
+
+        // Every checkbox input is out of the tab order (roving tree model).
+        for (const box of popup.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
+            expect(box.tabIndex).toBe(-1);
+        }
+
+        // Tab cycles within the panel instead of escaping/closing it.
+        await userEvent.tab();
+        expect(popup.contains(document.activeElement)).toBe(true);
+        await userEvent.tab();
+        expect(popup.contains(document.activeElement)).toBe(true);
+
+        // Escape closes the panel and returns focus to the trigger.
+        await userEvent.keyboard('{Escape}');
+        await waitFor(
+            () => {
+                expect(
+                    document.querySelector('.cdk-overlay-container .lib-pill-tree-popup'),
+                ).toBeFalsy();
+                expect(document.activeElement).toBe(trigger);
+            },
+            { timeout: 3000 },
+        );
+    },
+};

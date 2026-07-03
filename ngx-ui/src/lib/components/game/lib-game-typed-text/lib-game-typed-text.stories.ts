@@ -43,7 +43,9 @@ const meta: Meta<LibGameTypedTextComponent> = {
     render: (args) => ({
         props: args,
         template: `
-            <div style="max-width: 360px; padding: 1rem; border-radius: 8px; background: var(--ui-surface); color: var(--ui-on-surface);">
+            <!-- Typed text inherits --lib-game-menu-color (white in retro), so it
+                 must sit on the game-menu backdrop those tokens are paired with -->
+            <div style="max-width: 360px; padding: 1rem; border-radius: 8px; background: var(--lib-game-menu-bg, #1a1a2e); color: var(--lib-game-menu-color, #ffffff);">
                 <lib-game-typed-text
                     [text]="text"
                     [charsPerSecond]="charsPerSecond"

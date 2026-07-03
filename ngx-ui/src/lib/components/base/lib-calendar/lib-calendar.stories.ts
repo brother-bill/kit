@@ -57,3 +57,26 @@ export const WithMinMax: Story = {
         maxDate: new Date(2026, 5, 20),
     },
 };
+
+/**
+ * Range mode: start/mid/end cells all visible. Exists so the axe
+ * color-contrast gate exercises the endpoint text over the layered
+ * range bar + endpoint circle (regression story for refactor-2026-07
+ * bug F, where the bar painted over the endpoint fill).
+ */
+export const RangeSelection: Story = {
+    render: args => ({
+        props: {
+            ...args,
+            rangeStart: new Date(2026, 5, 9),
+            rangeEnd: new Date(2026, 5, 18),
+        },
+        template: `
+            <lib-calendar
+                [startAt]="startAt"
+                [rangeStart]="rangeStart"
+                [rangeEnd]="rangeEnd"
+                style="display: inline-block; width: 296px;" />
+        `,
+    }),
+};

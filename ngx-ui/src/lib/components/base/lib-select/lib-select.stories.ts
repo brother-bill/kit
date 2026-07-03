@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
+import { Component, TemplateRef, inject, viewChild } from '@angular/core';
+import { Dialog, DialogModule } from '@angular/cdk/dialog';
 import { LibSelectComponent } from './lib-select.component';
 import { LibOptionComponent } from './lib-option.component';
 import { LibOptgroupComponent } from './lib-optgroup.component';
@@ -80,3 +82,88 @@ export const Grouped: Story = {
 };
 
 export const Disabled: Story = { args: { disabledInput: true } };
+
+/**
+ * Escape inside an open select must close only the select, never the
+ * containing dialog (refactor-2026-07 bug D). The select panel is a real
+ * CDK overlay above the dialog, so the overlay keyboard dispatcher hands
+ * Escape to it first.
+ */
+@Component({
+    standalone: true,
+    selector: 'story-select-in-dialog',
+    imports: [DialogModule, LibSelectComponent, LibOptionComponent],
+    template: `
+        <button type="button" class="open-dialog" (click)="openDialog()">Open dialog</button>
+        <ng-template #dialogTpl>
+            <div
+                class="story-dialog"
+                style="background: var(--ui-surface-container-high); color: var(--ui-on-surface); padding: 1.5rem; border-radius: 12px; width: 320px;">
+                <h2 style="margin-top: 0;">Edit transaction</h2>
+                <lib-select placeholder="Choose an account" aria-label="Account">
+                    <lib-option value="checking">Checking</lib-option>
+                    <lib-option value="savings">Savings</lib-option>
+                </lib-select>
+            </div>
+        </ng-template>
+    `,
+})
+class SelectInDialogHost {
+    private readonly dialog = inject(Dialog);
+    private readonly dialogTpl = viewChild.required<TemplateRef<unknown>>('dialogTpl');
+    openDialog(): void {
+        this.dialog.open(this.dialogTpl());
+    }
+}
+
+export const EscapeInsideDialog: Story = {
+    render: () => ({
+        props: {},
+        template: `<story-select-in-dialog />`,
+        moduleMetadata: { imports: [SelectInDialogHost] },
+    }),
+    play: async () => {
+        const { expect, userEvent, waitFor } = await import('storybook/test');
+
+        await userEvent.click(document.querySelector<HTMLButtonElement>('.open-dialog')!);
+        await waitFor(() => expect(document.querySelector('.story-dialog')).toBeTruthy(), { timeout: 3000 });
+
+        // Open the select inside the dialog.
+        const trigger = document.querySelector<HTMLButtonElement>(
+            '.story-dialog .lib-select__trigger',
+        )!;
+        await userEvent.click(trigger);
+        await waitFor(
+            () => expect(document.querySelector('.lib-select__panel--open')).toBeTruthy(),
+            { timeout: 3000 },
+        );
+
+        // CDK's dialog/overlay handlers check the legacy `event.keyCode`,
+        // which userEvent.keyboard leaves at 0 — dispatch full-fidelity
+        // events so the escapes exercise the real production code path.
+        const pressEscape = () =>
+            (document.activeElement ?? document.body).dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: 'Escape',
+                    code: 'Escape',
+                    keyCode: 27,
+                    bubbles: true,
+                    cancelable: true,
+                } as KeyboardEventInit),
+            );
+
+        // First Escape: closes the select panel only — dialog stays open.
+        pressEscape();
+        await waitFor(
+            () => {
+                expect(document.querySelector('.lib-select__panel--open')).toBeFalsy();
+                expect(document.querySelector('.story-dialog')).toBeTruthy();
+            },
+            { timeout: 3000 },
+        );
+
+        // Second Escape: now the dialog closes.
+        pressEscape();
+        await waitFor(() => expect(document.querySelector('.story-dialog')).toBeFalsy(), { timeout: 3000 });
+    },
+};

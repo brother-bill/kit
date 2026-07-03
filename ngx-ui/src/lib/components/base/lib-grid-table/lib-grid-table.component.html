@@ -176,11 +176,13 @@
         isSelected = rowState?.selected ?? false; @if (selectionMode() === 'multi') {
         <td class="checkbox-cell" role="gridcell">
             @if (checkIsRowSelectable(row)) {
+            <!-- [aria-label] (input binding, not [attr.]) so the name is
+                 forwarded to the native <input> instead of the unlabelable host -->
             <lib-checkbox
                 tabindex="-1"
                 [checked]="isSelected"
                 (change)="onRowCheckboxChange(row, $event)"
-                [attr.aria-label]="'a11y.select_row' | translate : { n: i + 1 }" />
+                [aria-label]="'a11y.select_row' | translate : { n: i + 1 }" />
             }
         </td>
         } @for (col of visibleColumns(); track col.id; let colIdx = $index) {

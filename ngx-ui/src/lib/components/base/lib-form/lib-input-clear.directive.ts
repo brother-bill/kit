@@ -20,7 +20,7 @@
 //
 //   <button type="button" [libInputClear]="control">
 //     <lib-icon name="close" />
-//     <span class="cdk-visually-hidden">{{ 'a11y.clear_input' | translate }}</span>
+//     <span class="sr-only">{{ 'a11y.clear_input' | translate }}</span>
 //   </button>
 
 import type { OnInit } from '@angular/core';

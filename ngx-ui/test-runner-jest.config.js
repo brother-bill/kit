@@ -11,4 +11,13 @@ const base = getJestConfig();
 module.exports = {
     ...base,
     modulePathIgnorePatterns: [...(base.modulePathIgnorePatterns ?? []), '/\\.claude/'],
+    // Story render + axe sweep occasionally exceeds the 5s jest default under
+    // parallel load (WSL2); individual suites always pass in isolation.
+    testTimeout: 30000,
+    // + retry transient page-navigation flakes (see jest-retry-setup.js).
+    // (absolute path: jest's <rootDir> here is the repo root, not this package)
+    setupFilesAfterEnv: [
+        ...(base.setupFilesAfterEnv ?? []),
+        require.resolve('./.storybook/jest-retry-setup.js'),
+    ],
 };
