@@ -97,7 +97,10 @@
         // de-emphasised look while staying accessible.
         color: var(--ui-on-surface-variant);
     }
-    &:hover:not([aria-disabled='true']) {
+    // The neutral hover must not apply to the selected day: :hover's higher
+    // specificity would swap the primary fill for a light surface while the
+    // text stays --ui-on-primary — unreadable in both modes.
+    &:hover:not([aria-disabled='true']):not(.is-selected) {
         background: var(--ui-surface-container-high);
     }
     &.is-today {
@@ -106,6 +109,11 @@
     &.is-selected {
         background: var(--ui-primary);
         color: var(--ui-on-primary);
+    }
+    // Hover feedback on the selected day: an 8% on-primary state layer over
+    // the primary fill (Material state-layer recipe) — keeps on-primary AA.
+    &.is-selected:hover:not([aria-disabled='true']) {
+        background: color-mix(in srgb, var(--ui-on-primary) 8%, var(--ui-primary));
     }
     &:focus-visible {
         outline: 2px solid var(--ui-primary);
@@ -189,12 +197,17 @@
     font: inherit;
     cursor: pointer;
 
-    &:hover:not([aria-disabled='true']) {
+    // Same selected-hover guard as the day cells (see above): never put the
+    // neutral hover surface behind on-primary text.
+    &:hover:not([aria-disabled='true']):not(.is-selected) {
         background: var(--ui-surface-container-high);
     }
     &.is-selected {
         background: var(--ui-primary);
         color: var(--ui-on-primary);
+    }
+    &.is-selected:hover:not([aria-disabled='true']) {
+        background: color-mix(in srgb, var(--ui-on-primary) 8%, var(--ui-primary));
     }
     &:focus-visible {
         outline: 2px solid var(--ui-primary);
