@@ -176,7 +176,7 @@ export class LibDatepickerComponent {
             if (!pane) return;
             const target =
                 pane.querySelector<HTMLElement>(
-                    '.lib-calendar__cell.is-selected, .lib-calendar__cell.is-active',
+                    '.lib-calendar__cell.is-selected, .lib-calendar__cell[data-active="true"]',
                 ) ??
                 pane.querySelector<HTMLElement>('.lib-calendar__cell[tabindex="0"]') ??
                 pane.querySelector<HTMLElement>('.lib-calendar__period');

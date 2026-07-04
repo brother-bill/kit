@@ -57,6 +57,43 @@ describe('LibCalendarComponent', () => {
         expect(fixture.componentInstance.picked?.getDate()).toBe(20);
     });
 
+    it('arrow keys move the Aria grid focus target within the rendered window', () => {
+        const { fixture, cells } = setup();
+        const grid = fixture.nativeElement.querySelector('[role="grid"]') as HTMLElement;
+        const activeCell = () =>
+            fixture.nativeElement.querySelector('.lib-calendar__cell[data-active="true"]') as HTMLElement;
+        // Initial roving target is the selected date.
+        expect(activeCell()?.textContent?.trim()).toBe('15');
+        expect(activeCell()?.getAttribute('tabindex')).toBe('0');
+        grid.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+        fixture.detectChanges();
+        expect(activeCell()?.textContent?.trim()).toBe('16');
+        expect(cells().filter(c => c.getAttribute('tabindex') === '0').length).toBe(1);
+    });
+
+    it('PageDown re-anchors to the next month and moves focus to the same day', async () => {
+        const { fixture } = setup();
+        const grid = fixture.nativeElement.querySelector('[role="grid"]') as HTMLElement;
+        grid.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true }));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(
+            (fixture.nativeElement.querySelector('.lib-calendar__period') as HTMLElement).textContent,
+        ).toContain('Jul 2025');
+        const target = new Date(2025, 6, 15).getTime();
+        expect(document.activeElement?.getAttribute('data-time')).toBe('' + target);
+    });
+
+    it('Enter picks the focused day (Aria consumes the native click)', () => {
+        const { fixture } = setup();
+        const grid = fixture.nativeElement.querySelector('[role="grid"]') as HTMLElement;
+        grid.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+        fixture.detectChanges();
+        grid.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        fixture.detectChanges();
+        expect(fixture.componentInstance.picked?.getDate()).toBe(16);
+    });
+
     it('emits monthSelected from the year view', () => {
         const { fixture } = setup();
         fixture.componentInstance.startView.set('year');

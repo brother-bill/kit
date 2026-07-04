@@ -1,7 +1,9 @@
 import {
     afterNextRender,
+    afterRenderEffect,
     ChangeDetectionStrategy,
     Component,
+    ElementRef,
     Injector,
     ViewEncapsulation,
     computed,
@@ -9,8 +11,11 @@ import {
     input,
     linkedSignal,
     output,
-    signal,
+    untracked,
+    viewChild,
+    viewChildren,
 } from '@angular/core';
+import { Grid, GridCell, GridRow } from '@angular/aria/grid';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import {
     addDays,
@@ -34,7 +39,6 @@ interface DayCell {
     selected: boolean;
     today: boolean;
     disabled: boolean;
-    active: boolean;
     inRange: boolean;
     rangeStart: boolean;
     rangeEnd: boolean;
@@ -48,8 +52,16 @@ const MONTHS = [
 const YEARS_PER_PAGE = 24;
 
 /**
- * Framework-neutral calendar — day / month / year views, full keyboard support
- * and an ARIA `grid`. Uses native `Date`; no DateAdapter required.
+ * Framework-neutral calendar — day / month / year views. Uses native `Date`;
+ * no DateAdapter required.
+ *
+ * Keyboard model: Angular Aria's grid primitives (`ngGrid`/`ngGridRow`/
+ * `ngGridCell`) own in-grid navigation — roving tabindex, arrows,
+ * Home/End (row), Ctrl+Home/End (grid) — for all three views. The calendar
+ * adds the date-domain moves Aria's generic grid can't know about:
+ * PageUp/PageDown month paging and arrow moves past the rendered 6-week
+ * window, both of which re-anchor the grid and restore focus to the target
+ * date after the re-render.
  */
 @Component({
     selector: 'lib-calendar',
@@ -57,7 +69,7 @@ const YEARS_PER_PAGE = 24;
     exportAs: 'libCalendar',
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibIconComponent],
+    imports: [Grid, GridRow, GridCell, LibIconComponent],
     template: `
         <div class="lib-calendar__header">
             <button
@@ -89,30 +101,34 @@ const YEARS_PER_PAGE = 24;
             @case ('month') {
                 <div
                     class="lib-calendar__grid lib-calendar__grid--days"
-                    role="grid"
-                    (keydown)="onKeydown($event)">
+                    ngGrid
+                    enableSelection
+                    selectionMode="explicit"
+                    [softDisabled]="false"
+                    rowWrap="nowrap"
+                    colWrap="continuous"
+                    (keydown)="onMonthKeydown($event)">
                     <div class="lib-calendar__weekdays" role="row">
                         @for (w of weekdays; track w) {
                             <span class="lib-calendar__weekday" role="columnheader">{{ w }}</span>
                         }
                     </div>
                     @for (week of monthGrid(); track $index) {
-                        <div class="lib-calendar__week" role="row">
+                        <div class="lib-calendar__week" ngGridRow>
                             @for (cell of week; track cell.date.getTime()) {
                                 <button
                                     type="button"
-                                    role="gridcell"
+                                    ngGridCell
                                     class="lib-calendar__cell"
+                                    [selected]="cell.selected"
+                                    [disabled]="cell.disabled"
                                     [class.is-other-month]="!cell.inMonth"
                                     [class.is-selected]="cell.selected"
                                     [class.is-today]="cell.today"
-                                    [class.is-active]="cell.active"
                                     [class.in-range]="cell.inRange"
                                     [class.is-range-start]="cell.rangeStart"
                                     [class.is-range-end]="cell.rangeEnd"
-                                    [disabled]="cell.disabled"
-                                    [attr.tabindex]="cell.active ? 0 : -1"
-                                    [attr.aria-selected]="cell.selected"
+                                    [attr.data-time]="cell.date.getTime()"
                                     [attr.aria-current]="cell.today ? 'date' : null"
                                     [attr.aria-label]="cell.date.toDateString()"
                                     (click)="selectDay(cell.date)">
@@ -124,37 +140,61 @@ const YEARS_PER_PAGE = 24;
                 </div>
             }
             @case ('year') {
-                <div class="lib-calendar__grid lib-calendar__grid--cells" role="grid">
-                    <div role="row" style="display: contents;">
-                        @for (m of months(); track m.index) {
-                            <button
-                                type="button"
-                                role="gridcell"
-                                class="lib-calendar__period-cell"
-                                [class.is-selected]="m.selected"
-                                [disabled]="m.disabled"
-                                (click)="selectMonth(m.index)">
-                                {{ m.label }}
-                            </button>
-                        }
-                    </div>
+                <div
+                    class="lib-calendar__grid lib-calendar__grid--cells"
+                    ngGrid
+                    enableSelection
+                    selectionMode="explicit"
+                    [softDisabled]="false"
+                    rowWrap="nowrap"
+                    colWrap="continuous"
+                    (keydown)="onPeriodKeydown($event)">
+                    @for (row of monthRows(); track $index) {
+                        <div class="lib-calendar__period-row" ngGridRow>
+                            @for (m of row; track m.index) {
+                                <button
+                                    type="button"
+                                    ngGridCell
+                                    class="lib-calendar__period-cell"
+                                    [selected]="m.selected"
+                                    [disabled]="m.disabled"
+                                    [class.is-selected]="m.selected"
+                                    [attr.data-period]="m.index"
+                                    (click)="selectMonth(m.index)">
+                                    {{ m.label }}
+                                </button>
+                            }
+                        </div>
+                    }
                 </div>
             }
             @case ('multi-year') {
-                <div class="lib-calendar__grid lib-calendar__grid--cells" role="grid">
-                    <div role="row" style="display: contents;">
-                        @for (y of years(); track y.year) {
-                            <button
-                                type="button"
-                                role="gridcell"
-                                class="lib-calendar__period-cell"
-                                [class.is-selected]="y.selected"
-                                [disabled]="y.disabled"
-                                (click)="selectYear(y.year)">
-                                {{ y.year }}
-                            </button>
-                        }
-                    </div>
+                <div
+                    class="lib-calendar__grid lib-calendar__grid--cells"
+                    ngGrid
+                    enableSelection
+                    selectionMode="explicit"
+                    [softDisabled]="false"
+                    rowWrap="nowrap"
+                    colWrap="continuous"
+                    (keydown)="onPeriodKeydown($event)">
+                    @for (row of yearRows(); track $index) {
+                        <div class="lib-calendar__period-row" ngGridRow>
+                            @for (y of row; track y.year) {
+                                <button
+                                    type="button"
+                                    ngGridCell
+                                    class="lib-calendar__period-cell"
+                                    [selected]="y.selected"
+                                    [disabled]="y.disabled"
+                                    [class.is-selected]="y.selected"
+                                    [attr.data-period]="y.year"
+                                    (click)="selectYear(y.year)">
+                                    {{ y.year }}
+                                </button>
+                            }
+                        </div>
+                    }
                 </div>
             }
         }
@@ -187,12 +227,49 @@ export class LibCalendarComponent {
 
     protected readonly weekdays = WEEKDAYS;
 
-    // The focused/displayed date; re-derives if `startAt`/`selected` change, but
-    // local navigation can override it until then.
+    private readonly injector = inject(Injector);
+    private readonly hostEl: HTMLElement = inject(ElementRef).nativeElement;
+    private readonly gridDir = viewChild(Grid);
+    private readonly cellDirs = viewChildren(GridCell);
+
+    // The anchor date the visible period derives from; re-derives if
+    // `startAt`/`selected` change, but local navigation can override it.
     protected readonly active = linkedSignal<Date>(
         () => this.startAt() ?? this.selected() ?? new Date(),
     );
     protected readonly view = linkedSignal<LibCalendarView>(() => this.startView());
+
+    constructor() {
+        // Aria's grid mutates cell selection models on its own gestures
+        // (pointerdown, Enter/Space toggle). Selection here is parent-driven
+        // (`selected` input), so continuously mirror the data truth back into
+        // the cell models — that keeps aria-selected faithful without having
+        // to interpret Aria's toggle events (which also fire for the
+        // *deselection* of the previous cell).
+        afterRenderEffect(() => {
+            const desired = this.desiredSelection();
+            const cells = this.cellDirs();
+            cells.forEach((cell, i) => {
+                const want = desired[i] ?? false;
+                if (cell.selected() !== want) cell.selected.set(want);
+            });
+        });
+
+        // Until the grid is first focused, keep the anchor date's cell as the
+        // roving-tabindex target (Aria's default is the selected cell, else
+        // the first focusable cell — the top-left adjacent-month day).
+        afterRenderEffect(() => {
+            const grid = this.gridDir();
+            if (!grid || this.view() !== 'month') return;
+            const weeks = this.monthGrid();
+            if (grid._pattern.hasBeenFocused()) return;
+            if (weeks.flat().some(c => c.selected && !c.disabled)) return; // Aria handles this
+            const t = startOfDay(this.active()).getTime();
+            const el = this.hostEl.querySelector(`[data-time="${t}"]`);
+            const cell = el ? grid._pattern.inputs.getCell(el) : undefined;
+            if (cell) untracked(() => grid._pattern.gridBehavior.focusBehavior.focusCell(cell));
+        });
+    }
 
     protected readonly periodLabel = computed(() => {
         const a = this.active();
@@ -235,7 +312,6 @@ export class LibCalendarComponent {
                     selected: isSameDay(date, sel),
                     today: isSameDay(date, today),
                     disabled: this.isDisabled(date),
-                    active: isSameDay(date, a),
                     rangeStart,
                     rangeEnd,
                     inRange:
@@ -281,6 +357,22 @@ export class LibCalendarComponent {
         });
     });
 
+    /** Year/multi-year cells arranged in grid rows of four (Aria rows). */
+    protected readonly monthRows = computed(() => chunk(this.months(), 4));
+    protected readonly yearRows = computed(() => chunk(this.years(), 4));
+
+    /** Row-major selection truth per rendered cell, mirrored into Aria. */
+    private readonly desiredSelection = computed<boolean[]>(() => {
+        switch (this.view()) {
+            case 'month':
+                return this.monthGrid().flat().map(c => c.selected);
+            case 'year':
+                return this.months().map(m => m.selected);
+            case 'multi-year':
+                return this.years().map(y => y.selected);
+        }
+    });
+
     private multiYearStart(): number {
         const y = this.active().getFullYear();
         return y - (y % YEARS_PER_PAGE);
@@ -311,8 +403,6 @@ export class LibCalendarComponent {
         }
     }
 
-    private readonly injector = inject(Injector);
-
     protected selectDay(date: Date): void {
         if (this.isDisabled(date)) return;
         this.active.set(date);
@@ -320,6 +410,7 @@ export class LibCalendarComponent {
     }
 
     protected selectMonth(monthIndex: number): void {
+        if (this.months()[monthIndex]?.disabled) return;
         const date = new Date(this.active().getFullYear(), monthIndex, 1);
         this.active.set(date);
         this.monthSelected.emit(date);
@@ -327,45 +418,86 @@ export class LibCalendarComponent {
     }
 
     protected selectYear(year: number): void {
+        if (this.years().find(y => y.year === year)?.disabled) return;
         const date = new Date(year, this.active().getMonth(), 1);
         this.active.set(date);
         this.yearSelected.emit(date);
         this.view.set('year');
     }
 
-    protected onKeydown(event: KeyboardEvent): void {
-        if (this.view() !== 'month') return;
-        const a = this.active();
-        let next: Date | null = null;
+    /** The date of the cell Aria's grid currently marks active (roving target). */
+    private focusedDate(): Date | null {
+        const el = this.gridDir()?._pattern.activeCell()?.element();
+        const t = el?.getAttribute('data-time');
+        return t ? new Date(+t) : null;
+    }
+
+    /**
+     * Date-domain keys on top of Aria's in-window navigation: month paging
+     * and arrow moves that leave the rendered 6-week window. Both re-anchor
+     * the grid, so focus must be restored to the target date after render.
+     */
+    protected onMonthKeydown(event: KeyboardEvent): void {
+        const focused = this.focusedDate() ?? this.active();
+        let target: Date;
         switch (event.key) {
-            case 'ArrowLeft': next = addDays(a, -1); break;
-            case 'ArrowRight': next = addDays(a, 1); break;
-            case 'ArrowUp': next = addDays(a, -7); break;
-            case 'ArrowDown': next = addDays(a, 7); break;
-            case 'Home': next = new Date(a.getFullYear(), a.getMonth(), 1); break;
-            case 'End': next = new Date(a.getFullYear(), a.getMonth(), daysInMonth(a.getFullYear(), a.getMonth())); break;
-            case 'PageUp': next = addMonths(a, -1); break;
-            case 'PageDown': next = addMonths(a, 1); break;
+            case 'ArrowLeft': target = addDays(focused, -1); break;
+            case 'ArrowRight': target = addDays(focused, 1); break;
+            case 'ArrowUp': target = addDays(focused, -7); break;
+            case 'ArrowDown': target = addDays(focused, 7); break;
+            case 'PageUp': target = addMonths(focused, -1); break;
+            case 'PageDown': target = addMonths(focused, 1); break;
             case 'Enter':
             case ' ':
+                // Aria's grid consumes Enter/Space (selection toggle), so the
+                // native button click never fires — emit the pick here.
                 event.preventDefault();
-                this.selectDay(a);
+                this.selectDay(focused);
                 return;
             default:
                 return;
         }
+        target = clampDate(startOfDay(target), this.minDate(), this.maxDate());
+        const isPaging = event.key === 'PageUp' || event.key === 'PageDown';
+        // Plain arrows within the rendered window are Aria's job.
+        if (!isPaging && this.isInWindow(target)) return;
         event.preventDefault();
-        // Capture the grid element now: `event.currentTarget` is nulled once
-        // dispatch completes, so reading it inside a deferred callback
-        // silently no-ops — which left focus behind on the old month's
-        // (destroyed) button whenever navigation crossed a month boundary.
-        const grid = event.currentTarget as HTMLElement;
-        this.active.set(clampDate(startOfDay(next), this.minDate(), this.maxDate()));
-        // Move focus to the newly active cell after the re-render. The grid
-        // container survives month changes; only the day cells regenerate.
+        this.active.set(target); // re-anchors the month grid
+        this.focusDateAfterRender(target);
+    }
+
+    /** Enter/Space pick for the year and multi-year grids (see above). */
+    protected onPeriodKeydown(event: KeyboardEvent): void {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        const el = this.gridDir()?._pattern.activeCell()?.element();
+        const period = el?.getAttribute('data-period');
+        if (period == null) return;
+        event.preventDefault();
+        if (this.view() === 'year') this.selectMonth(+period);
+        else this.selectYear(+period);
+    }
+
+    private isInWindow(date: Date): boolean {
+        const weeks = this.monthGrid();
+        const start = weeks[0][0].date;
+        const end = weeks[5][6].date;
+        return !isBefore(date, start) && !isAfter(date, end);
+    }
+
+    private focusDateAfterRender(date: Date): void {
+        const t = startOfDay(date).getTime();
+        // The grid container survives the re-anchor; only cells regenerate.
+        // Focusing the target cell also re-syncs Aria's roving state (its
+        // focusin handler adopts the focused cell as the active one).
         afterNextRender(
-            () => grid.querySelector<HTMLElement>('.lib-calendar__cell.is-active')?.focus(),
+            () => this.hostEl.querySelector<HTMLElement>(`[data-time="${t}"]`)?.focus(),
             { injector: this.injector },
         );
     }
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+    const rows: T[][] = [];
+    for (let i = 0; i < items.length; i += size) rows.push(items.slice(i, i + size));
+    return rows;
 }
