@@ -1,6 +1,14 @@
 // Autocomplete panel — --ui-* tokens, Material-free.
 
+// The host is a zero-footprint anchor: the closed panel is hidden, and the
+// open panel is lifted into a CDK overlay pane, so nothing should ever take
+// space in the surrounding layout (typically a lib-form-field).
+lib-autocomplete {
+    display: none;
+}
+
 .lib-autocomplete-panel {
+    display: none;
     max-height: 256px;
     overflow-y: auto;
     background: var(--ui-surface-container);
@@ -12,6 +20,10 @@
     padding: 0.25rem 0;
 }
 
+.lib-autocomplete-panel--open {
+    display: block;
+}
+
 .lib-autocomplete-option {
     display: flex;
     align-items: center;
@@ -21,15 +33,16 @@
     box-sizing: border-box;
     cursor: pointer;
 
-    &:hover:not(.is-disabled) {
+    &:hover:not([aria-disabled='true']) {
         background: var(--ui-surface-container-high);
     }
-    &:focus,
-    &:focus-visible {
-        outline: none;
+
+    // Keyboard navigation target (aria-activedescendant — focus stays on the input).
+    &[data-active='true'] {
         background: color-mix(in srgb, var(--ui-primary) 12%, transparent);
     }
-    &.is-disabled {
+
+    &[aria-disabled='true'] {
         opacity: 0.6;
         cursor: default;
     }

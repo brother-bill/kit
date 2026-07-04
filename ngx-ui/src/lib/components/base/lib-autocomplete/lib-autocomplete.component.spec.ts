@@ -61,4 +61,38 @@ describe('LibAutocomplete', () => {
         expect(fixture.componentInstance.picked.length).toBe(1);
         expect(fixture.componentInstance.picked[0].option.value).toBe('Alpha');
     });
+
+    it('navigates with ArrowDown (aria-activedescendant) and selects with Enter', () => {
+        const { fixture, input } = make();
+        const keydown = (key: string) =>
+            input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        input.dispatchEvent(new Event('focus'));
+        fixture.detectChanges();
+
+        keydown('ArrowDown');
+        fixture.detectChanges();
+        const options = Array.from(document.querySelectorAll('.lib-autocomplete-option'));
+        expect(input.getAttribute('aria-activedescendant')).toBe(options[0].id);
+        keydown('ArrowDown');
+        fixture.detectChanges();
+        expect(input.getAttribute('aria-activedescendant')).toBe(options[1].id);
+
+        keydown('Enter');
+        fixture.detectChanges();
+        expect(fixture.componentInstance.picked.length).toBe(1);
+        expect(fixture.componentInstance.picked[0].option.value).toBe('Beta');
+        expect(input.getAttribute('aria-expanded')).toBe('false'); // closed after select
+        expect(input.value).toBe('Beta'); // committed into the input
+    });
+
+    it('closes on blur without emitting a selection', () => {
+        const { fixture, input } = make();
+        input.dispatchEvent(new Event('focus'));
+        fixture.detectChanges();
+        expect(input.getAttribute('aria-expanded')).toBe('true');
+        input.dispatchEvent(new Event('blur'));
+        fixture.detectChanges();
+        expect(input.getAttribute('aria-expanded')).toBe('false');
+        expect(fixture.componentInstance.picked.length).toBe(0);
+    });
 });
