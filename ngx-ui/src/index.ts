@@ -44,6 +44,8 @@ export * from './lib/components/base/lib-toolbar/lib-toolbar.component';
 export * from './lib/components/base/lib-tooltip/lib-tooltip.directive';
 export * from './lib/components/base/lib-panel-stack/lib-panel-stack.component';
 export * from './lib/components/base/lib-command-bar';
+export * from './lib/components/base/lib-hover-card';
+export * from './lib/components/base/lib-icon-rail';
 export * from './lib/types/lib-pill-filter.types';
 export * from './lib/components/base/lib-pill-select';
 export * from './lib/components/base/lib-pill-tree';
