@@ -11,10 +11,7 @@ export * from './lib/config/lib-a11y.config';
 // ========================================
 // Button Feature (Directives + Config + Services)
 // ========================================
-export * from './lib/components/base/lib-button/lib-btn.directive';
-export * from './lib/components/base/lib-button/lib-icon-btn.directive';
-export * from './lib/components/base/lib-button/lib-btn-loading.directive';
-export * from './lib/components/base/lib-button/lib-button.config';
+export * from './lib/components/base/lib-button';
 // Note: LibIconBtnDirective and LibBtnLoadingDirective are automatically applied via hostDirectives
 // You only need to import LibBtnDirective in your components!
 
@@ -40,22 +37,16 @@ export * from './lib/components/patterns/lib-confirm-dialog';
 // ========================================
 export * from './lib/components/base/lib-info-pill/lib-info-pill.component';
 export * from './lib/components/base/lib-alert-banner';
-export * from './lib/components/base/lib-menu/lib-menu.component';
-export * from './lib/components/base/lib-menu/lib-menu.types';
+export * from './lib/components/base/lib-menu';
 export * from './lib/components/base/lib-sidenav/lib-sidenav.component';
 export * from './lib/components/base/lib-sidenav-nav/lib-sidenav-nav.types';
 export * from './lib/components/base/lib-toolbar/lib-toolbar.component';
 export * from './lib/components/base/lib-tooltip/lib-tooltip.directive';
 export * from './lib/components/base/lib-panel-stack/lib-panel-stack.component';
-export * from './lib/components/base/lib-pill-filter/lib-pill-filter.types';
-export * from './lib/components/base/lib-pill-select/lib-pill-select.types';
-export * from './lib/components/base/lib-pill-select/lib-pill-select-panel.component';
-export * from './lib/components/base/lib-pill-select/lib-pill-select-trigger.directive';
-export * from './lib/components/base/lib-pill-tree/lib-pill-tree.types';
-export * from './lib/components/base/lib-pill-tree/lib-pill-tree-panel.component';
-export * from './lib/components/base/lib-pill-tree/lib-pill-tree-trigger.directive';
-export * from './lib/components/base/lib-date-range-select/lib-date-range-select-panel.component';
-export * from './lib/components/base/lib-date-range-select/lib-date-range-select-trigger.directive';
+export * from './lib/types/lib-pill-filter.types';
+export * from './lib/components/base/lib-pill-select';
+export * from './lib/components/base/lib-pill-tree';
+export * from './lib/components/base/lib-date-range-select';
 export * from './lib/components/base/lib-date-paginator';
 export * from './lib/components/base/lib-grid-table';
 export * from './lib/components/base/lib-progress-bar/lib-progress-bar.component';
@@ -117,9 +108,7 @@ export * from './lib/a11y/table.rule';
 // ========================================
 // Game Components (style-agnostic game UI)
 // ========================================
-export * from './lib/components/game/lib-game-menu/lib-game-menu.component';
-export * from './lib/components/game/lib-game-menu/lib-game-menu-item.directive';
-export * from './lib/components/game/lib-game-menu/lib-game-menu.types';
+export * from './lib/components/game/lib-game-menu';
 export * from './lib/components/game/lib-game-typed-text/lib-game-typed-text.component';
 export * from './lib/components/game/lib-game-button/lib-game-button.directive';
 
