@@ -50,7 +50,10 @@ const ROLES = [
 // at generation time — the script refuses to emit a failing palette.
 const SEMANTIC = {
     light: {
-        success: '#2e7d32', 'on-success': '#ffffff',
+        // success darkened from #2e7d32 (4.18:1 on surface-container-high —
+        // failed AA for text like sidenav balances, caught by the storybook
+        // hover-contrast sweep) to #286d2c (5.16:1 there, 6.34:1 with white).
+        success: '#286d2c', 'on-success': '#ffffff',
         'success-container': '#c8e6c9', 'on-success-container': '#1b5e20',
         // warn darkened from #ef6c00 (3.1:1 with white — failed AA) to #b34c00.
         warn: '#b34c00', 'on-warn': '#ffffff',

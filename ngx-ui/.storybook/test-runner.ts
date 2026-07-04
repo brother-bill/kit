@@ -2,6 +2,9 @@ import type { TestRunnerConfig } from '@storybook/test-runner';
 import { getStoryContext, waitForPageReady } from '@storybook/test-runner';
 import { toMatchImageSnapshot } from 'jest-image-snapshot';
 
+/** Playwright's Page, without depending on playwright directly (pnpm strict). */
+type Page = Parameters<NonNullable<TestRunnerConfig['postVisit']>>[0];
+
 /**
  * Theme-matrix support: the axe gate (preview.ts `a11y.test: 'error'`) only
  * checks whatever theme the story renders in — by default material/light.
@@ -9,6 +12,16 @@ import { toMatchImageSnapshot } from 'jest-image-snapshot';
  * were invisible to it. Setting STORYBOOK_LOOK / STORYBOOK_MODE re-renders
  * every story in that look/mode before the checks run, so CI can sweep all
  * four combinations from one Storybook build (see `test-storybook:matrix`).
+ *
+ * Hover-state contrast sweep (always on): axe only evaluates the DOM as
+ * painted at check time — nobody is hovering during its pass, so `:hover`
+ * styles are invisible to it, and the theme generator only validates
+ * *designed* token pairs, not pairs that emerge from CSS specificity (the
+ * refactor-2026-07 calendar bug: `:hover` out-ranked `.is-selected`, putting
+ * on-primary text over the neutral hover surface). After each story's checks,
+ * every visible interactive element is hovered and its text re-checked
+ * against WCAG AA using the actually-painted colors. Stories can opt out via
+ * `parameters: { hoverContrast: { disable: true } }`.
  *
  * Visual regression (opt-in): STORYBOOK_VRT=1 additionally screenshots every
  * story after its checks pass and compares against the committed baseline in
@@ -28,6 +41,220 @@ declare const expect: {
     (value: unknown): { toMatchImageSnapshot(options: object): void };
     extend(matchers: Record<string, unknown>): void;
 };
+
+/** Interactive elements whose hover state gets a contrast check. */
+const HOVER_TARGETS = [
+    'button',
+    '[href]',
+    'input',
+    'select',
+    '[role="option"]',
+    '[role="gridcell"]',
+    '[role="tab"]',
+    '[role="menuitem"]',
+    '[role="menuitemcheckbox"]',
+    '[role="menuitemradio"]',
+    '[role="treeitem"]',
+    '[role="switch"]',
+    '[role="button"]',
+].join(', ');
+
+/** Cap per story so pathological grids don't blow up the runtime. */
+const MAX_HOVER_CHECKS = 25;
+
+/**
+ * Runs inside the browser against the currently-hovered element: finds its
+ * text nodes and checks each against the effective solid background — the
+ * topmost non-transparent layer among the element chain's `::after`,
+ * `::before` and own background (matching how negative-z pseudos paint above
+ * their element's background), composited up the ancestor chain.
+ * Returns failure descriptions, or null. Bails (returns null) on non-solid
+ * backgrounds (images/gradients) rather than guessing.
+ */
+function checkHoveredElementContrast(el: Element): string | null {
+    type Rgba = { r: number; g: number; b: number; a: number };
+    // Computed colors are not always rgb()/rgba() — color-mix() values
+    // serialize as `color(srgb …)` — so parse by rasterizing to a canvas,
+    // which accepts every CSS color form.
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const parse = (value: string): Rgba | null => {
+        if (!ctx || !value || value === 'transparent') return null;
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = '#000';
+        ctx.fillStyle = value; // invalid values leave the previous fillStyle
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+        return { r, g, b, a: a / 255 };
+    };
+    const composite = (top: Rgba, bottom: Rgba): Rgba => ({
+        r: top.r * top.a + bottom.r * (1 - top.a),
+        g: top.g * top.a + bottom.g * (1 - top.a),
+        b: top.b * top.a + bottom.b * (1 - top.a),
+        a: 1,
+    });
+    const luminance = ({ r, g, b }: Rgba): number => {
+        const channel = (v: number) => {
+            const s = v / 255;
+            return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+    };
+    const contrast = (a: Rgba, b: Rgba): number => {
+        const l1 = luminance(a);
+        const l2 = luminance(b);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+
+    /** Solid background layers painted on `node`, topmost first. */
+    const nodeLayers = (node: Element): Rgba[] | 'bail' => {
+        const layers: Rgba[] = [];
+        for (const pseudo of ['::after', '::before', undefined] as const) {
+            const cs = getComputedStyle(node, pseudo);
+            if (pseudo && (cs.content === 'none' || cs.display === 'none')) continue;
+            if (cs.backgroundImage && cs.backgroundImage !== 'none') return 'bail';
+            const c = parse(cs.backgroundColor);
+            if (!c || c.a === 0) continue;
+            // State-layer pseudos (lib-btn et al) carry an opaque background
+            // faded by `opacity` — fold it into the layer's effective alpha.
+            const opacity = pseudo ? parseFloat(cs.opacity) : 1;
+            if (opacity === 0) continue;
+            // Decorative slivers (tab underlines etc.) don't sit behind the
+            // text — skip pseudo boxes thinner than a text line.
+            if (pseudo) {
+                const h = parseFloat(cs.height);
+                const w = parseFloat(cs.width);
+                if ((!Number.isNaN(h) && h < 10) || (!Number.isNaN(w) && w < 10)) continue;
+            }
+            layers.push({ ...c, a: c.a * opacity });
+        }
+        return layers;
+    };
+
+    // Collect up to 3 distinct text-bearing elements inside the target.
+    const textParents: Element[] = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+        const text = walker.currentNode.textContent;
+        const parent = walker.currentNode.parentElement;
+        if (!text || !text.trim() || !parent) continue;
+        // Skip visually-hidden text (.sr-only / cdk-visually-hidden clip
+        // boxes, collapsed elements) — contrast only applies to visible text.
+        const rect = parent.getBoundingClientRect();
+        const pcs = getComputedStyle(parent);
+        if (rect.width < 2 || rect.height < 2) continue;
+        if (pcs.visibility === 'hidden' || parseFloat(pcs.opacity) === 0) continue;
+        if (!textParents.includes(parent)) textParents.push(parent);
+        if (textParents.length >= 3) break;
+    }
+    if (textParents.length === 0) return null;
+
+    const failures: string[] = [];
+    for (const textParent of textParents) {
+        const cs = getComputedStyle(textParent);
+        const color = parse(cs.color);
+        if (!color) continue;
+
+        // Stack the background layers from the text outward.
+        const stack: Rgba[] = [];
+        let node: Element | null = textParent;
+        let opaque = false;
+        let bailed = false;
+        while (node) {
+            const layers = nodeLayers(node);
+            if (layers === 'bail') {
+                bailed = true;
+                break;
+            }
+            for (const layer of layers) {
+                stack.push(layer);
+                if (layer.a >= 1) {
+                    opaque = true;
+                    break;
+                }
+            }
+            if (opaque) break;
+            node = node.parentElement;
+        }
+        if (bailed) continue;
+
+        let background: Rgba = { r: 255, g: 255, b: 255, a: 1 };
+        for (let i = stack.length - 1; i >= 0; i--) {
+            background = composite(stack[i], background);
+        }
+        const foreground = color.a < 1 ? composite(color, background) : color;
+
+        const size = parseFloat(cs.fontSize);
+        const weight = parseInt(cs.fontWeight, 10) || 400;
+        const isLargeText = size >= 24 || (size >= 18.66 && weight >= 700);
+        const minimum = isLargeText ? 3 : 4.5;
+        const ratio = contrast(foreground, background);
+        if (ratio < minimum) {
+            const label = (textParent.textContent ?? '').trim().slice(0, 40);
+            failures.push(
+                `"${label}" — ${ratio.toFixed(2)}:1 (needs ${minimum}:1); ` +
+                    `color ${cs.color} on composited rgb(${Math.round(background.r)}, ` +
+                    `${Math.round(background.g)}, ${Math.round(background.b)})`,
+            );
+        }
+    }
+    return failures.length > 0 ? failures.join(' | ') : null;
+}
+
+async function sweepHoverContrast(page: Page, storyId: string): Promise<void> {
+    // Freeze transitions/animations so hover styles are fully applied the
+    // moment we read computed values (several components transition
+    // background-color for ~150ms).
+    await page.evaluate(() => {
+        const style = document.createElement('style');
+        style.id = '__hover-contrast-freeze';
+        style.textContent =
+            '*, *::before, *::after { transition: none !important; animation: none !important; }';
+        document.head.appendChild(style);
+    });
+
+    try {
+        const handles = await page.$$(HOVER_TARGETS);
+        const failures: string[] = [];
+        let checked = 0;
+        for (const handle of handles) {
+            if (checked >= MAX_HOVER_CHECKS) break;
+            const skip = await handle
+                .evaluate(
+                    el =>
+                        !(el instanceof HTMLElement) ||
+                        el.matches('[disabled], [aria-disabled="true"]') ||
+                        el.closest('[aria-hidden="true"]') !== null,
+                )
+                .catch(() => true);
+            if (skip || !(await handle.isVisible().catch(() => false))) continue;
+            try {
+                // force: hover whatever is at the element's position — if it's
+                // covered, the check degrades to a resting-state re-check.
+                await handle.hover({ force: true, timeout: 1000 });
+            } catch {
+                continue;
+            }
+            checked++;
+            const failure = await handle.evaluate(checkHoveredElementContrast).catch(() => null);
+            if (failure) failures.push(failure);
+        }
+        if (failures.length > 0) {
+            throw new Error(
+                `Hover-state WCAG contrast failures in ${storyId} (${look}/${mode}):\n  - ` +
+                    failures.join('\n  - '),
+            );
+        }
+    } finally {
+        await page
+            .evaluate(() => document.getElementById('__hover-contrast-freeze')?.remove())
+            .catch(() => undefined);
+        // Park the pointer so later checks/screenshots see no hover state.
+        await page.mouse.move(0, 0).catch(() => undefined);
+    }
+}
 
 const config: TestRunnerConfig = {
     async preVisit(page) {
@@ -49,26 +276,33 @@ const config: TestRunnerConfig = {
     },
 
     async postVisit(page, context) {
-        if (!vrt) return;
-        // Stories can opt out (e.g. animated/streaming content) via
-        // `parameters: { vrt: { disable: true } }`.
         const storyContext = await getStoryContext(page, context);
-        if (storyContext.parameters?.['vrt']?.disable) return;
-
         await waitForPageReady(page);
         // Give overlay/panel play functions' final state a settled frame.
         await page.evaluate(() => new Promise(requestAnimationFrame));
 
-        const image = await page.screenshot({ animations: 'disabled', fullPage: true });
-        expect.extend({ toMatchImageSnapshot });
-        expect(image).toMatchImageSnapshot({
-            // cwd is libs/ngx-ui when run via the package scripts.
-            customSnapshotsDir: `${process.cwd()}/.storybook/__image_snapshots__/${look}-${mode}`,
-            customSnapshotIdentifier: context.id,
-            // Absorb sub-pixel antialiasing drift without hiding real changes.
-            failureThreshold: 0.02,
-            failureThresholdType: 'percent',
-        });
+        // Screenshot before the hover sweep so baselines capture resting state.
+        // Stories can opt out via `parameters: { vrt: { disable: true } }`.
+        if (vrt && !storyContext.parameters?.['vrt']?.disable) {
+            // Crop to the story root (not the page): a small component's
+            // change must stay a meaningful fraction of the pixels, or the
+            // diff threshold dilutes real regressions into the blank canvas.
+            const root = page.locator('#storybook-root');
+            const image = await root.screenshot({ animations: 'disabled' });
+            expect.extend({ toMatchImageSnapshot });
+            expect(image).toMatchImageSnapshot({
+                // cwd is libs/ngx-ui when run via the package scripts.
+                customSnapshotsDir: `${process.cwd()}/.storybook/__image_snapshots__/${look}-${mode}`,
+                customSnapshotIdentifier: context.id,
+                // Absorb sub-pixel antialiasing drift without hiding real changes.
+                failureThreshold: 0.005,
+                failureThresholdType: 'percent',
+            });
+        }
+
+        if (!storyContext.parameters?.['hoverContrast']?.disable) {
+            await sweepHoverContrast(page, context.id);
+        }
     },
 };
 

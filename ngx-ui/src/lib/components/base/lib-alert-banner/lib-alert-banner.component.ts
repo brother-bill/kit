@@ -142,7 +142,10 @@ export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutra
                 color: var(--ui-success);
             }
             .lib-alert-banner[data-variant='success'] [libAlertAction] {
-                color: var(--ui-success);
+                /* on-container, not the accent color: the accent sits at ~5:1
+                   on its container, so any hover tint would drop it below AA
+                   (caught by the hover-contrast sweep). */
+                color: var(--ui-on-success-container);
             }
             .lib-alert-banner[data-variant='success'] [libAlertAction]:hover {
                 background-color: color-mix(in srgb, var(--ui-success) 15%, transparent);
@@ -158,7 +161,10 @@ export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutra
                 color: var(--ui-error);
             }
             .lib-alert-banner[data-variant='error'] [libAlertAction] {
-                color: var(--ui-error);
+                /* on-container, not the accent color: the accent sits at ~5:1
+                   on its container, so any hover tint would drop it below AA
+                   (caught by the hover-contrast sweep). */
+                color: var(--ui-on-error-container);
             }
             .lib-alert-banner[data-variant='error'] [libAlertAction]:hover {
                 background-color: color-mix(in srgb, var(--ui-error) 15%, transparent);
@@ -190,7 +196,10 @@ export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutra
                 color: var(--ui-info);
             }
             .lib-alert-banner[data-variant='info'] [libAlertAction] {
-                color: var(--ui-info);
+                /* on-container, not the accent color: the accent sits at ~5:1
+                   on its container, so any hover tint would drop it below AA
+                   (caught by the hover-contrast sweep). */
+                color: var(--ui-on-info-container);
             }
             .lib-alert-banner[data-variant='info'] [libAlertAction]:hover {
                 background-color: color-mix(in srgb, var(--ui-info) 15%, transparent);
