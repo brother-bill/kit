@@ -87,11 +87,14 @@ textarea.lib-input {
 // position so the two don't overlap; reveal it once the label floats up.
 // Label-less fields (--no-label) have nothing to overlap with — their
 // placeholder is the only affordance and must stay visible.
-.lib-form-field:not(.lib-form-field--floating):not(.lib-form-field--no-label) .lib-input::placeholder {
+.lib-form-field:not(.lib-form-field--floating):not(.lib-form-field--no-label) .lib-input::placeholder,
+.lib-form-field:not(.lib-form-field--floating):not(.lib-form-field--no-label) .lib-select__trigger::placeholder {
     color: transparent;
 }
 .lib-form-field--floating .lib-input::placeholder,
-.lib-form-field--no-label .lib-input::placeholder {
+.lib-form-field--no-label .lib-input::placeholder,
+.lib-form-field--floating .lib-select__trigger::placeholder,
+.lib-form-field--no-label .lib-select__trigger::placeholder {
     color: var(--ui-on-surface-variant);
 }
 

@@ -1,72 +1,45 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    ElementRef,
-    InjectionToken,
-    type Signal,
-    ViewEncapsulation,
-    computed,
+    TemplateRef,
+    booleanAttribute,
     inject,
     input,
+    viewChild,
 } from '@angular/core';
-
-let nextOptionId = 0;
-
-/** Minimal contract a {@link LibSelectComponent} exposes to its options. */
-export interface LibSelectHost {
-    /** The select's current model value. */
-    readonly currentValue: Signal<unknown>;
-    /** Id of the option currently active (keyboard highlight), or null. */
-    readonly activeOptionId: Signal<string | null>;
-}
-
-export const LIB_SELECT_HOST = new InjectionToken<LibSelectHost>('LIB_SELECT_HOST');
+import { LibOptgroupComponent } from './lib-optgroup.component';
 
 /**
  * A single option within a {@link LibSelectComponent}. Replaces `mat-option`.
- * Derives its selected/active state from the parent select via {@link LIB_SELECT_HOST}.
+ *
+ * Blueprint component (same pattern as `lib-tab`): it renders nothing itself —
+ * its projected content is captured in an `<ng-template>` that the parent
+ * select stamps into an Angular Aria `ngOption` row inside the listbox panel.
  */
 @Component({
     selector: 'lib-option',
     standalone: true,
     exportAs: 'libOption',
-    encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    template: '<ng-content />',
-    host: {
-        class: 'lib-option',
-        role: 'option',
-        '[id]': 'id',
-        '[attr.aria-selected]': 'selected()',
-        '[attr.aria-disabled]': 'disabled() || null',
-        '[class.lib-option--selected]': 'selected()',
-        '[class.lib-option--active]': 'active()',
-    },
+    template: '<ng-template><ng-content /></ng-template>',
 })
 export class LibOptionComponent {
     /** The value contributed to the select's model when this option is chosen. */
     readonly value = input<unknown>(undefined);
 
     /** When true the option can't be selected. */
-    readonly disabled = input(false);
+    readonly disabled = input(false, { transform: booleanAttribute });
 
-    readonly id = `lib-option-${nextOptionId++}`;
-    private readonly element = inject(ElementRef<HTMLElement>);
-    private readonly host = inject(LIB_SELECT_HOST, { optional: true });
+    /**
+     * Explicit label for the trigger display + typeahead. Defaults to the
+     * rendered option text, so it's only needed when the content isn't
+     * plain text (e.g. icon + text where only part should be announced).
+     */
+    readonly label = input<string | undefined>(undefined);
 
-    protected readonly selected = computed(() =>
-        this.host ? this.host.currentValue() === this.value() : false,
-    );
-    protected readonly active = computed(() =>
-        this.host ? this.host.activeOptionId() === this.id : false,
-    );
+    /** The option's projected content, stamped by the parent select. */
+    readonly content = viewChild.required(TemplateRef);
 
-    /** Visible text of the option, used for the trigger label + type-ahead. */
-    get label(): string {
-        return (this.element.nativeElement.textContent ?? '').trim();
-    }
-
-    get nativeElement(): HTMLElement {
-        return this.element.nativeElement;
-    }
+    /** The optgroup this option is declared inside, if any. */
+    readonly group = inject(LibOptgroupComponent, { optional: true });
 }

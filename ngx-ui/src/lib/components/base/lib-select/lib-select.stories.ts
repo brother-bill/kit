@@ -129,7 +129,7 @@ export const EscapeInsideDialog: Story = {
         await waitFor(() => expect(document.querySelector('.story-dialog')).toBeTruthy(), { timeout: 3000 });
 
         // Open the select inside the dialog.
-        const trigger = document.querySelector<HTMLButtonElement>(
+        const trigger = document.querySelector<HTMLInputElement>(
             '.story-dialog .lib-select__trigger',
         )!;
         await userEvent.click(trigger);

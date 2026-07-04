@@ -7,19 +7,29 @@
     width: 100%;
 }
 
+// ngCombobox container: readonly input trigger + overlaid dropdown arrow.
+.lib-select__combobox {
+    position: relative;
+    display: block;
+    width: 100%;
+}
+
 .lib-select__trigger {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
+    display: block;
     width: 100%;
     min-height: 1.5rem;
-    padding: 0.875rem 0;
+    padding: 0.875rem 1.75rem 0.875rem 0; // right space for the arrow
     border: none;
     background: transparent;
     color: inherit;
     font: inherit;
     text-align: left;
+    box-sizing: border-box;
     cursor: pointer;
+    caret-color: transparent; // readonly display input — no insertion point
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 
     &:focus {
         outline: none; // focus ring is drawn by the parent lib-form-field
@@ -30,25 +40,18 @@
     }
 }
 
-.lib-select__value {
-    flex: 1 1 auto;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.lib-select__value--placeholder {
-    color: var(--ui-on-surface-variant);
-}
-
 .lib-select__arrow {
-    flex: 0 0 auto;
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
     color: var(--ui-on-surface-variant);
+    pointer-events: none; // clicks fall through to the trigger input
     transition: transform 0.15s ease;
 }
 
 .lib-select--open .lib-select__arrow {
-    transform: rotate(180deg);
+    transform: translateY(-50%) rotate(180deg);
 }
 
 // --- Panel -----------------------------------------------------------------
@@ -73,6 +76,18 @@
 
 .lib-select__panel--open {
     display: block;
+}
+
+.lib-optgroup {
+    display: block;
+}
+
+.lib-optgroup__label {
+    display: block;
+    padding: 0.5rem 0.75rem 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ui-on-surface-variant);
 }
 
 .lib-option {
@@ -104,14 +119,14 @@
 
 // Keyboard navigation target (aria-activedescendant). Background only — NO bar,
 // so arrowing across options never looks "selected".
-.lib-option--active {
+.lib-option[data-active='true'] {
     background: var(--ui-surface-container-highest);
 }
 
 // The actually-selected value: themeable left bar + subtle tint + emphasis.
 // The bar is independent of the hover/active background, so a selected option
 // you happen to be hovering/arrow-focusing keeps its bar.
-.lib-option--selected {
+.lib-option[aria-selected='true'] {
     color: var(--ui-primary);
     font-weight: 600;
     background: color-mix(in srgb, var(--ui-primary) 8%, transparent);
@@ -120,7 +135,7 @@
 
 // When the selected option is also the keyboard target, keep the bar + emphasis
 // but show the active focus background so "where am I" stays obvious.
-.lib-option--selected.lib-option--active {
+.lib-option[aria-selected='true'][data-active='true'] {
     background: var(--ui-surface-container-highest);
 }
 
