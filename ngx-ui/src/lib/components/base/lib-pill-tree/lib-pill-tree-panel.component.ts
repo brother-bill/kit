@@ -7,6 +7,7 @@ import {
     ChangeDetectorRef,
     Component,
     computed,
+    contentChildren,
     type ElementRef,
     inject,
     input,
@@ -16,6 +17,10 @@ import {
     viewChild,
     ViewEncapsulation,
 } from '@angular/core';
+import {
+    LibPanelStackComponent,
+    LibPanelStepDirective,
+} from '../lib-panel-stack/lib-panel-stack.component';
 import { FormsModule } from '@angular/forms';
 import { createLibOverlay } from '../../../overlay/lib-overlay-controller';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
@@ -71,6 +76,8 @@ interface InternalTreeNode extends PillTreeNode {
         TreeItemGroup,
         LibIconComponent,
         LibCheckboxComponent,
+        LibPanelStackComponent,
+        LibPanelStepDirective,
         TranslateModule,
     ],
     host: {
@@ -127,6 +134,16 @@ export class LibPillTreePanelComponent {
     /** Reference to the tree */
     treeRef = viewChild<Tree<string>>(Tree);
 
+    /**
+     * Consumer-declared sub-steps (`<ng-template libPanelStep="…">` projected
+     * into this panel), re-projected into the internal panel stack so footer
+     * actions can morph the popup in place instead of opening a second overlay.
+     */
+    protected readonly projectedSteps = contentChildren(LibPanelStepDirective);
+
+    /** The panel stack hosting the tree (root step) + consumer steps. */
+    private readonly stack = viewChild(LibPanelStackComponent);
+
     /** Reference to the search input */
     searchInputEl = viewChild<ElementRef<HTMLInputElement>>('searchInput');
 
@@ -166,8 +183,24 @@ export class LibPillTreePanelComponent {
         onClosed: () => {
             this.isOpen.set(false);
             this.searchQuery.set('');
+            this.stack()?.reset(); // reopen at the tree, not a stale sub-step
         },
     });
+
+    /** Show a consumer-declared sub-step (see {@link projectedSteps}). */
+    pushStep(name: string): void {
+        this.stack()?.push(name);
+    }
+
+    /** Return from a sub-step to the previous step (usually the tree). */
+    popStep(): void {
+        this.stack()?.pop();
+    }
+
+    /** Steps morph the popup's size — re-run the overlay positioning. */
+    protected onStepChange(): void {
+        requestAnimationFrame(() => this.overlay.updatePosition());
+    }
 
     /** Filtered tree nodes based on search query */
     protected filteredNodes = computed(() => {

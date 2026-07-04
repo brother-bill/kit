@@ -121,12 +121,22 @@ export class LibPanelStepDirective {
     host: { class: 'lib-panel-stack' },
 })
 export class LibPanelStackComponent {
-    private readonly steps = contentChildren(LibPanelStepDirective);
+    private readonly contentSteps = contentChildren(LibPanelStepDirective);
     private readonly viewport = viewChild.required<ElementRef<HTMLElement>>('viewport');
     private readonly injector = inject(Injector);
 
     /** Step shown when nothing has been pushed. Defaults to the first step. */
     readonly initialStep = input<string | null>(null);
+
+    /**
+     * Steps passed in from outside the stack's own content — needed by hosts
+     * that re-project consumer-declared `libPanelStep` templates (content
+     * queries can't see through an `ng-content` boundary, so a wrapping
+     * component queries its own content and hands the steps down here).
+     */
+    readonly extraSteps = input<readonly LibPanelStepDirective[]>([]);
+
+    private readonly steps = computed(() => [...this.contentSteps(), ...this.extraSteps()]);
 
     /** Emits the active step name after every push/pop. */
     readonly stepChange = output<string>();

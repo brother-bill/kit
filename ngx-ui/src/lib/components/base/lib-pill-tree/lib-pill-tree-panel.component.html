@@ -4,54 +4,69 @@
     [class.is-open]="isOpen()"
     [class.single-select]="!multi()"
     (keydown)="onPanelKeydown($event)">
-    <!-- Search input header -->
-    @if (searchable()) {
-    <div class="search-header">
-        <lib-form-field subscriptSizing="dynamic">
-            <lib-icon libPrefix name="search" />
-            <input
-                #searchInput
-                libInput
-                type="search"
-                role="searchbox"
-                [placeholder]="searchPlaceholder()"
-                [(ngModel)]="searchQuery"
-                autocomplete="off"
-                [attr.aria-label]="'a11y.search_for' | translate : { label: label() }" />
-        </lib-form-field>
-    </div>
-    }
+    <!--
+        The whole popup body is a panel stack: the tree is the root step, and
+        consumer-declared steps (`<ng-template libPanelStep="…">` projected
+        into this panel) morph the popup in place — e.g. footer Add/Manage
+        flows — instead of opening a second overlay. Escape pops one step
+        before it can reach the overlay.
+    -->
+    <lib-panel-stack
+        #stack
+        initialStep="tree"
+        [extraSteps]="projectedSteps()"
+        (stepChange)="onStepChange()">
+        <ng-template libPanelStep="tree">
+            <!-- Search input header -->
+            @if (searchable()) {
+            <div class="search-header">
+                <lib-form-field subscriptSizing="dynamic">
+                    <lib-icon libPrefix name="search" />
+                    <input
+                        #searchInput
+                        libInput
+                        type="search"
+                        role="searchbox"
+                        [placeholder]="searchPlaceholder()"
+                        [(ngModel)]="searchQuery"
+                        autocomplete="off"
+                        [attr.aria-label]="'a11y.search_for' | translate : { label: label() }" />
+                </lib-form-field>
+            </div>
+            }
 
-    <!-- Tree content body -->
-    <div class="tree-body" tabindex="-1">
-        @if (filteredNodes().length === 0) {
-        <div class="empty-state" role="status">{{ 'a11y.no_options_found' | translate }}</div>
-        } @else {
-        <!--
-                Tree uses Angular Aria for keyboard navigation.
-                [multi]="true/false" based on selection mode.
-                focusMode="roving" so tree items are directly focusable.
-                [(values)] binds to our selection for aria-selected to work.
-            -->
-        <ul
-            #treeRef="ngTree"
-            ngTree
-            [id]="treeId"
-            [multi]="multi()"
-            selectionMode="explicit"
-            focusMode="roving"
-            [values]="multi() ? value() : treeValues()"
-            (valuesChange)="onTreeValuesChange($event)"
-            class="tree-list">
-            <ng-template
-                [ngTemplateOutlet]="treeNodesTpl"
-                [ngTemplateOutletContext]="{ nodes: filteredNodes(), parent: treeRef }" />
-        </ul>
-        }
-    </div>
+            <!-- Tree content body -->
+            <div class="tree-body" tabindex="-1">
+                @if (filteredNodes().length === 0) {
+                <div class="empty-state" role="status">{{ 'a11y.no_options_found' | translate }}</div>
+                } @else {
+                <!--
+                        Tree uses Angular Aria for keyboard navigation.
+                        [multi]="true/false" based on selection mode.
+                        focusMode="roving" so tree items are directly focusable.
+                        [(values)] binds to our selection for aria-selected to work.
+                    -->
+                <ul
+                    #treeRef="ngTree"
+                    ngTree
+                    [id]="treeId"
+                    [multi]="multi()"
+                    selectionMode="explicit"
+                    focusMode="roving"
+                    [values]="multi() ? value() : treeValues()"
+                    (valuesChange)="onTreeValuesChange($event)"
+                    class="tree-list">
+                    <ng-template
+                        [ngTemplateOutlet]="treeNodesTpl"
+                        [ngTemplateOutletContext]="{ nodes: filteredNodes(), parent: treeRef }" />
+                </ul>
+                }
+            </div>
 
-    <!-- Footer actions slot -->
-    <ng-content select="[pillTreeFooter]" />
+            <!-- Footer actions slot -->
+            <ng-content select="[pillTreeFooter]" />
+        </ng-template>
+    </lib-panel-stack>
 </div>
 
 <!-- Recursive tree nodes template -->
