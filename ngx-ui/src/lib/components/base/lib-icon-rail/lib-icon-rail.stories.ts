@@ -52,6 +52,9 @@ export const Default: Story = {};
 
 /** Nav buttons appear on overflow, disable at edges, and actually scroll. */
 export const ScrollButtons: Story = {
+    // The play test races the smooth scroll, so the final scroll offset is
+    // non-deterministic — appearance is covered by Default.
+    parameters: { vrt: { disable: true } },
     play: async ({ canvasElement }) => {
         const { expect, waitFor, userEvent } = await import('storybook/test');
         await waitFor(
