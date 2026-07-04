@@ -1,0 +1,81 @@
+// Command bar — bottom-edge search/AI disclosure. --ui-* tokens.
+
+.lib-command-bar {
+    position: relative;
+    display: block;
+}
+
+.lib-command-bar__bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 48px;
+    padding: 0 0.75rem;
+    border-radius: 14px;
+    background: var(--ui-surface-container);
+    border: 1px solid var(--ui-outline-variant);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+    .lib-command-bar--expanded & {
+        border-color: var(--ui-primary);
+        box-shadow: 0 0 0 1px var(--ui-primary);
+        border-radius: 0 0 14px 14px;
+    }
+}
+
+.lib-command-bar__input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--ui-on-surface);
+    font: inherit;
+
+    &::placeholder {
+        color: var(--ui-on-surface-variant);
+    }
+
+    &:focus {
+        outline: none; // the bar draws the focus affordance
+    }
+}
+
+.lib-command-bar__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex: 0 0 auto;
+}
+
+// The panel grows upward from the bar. It's part of the disclosure (same DOM,
+// no overlay): position it above the bar and let it own its scroll.
+.lib-command-bar__panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    max-height: min(60vh, 480px);
+    overflow-y: auto;
+    z-index: 10;
+    border-radius: 14px 14px 0 0;
+    background: var(--ui-surface-container);
+    border: 1px solid var(--ui-primary);
+    border-bottom: none;
+    box-shadow: 0 -8px 24px -8px rgb(0 0 0 / 0.25);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .lib-command-bar__panel {
+        animation: lib-command-bar-rise 140ms ease-out;
+    }
+    @keyframes lib-command-bar-rise {
+        from {
+            opacity: 0;
+            transform: translateY(6px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+}

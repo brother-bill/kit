@@ -1,0 +1,171 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    ElementRef,
+    ViewEncapsulation,
+    booleanAttribute,
+    inject,
+    input,
+    model,
+    output,
+    signal,
+    viewChild,
+} from '@angular/core';
+import { _IdGenerator } from '@angular/cdk/a11y';
+
+/**
+ * Bottom-edge command bar: one input, expandable panel.
+ *
+ * A disclosure + input composition (NOT a dialog): the resting state is a
+ * single input line; focusing it expands a projected panel that grows upward
+ * from the bar. Focus never leaves the input on expand.
+ *
+ * - Escape collapses the panel and is consumed (a containing dialog/page
+ *   handler never sees it) — mirrors the library-wide Escape-LIFO contract.
+ * - Outside pointerdown or focus leaving the bar collapses it.
+ * - `aria-expanded`/`aria-controls` live on the input; the panel is a
+ *   labelled `role="region"`.
+ *
+ * Content slots:
+ * - `[libCommandBarPrefix]`  — leading icon/affordance in the bar.
+ * - `[libCommandBarActions]` — trailing buttons in the bar (e.g. send).
+ * - `[libCommandBarPanel]`   — the expanded panel's content.
+ *
+ * @example
+ * ```html
+ * <lib-command-bar
+ *     [(value)]="query"
+ *     [placeholder]="'Search transactions… or ask AI'"
+ *     (submitted)="onSubmit($event)">
+ *     <lib-icon libCommandBarPrefix name="search" />
+ *     <button libCommandBarActions libBtn appearance="icon" (click)="send()">…</button>
+ *     <div libCommandBarPanel>…prompts / conversation…</div>
+ * </lib-command-bar>
+ * ```
+ */
+@Component({
+    selector: 'lib-command-bar',
+    standalone: true,
+    exportAs: 'libCommandBar',
+    encapsulation: ViewEncapsulation.None,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        <div
+            class="lib-command-bar__panel"
+            role="region"
+            [id]="panelId"
+            [attr.aria-label]="panelLabel() || null"
+            [hidden]="!expanded()">
+            <ng-content select="[libCommandBarPanel]" />
+        </div>
+        <div class="lib-command-bar__bar">
+            <ng-content select="[libCommandBarPrefix]" />
+            <input
+                #input
+                class="lib-command-bar__input"
+                type="text"
+                [placeholder]="placeholder()"
+                [disabled]="disabled()"
+                [attr.aria-label]="inputLabel() || null"
+                [attr.aria-expanded]="expanded()"
+                [attr.aria-controls]="panelId"
+                [value]="value()"
+                (input)="onInput($event)"
+                (focus)="open()"
+                (keydown)="onKeydown($event)" />
+            <div class="lib-command-bar__actions">
+                <ng-content select="[libCommandBarActions]" />
+            </div>
+        </div>
+    `,
+    styleUrl: './lib-command-bar.component.scss',
+    host: {
+        class: 'lib-command-bar',
+        '[class.lib-command-bar--expanded]': 'expanded()',
+        '(focusout)': 'onFocusout($event)',
+        '(pointerdown)': 'onInsidePointerdown()',
+        '(document:pointerdown)': 'onDocumentPointerdown($event)',
+    },
+})
+export class LibCommandBarComponent {
+    /** Input text (two-way). */
+    readonly value = model('');
+    /** Placeholder for the resting input. */
+    readonly placeholder = input('');
+    /** Accessible name for the input (falls back to the placeholder). */
+    readonly inputLabel = input<string>('');
+    /** Accessible name for the expanded region. */
+    readonly panelLabel = input<string>('');
+    /** Disable the input. */
+    readonly disabled = input(false, { transform: booleanAttribute });
+
+    /** Enter pressed in the input (current value). */
+    readonly submitted = output<string>();
+    /** Expansion state changes. */
+    readonly expandedChange = output<boolean>();
+
+    private readonly host = inject(ElementRef<HTMLElement>).nativeElement;
+    private readonly inputRef = viewChild.required<ElementRef<HTMLInputElement>>('input');
+
+    readonly panelId = inject(_IdGenerator).getId('lib-command-bar-panel-');
+
+    private readonly _expanded = signal(false);
+    /** Whether the panel is expanded. */
+    readonly expanded = this._expanded.asReadonly();
+
+    /** Expand the panel (focus stays wherever it is). */
+    open(): void {
+        if (this._expanded() || this.disabled()) return;
+        this._expanded.set(true);
+        this.expandedChange.emit(true);
+    }
+
+    /** Collapse the panel. */
+    close(): void {
+        if (!this._expanded()) return;
+        this._expanded.set(false);
+        this.expandedChange.emit(false);
+    }
+
+    /** Focus the input. */
+    focusInput(): void {
+        this.inputRef().nativeElement.focus();
+    }
+
+    protected onInput(event: Event): void {
+        this.value.set((event.target as HTMLInputElement).value);
+    }
+
+    protected onKeydown(event: KeyboardEvent): void {
+        if (event.key === 'Enter') {
+            this.submitted.emit(this.value());
+            return;
+        }
+        if (event.key === 'Escape' && this._expanded()) {
+            // Consume it: backing out of the panel must never bubble on to
+            // close a containing dialog or clear other page state.
+            event.preventDefault();
+            event.stopPropagation();
+            this.close();
+        }
+    }
+
+    /** Collapse when focus moves outside the whole bar (panel included). */
+    protected onFocusout(event: FocusEvent): void {
+        const next = event.relatedTarget;
+        if (next instanceof Node && this.host.contains(next)) return;
+        this.close();
+    }
+
+    /** Re-expand when the user points back into the bar while collapsed. */
+    protected onInsidePointerdown(): void {
+        if (!this.disabled()) this.open();
+    }
+
+    protected onDocumentPointerdown(event: PointerEvent): void {
+        if (!this._expanded()) return;
+        const target = event.target;
+        if (target instanceof Node && this.host.contains(target)) return;
+        this.close();
+    }
+}
