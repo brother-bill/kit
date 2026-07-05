@@ -100,6 +100,36 @@ export const SecondaryActionClearance: Story = {
         expect(balance.getBoundingClientRect().right).toBeLessThanOrEqual(
             action.getBoundingClientRect().left,
         );
+
+        // All balances share one right-edge column, action button or not
+        // ("Savings" has no secondary action).
+        const balances = canvasElement.querySelectorAll<HTMLElement>(
+            '.lib-sidenav-nav-item-balance',
+        );
+        expect(balances.length).toBeGreaterThan(1);
+        const rightEdges = [...balances].map(el => Math.round(el.getBoundingClientRect().right));
+        expect(new Set(rightEdges).size).toBe(1);
+
+        // The header chevron is centered on the same axis as the action button.
+        const chevron = canvasElement.querySelector<HTMLElement>(
+            '.lib-sidenav-nav-expansion-header .lib-expansion-panel__chevron',
+        )!;
+        const chevronRect = chevron.getBoundingClientRect();
+        const actionRect = action.getBoundingClientRect();
+        expect(
+            Math.abs(
+                (chevronRect.left + chevronRect.right) / 2 -
+                    (actionRect.left + actionRect.right) / 2,
+            ),
+        ).toBeLessThanOrEqual(1);
+
+        // The header total lines up on the item balance column too.
+        const headerBalance = canvasElement.querySelector<HTMLElement>(
+            '.lib-sidenav-nav-section-balance',
+        )!;
+        expect(
+            Math.abs(headerBalance.getBoundingClientRect().right - rightEdges[0]),
+        ).toBeLessThanOrEqual(1);
     },
 };
 

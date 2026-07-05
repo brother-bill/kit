@@ -236,8 +236,12 @@ import type {
 
             /* Already more specific than .lib-expansion-panel__header. */
             .lib-sidenav-nav-expansion-header .lib-expansion-panel__header {
-                /* Right padding for chevron icon */
-                padding: 0 8px 0 0;
+                /* 12px right padding centers the 24px chevron on the same
+                   vertical axis as the item rows' 32px secondary-action
+                   button (inset 8px): both centers land 24px from the edge.
+                   With the chevron's 8px left margin, the section total then
+                   ends 44px from the edge — the item balance column. */
+                padding: 0 12px 0 0;
                 height: 48px;
                 min-height: 48px;
                 border-radius: 8px;
@@ -459,12 +463,13 @@ import type {
                 background-color: rgba(255, 255, 255, 0.12);
             }
 
-            /* Reserve the overlaid secondary action's footprint on the item
-               itself so NO content (balance, label) can run under it:
-               8px right inset + 32px button + 4px gap. The old 32px padding on
-               the balance was short by 8px because the sidenav zeroes the
-               list-item's inline padding. */
-            .lib-sidenav-nav-item-container.has-secondary-action button[libListItem] {
+            /* One shared right column for ALL account rows — with or without a
+               secondary action — so the balances stay vertically aligned:
+               8px action inset + 32px action button + 4px gap = 44px. Rows
+               without an action reserve the same footprint on purpose; the
+               section header lines its total up on the same 44px edge (see
+               the header padding + chevron rules above). */
+            .lib-sidenav-nav-item-container button[libListItem] {
                 padding-right: 44px;
             }
         `,

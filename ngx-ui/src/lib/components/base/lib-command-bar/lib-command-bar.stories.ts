@@ -44,6 +44,58 @@ type Story = StoryObj<LibCommandBarComponent>;
 export const Default: Story = {};
 
 /**
+ * Bar-above-content variant: `panelPosition="below"` drops the panel down and
+ * `[autoExpand]="false"` keeps it closed on focus (typing must not cover the
+ * content being filtered) — only an explicit `open()` expands it.
+ */
+export const PanelBelowExplicitOpen: Story = {
+    // Interaction story: it ends with the panel open, and that end state races
+    // the per-combo re-render — no deterministic frame to baseline.
+    parameters: { vrt: { disable: true } },
+    render: () => ({
+        template: `
+            <div style="max-width: 720px;">
+                <lib-command-bar
+                    #bar
+                    panelPosition="below"
+                    [autoExpand]="false"
+                    placeholder="Search transactions… or ask AI"
+                    inputLabel="Search transactions or ask AI"
+                    panelLabel="Assistant">
+                    <lib-icon libCommandBarPrefix name="search" style="color: var(--ui-on-surface-variant);" />
+                    <button libCommandBarActions libBtn appearance="icon" type="button" aria-label="Ask AI" (click)="bar.open()">
+                        <lib-icon name="auto_awesome" />
+                    </button>
+                    <div libCommandBarPanel style="padding: 1rem;">
+                        <button type="button" libBtn appearance="text">Top spending categories</button>
+                    </div>
+                </lib-command-bar>
+                <p style="margin-top: 1rem; color: var(--ui-on-surface-variant);">Content the search filters lives here.</p>
+            </div>
+        `,
+    }),
+    play: async ({ canvasElement }) => {
+        const { expect, waitFor, userEvent } = await import('storybook/test');
+        const input = canvasElement.querySelector<HTMLInputElement>('.lib-command-bar__input')!;
+        const panel = canvasElement.querySelector<HTMLElement>('.lib-command-bar__panel')!;
+
+        // Focus alone must NOT expand.
+        input.focus();
+        await new Promise(resolve => setTimeout(resolve, 100));
+        expect(panel.hidden).toBe(true);
+
+        // The explicit action opens it, dropping downward below the bar.
+        const ask = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Ask AI"]')!;
+        await userEvent.click(ask);
+        await waitFor(() => expect(panel.hidden).toBe(false));
+        const barRect = canvasElement
+            .querySelector<HTMLElement>('.lib-command-bar__bar')!
+            .getBoundingClientRect();
+        expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(barRect.bottom - 1);
+    },
+};
+
+/**
  * Focus expands the panel; Escape collapses it (and must be consumed — the
  * command bar owns its own back-out, like every other panel in the library).
  */

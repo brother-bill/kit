@@ -20,6 +20,13 @@ import { _IdGenerator } from '@angular/cdk/a11y';
  * single input line; focusing it expands a projected panel that grows upward
  * from the bar. Focus never leaves the input on expand.
  *
+ * Placement variants:
+ * - `panelPosition` — `'above'` (default, bottom-edge bar) or `'below'`
+ *   (bar above the content it searches; the panel drops down over it).
+ * - `autoExpand` — set `false` when the panel would cover the content the
+ *   input filters (e.g. live search above a table): the panel then opens
+ *   only via `open()` (an explicit action button), never on focus/click.
+ *
  * - Escape collapses the panel and is consumed (a containing dialog/page
  *   handler never sees it) — mirrors the library-wide Escape-LIFO contract.
  * - Outside pointerdown or focus leaving the bar collapses it.
@@ -71,7 +78,7 @@ import { _IdGenerator } from '@angular/cdk/a11y';
                 [attr.aria-controls]="panelId"
                 [value]="value()"
                 (input)="onInput($event)"
-                (focus)="open()"
+                (focus)="onInputFocus()"
                 (keydown)="onKeydown($event)" />
             <div class="lib-command-bar__actions">
                 <ng-content select="[libCommandBarActions]" />
@@ -82,6 +89,7 @@ import { _IdGenerator } from '@angular/cdk/a11y';
     host: {
         class: 'lib-command-bar',
         '[class.lib-command-bar--expanded]': 'expanded()',
+        '[class.lib-command-bar--panel-below]': "panelPosition() === 'below'",
         '(focusout)': 'onFocusout($event)',
         '(pointerdown)': 'onInsidePointerdown()',
         '(document:pointerdown)': 'onDocumentPointerdown($event)',
@@ -98,6 +106,10 @@ export class LibCommandBarComponent {
     readonly panelLabel = input<string>('');
     /** Disable the input. */
     readonly disabled = input(false, { transform: booleanAttribute });
+    /** Which side of the bar the panel opens on. */
+    readonly panelPosition = input<'above' | 'below'>('above');
+    /** Expand automatically on input focus / inside pointerdown. */
+    readonly autoExpand = input(true, { transform: booleanAttribute });
 
     /** Enter pressed in the input (current value). */
     readonly submitted = output<string>();
@@ -136,6 +148,10 @@ export class LibCommandBarComponent {
         this.value.set((event.target as HTMLInputElement).value);
     }
 
+    protected onInputFocus(): void {
+        if (this.autoExpand()) this.open();
+    }
+
     protected onKeydown(event: KeyboardEvent): void {
         if (event.key === 'Enter') {
             this.submitted.emit(this.value());
@@ -159,7 +175,7 @@ export class LibCommandBarComponent {
 
     /** Re-expand when the user points back into the bar while collapsed. */
     protected onInsidePointerdown(): void {
-        if (!this.disabled()) this.open();
+        if (!this.disabled() && this.autoExpand()) this.open();
     }
 
     protected onDocumentPointerdown(event: PointerEvent): void {
