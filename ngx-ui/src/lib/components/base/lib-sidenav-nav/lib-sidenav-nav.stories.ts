@@ -66,6 +66,43 @@ type Story = StoryObj<LibSidenavNavComponent>;
 
 export const Default: Story = {};
 
+/**
+ * The hover-revealed secondary action is overlaid on the item's right edge;
+ * the item must reserve its footprint so the balance text can never sit
+ * under it (regression: balance overlap at 272px sidenav width).
+ */
+export const SecondaryActionClearance: Story = {
+    play: async ({ canvasElement }) => {
+        const { expect, userEvent, waitFor } = await import('storybook/test');
+
+        // Expand the collapsible "Accounts" section (collapsed by default).
+        const header = canvasElement.querySelector<HTMLElement>(
+            '.lib-sidenav-nav-expansion-header button, .lib-sidenav-nav-expansion-header [role="button"]',
+        );
+        if (header) await userEvent.click(header);
+
+        await waitFor(
+            () =>
+                expect(
+                    canvasElement.querySelector(
+                        '.lib-sidenav-nav-item-container.has-secondary-action',
+                    ),
+                ).toBeTruthy(),
+            { timeout: 3000 },
+        );
+        const container = canvasElement.querySelector<HTMLElement>(
+            '.lib-sidenav-nav-item-container.has-secondary-action',
+        )!;
+        const balance = container.querySelector<HTMLElement>('.lib-sidenav-nav-item-balance')!;
+        const action = container.querySelector<HTMLElement>('.lib-sidenav-nav-secondary-action')!;
+
+        // The balance box must end before the overlaid action button starts.
+        expect(balance.getBoundingClientRect().right).toBeLessThanOrEqual(
+            action.getBoundingClientRect().left,
+        );
+    },
+};
+
 export const ActionsOnly: Story = {
     args: {
         sections: [

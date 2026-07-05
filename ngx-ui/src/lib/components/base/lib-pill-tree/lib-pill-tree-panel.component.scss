@@ -234,6 +234,7 @@
 .lib-pill-tree-popup {
     .tree-body {
         flex: 1;
+        min-height: 0; // allow shrinking below content so overflow scroll engages
         overflow-y: auto;
         overflow-x: hidden;
         scrollbar-gutter: stable; // Reserve space for scrollbar to prevent layout shift/flicker

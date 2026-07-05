@@ -77,9 +77,32 @@ export class LibPanelStepDirective {
     `,
     styles: [
         `
+            /* A flex column that can SHRINK inside a height-capped host (e.g. a
+               popup with max-height) — min-height: 0 is what lets the bound
+               propagate down to the step so internal scroll regions activate. */
             lib-panel-stack {
-                display: block;
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
                 overflow: hidden;
+            }
+
+            .lib-panel-stack__step {
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
+                /* Steps that declare no scroll region of their own scroll as a
+                   whole; steps with a bounded flex body (e.g. pill-tree's
+                   .tree-body) fit exactly and never trigger this. */
+                overflow-y: auto;
+
+                /* Children keep natural height so tall step content overflows
+                   into the step's scroll instead of being flex-shrunk. Scroll
+                   bodies opt back in with their own flex (higher specificity,
+                   e.g. .lib-pill-tree-popup .tree-body { flex: 1 }). */
+                > * {
+                    flex-shrink: 0;
+                }
             }
 
             .lib-panel-stack__step--push {

@@ -29,6 +29,10 @@ const meta: Meta<LibGridCalendarComponent> = {
     component: LibGridCalendarComponent,
     tags: ['autodocs'],
     decorators: [moduleMetadata({ imports: [LibGridCalendarComponent] })],
+    // The component derives "today" internally (highlight + scroll anchor), so
+    // pixels change every day — no stable baseline is possible without faking
+    // the clock. Axe, theme-matrix, and hover-contrast checks still run.
+    parameters: { vrt: { disable: true } },
     argTypes: {
         selectionMode: {
             control: 'inline-radio',

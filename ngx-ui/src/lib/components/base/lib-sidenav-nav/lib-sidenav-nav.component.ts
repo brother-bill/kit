@@ -459,9 +459,13 @@ import type {
                 background-color: rgba(255, 255, 255, 0.12);
             }
 
-            /* Adjust balance position when secondary action exists */
-            .lib-sidenav-nav-item-container.has-secondary-action .lib-sidenav-nav-item-balance {
-                padding-right: 32px;
+            /* Reserve the overlaid secondary action's footprint on the item
+               itself so NO content (balance, label) can run under it:
+               8px right inset + 32px button + 4px gap. The old 32px padding on
+               the balance was short by 8px because the sidenav zeroes the
+               list-item's inline padding. */
+            .lib-sidenav-nav-item-container.has-secondary-action button[libListItem] {
+                padding-right: 44px;
             }
         `,
     ],

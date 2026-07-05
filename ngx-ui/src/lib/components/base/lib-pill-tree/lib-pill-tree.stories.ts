@@ -101,6 +101,79 @@ export const Disabled: Story = { args: { disabled: true } };
  * trapped inside the panel; the tree is a single roving tab stop (the
  * checkboxes are not focusable); Escape closes and restores the trigger.
  */
+/**
+ * A long tree inside the height-capped popup must scroll in `.tree-body`
+ * (search pinned above, footer pinned below and always visible) — regression
+ * for the panel-stack wrapper swallowing the popup's `max-height` bound,
+ * which left the list clipped with no scrollbar and the footer hidden.
+ */
+export const ScrollableLongListWithFooter: Story = {
+    args: {
+        options: Array.from({ length: 30 }, (_v, i) => ({
+            value: `item-${i}`,
+            label: `Category ${i + 1}`,
+        })),
+    },
+    render: (args) => ({
+        props: args,
+        template: `
+            <div style="position: relative; display: inline-block;">
+                <button
+                    #trigger
+                    libBtn="neutral"
+                    appearance="outlined"
+                    libPillTreeTrigger
+                    [tree]="tree">
+                    {{ tree.displayValue() }}
+                </button>
+                <lib-pill-tree-panel
+                    #tree
+                    [triggerElement]="trigger"
+                    [options]="options"
+                    [label]="label"
+                    [multi]="multi"
+                    [searchable]="searchable">
+                    <div pillTreeFooter>
+                        <button type="button" class="pill-tree-footer-btn">Add category</button>
+                    </div>
+                </lib-pill-tree-panel>
+            </div>
+        `,
+    }),
+    play: async ({ canvasElement }) => {
+        const { expect, userEvent, waitFor } = await import('storybook/test');
+        const trigger = canvasElement.querySelector<HTMLButtonElement>('button')!;
+        await userEvent.click(trigger);
+
+        await waitFor(
+            () =>
+                expect(
+                    document.querySelector('.cdk-overlay-container .lib-pill-tree-popup.is-open'),
+                ).toBeTruthy(),
+            { timeout: 3000 },
+        );
+        const popup = document.querySelector<HTMLElement>(
+            '.cdk-overlay-container .lib-pill-tree-popup.is-open',
+        )!;
+        const body = popup.querySelector<HTMLElement>('.tree-body')!;
+        const footer = popup.querySelector<HTMLElement>('[pillTreeFooter]')!;
+
+        // The popup respects its max-height (24rem = 384px)…
+        const popupRect = popup.getBoundingClientRect();
+        expect(popupRect.height).toBeLessThanOrEqual(385);
+
+        // …so the long list overflows INSIDE the tree body, which scrolls.
+        expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+        body.scrollTop = body.scrollHeight;
+        await waitFor(() => expect(body.scrollTop).toBeGreaterThan(0), { timeout: 3000 });
+
+        // The footer stays pinned within the popup, never clipped below it.
+        const footerRect = footer.getBoundingClientRect();
+        expect(footerRect.height).toBeGreaterThan(0);
+        expect(footerRect.bottom).toBeLessThanOrEqual(popupRect.bottom + 1);
+    },
+};
+
 export const KeyboardTrapAndEscape: Story = {
     play: async ({ canvasElement }) => {
         const { expect, userEvent, waitFor } = await import('storybook/test');
