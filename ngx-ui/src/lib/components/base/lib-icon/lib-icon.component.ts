@@ -14,11 +14,14 @@ import { ICON_SPRITE, LIB_ICON_NAMES, type LibIconName } from './icon-sprite.gen
 /** Fast membership check for the dev-only unknown-icon warning. */
 const KNOWN_ICONS = new Set<string>(LIB_ICON_NAMES);
 
-/** Ensures the icon sprite is present in the document exactly once. */
-let spriteInjected = false;
+/**
+ * Ensures the icon sprite is present in the document exactly once. The
+ * document itself is the source of truth — a module-level flag would
+ * outlive the document in tests (fresh jsdom per spec file, shared module
+ * cache per worker) and skip the injection.
+ */
 function ensureSprite(doc: Document): void {
-    if (spriteInjected || doc.getElementById('lib-icon-sprite-host')) {
-        spriteInjected = true;
+    if (doc.getElementById('lib-icon-sprite-host')) {
         return;
     }
     const holder = doc.createElement('div');
@@ -27,7 +30,6 @@ function ensureSprite(doc: Document): void {
     holder.style.display = 'none';
     holder.innerHTML = ICON_SPRITE;
     doc.body.appendChild(holder);
-    spriteInjected = true;
 }
 
 /**
