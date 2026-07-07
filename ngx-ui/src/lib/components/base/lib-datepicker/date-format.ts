@@ -19,7 +19,7 @@ export function formatDate(date: Date | null): string {
  * empty or unparseable input. Dates are constructed at local midnight.
  */
 export function parseDate(value: string): Date | null {
-    const trimmed = value?.trim();
+    const trimmed = value.trim();
     if (!trimmed) return null;
 
     const mdy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);

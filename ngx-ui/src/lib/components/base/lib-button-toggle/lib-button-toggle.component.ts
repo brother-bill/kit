@@ -57,6 +57,7 @@ export class LibButtonToggleGroupComponent implements ControlValueAccessor, LibB
     private readonly ngControl = inject(NgControl, { optional: true, self: true });
 
     /** Selected value for non-form usage. Ignored when a form control is bound. */
+    // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly valueInput = input<unknown>(undefined, { alias: 'value' });
     readonly ariaLabel = input<string>('', { alias: 'aria-label' });
 
@@ -65,8 +66,12 @@ export class LibButtonToggleGroupComponent implements ControlValueAccessor, LibB
     /** The currently selected value (drives child selected state). */
     readonly value = signal<unknown>(null);
 
-    protected onChange: (value: unknown) => void = () => {};
-    protected onTouched: () => void = () => {};
+    protected onChange: (value: unknown) => void = () => {
+        // no-op until registerOnChange
+    };
+    protected onTouched: () => void = () => {
+        // no-op until registerOnTouched
+    };
 
     constructor() {
         if (this.ngControl) {

@@ -178,7 +178,8 @@ export class LibPanelStackComponent {
     readonly activeStep = computed(() => {
         const pushed = this.stack();
         if (pushed.length > 0) return pushed[pushed.length - 1];
-        return this.initialStep() ?? this.steps()[0]?.name() ?? null;
+        const steps = this.steps();
+        return this.initialStep() ?? (steps.length > 0 ? steps[0].name() : null);
     });
 
     protected readonly activeTemplate = computed(() => {

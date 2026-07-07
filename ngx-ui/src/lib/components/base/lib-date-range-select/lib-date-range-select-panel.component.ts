@@ -122,7 +122,7 @@ export class LibDateRangeSelectPanelComponent {
         panelClass: 'lib-date-range-select-overlay',
         initialFocus: () => {
             const refs = this.optionRefs();
-            const active = refs.find(opt => opt.active()) ?? refs[0];
+            const active = refs.find(opt => opt.active()) ?? (refs.length > 0 ? refs[0] : undefined);
             return active?.element;
         },
         onClosed: () => this.isOpen.set(false),

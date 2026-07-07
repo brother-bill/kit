@@ -38,9 +38,13 @@ export class LibDatepickerInputDirective implements ControlValueAccessor {
     readonly datepicker = input<LibDatepickerComponent | null>(null, { alias: 'libDatepicker' });
 
     private value: Date | null = null;
-    private onChange: (value: Date | null) => void = () => {};
+    private onChange: (value: Date | null) => void = () => {
+        // no-op until registerOnChange
+    };
     /** Public so the popup can mark the control touched after a pick. */
-    onTouched: () => void = () => {};
+    onTouched: () => void = () => {
+        // no-op until registerOnTouched
+    };
 
     constructor() {
         // Register with the popup once its reference resolves (declarative

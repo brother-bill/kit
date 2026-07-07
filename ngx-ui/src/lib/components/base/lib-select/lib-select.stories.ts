@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { Component, TemplateRef, inject, viewChild } from '@angular/core';
+import type { TemplateRef } from '@angular/core';
+import { Component, inject, viewChild } from '@angular/core';
 import { Dialog, DialogModule } from '@angular/cdk/dialog';
 import { LibSelectComponent } from './lib-select.component';
 import { LibOptionComponent } from './lib-option.component';
@@ -91,7 +92,7 @@ export const Disabled: Story = { args: { disabledInput: true } };
  */
 @Component({
     standalone: true,
-    selector: 'story-select-in-dialog',
+    selector: 'lib-story-select-in-dialog',
     imports: [DialogModule, LibSelectComponent, LibOptionComponent],
     template: `
         <button type="button" class="open-dialog" (click)="openDialog()">Open dialog</button>
@@ -119,7 +120,7 @@ class SelectInDialogHost {
 export const EscapeInsideDialog: Story = {
     render: () => ({
         props: {},
-        template: `<story-select-in-dialog />`,
+        template: `<lib-story-select-in-dialog />`,
         moduleMetadata: { imports: [SelectInDialogHost] },
     }),
     play: async () => {
@@ -155,9 +156,9 @@ export const EscapeInsideDialog: Story = {
         // First Escape: closes the select panel only — dialog stays open.
         pressEscape();
         await waitFor(
-            () => {
-                expect(document.querySelector('.lib-select__panel--open')).toBeFalsy();
-                expect(document.querySelector('.story-dialog')).toBeTruthy();
+            async () => {
+                await expect(document.querySelector('.lib-select__panel--open')).toBeFalsy();
+                await expect(document.querySelector('.story-dialog')).toBeTruthy();
             },
             { timeout: 3000 },
         );

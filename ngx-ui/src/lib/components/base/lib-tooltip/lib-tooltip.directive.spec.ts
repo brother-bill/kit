@@ -23,7 +23,7 @@ class HostComponent {
 }
 
 const overlayText = () =>
-    (document.querySelector('lib-tooltip-content') as HTMLElement | null)?.textContent?.trim() ??
+    (document.querySelector('lib-tooltip-content') as HTMLElement | null)?.textContent.trim() ??
     null;
 
 describe('LibToolTipDirective', () => {

@@ -28,7 +28,7 @@ import { Listbox, Option } from '@angular/aria/listbox';
 import { createLibOverlay } from '../../../overlay/lib-overlay-controller';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibOptionComponent } from './lib-option.component';
-import { LibOptgroupComponent } from './lib-optgroup.component';
+import type { LibOptgroupComponent } from './lib-optgroup.component';
 import {
     LIB_FORM_FIELD_CONTROL,
     type LibFormFieldControl,
@@ -154,9 +154,11 @@ export class LibSelectComponent implements LibFormFieldControl, ControlValueAcce
     readonly placeholder = input<string>('');
 
     /** Disabled override for non-form usages. */
+    // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly disabledInput = input(false, { transform: booleanAttribute, alias: 'disabled' });
 
     /** Required override for non-form usages. */
+    // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly requiredInput = input(false, { transform: booleanAttribute, alias: 'required' });
 
     readonly controlType = 'select' as const;
@@ -177,6 +179,7 @@ export class LibSelectComponent implements LibFormFieldControl, ControlValueAcce
 
     /** One-way value for non-form usage. Ignored when a form control is bound
      * — the control drives the value then. */
+    // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly valueInput = input<unknown>(undefined, { alias: 'value' });
 
     /** Emitted when the selection changes; shape is `{ value }`. */
@@ -270,7 +273,7 @@ export class LibSelectComponent implements LibFormFieldControl, ControlValueAcce
         const v = this._value();
         const dir = this.optionDirs().find(d => d.value() === v);
         if (!dir) return '';
-        return dir.label() ?? (dir.element.textContent ?? '').trim();
+        return dir.label() ?? dir.element.textContent.trim();
     });
 
     /**
@@ -294,7 +297,7 @@ export class LibSelectComponent implements LibFormFieldControl, ControlValueAcce
     readonly required = computed(() => {
         this.tick();
         const c = this.ngControl?.control;
-        return this.requiredInput() || (c?.hasValidator?.(Validators.required) ?? false);
+        return this.requiredInput() || (c?.hasValidator(Validators.required) ?? false);
     });
     readonly errorState = computed(() => {
         this.tick();
@@ -312,8 +315,12 @@ export class LibSelectComponent implements LibFormFieldControl, ControlValueAcce
     }
 
     // --- ControlValueAccessor ---
-    private onChange: (value: unknown) => void = () => {};
-    private onTouched: () => void = () => {};
+    private onChange: (value: unknown) => void = () => {
+        // no-op until registerOnChange
+    };
+    private onTouched: () => void = () => {
+        // no-op until registerOnTouched
+    };
     writeValue(value: unknown): void {
         this._value.set(value);
     }

@@ -65,12 +65,14 @@ export class LibCheckboxComponent implements ControlValueAccessor {
     private readonly ngControl = inject(NgControl, { optional: true, self: true });
 
     /** Checked state for non-form usage. Ignored when a form control is bound. */
+    // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly checkedInput = input(false, { transform: booleanAttribute, alias: 'checked' });
     /** Place the label before the box instead of after. */
     readonly labelPosition = input<'before' | 'after'>('after');
     /** Indeterminate (tri-state) display. */
     readonly indeterminate = input(false, { transform: booleanAttribute });
     /** Disabled override for non-form usage. */
+    // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly disabledInput = input(false, { transform: booleanAttribute, alias: 'disabled' });
     /**
      * Accessible name for icon-only / label-less usage (e.g. a "select all" header
@@ -86,6 +88,7 @@ export class LibCheckboxComponent implements ControlValueAccessor {
      * `tabindex=0` and every checkbox becomes a Tab stop.
      */
     readonly tabIndex = input(null, {
+        // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
         alias: 'tabindex',
         transform: (value: unknown) => (value == null ? null : numberAttribute(value)),
     });
@@ -97,6 +100,7 @@ export class LibCheckboxComponent implements ControlValueAccessor {
     readonly ariaHidden = input(false, { transform: booleanAttribute, alias: 'aria-hidden' });
 
     /** Emits the new checked state on user toggle. */
+    // eslint-disable-next-line @angular-eslint/no-output-native -- established public API mirroring the native pattern
     readonly change = output<boolean>();
 
     readonly inputId = `lib-checkbox-${nextId++}`;
@@ -105,8 +109,12 @@ export class LibCheckboxComponent implements ControlValueAccessor {
     private readonly _disabled = signal(false);
     readonly disabled = computed(() => this._disabled() || this.disabledInput());
 
-    protected onChange: (value: boolean) => void = () => {};
-    protected onTouched: () => void = () => {};
+    protected onChange: (value: boolean) => void = () => {
+        // no-op until registerOnChange
+    };
+    protected onTouched: () => void = () => {
+        // no-op until registerOnTouched
+    };
 
     constructor() {
         if (this.ngControl) {

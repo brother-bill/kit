@@ -68,8 +68,8 @@ export const ScrollButtons: Story = {
         const next = canvasElement.querySelector<HTMLButtonElement>('.lib-icon-rail__nav--next')!;
         const viewport = canvasElement.querySelector<HTMLElement>('.lib-icon-rail__viewport')!;
 
-        expect(prev.disabled).toBe(true);
-        expect(next.disabled).toBe(false);
+        await expect(prev.disabled).toBe(true);
+        await expect(next.disabled).toBe(false);
 
         await userEvent.click(next);
         await waitFor(() => expect(viewport.scrollLeft).toBeGreaterThan(0), { timeout: 3000 });

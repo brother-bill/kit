@@ -13,7 +13,7 @@ function buildDayData(): Map<string, CalendarDayData> {
     const now = new Date();
     const y = now.getFullYear();
     const m = String(now.getMonth() + 1).padStart(2, '0');
-    const seed: Array<[string, CalendarDayData]> = [
+    const seed: [string, CalendarDayData][] = [
         [`${y}-${m}-03`, { inflow: -1200, outflow: 0, count: 1 }],
         [`${y}-${m}-08`, { inflow: 0, outflow: 84.5, count: 3 }],
         [`${y}-${m}-12`, { inflow: -250, outflow: 42, count: 2 }],

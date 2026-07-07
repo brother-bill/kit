@@ -130,7 +130,7 @@ describe('LibSelectComponent (grouped)', () => {
         expect(group.querySelectorAll('.lib-option').length).toBe(2);
 
         const all = Array.from(document.querySelectorAll('.lib-option')).map(o =>
-            o.textContent?.trim(),
+            o.textContent.trim(),
         );
         expect(all).toEqual(['Checking', 'Savings', 'Other']);
     });

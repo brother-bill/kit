@@ -160,17 +160,17 @@ export const ScrollableLongListWithFooter: Story = {
 
         // The popup respects its max-height (24rem = 384px)…
         const popupRect = popup.getBoundingClientRect();
-        expect(popupRect.height).toBeLessThanOrEqual(385);
+        await expect(popupRect.height).toBeLessThanOrEqual(385);
 
         // …so the long list overflows INSIDE the tree body, which scrolls.
-        expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+        await expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
         body.scrollTop = body.scrollHeight;
         await waitFor(() => expect(body.scrollTop).toBeGreaterThan(0), { timeout: 3000 });
 
         // The footer stays pinned within the popup, never clipped below it.
         const footerRect = footer.getBoundingClientRect();
-        expect(footerRect.height).toBeGreaterThan(0);
-        expect(footerRect.bottom).toBeLessThanOrEqual(popupRect.bottom + 1);
+        await expect(footerRect.height).toBeGreaterThan(0);
+        await expect(footerRect.bottom).toBeLessThanOrEqual(popupRect.bottom + 1);
     },
 };
 
@@ -183,12 +183,12 @@ export const KeyboardTrapAndEscape: Story = {
 
         // The panel lives in the CDK overlay container while open.
         await waitFor(
-            () => {
+            async () => {
                 const search = document.querySelector<HTMLInputElement>(
                     '.cdk-overlay-container .lib-pill-tree-popup input',
                 );
-                expect(search).toBeTruthy();
-                expect(document.activeElement).toBe(search);
+                await expect(search).toBeTruthy();
+                await expect(document.activeElement).toBe(search);
             },
             { timeout: 3000 },
         );
@@ -199,23 +199,23 @@ export const KeyboardTrapAndEscape: Story = {
 
         // Every checkbox input is out of the tab order (roving tree model).
         for (const box of popup.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
-            expect(box.tabIndex).toBe(-1);
+            await expect(box.tabIndex).toBe(-1);
         }
 
         // Tab cycles within the panel instead of escaping/closing it.
         await userEvent.tab();
-        expect(popup.contains(document.activeElement)).toBe(true);
+        await expect(popup.contains(document.activeElement)).toBe(true);
         await userEvent.tab();
-        expect(popup.contains(document.activeElement)).toBe(true);
+        await expect(popup.contains(document.activeElement)).toBe(true);
 
         // Escape closes the panel and returns focus to the trigger.
         await userEvent.keyboard('{Escape}');
         await waitFor(
-            () => {
-                expect(
+            async () => {
+                await expect(
                     document.querySelector('.cdk-overlay-container .lib-pill-tree-popup'),
                 ).toBeFalsy();
-                expect(document.activeElement).toBe(trigger);
+                await expect(document.activeElement).toBe(trigger);
             },
             { timeout: 3000 },
         );

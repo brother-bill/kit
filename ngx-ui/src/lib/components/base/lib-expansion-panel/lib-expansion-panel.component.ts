@@ -58,6 +58,7 @@ export const LIB_EXPANSION_PANEL = new InjectionToken<LibExpansionPanel>('LIB_EX
     providers: [{ provide: LIB_EXPANSION_PANEL, useExisting: LibExpansionPanelComponent }],
 })
 export class LibExpansionPanelComponent implements LibExpansionPanel {
+    // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly expandedInput = input(false, { transform: booleanAttribute, alias: 'expanded' });
     readonly expandedChange = output<boolean>();
 

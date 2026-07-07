@@ -16,7 +16,11 @@ import { LibDialogRef, LIB_DIALOG_DATA } from '../../../services/responsive-dial
  */
 
 /** A `LibDialogRef` stub so the component's `inject()` calls resolve in isolation. */
-const noopDialogRef = { close: () => {} } as unknown as LibDialogRef<LibConfirmDialogComponent, boolean>;
+const noopDialogRef = {
+    close: () => {
+        // noop stub for isolated stories
+    },
+} as unknown as LibDialogRef<LibConfirmDialogComponent, boolean>;
 
 const DEFAULT_DATA: LibConfirmDialogData = {
     title: 'Discard changes?',

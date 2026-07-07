@@ -65,6 +65,7 @@ import type { LibDatepickerComponent } from './lib-datepicker.component';
 })
 export class LibDatepickerToggleComponent {
     /** The datepicker this toggle opens (from `[for]="picker"`). */
+    // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly datepicker = input<LibDatepickerComponent | null>(null, { alias: 'for' });
     readonly disabled = input(false, { transform: booleanAttribute });
     readonly ariaLabel = input<string>('Open calendar');

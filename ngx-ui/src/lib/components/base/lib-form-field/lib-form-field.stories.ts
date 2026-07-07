@@ -104,10 +104,10 @@ export const NoLabelPlaceholderOnly: Story = {
     play: async ({ canvasElement }) => {
         const { expect, waitFor } = await import('storybook/test');
         const input = canvasElement.querySelector<HTMLInputElement>('input.lib-input');
-        await waitFor(() => {
+        await waitFor(async () => {
             const color = getComputedStyle(input!, '::placeholder').color;
             // Must not be transparent while resting with no label to float.
-            expect(color).not.toMatch(/transparent|rgba\(0,\s*0,\s*0,\s*0\)/);
+            await expect(color).not.toMatch(/transparent|rgba\(0,\s*0,\s*0,\s*0\)/);
         });
     },
 };

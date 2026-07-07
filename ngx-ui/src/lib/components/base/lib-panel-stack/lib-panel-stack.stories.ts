@@ -64,16 +64,16 @@ export const PushPopFocus: Story = {
         const { expect, userEvent, waitFor } = await import('storybook/test');
 
         const pushBtn = [...canvasElement.querySelectorAll('button')].find(b =>
-            b.textContent?.includes('Create new payee'),
+            b.textContent.includes('Create new payee'),
         )!;
         await userEvent.click(pushBtn);
 
         // Focus lands on the create step's first tabbable (the name input).
         await waitFor(
-            () => {
+            async () => {
                 const input = canvasElement.querySelector<HTMLInputElement>('input[type="text"]');
-                expect(input).toBeTruthy();
-                expect(document.activeElement).toBe(input);
+                await expect(input).toBeTruthy();
+                await expect(document.activeElement).toBe(input);
             },
             { timeout: 3000 },
         );
@@ -87,16 +87,16 @@ export const PushPopFocus: Story = {
         document.body.removeEventListener('keydown', spy);
 
         await waitFor(
-            () => {
-                expect(
+            async () => {
+                await expect(
                     [...canvasElement.querySelectorAll('button')].some(b =>
-                        b.textContent?.includes('Create new payee'),
+                        b.textContent.includes('Create new payee'),
                     ),
                 ).toBe(true);
-                expect(document.activeElement?.textContent).toContain('Create new payee');
+                await expect(document.activeElement?.textContent).toContain('Create new payee');
             },
             { timeout: 3000 },
         );
-        expect(escaped).toBe(false);
+        await expect(escaped).toBe(false);
     },
 };

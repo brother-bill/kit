@@ -46,12 +46,12 @@ describe('LibCalendarComponent', () => {
     it('marks the selected day with aria-selected', () => {
         const { cells } = setup();
         const sel = cells().find(c => c.getAttribute('aria-selected') === 'true');
-        expect(sel?.textContent?.trim()).toBe('15');
+        expect(sel?.textContent.trim()).toBe('15');
     });
 
     it('emits selectedChange when a day is clicked', () => {
         const { fixture, cells } = setup();
-        const day20 = cells().find(c => c.textContent?.trim() === '20' && !c.classList.contains('is-other-month'));
+        const day20 = cells().find(c => c.textContent.trim() === '20' && !c.classList.contains('is-other-month'));
         day20!.click();
         fixture.detectChanges();
         expect(fixture.componentInstance.picked?.getDate()).toBe(20);
@@ -63,11 +63,11 @@ describe('LibCalendarComponent', () => {
         const activeCell = () =>
             fixture.nativeElement.querySelector('.lib-calendar__cell[data-active="true"]') as HTMLElement;
         // Initial roving target is the selected date.
-        expect(activeCell()?.textContent?.trim()).toBe('15');
-        expect(activeCell()?.getAttribute('tabindex')).toBe('0');
+        expect(activeCell().textContent.trim()).toBe('15');
+        expect(activeCell().getAttribute('tabindex')).toBe('0');
         grid.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
         fixture.detectChanges();
-        expect(activeCell()?.textContent?.trim()).toBe('16');
+        expect(activeCell().textContent.trim()).toBe('16');
         expect(cells().filter(c => c.getAttribute('tabindex') === '0').length).toBe(1);
     });
 

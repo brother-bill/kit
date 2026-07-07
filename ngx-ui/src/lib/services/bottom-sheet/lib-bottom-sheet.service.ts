@@ -1,5 +1,6 @@
 import { InjectionToken, Injectable, inject, type StaticProvider } from '@angular/core';
-import { Dialog, DialogRef } from '@angular/cdk/dialog';
+import type { DialogRef } from '@angular/cdk/dialog';
+import { Dialog } from '@angular/cdk/dialog';
 import { Overlay } from '@angular/cdk/overlay';
 import type { ComponentType } from '@angular/cdk/portal';
 import type { Observable } from 'rxjs';

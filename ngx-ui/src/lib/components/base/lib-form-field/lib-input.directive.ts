@@ -55,9 +55,11 @@ export class LibInputDirective implements LibFormFieldControl, OnInit {
     readonly id = input<string>('');
 
     /** Disabled override for non-form usages. */
+    // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly disabledInput = input(false, { transform: booleanAttribute, alias: 'disabled' });
 
     /** Required override for non-form usages. */
+    // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly requiredInput = input(false, { transform: booleanAttribute, alias: 'required' });
 
     readonly controlType =
@@ -92,7 +94,7 @@ export class LibInputDirective implements LibFormFieldControl, OnInit {
     readonly required = computed(() => {
         this.tick();
         const c = this.ngControl?.control;
-        return this.requiredInput() || (c?.hasValidator?.(Validators.required) ?? false);
+        return this.requiredInput() || (c?.hasValidator(Validators.required) ?? false);
     });
 
     readonly errorState = computed(() => {

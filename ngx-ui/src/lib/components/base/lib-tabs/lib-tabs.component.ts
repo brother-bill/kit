@@ -93,6 +93,7 @@ export class LibTabComponent {
 export class LibTabsComponent {
     protected readonly tabs = contentChildren(LibTabComponent);
 
+    // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly selectedIndexInput = input(0, { transform: numberAttribute, alias: 'selectedIndex' });
     readonly selectedIndexChange = output<number>();
 

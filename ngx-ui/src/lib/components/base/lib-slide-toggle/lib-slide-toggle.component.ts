@@ -57,15 +57,18 @@ export class LibSlideToggleComponent implements ControlValueAccessor {
     private readonly ngControl = inject(NgControl, { optional: true, self: true });
 
     /** Checked state for non-form usage. Ignored when a form control is bound. */
+    // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly checkedInput = input(false, { transform: booleanAttribute, alias: 'checked' });
     /** Place the label before the switch instead of after. */
     readonly labelPosition = input<'before' | 'after'>('after');
     /** Disabled override for non-form usage. */
+    // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly disabledInput = input(false, { transform: booleanAttribute, alias: 'disabled' });
     /** Accessible label when there's no projected text content. */
     readonly ariaLabel = input<string>('', { alias: 'aria-label' });
 
     /** Emits the new checked state on user toggle. */
+    // eslint-disable-next-line @angular-eslint/no-output-native -- established public API mirroring the native pattern
     readonly change = output<boolean>();
 
     readonly inputId = `lib-slide-toggle-${nextId++}`;
@@ -74,8 +77,12 @@ export class LibSlideToggleComponent implements ControlValueAccessor {
     private readonly _disabled = signal(false);
     readonly disabled = computed(() => this._disabled() || this.disabledInput());
 
-    protected onChange: (value: boolean) => void = () => {};
-    protected onTouched: () => void = () => {};
+    protected onChange: (value: boolean) => void = () => {
+        // no-op until registerOnChange
+    };
+    protected onTouched: () => void = () => {
+        // no-op until registerOnTouched
+    };
 
     constructor() {
         if (this.ngControl) {

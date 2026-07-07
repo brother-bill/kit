@@ -82,7 +82,7 @@ export const PanelBelowExplicitOpen: Story = {
         // Focus alone must NOT expand.
         input.focus();
         await new Promise(resolve => setTimeout(resolve, 100));
-        expect(panel.hidden).toBe(true);
+        await expect(panel.hidden).toBe(true);
 
         // The explicit action opens it, dropping downward below the bar.
         const ask = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Ask AI"]')!;
@@ -91,7 +91,7 @@ export const PanelBelowExplicitOpen: Story = {
         const barRect = canvasElement
             .querySelector<HTMLElement>('.lib-command-bar__bar')!
             .getBoundingClientRect();
-        expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(barRect.bottom - 1);
+        await expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(barRect.bottom - 1);
     },
 };
 
@@ -107,12 +107,12 @@ export const ExpandAndEscape: Story = {
 
         input.focus();
         await waitFor(() => expect(panel.hidden).toBe(false));
-        expect(input.getAttribute('aria-expanded')).toBe('true');
+        await expect(input.getAttribute('aria-expanded')).toBe('true');
 
         input.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
         );
         await waitFor(() => expect(panel.hidden).toBe(true));
-        expect(document.activeElement).toBe(input); // focus never moved
+        await expect(document.activeElement).toBe(input); // focus never moved
     },
 };

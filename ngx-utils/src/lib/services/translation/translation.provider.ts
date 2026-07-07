@@ -1,9 +1,10 @@
-import { importProvidersFrom, PLATFORM_ID, inject } from '@angular/core';
+import { importProvidersFrom, inject, provideAppInitializer, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
+import { TranslateLoader, TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TranslateHttpLoader } from '@ngx-translate/http-loader';
-import { Observable, of } from 'rxjs';
+import { catchError, firstValueFrom, of } from 'rxjs';
+import type { Observable } from 'rxjs';
 
 // path relies on "input" in angular.json
 export function createTranslateLoader(http: HttpClient, path = 'i18n/') {
@@ -32,14 +33,27 @@ export function createServerAwareTranslateLoader(
 }
 
 export function provideTranslation(defaultLang = 'en') {
-    return importProvidersFrom(
-        TranslateModule.forRoot({
-            defaultLanguage: defaultLang,
-            loader: {
-                provide: TranslateLoader,
-                useFactory: createServerAwareTranslateLoader,
-                deps: [HttpClient, PLATFORM_ID],
-            },
+    return [
+        importProvidersFrom(
+            TranslateModule.forRoot({
+                defaultLanguage: defaultLang,
+                loader: {
+                    provide: TranslateLoader,
+                    useFactory: createServerAwareTranslateLoader,
+                    deps: [HttpClient, PLATFORM_ID],
+                },
+            }),
+        ),
+        // Block bootstrap until the default language file lands: consumers
+        // call instant() at init time (e.g. Phaser scene create), which
+        // returns raw keys if the async load hasn't finished — a race that
+        // slow environments (CI) lose. A failed load falls through so an
+        // offline i18n fetch degrades to keys instead of a blank app.
+        provideAppInitializer(() => {
+            const translate = inject(TranslateService);
+            return firstValueFrom(
+                translate.use(defaultLang).pipe(catchError(() => of(undefined))),
+            );
         }),
-    );
+    ];
 }

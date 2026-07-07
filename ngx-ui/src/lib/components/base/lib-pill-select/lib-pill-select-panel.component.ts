@@ -211,7 +211,7 @@ export class LibPillSelectPanelComponent {
         initialFocus: () => {
             // Roving tabindex: focus the active option (or the first).
             const refs = this.optionRefs();
-            const active = refs.find(opt => opt.active()) ?? refs[0];
+            const active = refs.find(opt => opt.active()) ?? (refs.length > 0 ? refs[0] : undefined);
             return active?.element;
         },
         onClosed: () => {

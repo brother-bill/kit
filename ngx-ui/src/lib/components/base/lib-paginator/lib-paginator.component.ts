@@ -74,7 +74,9 @@ export interface LibPageEvent {
 })
 export class LibPaginatorComponent {
     readonly length = input(0, { transform: numberAttribute });
+    // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly pageSizeInput = input(50, { transform: numberAttribute, alias: 'pageSize' });
+    // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly pageIndexInput = input(0, { transform: numberAttribute, alias: 'pageIndex' });
     readonly pageSizeOptions = input<number[]>([]);
     readonly ariaLabel = input<string>('', { alias: 'aria-label' });

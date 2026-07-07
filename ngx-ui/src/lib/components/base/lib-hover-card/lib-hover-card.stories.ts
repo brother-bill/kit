@@ -54,7 +54,7 @@ export const FocusEscapeAndPin: Story = {
         // Focus opens.
         trigger.focus();
         await waitFor(() => expect(openPanel()).toBeTruthy(), { timeout: 3000 });
-        expect(trigger.getAttribute('aria-expanded')).toBe('true');
+        await expect(trigger.getAttribute('aria-expanded')).toBe('true');
 
         // Escape dismisses (CDK dispatcher checks keyCode) — focus stays put.
         (document.activeElement ?? document.body).dispatchEvent(

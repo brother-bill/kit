@@ -97,7 +97,7 @@ export const SecondaryActionClearance: Story = {
         const action = container.querySelector<HTMLElement>('.lib-sidenav-nav-secondary-action')!;
 
         // The balance box must end before the overlaid action button starts.
-        expect(balance.getBoundingClientRect().right).toBeLessThanOrEqual(
+        await expect(balance.getBoundingClientRect().right).toBeLessThanOrEqual(
             action.getBoundingClientRect().left,
         );
 
@@ -106,9 +106,9 @@ export const SecondaryActionClearance: Story = {
         const balances = canvasElement.querySelectorAll<HTMLElement>(
             '.lib-sidenav-nav-item-balance',
         );
-        expect(balances.length).toBeGreaterThan(1);
+        await expect(balances.length).toBeGreaterThan(1);
         const rightEdges = [...balances].map(el => Math.round(el.getBoundingClientRect().right));
-        expect(new Set(rightEdges).size).toBe(1);
+        await expect(new Set(rightEdges).size).toBe(1);
 
         // The header chevron is centered on the same axis as the action button.
         const chevron = canvasElement.querySelector<HTMLElement>(
@@ -116,7 +116,7 @@ export const SecondaryActionClearance: Story = {
         )!;
         const chevronRect = chevron.getBoundingClientRect();
         const actionRect = action.getBoundingClientRect();
-        expect(
+        await expect(
             Math.abs(
                 (chevronRect.left + chevronRect.right) / 2 -
                     (actionRect.left + actionRect.right) / 2,
@@ -127,7 +127,7 @@ export const SecondaryActionClearance: Story = {
         const headerBalance = canvasElement.querySelector<HTMLElement>(
             '.lib-sidenav-nav-section-balance',
         )!;
-        expect(
+        await expect(
             Math.abs(headerBalance.getBoundingClientRect().right - rightEdges[0]),
         ).toBeLessThanOrEqual(1);
     },

@@ -30,7 +30,7 @@ describe('LibPaginatorComponent', () => {
     it('renders the 1-based range label', () => {
         const fixture = make();
         const range = fixture.nativeElement.querySelector('.lib-paginator__range') as HTMLElement;
-        expect(range.textContent?.trim()).toBe('1 – 25 of 120');
+        expect(range.textContent.trim()).toBe('1 – 25 of 120');
     });
 
     it('next advances the page and emits a LibPageEvent', () => {
@@ -45,7 +45,7 @@ describe('LibPaginatorComponent', () => {
         expect(evt.previousPageIndex).toBe(0);
         expect(evt.pageSize).toBe(25);
         const range = fixture.nativeElement.querySelector('.lib-paginator__range') as HTMLElement;
-        expect(range.textContent?.trim()).toBe('26 – 50 of 120');
+        expect(range.textContent.trim()).toBe('26 – 50 of 120');
     });
 
     it('disables previous on the first page', () => {
