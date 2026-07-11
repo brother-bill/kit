@@ -175,7 +175,7 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
         // model().set() emits to any [(activeIndex)] binding on the parent.
         this.activeIndex.set(index);
         if (playSound && this.soundsEnabled()) {
-            this.sound.play(LIB_GAME_MENU_SOUNDS.navigate, { volume: 0.1 });
+            this.sound.play(LIB_GAME_MENU_SOUNDS.navigate, { volume: 0.33 });
         }
     }
 
@@ -183,14 +183,14 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
         const option = this.options()[index];
         if (option.disabled) return;
         if (this.soundsEnabled()) {
-            this.sound.play(LIB_GAME_MENU_SOUNDS.confirm, { volume: 0.1 });
+            this.sound.play(LIB_GAME_MENU_SOUNDS.confirm, { volume: 0.33 });
         }
         this.selected.emit({ index, option });
     }
 
     private emitBack(): void {
         if (this.soundsEnabled()) {
-            this.sound.play(LIB_GAME_MENU_SOUNDS.back, { volume: 0.1 });
+            this.sound.play(LIB_GAME_MENU_SOUNDS.back, { volume: 0.33 });
         }
         this.back.emit();
     }

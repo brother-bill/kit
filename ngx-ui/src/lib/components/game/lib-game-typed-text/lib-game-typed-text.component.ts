@@ -149,7 +149,7 @@ export class LibGameTypedTextComponent implements OnDestroy {
             i++;
 
             if (this.soundKey() && i % 2 === 0) {
-                this.sound.play(this.soundKey()!, { volume: 0.04 });
+                this.sound.play(this.soundKey()!, { volume: 0.13 });
             }
 
             const delay = PUNCTUATION_PAUSE_CHARS.has(ch) ? punctDelay : baseDelay;
