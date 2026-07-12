@@ -236,7 +236,10 @@ export class LibGamepadService implements OnDestroy {
     }
 
     private activePad(): Gamepad | null {
-        if (typeof navigator === 'undefined') return null;
+        // jsdom (unit tests) has navigator but no Gamepad API
+        if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+            return null;
+        }
         const pads = navigator.getGamepads();
         for (const p of pads) if (p && p.connected) return p;
         return null;
