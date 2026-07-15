@@ -38,10 +38,14 @@ let nextId = 0;
  *
  * Input flows through `LibGamepadService` as named actions. Default mappings:
  *
- *   libGameMenuUp      ArrowUp, w       d-pad up   (12)
- *   libGameMenuDown    ArrowDown, s     d-pad down (13)
- *   libGameMenuBack    Escape           B          (1)
- *   libGameMenuConfirm (none)           A          (0)
+ *   libGameMenuUp      ArrowUp/Left, w/a    d-pad up/left    (12, 14)
+ *   libGameMenuDown    ArrowDown/Right, s/d d-pad down/right (13, 15)
+ *   libGameMenuBack    Escape               B                (1)
+ *   libGameMenuConfirm (none)               A                (0)
+ *
+ * Left/right alias up/down so a vertical menu is fully navigable from
+ * either d-pad axis — controllers and one-handed keyboard users shouldn't
+ * have to know which axis a menu happens to be laid out on.
  *
  * Enter / Space confirm comes from the focused button's native click — the
  * service doesn't register them to avoid double-firing.
@@ -217,12 +221,12 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
         // Enter/Space confirm is handled by the native button click when a
         // menu item has focus — registering them here would double-fire.
         this.gamepad.registerAction(LIB_GAME_MENU_ACTIONS.UP, {
-            keyboard: ['ArrowUp', 'w'],
-            gamepad: { buttons: [12] },
+            keyboard: ['ArrowUp', 'ArrowLeft', 'w', 'a'],
+            gamepad: { buttons: [12, 14] },
         });
         this.gamepad.registerAction(LIB_GAME_MENU_ACTIONS.DOWN, {
-            keyboard: ['ArrowDown', 's'],
-            gamepad: { buttons: [13] },
+            keyboard: ['ArrowDown', 'ArrowRight', 's', 'd'],
+            gamepad: { buttons: [13, 15] },
         });
         this.gamepad.registerAction(LIB_GAME_MENU_ACTIONS.BACK, {
             keyboard: ['Escape'],
