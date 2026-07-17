@@ -41,6 +41,7 @@ export class LibGamepadService implements OnDestroy {
     private readonly repeatTimers = new Map<string, number>();
     private readonly heldKeys = new Set<string>();
     private readonly heldButtons = new Set<number>();
+    private readonly heldVirtualButtons = new Set<number>();
     private prevFrame: PadFrame = { pressed: [], axes: [] };
     private rafId = 0;
     private started = false;
@@ -86,6 +87,38 @@ export class LibGamepadService implements OnDestroy {
     /** Stick + trigger snapshot stream, emitted only when values change. */
     analog(): Observable<LibAnalogState> {
         return this.analog$$.asObservable();
+    }
+
+    /**
+     * On-screen (touch) controls impersonating a gamepad button. Fires the
+     * exact same action events + auto-repeat as a physical press, tagged
+     * GAMEPAD so existing per-device consumer gates keep working.
+     */
+    setVirtualButton(button: number, pressed: boolean): void {
+        if (pressed) {
+            if (this.heldVirtualButtons.has(button)) return;
+            this.heldVirtualButtons.add(button);
+            this.lastDevice.set(LibGamepadInputDevice.GAMEPAD);
+            this.fireGamepadButton(button, 'down');
+        } else {
+            if (!this.heldVirtualButtons.delete(button)) return;
+            this.fireGamepadButton(button, 'up');
+        }
+    }
+
+    /**
+     * On-screen joystick impersonating the left stick. Emits through the
+     * same analog() stream as hardware. (If a physical pad is connected at
+     * the same time, its per-frame snapshots win — acceptable: nobody
+     * drives both at once.)
+     */
+    setVirtualStick(x: number, y: number): void {
+        const analog: LibAnalogState = {
+            leftStick: { x: applyDeadzone(x), y: applyDeadzone(y) },
+            rightStick: { x: 0, y: 0 },
+            triggers: { left: 0, right: 0 },
+        };
+        if (this.analogChanged(analog)) this.analog$$.next(analog);
     }
 
     private start(): void {
