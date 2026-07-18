@@ -6,6 +6,7 @@ import {
     ViewEncapsulation,
     booleanAttribute,
     computed,
+    effect,
     inject,
     input,
     model,
@@ -133,6 +134,20 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
 
     constructor() {
         this.registerDefaultActions();
+
+        // Focus follows the cursor. Keyboard confirm rides the NATIVE
+        // button activation (Enter/Space on the focused item — see
+        // registerDefaultActions), so DOM focus must track activeIndex
+        // through OPTION SWAPS too: replacing the options in-place (quiz
+        // question -> next question) used to leave focus on a removed
+        // node — the cursor showed item 0 but Enter hit nothing until an
+        // arrow key re-synced. Microtask: viewChildren settle post-render.
+        effect(() => {
+            this.options();
+            this.activeIndex();
+            if (!this.autoFocus() || !this.keyboardEnabled()) return;
+            queueMicrotask(() => this.focus());
+        });
 
         this.gamepad
             .buttonEvents()
