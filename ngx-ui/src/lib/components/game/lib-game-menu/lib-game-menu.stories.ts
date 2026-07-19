@@ -6,7 +6,7 @@ import type { LibGameMenuOption } from './lib-game-menu.types';
 
 /**
  * Inline always-visible game-style menu with a selection cursor, native ARIA
- * (`role="menu"` / `role="menuitem"`), and unified keyboard + gamepad input.
+ * (@angular/aria Listbox: `role="listbox"` / `role="option"`, roving tabindex), and unified keyboard + gamepad input.
  *
  * `LibGamepadService` and `LibSoundFxService` are both `providedIn: 'root'`, so
  * no provider wiring is needed — the sound player is optional and no-ops when

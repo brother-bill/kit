@@ -3,6 +3,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    ElementRef,
     ViewEncapsulation,
     booleanAttribute,
     computed,
@@ -11,9 +12,11 @@ import {
     input,
     model,
     output,
+    viewChild,
     viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Listbox, Option } from '@angular/aria/listbox';
 import { LibGamepadService } from '../../../services/gamepad/lib-gamepad.service';
 import { LibGamepadInputDevice } from '../../../services/gamepad/lib-gamepad.types';
 import { LibSoundFxService } from '../../../services/sound-fx/lib-sound-fx.service';
@@ -31,7 +34,8 @@ let nextId = 0;
 
 /**
  * Inline always-visible game-style menu with a selection cursor on the active
- * item, native ARIA semantics, and unified keyboard + gamepad input.
+ * item, built on @angular/aria's Listbox (roving tabindex, arrow/Home/End/
+ * typeahead nav, listbox+option semantics) with unified gamepad input on top.
  *
  * Visual styling (retro/pixel-art, material-flat, custom) is driven entirely
  * by CSS custom properties (see `--lib-game-menu-*`). The component itself is
@@ -39,8 +43,9 @@ let nextId = 0;
  *
  * Input flows through `LibGamepadService` as named actions. Default mappings:
  *
- *   libGameMenuUp      ArrowUp/Left, w/a    d-pad up/left    (12, 14)
- *   libGameMenuDown    ArrowDown/Right, s/d d-pad down/right (13, 15)
+ *   libGameMenuUp      w/a, ArrowLeft (capture)  d-pad up/left    (12, 14)
+ *   libGameMenuDown    s/d, ArrowRight (capture) d-pad down/right (13, 15)
+ *   (ArrowUp/Down, Home/End, typeahead: handled by ngListbox itself)
  *   libGameMenuBack    Escape               B                (1)
  *   libGameMenuConfirm (none)               A                (0)
  *
@@ -74,23 +79,32 @@ let nextId = 0;
     standalone: true,
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameMenuItemDirective],
+    imports: [Listbox, Option, LibGameMenuItemDirective],
     template: `
+        <!-- @angular/aria Listbox: roving tabindex (ONE Tab stop), arrow
+             nav + Home/End + typeahead handled by the library. "readonly"
+             disables the pattern's own selection — activation stays on the
+             native button click (Enter/Space on the focused item), which
+             invoke-style game menus want (select = act, immediately). -->
         <div
+            ngListbox
             class="lib-game-menu-panel"
-            role="menu"
+            focusMode="roving"
+            selectionMode="explicit"
+            readonly
             [attr.aria-label]="ariaLabel()"
             [attr.id]="panelId">
-            @for (option of options(); track option.label; let i = $index) {
+            @for (option of options(); track $index; let i = $index) {
                 <button
+                    ngOption
                     libGameMenuItem
                     type="button"
-                    role="menuitem"
                     class="lib-game-menu-item"
+                    [value]="i"
+                    [label]="option.label"
                     [class.active]="i === activeIndex()"
                     [disabled]="option.disabled ?? false"
-                    [attr.aria-disabled]="option.disabled ? 'true' : null"
-                    (focus)="setActive(i, false)"
+                    (focus)="setActive(i, true)"
                     (mouseenter)="setActive(i, true)"
                     (click)="confirm(i)">
                     <span class="lib-game-menu-item-cursor" aria-hidden="true"></span>
@@ -131,9 +145,40 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
     readonly panelId = `lib-game-menu-${nextId++}`;
 
     private readonly itemDirectives = viewChildren(LibGameMenuItemDirective);
+    private readonly listboxRef = viewChild(Listbox);
+
+    private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
 
     constructor() {
         this.registerDefaultActions();
+
+        // Game nav aliases: WASD + ArrowLeft/Right mirror ArrowUp/Down (a
+        // vertical menu is navigable from either axis / one-handed). The
+        // ngListbox owns ArrowUp/Down itself, ignores Left/Right when
+        // vertical, and would treat w/a/s/d as TYPEAHEAD characters — so
+        // these four pairs are handled here in the CAPTURE phase, before
+        // the listbox pattern sees them. Every other printable key still
+        // reaches the listbox's typeahead untouched.
+        const aliasNav = (event: KeyboardEvent) => {
+            if (!this.keyboardEnabled()) return;
+            if (event.metaKey || event.ctrlKey || event.altKey) return;
+            const key = event.key.toLowerCase();
+            const delta =
+                key === 'w' || key === 'a' || key === 'arrowleft'
+                    ? -1
+                    : key === 's' || key === 'd' || key === 'arrowright'
+                      ? 1
+                      : 0;
+            if (delta === 0) return;
+            event.preventDefault();
+            event.stopPropagation();
+            this.navigate(delta);
+        };
+        const host = this.elementRef.nativeElement;
+        host.addEventListener('keydown', aliasNav, true);
+        this.destroyRef.onDestroy(() =>
+            host.removeEventListener('keydown', aliasNav, true),
+        );
 
         // Focus follows the cursor. Keyboard confirm rides the NATIVE
         // button activation (Enter/Space on the focused item — see
@@ -146,7 +191,15 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
             this.options();
             this.activeIndex();
             if (!this.autoFocus() || !this.keyboardEnabled()) return;
-            queueMicrotask(() => this.focus());
+            queueMicrotask(() => {
+                // gotoFirst() drives the LISTBOX PATTERN (roving tabindex +
+                // focus together); bare element.focus() would move DOM focus
+                // while the pattern's active item — and the Tab stop — stayed
+                // behind (the pattern ignores programmatic focusin).
+                const listbox = this.listboxRef();
+                if (listbox && this.activeIndex() === 0) listbox.gotoFirst();
+                else this.focus();
+            });
         });
 
         this.gamepad
@@ -165,10 +218,10 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
 
                 switch (event.action) {
                     case LIB_GAME_MENU_ACTIONS.UP:
-                        this.moveActive(-1);
+                        this.navigate(-1);
                         break;
                     case LIB_GAME_MENU_ACTIONS.DOWN:
-                        this.moveActive(1);
+                        this.navigate(1);
                         break;
                     case LIB_GAME_MENU_ACTIONS.CONFIRM:
                         this.confirm(this.activeIndex());
@@ -214,33 +267,35 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
         this.back.emit();
     }
 
-    private moveActive(delta: number): void {
-        const items = this.itemDirectives();
-        const len = items.length;
-        if (!len) return;
-
-        // Walk forward in the chosen direction, skipping disabled items. If
-        // every other item is disabled, the loop completes and we bail.
-        let next = this.activeIndex();
-        for (let i = 0; i < len; i++) {
-            next = (next + delta + len) % len;
-            if (!items[next].disabled) break;
-        }
-        if (next === this.activeIndex()) return;
-
-        this.setActive(next, true);
-        items[next].focus();
+    /**
+     * Drive the listbox PATTERN one step. Synthetic ArrowUp/ArrowDown into
+     * its own keydown handler is the only way that keeps the pattern's
+     * active item, roving tabindex, and DOM focus in one place — the
+     * pattern ignores programmatic focus, so moving focus ourselves left
+     * the Tab stop behind on the old item.
+     */
+    private navigate(delta: 1 | -1): void {
+        this.listboxRef()?.element.dispatchEvent(
+            new KeyboardEvent('keydown', {
+                key: delta > 0 ? 'ArrowDown' : 'ArrowUp',
+                bubbles: true,
+            }),
+        );
     }
 
     private registerDefaultActions(): void {
         // Enter/Space confirm is handled by the native button click when a
         // menu item has focus — registering them here would double-fire.
+        // Keyboard: ArrowUp/Down + Home/End + typeahead are the ngListbox's
+        // job (registering arrows here too made every press step twice);
+        // the WASD / ArrowLeft/Right game aliases live in the capture-phase
+        // handler in the constructor. These actions are gamepad-only.
         this.gamepad.registerAction(LIB_GAME_MENU_ACTIONS.UP, {
-            keyboard: ['ArrowUp', 'ArrowLeft', 'w', 'a'],
+            keyboard: [],
             gamepad: { buttons: [12, 14] },
         });
         this.gamepad.registerAction(LIB_GAME_MENU_ACTIONS.DOWN, {
-            keyboard: ['ArrowDown', 'ArrowRight', 's', 'd'],
+            keyboard: [],
             gamepad: { buttons: [13, 15] },
         });
         this.gamepad.registerAction(LIB_GAME_MENU_ACTIONS.BACK, {
