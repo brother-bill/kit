@@ -29,7 +29,7 @@
                             [checked]="allSelected()"
                             [indeterminate]="someSelected()"
                             (change)="onSelectAllChange($event)"
-                            [aria-label]="'a11y.select_all_rows' | translate" />
+                            [aria-label]="a11yLabel('a11y.select_all_rows', 'Select all rows')" />
                     </th>
                     } @for (col of visibleColumns(); track col.id) {
                     <th tabindex="-1" class="header-cell" [class]="col.headerClass ?? ''">
@@ -57,7 +57,7 @@
                             class="bulk-actions-trigger"
                             ngMenuTrigger
                             [menu]="bulkActionsMenu.menu"
-                            [attr.aria-label]="'a11y.bulk_actions' | translate">
+                            [attr.aria-label]="a11yLabel('a11y.bulk_actions', 'Bulk actions')">
                             <lib-icon name="more_horiz" />
                         </button>
                         <lib-menu
@@ -182,7 +182,7 @@
                 tabindex="-1"
                 [checked]="isSelected"
                 (change)="onRowCheckboxChange(row, $event)"
-                [aria-label]="'a11y.select_row' | translate : { n: i + 1 }" />
+                [aria-label]="a11yLabel('a11y.select_row', 'Select row ' + (i + 1), { n: i + 1 })" />
             }
         </td>
         } @for (col of visibleColumns(); track col.id; let colIdx = $index) {

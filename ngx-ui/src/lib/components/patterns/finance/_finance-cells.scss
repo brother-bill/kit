@@ -1,0 +1,58 @@
+/**
+ * Shared transaction-cell wrapper styles for the finance pattern.
+ *
+ * Extracted from tt-budget's transactions table so any consumer (the real
+ * app, the marketing demo, Storybook) composes the exact same cell
+ * presentation. Emitted globally (via the components() layer or standalone
+ * via `@include ui.finance-cells-theme()`) because the wrappers are plain
+ * elements in consumer templates that wrap ngx-ui editable cells.
+ *
+ * Classes:
+ * - `.lib-tx-cell-wrapper`  — flex row filling the grid td; hosts an optional
+ *   logo, a `lib-object-cell` (flex: 1), and an optional trailing pill.
+ * - `.lib-tx-merchant-logo` — 24px rounded merchant/payee logo.
+ * - `.lib-tx-account-logo`  — 20px rounded institution logo.
+ */
+@mixin finance-cells-theme() {
+    .lib-tx-cell-wrapper {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+
+        // The editable/readonly cell fills the remaining space
+        lib-object-cell {
+            flex: 1;
+            min-width: 0; // Allow text truncation
+            height: 100%;
+        }
+
+        .lib-tx-merchant-logo {
+            flex-shrink: 0;
+            margin-left: 12px;
+            margin-right: 8px;
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            object-fit: contain;
+        }
+
+        .lib-tx-account-logo {
+            flex-shrink: 0;
+            margin-left: 12px;
+            margin-right: 8px;
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            object-fit: contain;
+        }
+
+        // Trailing status pill (e.g. "Pending")
+        > lib-info-pill {
+            flex-shrink: 0;
+            margin-right: 12px;
+            margin-left: 8px;
+        }
+    }
+}

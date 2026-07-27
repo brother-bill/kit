@@ -15,7 +15,7 @@ import {
 import { createLibOverlay } from '../../../overlay/lib-overlay-controller';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibCalendarComponent } from '../lib-calendar/lib-calendar.component';
-import { TranslateModule } from '@ngx-translate/core';
+import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 
 /** Simple start/end range tuple. */
 interface CalendarRange {
@@ -64,7 +64,7 @@ export interface DateRangePreset {
 @Component({
     selector: 'lib-date-range-select-panel',
     standalone: true,
-    imports: [Listbox, Option, LibIconComponent, LibCalendarComponent, TranslateModule],
+    imports: [Listbox, Option, LibIconComponent, LibCalendarComponent, LibTranslatePipe],
     host: {
         class: 'lib-date-range-select-panel-host',
     },

@@ -238,7 +238,7 @@ export class LibPanelStackComponent {
 
     private focusFirstTabbable(): void {
         const tabbable = this.viewport().nativeElement.querySelector<HTMLElement>(
-            '[tabindex="0"], button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
+            '[tabindex="0"], button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
         );
         tabbable?.focus({ preventScroll: true });
     }

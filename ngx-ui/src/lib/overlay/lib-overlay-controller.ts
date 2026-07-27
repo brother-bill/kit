@@ -5,7 +5,17 @@ import {
     type OverlayRef,
 } from '@angular/cdk/overlay';
 import { DomPortal } from '@angular/cdk/portal';
-import { FocusTrapFactory, type FocusTrap } from '@angular/cdk/a11y';
+import { FocusTrapFactory, InteractivityChecker, type FocusTrap } from '@angular/cdk/a11y';
+
+/**
+ * Candidate elements for tabbability checks. Deliberately BROAD (no
+ * :not([disabled]), no tabindex filtering, `a[href]` never bare `[href]` —
+ * which would match the icon sprite's `<svg><use href>`): candidates are
+ * verified by CDK's `InteractivityChecker.isTabbable()`, the single source
+ * of truth for "can Tab reach this" (visibility, disabled, tabindex=-1,
+ * frame/SVG quirks). Do not hand-roll tabbable selectors elsewhere.
+ */
+const TABBABLE_CANDIDATES = 'a[href], button, input, select, textarea, [tabindex]';
 
 /**
  * Default connected positions: below the trigger (start-aligned), flipping
@@ -28,6 +38,18 @@ export interface LibOverlayConfig {
     matchTriggerWidth?: boolean | 'min' | 'exact';
     /** Trap Tab focus inside the pane while open. Default `true`. */
     trapFocus?: boolean;
+    /**
+     * Non-modal alternative to `trapFocus` (set that to `false` with this):
+     * manage the pane's sequential-focus EDGES instead of trapping. The pane
+     * is portaled to the overlay container at the end of <body>, so native
+     * Tab past its last control walks off the document and Shift+Tab before
+     * its first control jumps to the page bottom. With this on:
+     * - Shift+Tab from the first tabbable → close, restore focus to trigger.
+     * - Tab from the last tabbable → close, focus the next tabbable AFTER
+     *   the trigger — as if the pane sat right after it in the document
+     *   (WCAG 2.4.3). Default `false`.
+     */
+    sequentialFocusEdges?: boolean;
     /**
      * Restore focus to the trigger when the overlay closes. Default `true`.
      * Outside-pointer dismissals never restore focus (the user is
@@ -92,6 +114,7 @@ export function createLibOverlay(config: LibOverlayConfig = {}): LibOverlayContr
     return new LibOverlayController(
         inject(Overlay),
         inject(FocusTrapFactory),
+        inject(InteractivityChecker),
         inject(DestroyRef),
         config,
     );
@@ -109,6 +132,7 @@ export class LibOverlayController {
     constructor(
         private readonly overlay: Overlay,
         private readonly focusTrapFactory: FocusTrapFactory,
+        private readonly interactivity: InteractivityChecker,
         destroyRef: DestroyRef,
         private readonly config: LibOverlayConfig,
     ) {
@@ -140,6 +164,10 @@ export class LibOverlayController {
         });
         this.overlayRef = overlayRef;
         overlayRef.attach(new DomPortal(element));
+
+        if (this.config.sequentialFocusEdges) {
+            overlayRef.keydownEvents().subscribe(event => this.handleFocusEdge(event));
+        }
 
         overlayRef.keydownEvents().subscribe(event => {
             if (event.key !== 'Escape') return;
@@ -188,6 +216,98 @@ export class LibOverlayController {
         this.overlayRef?.updatePosition();
     }
 
+    /** Whether the open pane currently contains a Tab-reachable element. */
+    hasTabbable(): boolean {
+        const pane = this.overlayRef?.overlayElement;
+        return pane != null && this.tabbablesIn(pane).length > 0;
+    }
+
+    /**
+     * Focus the pane's first tabbable now. Returns whether focus moved.
+     * Dev builds narrate the outcome (this diagnosed a bug where a bare
+     * `[href]` selector "focused" an unfocusable SVG `<use>`).
+     */
+    focusFirstTabbable(): boolean {
+        const pane = this.overlayRef?.overlayElement;
+        const target = pane ? (this.tabbablesIn(pane)[0] ?? null) : null;
+        target?.focus({ preventScroll: true });
+        const moved = target !== null && document.activeElement === target;
+        if (typeof ngDevMode !== 'undefined' && ngDevMode) {
+            if (target === null) {
+                console.info('lib-overlay: no tabbable content in the pane to focus.', pane);
+            } else if (moved) {
+                console.info('lib-overlay: focus moved into pane →', target);
+            } else {
+                console.info(
+                    'lib-overlay: tried to focus',
+                    target,
+                    'but activeElement is',
+                    document.activeElement,
+                    '(something stole or refused focus)',
+                );
+            }
+        }
+        return moved;
+    }
+
+    private tabbablesIn(root: HTMLElement): HTMLElement[] {
+        return Array.from(root.querySelectorAll<HTMLElement>(TABBABLE_CANDIDATES)).filter(el =>
+            this.interactivity.isTabbable(el),
+        );
+    }
+
+    private handleFocusEdge(event: KeyboardEvent): void {
+        if (event.key !== 'Tab' || !this.overlayRef) return;
+        const tabbables = this.tabbablesIn(this.overlayRef.overlayElement);
+        if (tabbables.length === 0) return;
+
+        const active = document.activeElement;
+        if (event.shiftKey && active === tabbables[0]) {
+            event.preventDefault();
+            this.close({ restoreFocus: true });
+        } else if (!event.shiftKey && active === tabbables[tabbables.length - 1]) {
+            event.preventDefault();
+            // ORDER MATTERS: move focus OUT first, close after. Disposing
+            // first rips the pane out from under the focused element — the
+            // browser resets focus to <body> at that instant, and anything
+            // reacting to the close (zoneless CD, signal effects) runs while
+            // focus is in limbo. Focusing first makes the close a no-op for
+            // focus. (Focus leaving the pane may itself trigger a consumer's
+            // focus-out close — close() below is idempotent.)
+            const target = this.nextAfterTrigger();
+            const trigger = this.trigger;
+            (target ?? trigger)?.focus();
+            if (typeof ngDevMode !== 'undefined' && ngDevMode) {
+                console.info(
+                    'lib-overlay: Tab past last control — next-after-trigger =',
+                    target,
+                    '| activeElement after focus:',
+                    document.activeElement,
+                );
+            }
+            this.close({ restoreFocus: false });
+        }
+    }
+
+    /**
+     * The element sequential focus should reach after the trigger, computed
+     * while the pane is still open (document scan excludes all overlay
+     * content).
+     */
+    private nextAfterTrigger(): HTMLElement | null {
+        const trigger = this.trigger;
+        if (!trigger) return null;
+        const all = Array.from(
+            document.querySelectorAll<HTMLElement>(TABBABLE_CANDIDATES),
+        ).filter(
+            el =>
+                (el === trigger || this.interactivity.isTabbable(el)) &&
+                el.closest('.cdk-overlay-container') === null,
+        );
+        const index = all.indexOf(trigger);
+        return index >= 0 ? (all[index + 1] ?? null) : null;
+    }
+
     private applyInitialFocus(pane: HTMLElement): void {
         const initial = this.config.initialFocus ?? 'first-tabbable';
         if (initial === 'none') return;
@@ -206,10 +326,7 @@ export class LibOverlayController {
             if (this.focusTrap) {
                 void this.focusTrap.focusInitialElementWhenReady();
             } else {
-                const tabbable = pane.querySelector<HTMLElement>(
-                    '[tabindex="0"], button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
-                );
-                tabbable?.focus({ preventScroll: true });
+                this.tabbablesIn(pane)[0]?.focus({ preventScroll: true });
             }
         });
     }

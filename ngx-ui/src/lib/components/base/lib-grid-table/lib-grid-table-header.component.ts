@@ -6,8 +6,7 @@ import {
     ViewEncapsulation,
 } from '@angular/core';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
-import { TranslateService } from '@ngx-translate/core';
-import { inject } from '@angular/core';
+import { injectOptionalTranslate } from '../../../providers/optional-translate';
 import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.types';
 
 /**
@@ -185,7 +184,7 @@ export class LibGridTableHeaderComponent {
         this.filterClick.emit();
     }
 
-    private readonly translate = inject(TranslateService, { optional: true });
+    private readonly translate = injectOptionalTranslate();
 
     /**
      * Get the ARIA label for the sort button.

@@ -22,7 +22,7 @@ import type { OnInit } from '@angular/core';
 import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { ValidationErrors } from '@angular/forms';
-import { TranslateService } from '@ngx-translate/core';
+import { injectOptionalTranslate } from '../../../providers/optional-translate';
 import { LIB_VALIDATION_ERROR_PREFIX } from './lib-error-messages.config';
 import { LibErrorMessagesDirective } from './lib-error-messages.directive';
 
@@ -33,14 +33,16 @@ import { LibErrorMessagesDirective } from './lib-error-messages.directive';
 export class LibValidationErrorDirective implements OnInit {
     private readonly parent = inject(LibErrorMessagesDirective, { optional: true });
     private readonly el = inject(ElementRef<HTMLElement>);
-    private readonly translate = inject(TranslateService);
+    private readonly translate = injectOptionalTranslate();
     private readonly destroyRef = inject(DestroyRef);
     private readonly globalPrefix = inject(LIB_VALIDATION_ERROR_PREFIX, { optional: true });
 
     private lastErrors: ValidationErrors | null = null;
 
     constructor() {
-        this.translate.onLangChange
+        // Without ngx-translate there are no language changes to react to;
+        // rendering falls back to the built-in English defaults below.
+        this.translate?.onLangChange
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => this.render(this.lastErrors));
     }
@@ -64,19 +66,21 @@ export class LibValidationErrorDirective implements OnInit {
     }
 
     private translateError(key: string, params: unknown): string {
-        const interpolation = this.toInterpolationParams(params);
-        const defaultKey = `i18n.validation.${key}`;
-        const translation = this.translate.instant(defaultKey, interpolation);
-        if (translation !== defaultKey) {
-            return translation;
-        }
+        if (this.translate) {
+            const interpolation = this.toInterpolationParams(params);
+            const defaultKey = `i18n.validation.${key}`;
+            const translation = this.translate.instant(defaultKey, interpolation);
+            if (translation !== defaultKey) {
+                return translation;
+            }
 
-        const prefix = this.parent?.prefix() ?? this.globalPrefix ?? null;
-        if (prefix) {
-            const prefixedKey = `${prefix}${key}`;
-            const custom = this.translate.instant(prefixedKey, interpolation);
-            if (custom !== prefixedKey) {
-                return custom;
+            const prefix = this.parent?.prefix() ?? this.globalPrefix ?? null;
+            if (prefix) {
+                const prefixedKey = `${prefix}${key}`;
+                const custom = this.translate.instant(prefixedKey, interpolation);
+                if (custom !== prefixedKey) {
+                    return custom;
+                }
             }
         }
 

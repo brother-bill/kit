@@ -48,7 +48,8 @@ import { createLibOverlay } from '../../../overlay/lib-overlay-controller';
             [attr.aria-label]="ariaLabel() || null"
             (pointerenter)="cancelScheduledClose()"
             (pointerleave)="scheduleClose()"
-            (focusin)="cancelScheduledClose()">
+            (focusin)="cancelScheduledClose()"
+            (focusout)="onPanelFocusout($event)">
             <ng-content />
         </div>
     `,
@@ -75,7 +76,10 @@ export class LibHoverCardComponent {
 
     private readonly overlay = createLibOverlay({
         panelClass: 'lib-hover-card-overlay',
+        // Non-modal: no trap; the overlay manages the Tab/Shift+Tab EDGES
+        // instead (close + continue after the trigger / back to it).
         trapFocus: false,
+        sequentialFocusEdges: true,
         // Escape/outside handling comes from the overlay; hover-out closes
         // pass restoreFocus:false explicitly (the user is elsewhere).
         initialFocus: 'none',
@@ -119,6 +123,26 @@ export class LibHoverCardComponent {
         this.overlay.close({ restoreFocus: this._pinned() });
     }
 
+    /**
+     * Tab-out of a PINNED card: close without restoring focus so sequential
+     * navigation continues from the panel's DOM position (WCAG 2.4.3 — a
+     * pinned dialog must not linger open behind a focus that has moved on;
+     * Escape remains the return-to-trigger path).
+     */
+    protected onPanelFocusout(event: FocusEvent): void {
+        if (!this._pinned()) return; // previews already close via scheduleClose
+        const next = event.relatedTarget;
+        // null relatedTarget = window blur / non-focusable click; leave those
+        // to outside-click/Escape dismissal rather than closing on alt-tab.
+        if (!(next instanceof Element)) return;
+        if (this.panelRef().nativeElement.contains(next) || next === this.currentTrigger) return;
+        // Focus moved into another overlay the panel itself opened (e.g. the
+        // cap-edit dialog) — keep the panel so that dialog's focus restore
+        // has somewhere to land.
+        if (next.closest('[role="dialog"], .cdk-overlay-container') !== null) return;
+        this.overlay.close({ restoreFocus: false });
+    }
+
     /** Close after the grace period — unless pinned or re-entered. */
     scheduleClose(): void {
         if (!this._isOpen() || this._pinned()) return;
@@ -139,14 +163,32 @@ export class LibHoverCardComponent {
         }
     }
 
+    /**
+     * Pin and move focus into the panel, only if it currently has tabbable
+     * content. Returns false (leaving focus untouched) otherwise. Lets a
+     * consumer make Tab enter the open card as an explicit, per-surface
+     * choice (e.g. a roving-toolbar rail where the whole rail is one Tab
+     * stop) without changing the default toggletip behavior everywhere.
+     */
+    pinAndFocus(trigger: HTMLElement): boolean {
+        if (!this.overlay.hasTabbable()) {
+            if (typeof ngDevMode !== 'undefined' && ngDevMode) {
+                console.info(
+                    'lib-hover-card: pinAndFocus found no tabbable content in the panel — ' +
+                        'Tab will pass through. Panel:',
+                    this.panelRef().nativeElement,
+                );
+            }
+            return false;
+        }
+        this.openFrom(trigger, { pin: true });
+        return true;
+    }
+
     private focusFirstTabbable(): void {
-        // Defer a frame so the lifted panel has rendered its bindings.
-        requestAnimationFrame(() => {
-            const tabbable = this.panelRef().nativeElement.querySelector<HTMLElement>(
-                '[tabindex="0"], button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
-            );
-            tabbable?.focus({ preventScroll: true });
-        });
+        // Defer a frame so the lifted panel has rendered its bindings; the
+        // overlay verifies delivery and narrates the outcome in dev builds.
+        requestAnimationFrame(() => this.overlay.focusFirstTabbable());
     }
 }
 

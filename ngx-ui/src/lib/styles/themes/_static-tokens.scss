@@ -1,39 +1,54 @@
 // ============================================================
 // Static design tokens (mode-independent)
-// Hand-authored M3 typography + elevation defaults (Roboto) — the non-color
-// for back-compat. Add more type scales here as components need them.
+// Hand-authored M3 typography + elevation defaults — the non-color
+// scaffolding. Brand typefaces (self-hosted via @fontsource-variable,
+// imported by each app / the Storybook preview):
+//   - 'Fraunces Variable'    display/headline/title-large (warm serif)
+//   - 'Public Sans Variable' title-medium and below, body, label (UI sans;
+//                            ships tabular figures — pair money columns with
+//                            `font-variant-numeric: tabular-nums`)
 // ============================================================
 
-/// M3 type scale. Emits the scales the codebase consumes (title-medium,
-/// body-medium, label-small) as both component-part tokens and a `font`
-/// shorthand, plus the shared family token.
+@use 'sass:map';
+
+// One entry per M3 type scale. `family: display` → Fraunces, `family: ui`
+// → Public Sans. Tracking values are aesthetic DEFAULTS — no component may
+// depend on them for layout (WCAG 1.4.12 lets users force 0.12em).
+$_type-scales: (
+    'display-large': (family: display, size: 3.5625rem, line: 4rem, weight: 600, tracking: -0.015em),
+    'display-medium': (family: display, size: 2.8125rem, line: 3.25rem, weight: 600, tracking: -0.012em),
+    'display-small': (family: display, size: 2.25rem, line: 2.75rem, weight: 600, tracking: -0.01em),
+    'headline-large': (family: display, size: 2rem, line: 2.5rem, weight: 600, tracking: -0.008em),
+    'headline-medium': (family: display, size: 1.75rem, line: 2.25rem, weight: 600, tracking: -0.006em),
+    'headline-small': (family: display, size: 1.5rem, line: 2rem, weight: 600, tracking: -0.004em),
+    'title-large': (family: display, size: 1.375rem, line: 1.75rem, weight: 600, tracking: 0),
+    'title-medium': (family: ui, size: 1rem, line: 1.5rem, weight: 500, tracking: 0.009375rem),
+    'title-small': (family: ui, size: 0.875rem, line: 1.25rem, weight: 500, tracking: 0.00625rem),
+    'body-large': (family: ui, size: 1rem, line: 1.5rem, weight: 400, tracking: 0.03125rem),
+    'body-medium': (family: ui, size: 0.875rem, line: 1.25rem, weight: 400, tracking: 0.015625rem),
+    'body-small': (family: ui, size: 0.75rem, line: 1rem, weight: 400, tracking: 0.025rem),
+    'label-large': (family: ui, size: 0.875rem, line: 1.25rem, weight: 500, tracking: 0.00625rem),
+    'label-medium': (family: ui, size: 0.75rem, line: 1rem, weight: 500, tracking: 0.03125rem),
+    'label-small': (family: ui, size: 0.6875rem, line: 1rem, weight: 500, tracking: 0.03125rem),
+);
+
+/// M3 type scale. Emits every scale as component-part tokens
+/// (`--ui-<scale>-{font,size,line-height,weight,tracking}`) plus a `font`
+/// shorthand (`--ui-<scale>`), and the two shared family tokens.
 @mixin typography() {
-    // Shared family
-    --ui-font-family: Roboto, 'Helvetica Neue', sans-serif;
+    // Shared families
+    --ui-font-family: 'Public Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --ui-font-family-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
 
-    // title-medium (16/24, 500)
-    --ui-title-medium-font: var(--ui-font-family);
-    --ui-title-medium-size: 1rem;
-    --ui-title-medium-line-height: 1.5rem;
-    --ui-title-medium-weight: 500;
-    --ui-title-medium-tracking: 0.009375rem;
-    --ui-title-medium: var(--ui-title-medium-weight) var(--ui-title-medium-size) / var(--ui-title-medium-line-height) var(--ui-font-family);
-
-    // body-medium (14/20, 400)
-    --ui-body-medium-font: var(--ui-font-family);
-    --ui-body-medium-size: 0.875rem;
-    --ui-body-medium-line-height: 1.25rem;
-    --ui-body-medium-weight: 400;
-    --ui-body-medium-tracking: 0.015625rem;
-    --ui-body-medium: var(--ui-body-medium-weight) var(--ui-body-medium-size) / var(--ui-body-medium-line-height) var(--ui-font-family);
-
-    // label-small (11/16, 500)
-    --ui-label-small-font: var(--ui-font-family);
-    --ui-label-small-size: 0.6875rem;
-    --ui-label-small-line-height: 1rem;
-    --ui-label-small-weight: 500;
-    --ui-label-small-tracking: 0.03125rem;
-    --ui-label-small: var(--ui-label-small-weight) var(--ui-label-small-size) / var(--ui-label-small-line-height) var(--ui-font-family);
+    @each $name, $scale in $_type-scales {
+        $family: if(map.get($scale, family) == display, var(--ui-font-family-display), var(--ui-font-family));
+        --ui-#{$name}-font: #{$family};
+        --ui-#{$name}-size: #{map.get($scale, size)};
+        --ui-#{$name}-line-height: #{map.get($scale, line)};
+        --ui-#{$name}-weight: #{map.get($scale, weight)};
+        --ui-#{$name}-tracking: #{map.get($scale, tracking)};
+        --ui-#{$name}: var(--ui-#{$name}-weight) var(--ui-#{$name}-size) / var(--ui-#{$name}-line-height) var(--ui-#{$name}-font);
+    }
 }
 
 /// M3 elevation levels. Shadow color uses the themed --ui-shadow so it

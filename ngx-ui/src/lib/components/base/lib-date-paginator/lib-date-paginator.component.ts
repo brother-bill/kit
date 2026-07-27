@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibCalendarComponent } from '../lib-calendar/lib-calendar.component';
-import { TranslateModule } from '@ngx-translate/core';
+import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 import type {
     DateRangePresetType,
     DateRangeValue,
@@ -53,7 +53,7 @@ export type DatePaginatorDisplayMode =
         CdkOverlayOrigin,
         LibIconComponent,
         LibCalendarComponent,
-        TranslateModule,
+        LibTranslatePipe,
     ],
     template: `
         <div class="lib-date-paginator">

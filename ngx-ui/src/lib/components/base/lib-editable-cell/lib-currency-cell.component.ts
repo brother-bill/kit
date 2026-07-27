@@ -41,6 +41,7 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
             [class.is-editing]="isEditing()"
             [class.has-override]="hasOverride()"
             [class.is-disabled]="disabled()"
+            [class.is-readonly]="readonly()"
             [class.is-negative]="displayValue() < 0"
             [class.is-positive]="displayValue() > 0"
             [disabled]="disabled()"
@@ -114,7 +115,11 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                 font-variant-numeric: tabular-nums;
                 box-sizing: border-box;
 
-                &:hover:not(:disabled):not(.is-editing) {
+                &.is-readonly {
+                    cursor: default;
+                }
+
+                &:hover:not(:disabled):not(.is-editing):not(.is-readonly) {
                     background-color: color-mix(
                         in srgb,
                         var(--ui-primary, #6750a4) 8%,
@@ -206,6 +211,12 @@ export class LibCurrencyCellComponent {
     /** Whether the cell is disabled (e.g., for upcoming transactions) */
     disabled = input<boolean>(false);
 
+    /**
+     * Display-only mode: full enabled visuals (no dim, no hover edit
+     * affordance), never opens the editor, still emits `rowClick` on click.
+     */
+    readonly = input<boolean>(false);
+
     /** Whether a save operation is in progress */
     isSaving = model<boolean>(false);
 
@@ -269,7 +280,8 @@ export class LibCurrencyCellComponent {
             style: 'currency',
             currency: code,
         }).format(Math.abs(val));
-        return `Amount: ${formatted}${this.hasOverride() ? ' (modified)' : ''}. Click to edit.`;
+        const base = `Amount: ${formatted}${this.hasOverride() ? ' (modified)' : ''}`;
+        return this.readonly() ? base : `${base}. Click to edit.`;
     });
 
     /** Whether the current value can be saved */
@@ -303,6 +315,10 @@ export class LibCurrencyCellComponent {
         // Without modifiers, emit rowClick to select just this row, then open panel
         this.rowClick.emit();
 
+        // Readonly: never open the editor; let the click bubble so host
+        // tables can handle native row selection.
+        if (this.readonly()) return;
+
         event.stopPropagation();
         if (!this.disabled() && !this.isEditing()) {
             this.startEdit();
@@ -311,7 +327,7 @@ export class LibCurrencyCellComponent {
 
     /** Handle cell keydown */
     protected onCellKeydown(event: KeyboardEvent): void {
-        if (this.disabled()) return;
+        if (this.disabled() || this.readonly()) return;
 
         if (!this.isEditing() && (event.key === 'Enter' || event.key === ' ')) {
             event.preventDefault();
@@ -322,7 +338,7 @@ export class LibCurrencyCellComponent {
 
     /** Start editing */
     private startEdit(): void {
-        if (this.isEditing() || this.disabled()) return;
+        if (this.isEditing() || this.disabled() || this.readonly()) return;
         this.editedValue.set(this.value());
         this.isEditing.set(true);
     }

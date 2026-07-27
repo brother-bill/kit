@@ -70,9 +70,16 @@
                         "tsConfig": ".storybook/tsconfig.json",
                         "compodoc": false,
                         "port": 6006,
-                        "styles": [".storybook/preview-styles.scss"],
+                        "styles": [
+                            "node_modules/@fontsource-variable/public-sans/index.css",
+                            "node_modules/@fontsource-variable/fraunces/index.css",
+                            ".storybook/preview-styles.scss"
+                        ],
                         "stylePreprocessorOptions": {
-                            "includePaths": ["src/lib/styles", "../../node_modules"]
+                            "includePaths": [
+                                "src/lib/styles",
+                                "../../node_modules"
+                            ]
                         }
                     }
                 },
@@ -84,9 +91,16 @@
                         "tsConfig": ".storybook/tsconfig.json",
                         "compodoc": false,
                         "outputDir": "storybook-static",
-                        "styles": [".storybook/preview-styles.scss"],
+                        "styles": [
+                            "node_modules/@fontsource-variable/public-sans/index.css",
+                            "node_modules/@fontsource-variable/fraunces/index.css",
+                            ".storybook/preview-styles.scss"
+                        ],
                         "stylePreprocessorOptions": {
-                            "includePaths": ["src/lib/styles", "../../node_modules"]
+                            "includePaths": [
+                                "src/lib/styles",
+                                "../../node_modules"
+                            ]
                         }
                     }
                 }

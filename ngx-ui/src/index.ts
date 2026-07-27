@@ -2,6 +2,8 @@
 // Providers (Recommended entry point)
 // ========================================
 export * from './lib/providers/lib-ui.providers';
+export * from './lib/providers/optional-translate';
+export * from './lib/providers/lib-translate.pipe';
 
 // ========================================
 // Configuration
@@ -19,6 +21,7 @@ export * from './lib/components/base/lib-button';
 // Interactive Element Directive
 // ========================================
 export * from './lib/directives/lib-interactive.directive';
+export * from './lib/directives/lib-roving-toolbar.directive';
 
 // ========================================
 // Global-selector a11y directives (apply to every <a>)
@@ -31,6 +34,7 @@ export * from './lib/components/base/lib-a11y-global';
 // ========================================
 export * from './lib/components/patterns/day-night-toggle/day-night-toggle.component';
 export * from './lib/components/patterns/lib-confirm-dialog';
+export * from './lib/components/patterns/finance';
 
 // ========================================
 // Components - Base

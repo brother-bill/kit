@@ -32,7 +32,9 @@ type Page = Parameters<NonNullable<TestRunnerConfig['postVisit']>>[0];
  */
 const look = process.env['STORYBOOK_LOOK'] ?? 'material';
 const mode = process.env['STORYBOOK_MODE'] ?? 'light';
+const contrast = process.env['STORYBOOK_CONTRAST'] ?? 'standard';
 const vrt = !!process.env['STORYBOOK_VRT'];
+const textSpacing = !!process.env['STORYBOOK_TEXT_SPACING'];
 
 // This file executes inside the test-runner's Jest workers, where `expect`
 // is a global — but it is also type-checked by the Storybook build, whose
@@ -256,10 +258,85 @@ async function sweepHoverContrast(page: Page, storyId: string): Promise<void> {
     }
 }
 
+/**
+ * WCAG 1.4.12 Text Spacing probe (opt-in via STORYBOOK_TEXT_SPACING=1):
+ * users may force line-height 1.5×, paragraph spacing 2×, letter spacing
+ * 0.12em and word spacing 0.16em with "no loss of content or functionality".
+ * Our tracking tokens are aesthetic defaults, so components must tolerate
+ * these overrides. The probe applies the SC's exact override values, then
+ * flags any text-bearing element that becomes silently clipped — hidden
+ * overflow cutting text off with no ellipsis affordance. Stories can opt
+ * out via `parameters: { textSpacing: { disable: true } }`.
+ */
+async function sweepTextSpacing(page: Page, storyId: string): Promise<void> {
+    await page.evaluate(() => {
+        const style = document.createElement('style');
+        style.id = '__text-spacing-probe';
+        style.textContent =
+            '* { line-height: 1.5 !important; letter-spacing: 0.12em !important;' +
+            ' word-spacing: 0.16em !important; }' +
+            ' p { margin-bottom: 2em !important; }';
+        document.head.appendChild(style);
+    });
+
+    try {
+        // Two frames: one for style recalc, one for any ResizeObserver work.
+        await page.evaluate(
+            () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))),
+        );
+        const failures = await page.evaluate(() => {
+            const results: string[] = [];
+            const root = document.getElementById('storybook-root') ?? document.body;
+            const all = root.querySelectorAll('*');
+            for (const el of all) {
+                if (results.length >= 10) break;
+                if (!(el instanceof HTMLElement)) continue;
+                // Only elements that directly contain visible text.
+                const hasText = Array.from(el.childNodes).some(
+                    n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+                );
+                if (!hasText) continue;
+                const cs = getComputedStyle(el);
+                if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+                // .sr-only-style clip boxes clip by design.
+                if (el.getBoundingClientRect().width < 2) continue;
+                const clipsX = ['hidden', 'clip'].includes(cs.overflowX);
+                const clipsY = ['hidden', 'clip'].includes(cs.overflowY);
+                const clippedX = clipsX && el.scrollWidth > el.clientWidth + 1;
+                const clippedY = clipsY && el.scrollHeight > el.clientHeight + 1;
+                // Ellipsis is a visible truncation affordance, not silent loss.
+                const hasEllipsis = cs.textOverflow === 'ellipsis';
+                if ((clippedX && !hasEllipsis) || clippedY) {
+                    const label = (el.textContent ?? '').trim().slice(0, 40);
+                    const tag = el.tagName.toLowerCase();
+                    const cls = el.className
+                        ? `.${String(el.className).split(/\s+/).slice(0, 2).join('.')}`
+                        : '';
+                    results.push(
+                        `<${tag}${cls}> "${label}" — text clipped ` +
+                            `(${el.scrollWidth}×${el.scrollHeight} in ${el.clientWidth}×${el.clientHeight})`,
+                    );
+                }
+            }
+            return results;
+        });
+        if (failures.length > 0) {
+            throw new Error(
+                `WCAG 1.4.12 text-spacing failures in ${storyId} (${look}/${mode}):\n  - ` +
+                    failures.join('\n  - '),
+            );
+        }
+    } finally {
+        await page
+            .evaluate(() => document.getElementById('__text-spacing-probe')?.remove())
+            .catch(() => undefined);
+    }
+}
+
 const config: TestRunnerConfig = {
     async preVisit(page) {
         await page.evaluate(
-            ([lookValue, modeValue]) => {
+            ([lookValue, modeValue, contrastValue]) => {
                 const channel = (
                     window as unknown as {
                         __STORYBOOK_ADDONS_CHANNEL__?: {
@@ -268,10 +345,10 @@ const config: TestRunnerConfig = {
                     }
                 ).__STORYBOOK_ADDONS_CHANNEL__;
                 channel?.emit('updateGlobals', {
-                    globals: { look: lookValue, mode: modeValue },
+                    globals: { look: lookValue, mode: modeValue, contrast: contrastValue },
                 });
             },
-            [look, mode] as const,
+            [look, mode, contrast] as const,
         );
     },
 
@@ -302,6 +379,11 @@ const config: TestRunnerConfig = {
 
         if (!storyContext.parameters?.['hoverContrast']?.disable) {
             await sweepHoverContrast(page, context.id);
+        }
+
+        // Last: it perturbs layout, so nothing may read the DOM after it.
+        if (textSpacing && !storyContext.parameters?.['textSpacing']?.disable) {
+            await sweepTextSpacing(page, context.id);
         }
     },
 };

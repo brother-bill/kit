@@ -1,5 +1,6 @@
 import { _IdGenerator } from '@angular/cdk/a11y';
-import { TranslateModule } from '@ngx-translate/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { injectOptionalTranslate } from '../../../providers/optional-translate';
 import { CdkVirtualForOf, CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { NgTemplateOutlet } from '@angular/common';
 import {
@@ -86,7 +87,6 @@ import type {
         CdkVirtualScrollViewport,
         CdkVirtualForOf,
         LibGridTableVirtualScrollDirective,
-        TranslateModule,
         MenuTrigger,
         LibMenuComponent,
     ],
@@ -1562,7 +1562,28 @@ export class LibGridTableComponent<T> {
         return cols.join(' ');
     });
 
+    private readonly translate = injectOptionalTranslate();
+    /**
+     * Bumped on every language change so template bindings that call
+     * a11yLabel() re-evaluate under zoneless/OnPush change detection
+     * (reading the signal registers the template dependency).
+     */
+    private readonly langTick = signal(0);
+
+    /**
+     * Translated ARIA label with an English fallback for apps that don't
+     * configure ngx-translate (see injectOptionalTranslate).
+     */
+    protected a11yLabel(key: string, fallback: string, params?: Record<string, unknown>): string {
+        this.langTick();
+        return this.translate ? this.translate.instant(key, params) : fallback;
+    }
+
     constructor() {
+        this.translate?.onLangChange
+            .pipe(takeUntilDestroyed())
+            .subscribe(() => this.langTick.update(v => v + 1));
+
         // Sync selection service with inputs
         effect(() => {
             this.selectionService.configure(this.selectionMode(), this.rowKey(), this.dataSource());

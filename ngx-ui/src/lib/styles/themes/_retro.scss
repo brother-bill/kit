@@ -126,6 +126,18 @@
     }
 
     // ==========================================
+    // HIGH CONTRAST (.contrast-high, either mode)
+    // Same third axis as the material look — mcu contrast-1.0 palette.
+    // ==========================================
+    html.look-retro.light.contrast-high {
+        @include gen.colors-light-hc();
+    }
+
+    html.look-retro.dark.contrast-high {
+        @include gen.colors-dark-hc();
+    }
+
+    // ==========================================
     // RETRO COMMON STYLES (visual only)
     // ==========================================
     html.look-retro {

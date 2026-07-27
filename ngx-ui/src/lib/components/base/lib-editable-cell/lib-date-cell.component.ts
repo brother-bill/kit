@@ -16,7 +16,7 @@ import { FormsModule } from '@angular/forms';
 import { LibDatepickerComponent } from '../lib-datepicker/lib-datepicker.component';
 import { LibDatepickerInputDirective } from '../lib-datepicker/lib-datepicker-input.directive';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
-import { TranslateModule } from '@ngx-translate/core';
+import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 import { LibBtnDirective } from '../lib-button/lib-btn.directive';
 import { LibOverrideIndicatorComponent } from './lib-override-indicator.component';
 import type { CellEditSaveEvent } from './lib-editable-cell.types';
@@ -49,7 +49,7 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
         LibDatepickerComponent,
         LibDatepickerInputDirective,
         LibIconComponent,
-        TranslateModule,
+        LibTranslatePipe,
         LibBtnDirective,
         LibOverrideIndicatorComponent,
     ],
@@ -59,6 +59,7 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
             class="lib-date-cell"
             [class.is-editing]="isEditing()"
             [class.has-override]="hasOverride()"
+            [class.is-readonly]="readonly()"
             [disabled]="disabled()"
             [attr.aria-label]="ariaLabel()"
             (click)="onCellClick($event)"
@@ -133,7 +134,11 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                 transition: background-color 0.15s ease;
                 box-sizing: border-box;
 
-                &:hover:not(:disabled) {
+                &.is-readonly {
+                    cursor: default;
+                }
+
+                &:hover:not(:disabled):not(.is-readonly) {
                     background-color: color-mix(
                         in srgb,
                         var(--ui-primary, #6750a4) 8%,
@@ -221,6 +226,12 @@ export class LibDateCellComponent {
     /** Whether the cell is disabled (e.g., for upcoming transactions) */
     disabled = input<boolean>(false);
 
+    /**
+     * Display-only mode: full enabled visuals (no dim, no hover edit
+     * affordance), never opens the picker, still emits `rowClick` on click.
+     */
+    readonly = input<boolean>(false);
+
     /** Whether a save operation is in progress */
     isSaving = model<boolean>(false);
 
@@ -274,7 +285,8 @@ export class LibDateCellComponent {
                   day: 'numeric',
               }).format(date)
             : 'No date';
-        return `Date: ${formatted}${this.hasOverride() ? ' (modified)' : ''}. Click to edit.`;
+        const base = `Date: ${formatted}${this.hasOverride() ? ' (modified)' : ''}`;
+        return this.readonly() ? base : `${base}. Click to edit.`;
     });
 
     constructor() {
@@ -295,6 +307,10 @@ export class LibDateCellComponent {
         // Without modifiers, emit rowClick to select just this row, then open picker
         this.rowClick.emit();
 
+        // Readonly: never open the picker; let the click bubble so host
+        // tables can handle native row selection.
+        if (this.readonly()) return;
+
         event.stopPropagation();
         if (!this.disabled()) {
             this.openPicker();
@@ -303,7 +319,7 @@ export class LibDateCellComponent {
 
     /** Handle cell keydown */
     protected onCellKeydown(event: KeyboardEvent): void {
-        if (this.disabled()) return;
+        if (this.disabled() || this.readonly()) return;
 
         if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
@@ -314,7 +330,7 @@ export class LibDateCellComponent {
 
     /** Open the datepicker */
     private openPicker(): void {
-        if (this.isEditing() || this.disabled()) return;
+        if (this.isEditing() || this.disabled() || this.readonly()) return;
 
         this.editedDate.set(this.toDate(this.value()));
         this.isEditing.set(true);

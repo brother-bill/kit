@@ -10,7 +10,7 @@ import {
     untracked,
 } from '@angular/core';
 import { Menu, MenuItem, MenuTrigger } from '@angular/aria/menu';
-import { TranslateModule } from '@ngx-translate/core';
+import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 import { createLibOverlay } from '../../../overlay/lib-overlay-controller';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import type { LibMenuItem, LibMenuClickEvent } from './lib-menu.types';
@@ -41,7 +41,7 @@ import type { LibMenuItem, LibMenuClickEvent } from './lib-menu.types';
     exportAs: 'libMenu',
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [Menu, MenuItem, LibIconComponent, TranslateModule],
+    imports: [Menu, MenuItem, LibIconComponent, LibTranslatePipe],
     templateUrl: './lib-menu.component.html',
     styleUrl: './lib-menu.component.scss',
 })

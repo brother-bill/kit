@@ -19,7 +19,7 @@ import {
     LibExpansionPanelHeaderComponent,
     LibPanelTitleComponent,
 } from '../lib-expansion-panel/lib-expansion-panel.component';
-import { TranslateModule } from '@ngx-translate/core';
+import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 import type {
     LibSidenavNavSection,
     LibSidenavNavItem,
@@ -42,7 +42,7 @@ import type {
         LibExpansionPanelComponent,
         LibExpansionPanelHeaderComponent,
         LibPanelTitleComponent,
-        TranslateModule,
+        LibTranslatePipe,
         CurrencyPipe,
     ],
     template: `

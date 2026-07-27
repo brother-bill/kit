@@ -70,8 +70,10 @@
     // ==========================================
     // FONT IMPORTS
     // ==========================================
-    // Material fonts (Roboto)
-    @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
+    // Brand fonts (Fraunces + Public Sans) are self-hosted: each consumer app
+    // adds `@fontsource-variable/fraunces` + `@fontsource-variable/public-sans`
+    // CSS to its angular.json "styles" array (no CDN request, WCAG-friendly
+    // FOUT via font-display: swap). The Storybook preview imports them too.
 
     // Retro fonts (Press Start 2P)
     @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');

@@ -9,6 +9,12 @@
 // is exposed as a mixin here and emitted by `components()` below.
 @use '../components/base/lib-button/lib-btn.directive' as lib-btn;
 
+// Finance pattern transaction-cell wrappers. Forwarded so consumers that
+// don't emit the full components() layer (e.g. the marketing site) can
+// `@include ui.finance-cells-theme()` on its own.
+@use '../components/patterns/finance/finance-cells' as finance-cells;
+@forward '../components/patterns/finance/finance-cells';
+
 // ==========================================
 // BUTTON COMPONENT
 // ==========================================
@@ -301,6 +307,12 @@
         white-space: nowrap;
         border-width: 0;
     }
+
+    // Equal-width lining figures for money/data columns so amounts align
+    // vertically. Public Sans Variable ships the `tnum` + `lnum` features.
+    .ui-tabular-nums {
+        font-variant-numeric: tabular-nums lining-nums;
+    }
 }
 
 // ==========================================
@@ -385,4 +397,5 @@
     @include a11y-utilities();
     @include touch-target-theme();
     @include badge-theme();
+    @include finance-cells.finance-cells-theme();
 }

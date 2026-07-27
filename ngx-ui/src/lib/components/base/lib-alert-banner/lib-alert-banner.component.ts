@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibBtnDirective } from '../lib-button/lib-btn.directive';
-import { TranslateModule } from '@ngx-translate/core';
+import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 
 export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutral';
 
@@ -28,7 +28,7 @@ export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutra
 @Component({
     selector: 'lib-alert-banner',
     standalone: true,
-    imports: [LibIconComponent, LibBtnDirective, TranslateModule],
+    imports: [LibIconComponent, LibBtnDirective, LibTranslatePipe],
     exportAs: 'libAlertBanner',
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,

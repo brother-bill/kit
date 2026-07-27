@@ -12,7 +12,8 @@
         "gen:theme:check": "node scripts/generate-theme.mjs --check",
         "test-storybook:vrt": "STORYBOOK_VRT=1 pnpm run test-storybook",
         "test-storybook:vrt:update": "STORYBOOK_VRT=1 JEST_IMAGE_SNAPSHOT_TRACK_OBSOLETE=1 concurrently -k -s first -n SB,TEST \"http-server storybook-static -p 6006 --silent\" \"wait-on tcp:127.0.0.1:6006 && test-storybook --url http://localhost:6006 --maxWorkers=4 -u\"",
-        "test-storybook:matrix": "for look in material retro; do for mode in light dark; do echo \"--- $look/$mode ---\" && STORYBOOK_LOOK=$look STORYBOOK_MODE=$mode pnpm run test-storybook || exit 1; done; done",
+        "test-storybook:matrix": "for look in material retro; do for mode in light dark; do echo \"--- $look/$mode ---\" && STORYBOOK_LOOK=$look STORYBOOK_MODE=$mode pnpm run test-storybook || exit 1; done; done && for mode in light dark; do echo \"--- material/$mode/high-contrast ---\" && STORYBOOK_LOOK=material STORYBOOK_MODE=$mode STORYBOOK_CONTRAST=high pnpm run test-storybook || exit 1; done",
+        "test-storybook:text-spacing": "STORYBOOK_TEXT_SPACING=1 pnpm run test-storybook",
         "gen:icons": "node scripts/generate-icon-sprite.mjs",
         "lint": "eslint .",
         "test": "ng test --watch=false",
@@ -49,6 +50,8 @@
     },
     "sideEffects": false,
     "devDependencies": {
+        "@fontsource-variable/fraunces": "^5.3.0",
+        "@fontsource-variable/public-sans": "^5.3.0",
         "@material-design-icons/svg": "^0.14.15",
         "@material/material-color-utilities": "0.3.0",
         "@storybook/angular": "^10.4.2",

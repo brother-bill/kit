@@ -89,9 +89,14 @@
                 }
 
                 &.selected {
+                    // 8% — not more. At 12% the wash pushed --ui-error amount
+                    // text on selected rows to 4.40:1 (< AA 4.5:1, caught by
+                    // the SelectedRows story's hover-contrast sweep). Selection
+                    // is indicated by the checkbox + aria-selected, so the wash
+                    // only needs to be perceptible, not saturated.
                     background: color-mix(
                         in srgb,
-                        var(--ui-primary, #6750a4) 12%,
+                        var(--ui-primary, #6750a4) 8%,
                         transparent
                     );
                 }

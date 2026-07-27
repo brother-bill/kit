@@ -90,6 +90,7 @@ export interface ObjectCellEditorContext<T> {
             [class.is-editing]="isEditing()"
             [class.has-override]="hasOverride()"
             [class.is-placeholder]="!displayText()"
+            [class.is-readonly]="readonly()"
             [disabled]="disabled()"
             [attr.aria-label]="ariaLabel()"
             (click)="onCellClick($event)"
@@ -157,7 +158,11 @@ export interface ObjectCellEditorContext<T> {
                 transition: background-color 0.15s ease;
                 box-sizing: border-box;
 
-                &:hover:not(:disabled) {
+                &.is-readonly {
+                    cursor: default;
+                }
+
+                &:hover:not(:disabled):not(.is-readonly) {
                     background-color: color-mix(
                         in srgb,
                         var(--ui-primary, #6750a4) 8%,
@@ -242,6 +247,12 @@ export class LibObjectCellComponent<T = unknown> {
     /** Whether the cell is disabled */
     disabled = input<boolean>(false);
 
+    /**
+     * Display-only mode: full enabled visuals (no dim, no hover edit
+     * affordance), never opens the editor, still emits `rowClick` on click.
+     */
+    readonly = input<boolean>(false);
+
     /** Custom function to compare values for equality */
     compareWith = input<(a: T | null, b: T | null) => boolean>((a, b) => a === b);
 
@@ -285,7 +296,8 @@ export class LibObjectCellComponent<T = unknown> {
     /** ARIA label for the cell */
     ariaLabel = computed(() => {
         const text = this.displayText() || this.placeholder();
-        return `${this.label()}: ${text}${this.hasOverride() ? ' (modified)' : ''}. Click to edit.`;
+        const base = `${this.label()}: ${text}${this.hasOverride() ? ' (modified)' : ''}`;
+        return this.readonly() ? base : `${base}. Click to edit.`;
     });
 
     /** Whether the current value can be saved */
@@ -321,6 +333,10 @@ export class LibObjectCellComponent<T = unknown> {
         // Without modifiers, emit rowClick to select just this row, then open panel
         this.rowClick.emit();
 
+        // Readonly: never open the editor; let the click bubble so host
+        // tables can handle native row selection.
+        if (this.readonly()) return;
+
         event.stopPropagation();
         if (!this.disabled()) {
             this.startEdit();
@@ -329,7 +345,7 @@ export class LibObjectCellComponent<T = unknown> {
 
     /** Handle cell keydown */
     protected onCellKeydown(event: KeyboardEvent): void {
-        if (this.disabled()) return;
+        if (this.disabled() || this.readonly()) return;
 
         if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
@@ -340,7 +356,7 @@ export class LibObjectCellComponent<T = unknown> {
 
     /** Start editing */
     private startEdit(): void {
-        if (this.isEditing() || this.disabled()) return;
+        if (this.isEditing() || this.disabled() || this.readonly()) return;
         this.editedValue.set(this.value());
         this.isEditing.set(true);
     }

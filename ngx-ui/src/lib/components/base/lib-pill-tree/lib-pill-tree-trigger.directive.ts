@@ -1,5 +1,5 @@
 import { Directive, ElementRef, inject, input } from '@angular/core';
-import { TranslateService } from '@ngx-translate/core';
+import { injectOptionalTranslate } from '../../../providers/optional-translate';
 
 /**
  * Directive that marks a button as the trigger for a pill tree dropdown.
@@ -44,7 +44,7 @@ export class LibPillTreeTriggerDirective {
     /** Reference to the host element */
     elementRef = inject(ElementRef<HTMLButtonElement>);
 
-    private readonly translate = inject(TranslateService, { optional: true });
+    private readonly translate = injectOptionalTranslate();
 
     /**
      * Computed aria-label. Uses `customAriaLabel` if provided; otherwise

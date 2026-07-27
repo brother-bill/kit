@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TranslateService } from '@ngx-translate/core';
+import { injectOptionalTranslate } from '../../../providers/optional-translate';
 import { LIB_EXTERNAL_LINK_CONFIG } from './lib-external-link.config';
 
 type ExternalOverride = boolean | 'auto' | '';
@@ -58,7 +58,7 @@ export class LibExternalLinkDirective {
     private readonly host = inject(ElementRef<HTMLAnchorElement>).nativeElement;
     private readonly renderer = inject(Renderer2);
     private readonly doc = inject(DOCUMENT);
-    private readonly translate = inject(TranslateService, { optional: true });
+    private readonly translate = injectOptionalTranslate();
     private readonly config = inject(LIB_EXTERNAL_LINK_CONFIG);
     private readonly destroyRef = inject(DestroyRef);
 

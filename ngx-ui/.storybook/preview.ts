@@ -4,6 +4,9 @@ import { importProvidersFrom } from '@angular/core';
 import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { provideLibUi } from '../src/lib/providers/lib-ui.providers';
+// Self-hosted brand fonts (Fraunces + Public Sans) load via the storybook
+// targets' `styles` arrays in angular.json — webpack has no loader for bare
+// CSS imports here, so don't import them from this file.
 
 /**
  * Many components use the `| translate` pipe, which requires the ngx-translate
@@ -18,22 +21,26 @@ class StorybookTranslateLoader implements TranslateLoader {
 
 const LOOKS = ['material', 'retro'] as const;
 const MODES = ['light', 'dark'] as const;
+const CONTRASTS = ['standard', 'high'] as const;
 
 /**
- * Mirrors what the app's ThemeService does at runtime: toggle the look/mode
- * classes on the <html> element. Driven by the toolbar globals below.
+ * Mirrors what the app's ThemeService does at runtime: toggle the
+ * look/mode/contrast classes on the <html> element. Driven by the toolbar
+ * globals below.
  */
 const themeDecorator: Decorator = (storyFn, context) => {
     const look = (context.globals['look'] as string) ?? 'material';
     const mode = (context.globals['mode'] as string) ?? 'light';
+    const contrast = (context.globals['contrast'] as string) ?? 'standard';
     const html = document.documentElement;
-    html.classList.remove('look-material', 'look-retro', 'light', 'dark');
+    html.classList.remove('look-material', 'look-retro', 'light', 'dark', 'contrast-high');
     html.classList.add(`look-${look}`, mode);
+    if (contrast === 'high') html.classList.add('contrast-high');
     return storyFn();
 };
 
 const preview: Preview = {
-    initialGlobals: { look: 'material', mode: 'light' },
+    initialGlobals: { look: 'material', mode: 'light', contrast: 'standard' },
     globalTypes: {
         look: {
             description: 'Visual look',
@@ -42,6 +49,15 @@ const preview: Preview = {
         mode: {
             description: 'Color mode',
             toolbar: { title: 'Mode', icon: 'circlehollow', items: [...MODES], dynamicTitle: true },
+        },
+        contrast: {
+            description: 'Contrast level',
+            toolbar: {
+                title: 'Contrast',
+                icon: 'contrast',
+                items: [...CONTRASTS],
+                dynamicTitle: true,
+            },
         },
     },
     decorators: [

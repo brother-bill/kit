@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, isDevMode } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { TranslateModule } from '@ngx-translate/core';
+import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 import type { LibSkipLinkTarget } from './lib-skip-link.types';
 
 /**
@@ -35,7 +35,7 @@ import type { LibSkipLinkTarget } from './lib-skip-link.types';
 @Component({
     selector: 'lib-skip-link',
     standalone: true,
-    imports: [TranslateModule],
+    imports: [LibTranslatePipe],
     template: `
         <nav class="lib-skip-link__nav" [attr.aria-label]="navLabel() | translate">
             <ul class="lib-skip-link__list">

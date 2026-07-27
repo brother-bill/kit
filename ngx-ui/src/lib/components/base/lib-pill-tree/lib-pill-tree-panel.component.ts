@@ -26,7 +26,7 @@ import { createLibOverlay } from '../../../overlay/lib-overlay-controller';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibCheckboxComponent } from '../lib-checkbox/lib-checkbox.component';
 import { _IdGenerator } from '@angular/cdk/a11y';
-import { TranslateModule } from '@ngx-translate/core';
+import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 import type { PillTreeNode, PillTreeChangeEvent } from './lib-pill-tree.types';
 
 /**
@@ -78,7 +78,7 @@ interface InternalTreeNode extends PillTreeNode {
         LibCheckboxComponent,
         LibPanelStackComponent,
         LibPanelStepDirective,
-        TranslateModule,
+        LibTranslatePipe,
     ],
     host: {
         class: 'lib-pill-tree-panel-host',

@@ -104,8 +104,8 @@ function buildScheme(seedHex, opts, isDark, contrast) {
     });
 }
 
-function colorsFor(isDark, cfg) {
-    const scheme = buildScheme(cfg.seed, cfg, isDark, cfg.contrast ?? 0);
+function colorsFor(isDark, cfg, contrastOverride) {
+    const scheme = buildScheme(cfg.seed, cfg, isDark, contrastOverride ?? cfg.contrast ?? 0);
     const mdc = MaterialDynamicColors;
     const out = {};
     for (const role of ROLES) {
@@ -180,8 +180,18 @@ function main() {
     const cfg = JSON.parse(readFileSync(CONFIG_PATH, 'utf8'));
     const light = colorsFor(false, cfg);
     const dark = colorsFor(true, cfg);
+    // High-contrast variants (mcu contrastLevel 1.0) for the `.contrast-high`
+    // theme axis. SEMANTIC hexes are shared with the standard palette — they
+    // already clear 4.5:1; dedicated hc semantic hexes are a future refinement.
+    const lightHc = colorsFor(false, cfg, 1.0);
+    const darkHc = colorsFor(true, cfg, 1.0);
 
-    const failures = [...validateContrast(light, 'light'), ...validateContrast(dark, 'dark')];
+    const failures = [
+        ...validateContrast(light, 'light'),
+        ...validateContrast(dark, 'dark'),
+        ...validateContrast(lightHc, 'light-hc'),
+        ...validateContrast(darkHc, 'dark-hc'),
+    ];
     if (failures.length > 0) {
         console.error('WCAG AA contrast gate FAILED — palette not written:');
         for (const f of failures) console.error(f);
@@ -205,6 +215,18 @@ ${emitVars(light, '        ')}
 /// Dark-mode color roles. Include inside your dark selector.
 @mixin colors-dark() {
 ${emitVars(dark, '        ')}
+}
+
+/// High-contrast light roles (mcu contrast 1.0). Include inside your
+/// light + .contrast-high selector, after colors-light().
+@mixin colors-light-hc() {
+${emitVars(lightHc, '        ')}
+}
+
+/// High-contrast dark roles (mcu contrast 1.0). Include inside your
+/// dark + .contrast-high selector, after colors-dark().
+@mixin colors-dark-hc() {
+${emitVars(darkHc, '        ')}
 }
 `;
     if (checkOnly) {
