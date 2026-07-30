@@ -21,7 +21,7 @@
             <!-- Search input header -->
             @if (searchable()) {
             <div class="search-header">
-                <lib-form-field subscriptSizing="dynamic">
+                <lib-form-field [reserveSubscript]="false">
                     <lib-icon libPrefix name="search" />
                     <input
                         #searchInput

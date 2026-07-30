@@ -177,6 +177,18 @@ textarea.lib-input {
     line-height: 1rem;
 }
 
+// [reserveSubscript]="false": the strip only takes room when it has something
+// to say. Without this the input rendered a permanent empty band under the
+// control — visible as dead space between a popup's search box and its list.
+.lib-form-field--no-subscript .lib-form-field__subscript {
+    min-height: 0;
+    padding: 0;
+
+    &:empty {
+        display: none;
+    }
+}
+
 .lib-hint {
     color: var(--ui-on-surface-variant);
 }

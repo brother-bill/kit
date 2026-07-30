@@ -59,6 +59,7 @@ import { LibBtnDirective } from '../lib-button/lib-btn.directive';
             [cdkConnectedOverlayPositions]="overlayPositions"
             [cdkConnectedOverlayPush]="true"
             [cdkConnectedOverlayFlexibleDimensions]="true"
+            [cdkConnectedOverlayViewportMargin]="8"
             (backdropClick)="onBackdropClick()"
             (detach)="onOverlayDetach()">
             <div
@@ -116,7 +117,14 @@ import { LibBtnDirective } from '../lib-button/lib-btn.directive';
                 flex-direction: column;
                 min-width: 200px;
                 max-width: 320px;
-                max-height: 400px;
+                /*
+                 * 100% keeps the panel inside the height CDK gives the pane
+                 * when space is tight (flexible dimensions); 25rem is the cap
+                 * when there is room to spare. Without the 100% the panel kept
+                 * its full height, overflowed the pane and had its footer and
+                 * lower options clipped away with no way to scroll to them.
+                 */
+                max-height: min(25rem, 100%);
                 background-color: var(--ui-surface-container, #f3eff4);
                 border: 1px solid
                     color-mix(in srgb, var(--ui-on-surface, #1d1b20) 12%, transparent);
@@ -127,7 +135,7 @@ import { LibBtnDirective } from '../lib-button/lib-btn.directive';
                 .panel-body {
                     padding: 0.75rem;
                     min-height: 40px;
-                    max-height: 320px;
+                    flex: 1 1 auto;
                     overflow-y: auto;
 
                     &:empty {

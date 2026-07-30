@@ -215,15 +215,16 @@
 // SEARCH HEADER STYLES (in popup)
 // ============================================================================
 .lib-pill-tree-popup {
+    // Inset from the popup edge: flush, the field's border and focus ring sat
+    // on the boundary and the popup's `overflow: hidden` + `border-radius`
+    // shaved the top off. (The `mat-form-field` rule this replaces was dead —
+    // Material was ripped out, so it matched nothing and the sizing vars it
+    // set were never read.)
     .search-header {
-        padding: 0;
+        padding: 0.5rem 0.5rem 0.25rem;
 
-        mat-form-field {
+        lib-form-field {
             width: 100%;
-
-            // Compact form field sizing
-            --mat-form-field-container-height: 2.5rem;
-            --mat-form-field-container-vertical-padding: 0.5rem;
         }
     }
 }

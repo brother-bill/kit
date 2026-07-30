@@ -57,6 +57,7 @@ import { LibHintComponent, LibErrorComponent, LibLabelComponent } from './lib-fo
     styleUrl: './lib-form-field.component.scss',
     host: {
         class: 'lib-form-field',
+        '[class.lib-form-field--no-subscript]': '!reserveSubscript()',
         '[class.lib-form-field--no-label]': '!label()',
         '[class.lib-form-field--floating]': 'shouldFloat()',
         '[class.lib-form-field--focused]': 'control()?.focused()',
@@ -65,7 +66,12 @@ import { LibHintComponent, LibErrorComponent, LibLabelComponent } from './lib-fo
     },
 })
 export class LibFormFieldComponent {
-    /** Reserve subscript space even when empty (prevents layout shift on error). */
+    /**
+     * Reserve subscript space even when empty (prevents layout shift when an
+     * error appears). Set `false` on fields that can never show a hint or
+     * error — a popup's search box, say — where the reserved strip is just a
+     * dead ~21px band under the control.
+     */
     readonly reserveSubscript = input(true);
 
     protected readonly control = contentChild(LIB_FORM_FIELD_CONTROL);

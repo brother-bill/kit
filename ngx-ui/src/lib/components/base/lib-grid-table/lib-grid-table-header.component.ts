@@ -79,13 +79,23 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
             }
         }
 
+        /*
+         * Headers WRAP rather than truncate. A single nowrap line meant that
+         * scaled-up text (WCAG 2.2 AA — 1.4.4 resize text, 1.4.12 text
+         * spacing) or a long translation lost the column name to an ellipsis
+         * with no way to read it. Two lines, then ellipsis; the <th> grows to
+         * fit because a table cell's height acts as a minimum.
+         */
         .header-text {
             flex: 1;
             min-width: 0;
             text-align: left;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            line-clamp: 2;
             overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
+            overflow-wrap: anywhere;
         }
 
         .sort-icon {

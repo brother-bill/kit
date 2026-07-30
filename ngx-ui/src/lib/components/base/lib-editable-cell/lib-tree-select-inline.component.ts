@@ -63,7 +63,7 @@ interface InternalTreeNode extends PillTreeNode {
     template: `
         @if (searchable()) {
         <div class="search-header">
-            <lib-form-field subscriptSizing="dynamic" class="search-field">
+            <lib-form-field [reserveSubscript]="false" class="search-field">
                 <lib-icon libPrefix name="search" />
                 <input
                     #searchInput
@@ -150,191 +150,235 @@ interface InternalTreeNode extends PillTreeNode {
     `,
     styles: [
         `
-            :host {
-                display: block;
-                font-size: 0.9rem;
-            }
-
-            .search-header {
-                /* No padding - matches pill-tree-popup search-header */
-                padding: 0;
-
-                lib-form-field {
-                    width: 100%;
-                    --lib-form-field-container-height: 2.5rem;
-                    --lib-form-field-container-vertical-padding: 0.5rem;
-                }
-            }
-
-            .tree-body {
-                /* Explicit max-height for scrolling - this is the scroll container */
-                max-height: 260px;
-                overflow-y: auto;
-                /* Match pill-tree-popup tree-body padding */
-                padding: 0.25rem 0;
-
-                &:focus,
-                &:focus-visible {
-                    outline: none;
-                }
-            }
-
-            .tree-list {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-
-                &:focus,
-                &:focus-visible {
-                    outline: none;
-                }
-            }
-
-            /* Animated tree group - matches pill-tree-panel */
-            .tree-group {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-
-                /* Hidden state - animated */
-                max-height: 0;
-                overflow: hidden;
-                visibility: hidden;
-                opacity: 0;
-                transition: max-height 200ms ease-in, visibility 0s 200ms, opacity 150ms ease-in;
-
-                /* Expanded state */
-                &.is-expanded {
-                    max-height: 1000px;
-                    visibility: visible;
-                    opacity: 1;
-                    transition: max-height 200ms ease-out, visibility 0s, opacity 150ms ease-out;
-                }
-            }
-
-            .tree-item {
-                cursor: pointer;
-                list-style: none;
+            /*
+             * A flex COLUMN, not a block. The host is a flex item of the
+             * panel body, so it has to pass the panel's height budget down to
+             * .tree-body — otherwise, when the overlay is compressed (a cell
+             * near the bottom of a tall table), the tree keeps its natural
+             * height, spills past the panel's footer, and gets clipped by the
+             * panel's overflow:hidden while its own overflow-y never engages.
+             * The options past the cut then cannot be reached at all.
+             */
+            /*
+             * SCOPED to the host element. These class names (.tree-body,
+             * .tree-item, .search-header, …) are the same ones
+             * lib-pill-tree-panel uses, and this component is
+             * ViewEncapsulation.None — unscoped, its rules bled into every
+             * pill filter popup on the page (the popup's tree was inheriting
+             * this component's max-height instead of its own).
+             */
+            lib-tree-select-inline {
+                /*
+                 * A flex COLUMN, not a block, and matched on the ELEMENT — not
+                 * :host, which does nothing in a ViewEncapsulation.None
+                 * component (Angular emits it verbatim into the document,
+                 * where it matches nothing).
+                 *
+                 * The host is a flex item of the panel body, so it has to pass
+                 * the panel's height budget down to .tree-body — otherwise,
+                 * when the overlay is compressed (a cell near the bottom of a
+                 * tall table), the tree keeps its natural height, spills past
+                 * the panel's footer and is clipped by the panel's
+                 * overflow:hidden while its own overflow-y never engages. The
+                 * options past the cut then cannot be reached at all.
+                 */
                 display: flex;
-                align-items: center;
-                gap: 0.25rem;
-                padding: 0.25rem 0.75rem;
-                border-radius: 0.25rem;
-                min-height: 2rem;
-                margin: 0 0.25rem;
+                flex-direction: column;
+                min-height: 0;
+                font-size: 0.9rem;
 
-                &:hover {
-                    background-color: color-mix(in srgb, var(--ui-on-surface) 8%, transparent);
-                }
+                /*
+                 * Inset the search box from the panel edge — matches
+                 * pill-tree-popup's search-header. Flush at padding 0 the field's
+                 * own border and focus ring sat exactly on the panel boundary,
+                 * where the panel's overflow:hidden + border-radius shaved the
+                 * top edge off (the search icon looked cut in half).
+                 *
+                 * flex-shrink: 0 so a compressed panel eats into the scrollable
+                 * list, never into the search box.
+                 */
+                .search-header {
+                    flex: 0 0 auto;
+                    padding: 0.5rem 0.5rem 0.25rem;
 
-                &:focus,
-                &:focus-visible {
-                    outline: none;
-                    background-color: color-mix(in srgb, var(--ui-on-surface) 8%, transparent);
-                }
-
-                &[data-active='true'] {
-                    outline: 2px solid var(--ui-primary);
-                    outline-offset: -2px;
-                }
-
-                &.is-selected,
-                &[aria-selected='true'] {
-                    background-color: color-mix(in srgb, var(--ui-primary) 8%, transparent);
-                }
-
-                &[aria-disabled='true'] {
-                    opacity: 0.5;
-                    cursor: default;
-                }
-
-                &.has-children {
-                    font-weight: 500;
-                }
-
-                /* Parent nodes that can't be selected (leaf-only mode) */
-                &.is-parent-non-selectable {
-                    .node-label {
-                        color: var(--ui-on-surface-variant);
+                    lib-form-field {
+                        width: 100%;
                     }
+                }
+
+                .tree-body {
+                    /* The scroll container: takes the leftover height, capped at
+                       16rem when there is more room than the list needs. */
+                    flex: 1 1 auto;
+                    min-height: 0;
+                    max-height: 16rem;
+                    overflow-y: auto;
+                    /* Match pill-tree-popup tree-body padding */
+                    padding: 0.25rem 0;
+
+                    &:focus,
+                    &:focus-visible {
+                        outline: none;
+                    }
+                }
+
+                .tree-list {
+                    list-style: none;
+                    margin: 0;
+                    padding: 0;
+
+                    &:focus,
+                    &:focus-visible {
+                        outline: none;
+                    }
+                }
+
+                /* Animated tree group - matches pill-tree-panel */
+                .tree-group {
+                    list-style: none;
+                    margin: 0;
+                    padding: 0;
+
+                    /* Hidden state - animated */
+                    max-height: 0;
+                    overflow: hidden;
+                    visibility: hidden;
+                    opacity: 0;
+                    transition: max-height 200ms ease-in, visibility 0s 200ms, opacity 150ms ease-in;
+
+                    /* Expanded state */
+                    &.is-expanded {
+                        max-height: 1000px;
+                        visibility: visible;
+                        opacity: 1;
+                        transition: max-height 200ms ease-out, visibility 0s, opacity 150ms ease-out;
+                    }
+                }
+
+                .tree-item {
+                    cursor: pointer;
+                    list-style: none;
+                    display: flex;
+                    align-items: center;
+                    gap: 0.25rem;
+                    padding: 0.25rem 0.75rem;
+                    border-radius: 0.25rem;
+                    min-height: 2rem;
+                    margin: 0 0.25rem;
 
                     &:hover {
-                        background-color: color-mix(
-                            in srgb,
-                            var(--ui-on-surface) 4%,
-                            transparent
-                        );
+                        background-color: color-mix(in srgb, var(--ui-on-surface) 8%, transparent);
+                    }
+
+                    &:focus,
+                    &:focus-visible {
+                        outline: none;
+                        background-color: color-mix(in srgb, var(--ui-on-surface) 8%, transparent);
+                    }
+
+                    &[data-active='true'] {
+                        outline: 2px solid var(--ui-primary);
+                        outline-offset: -2px;
+                    }
+
+                    &.is-selected,
+                    &[aria-selected='true'] {
+                        background-color: color-mix(in srgb, var(--ui-primary) 8%, transparent);
+                    }
+
+                    &[aria-disabled='true'] {
+                        opacity: 0.5;
+                        cursor: default;
+                    }
+
+                    &.has-children {
+                        font-weight: 500;
+                    }
+
+                    /* Parent nodes that can't be selected (leaf-only mode) */
+                    &.is-parent-non-selectable {
+                        .node-label {
+                            color: var(--ui-on-surface-variant);
+                        }
+
+                        &:hover {
+                            background-color: color-mix(
+                                in srgb,
+                                var(--ui-on-surface) 4%,
+                                transparent
+                            );
+                        }
                     }
                 }
-            }
 
-            /* Child items indentation */
-            .tree-group .tree-item {
-                padding-left: 2rem;
-            }
+                /* Child items indentation */
+                .tree-group .tree-item {
+                    padding-left: 2rem;
+                }
 
-            .chevron {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                width: 1.25rem;
-                height: 1.25rem;
-                color: var(--ui-on-surface-variant);
-                flex-shrink: 0;
-                pointer-events: none;
+                .chevron {
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    width: 1.25rem;
+                    height: 1.25rem;
+                    color: var(--ui-on-surface-variant);
+                    flex-shrink: 0;
+                    pointer-events: none;
 
-                lib-icon {
+                    lib-icon {
+                        font-size: 1.125rem;
+                        width: 1.125rem;
+                        height: 1.125rem;
+                        line-height: 1;
+                        transition: transform 0.2s ease;
+                    }
+                }
+
+                .chevron-spacer {
+                    width: 1.25rem;
+                    flex-shrink: 0;
+                }
+
+                .node-icon {
+                    font-size: 1.25rem;
+                    width: 1.25rem;
+                    height: 1.25rem;
+                    line-height: 1;
+                    flex-shrink: 0;
+                    color: var(--ui-on-surface-variant);
+                }
+
+                .tree-item.is-selected .node-icon,
+                .tree-item[aria-selected='true'] .node-icon {
+                    color: var(--ui-primary);
+                }
+
+                .node-label {
+                    flex: 1;
+                    min-width: 0;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                    user-select: none;
+                }
+
+                .check-icon {
                     font-size: 1.125rem;
                     width: 1.125rem;
                     height: 1.125rem;
                     line-height: 1;
-                    transition: transform 0.2s ease;
+                    flex-shrink: 0;
+                    color: var(--ui-primary);
+                    margin-left: auto;
                 }
-            }
 
-            .chevron-spacer {
-                width: 1.25rem;
-                flex-shrink: 0;
-            }
-
-            .node-icon {
-                font-size: 1.25rem;
-                width: 1.25rem;
-                height: 1.25rem;
-                line-height: 1;
-                flex-shrink: 0;
-                color: var(--ui-on-surface-variant);
-            }
-
-            .tree-item.is-selected .node-icon,
-            .tree-item[aria-selected='true'] .node-icon {
-                color: var(--ui-primary);
-            }
-
-            .node-label {
-                flex: 1;
-                min-width: 0;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-                user-select: none;
-            }
-
-            .check-icon {
-                font-size: 1.125rem;
-                width: 1.125rem;
-                height: 1.125rem;
-                line-height: 1;
-                flex-shrink: 0;
-                color: var(--ui-primary);
-                margin-left: auto;
-            }
-
-            .empty-state {
-                padding: 1.5rem;
-                text-align: center;
-                color: var(--ui-on-surface-variant);
-                font-size: 0.9rem;
+                .empty-state {
+                    padding: 1.5rem;
+                    text-align: center;
+                    color: var(--ui-on-surface-variant);
+                    font-size: 0.9rem;
+                }
             }
         `,
     ],
