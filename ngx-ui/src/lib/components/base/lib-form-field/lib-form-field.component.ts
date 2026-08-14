@@ -1,12 +1,16 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    ElementRef,
     ViewEncapsulation,
+    afterNextRender,
     computed,
     contentChild,
     contentChildren,
     effect,
+    inject,
     input,
+    signal,
 } from '@angular/core';
 import { LIB_FORM_FIELD_CONTROL } from './lib-form-field-control';
 import { LibHintComponent, LibErrorComponent, LibLabelComponent } from './lib-form-field-parts';
@@ -60,7 +64,7 @@ import { LibHintComponent, LibErrorComponent, LibLabelComponent } from './lib-fo
         '[class.lib-form-field--no-subscript]': '!reserveSubscript()',
         '[class.lib-form-field--no-label]': '!label()',
         '[class.lib-form-field--floating]': 'shouldFloat()',
-        '[class.lib-form-field--focused]': 'control()?.focused()',
+        '[class.lib-form-field--focused]': 'control()?.focused() || adoptedFocused()',
         '[class.lib-form-field--invalid]': 'control()?.errorState()',
         '[class.lib-form-field--disabled]': 'control()?.disabled()',
     },
@@ -73,6 +77,8 @@ export class LibFormFieldComponent {
      * dead ~21px band under the control.
      */
     readonly reserveSubscript = input(true);
+
+    private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
 
     protected readonly control = contentChild(LIB_FORM_FIELD_CONTROL);
     /**
@@ -87,10 +93,33 @@ export class LibFormFieldComponent {
 
     protected readonly shouldFloat = computed(() => {
         const c = this.control();
-        return !!c && (c.focused() || !c.empty());
+        if (c) return c.focused() || !c.empty();
+        // Adopted bare control — see adoptNativeControl below.
+        return this.adoptedFocused() || this.adoptedFilled();
     });
 
+    /**
+     * State for a native input/textarea used WITHOUT the libInput directive.
+     *
+     * Forgetting `libInput` used to fail in the worst possible way: silently and
+     * visually. No control registers, so shouldFloat is permanently false and
+     * the label never leaves its resting position, while the placeholder-hiding
+     * rule — which keys off the `lib-input` class the directive adds — never
+     * applies either. The result is a label sitting on top of a placeholder,
+     * which reads as a broken component rather than a missing attribute.
+     *
+     * Rather than require every consumer to remember, the field adopts a bare
+     * control: it adds the class the CSS expects and tracks focus and emptiness
+     * itself. `libInput` remains the better path — it also wires validation
+     * state, aria-describedby and disabled — so a dev-mode warning points at it.
+     */
+    // protected, not private: the host binding reads it from the template context.
+    protected readonly adoptedFocused = signal(false);
+    protected readonly adoptedFilled = signal(false);
+
     constructor() {
+        afterNextRender(() => this.adoptNativeControl());
+
         // Keep the control's aria-describedby in sync with projected hints/errors.
         effect(() => {
             const c = this.control();
@@ -101,6 +130,41 @@ export class LibFormFieldComponent {
             ];
             c.setDescribedByIds(ids);
         });
+    }
+
+    private adoptNativeControl(): void {
+        if (this.control()) return;
+        const host = this.hostRef.nativeElement;
+        const native = host.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+            'input:not([type=checkbox]):not([type=radio]), textarea, select',
+        );
+        if (!native) return;
+
+        if (ngDevMode) {
+            console.warn(
+                '[lib-form-field] found a native control without the libInput directive. ' +
+                    'Adopting it so the label and placeholder do not overlap, but add `libInput` ' +
+                    'to also get validation state, disabled handling and aria-describedby.',
+                native,
+            );
+        }
+
+        // The class the existing stylesheet keys off, so the resting-state
+        // placeholder rule and the input typography both apply.
+        native.classList.add('lib-input');
+
+        const sync = (): void =>
+            this.adoptedFilled.set(native instanceof HTMLSelectElement || native.value !== '');
+        native.addEventListener('focus', () => this.adoptedFocused.set(true));
+        native.addEventListener('blur', () => {
+            this.adoptedFocused.set(false);
+            sync();
+        });
+        native.addEventListener('input', sync);
+        native.addEventListener('change', sync);
+        // Programmatic values (ngModel writing an initial value) land before
+        // any event fires, so read once now rather than waiting for a keystroke.
+        sync();
     }
 
     protected focusControl(): void {
