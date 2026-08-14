@@ -192,6 +192,44 @@
     height: 40px;
 }
 
+// --- Density ---------------------------------------------------------------
+//
+// Declared after every appearance so it overrides their padding at equal
+// specificity, rather than needing a compound selector or !important.
+
+.lib-btn--sm {
+    min-width: 0;
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 14px;
+    font-size: 0.8125rem;
+    letter-spacing: 0;
+
+    > lib-icon {
+        font-size: 16px;
+    }
+}
+
+.lib-btn--text.lib-btn--sm {
+    padding: 0 8px;
+}
+
+// Round appearances are sized by width/height, not padding, so they need the
+// compound selector to shrink at all.
+.lib-btn--icon.lib-btn--sm,
+.lib-btn--mini-fab.lib-btn--sm {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+
+    > lib-icon {
+        font-size: 18px;
+    }
+}
+.lib-btn--icon.lib-btn--sm {
+    border-radius: 50%;
+}
+
 // --- Loading state ---------------------------------------------------------
 
 .lib-btn.lib-btn-loading {

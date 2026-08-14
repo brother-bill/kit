@@ -7,6 +7,13 @@ import { InjectionToken } from '@angular/core';
 export type LibButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'warn' | 'neutral';
 
 /**
+ * Button density. `sm` is for dense operator surfaces — toolbars, table rows,
+ * card footers — where a 40px control per row is most of the row. It changes
+ * height, padding and type scale only; colour and appearance are orthogonal.
+ */
+export type LibButtonSize = 'sm' | 'md';
+
+/**
  * Button visual appearance. Self-sufficient ngx-ui styling via `--ui-*` tokens.
  */
 export type LibButtonAppearance =

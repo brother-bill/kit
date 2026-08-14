@@ -1,7 +1,11 @@
 import { Directive, inject, input } from '@angular/core';
 import { LibIconBtnDirective } from './lib-icon-btn.directive';
 import { LibBtnLoadingDirective } from './lib-btn-loading.directive';
-import type { LibButtonVariant, LibButtonAppearance } from './lib-button.config';
+import type {
+    LibButtonVariant,
+    LibButtonAppearance,
+    LibButtonSize,
+} from './lib-button.config';
 import { LIB_BUTTON_CONFIG, DEFAULT_LIB_BUTTON_CONFIG } from './lib-button.config';
 
 /**
@@ -84,6 +88,7 @@ import { LIB_BUTTON_CONFIG, DEFAULT_LIB_BUTTON_CONFIG } from './lib-button.confi
         '[class.lib-btn--icon]': "appearance() === 'icon'",
         '[class.lib-btn--fab]': "appearance() === 'fab'",
         '[class.lib-btn--mini-fab]': "appearance() === 'mini-fab'",
+        '[class.lib-btn--sm]': "size() === 'sm'",
     },
     hostDirectives: [
         LibIconBtnDirective,
@@ -114,4 +119,12 @@ export class LibBtnDirective {
      * Visual appearance: text, filled, outlined, elevated, tonal, icon, fab, mini-fab.
      */
     appearance = input<LibButtonAppearance>('text');
+
+    /**
+     * Density. `sm` shrinks the control for dense surfaces (a table row, a card
+     * footer, an admin toolbar) where the default 40px height dominates the row
+     * it sits in. Orthogonal to `libBtn` and `appearance` — a small button is
+     * still whatever colour and appearance you asked for.
+     */
+    size = input<LibButtonSize>('md');
 }
