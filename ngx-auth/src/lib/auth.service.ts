@@ -4,8 +4,8 @@ import { Injectable, inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import type { Observable } from 'rxjs';
-import { BehaviorSubject, EMPTY, firstValueFrom, of } from 'rxjs';
-import { catchError, tap } from 'rxjs/operators';
+import { BehaviorSubject, EMPTY, combineLatest, firstValueFrom, of } from 'rxjs';
+import { catchError, filter, map, tap } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
 import { AUTH_CONFIG } from './auth-config.token';
@@ -15,6 +15,16 @@ export interface CurrentUser {
     email: string;
     name: string;
     created_at: string;
+}
+
+/**
+ * A settled answer to "who is signed in", as opposed to the defaults the
+ * subjects hold while the session is still being restored. See
+ * {@link AuthService.authResolved$}.
+ */
+export interface AuthSnapshot {
+    isSignedIn: boolean;
+    user: CurrentUser | null;
 }
 
 export function authProvider() {
@@ -36,12 +46,44 @@ export class AuthService implements OnDestroy {
     private readonly isSignedInSubject = new BehaviorSubject<boolean>(false);
     public readonly isInitialized$ = new BehaviorSubject(false);
 
+    /**
+     * True while a `getCurrentUser()` round-trip is in flight. `isInitialized$`
+     * alone cannot express this: once a session restore has completed it stays
+     * true forever, so a *second* restore (sign-in with an id token) would
+     * otherwise look settled while it is still running.
+     */
+    private readonly isRestoringSession$ = new BehaviorSubject(false);
+
     private sseToken: string | null = null;
     private sseTokenExpiry: number | null = null;
     private tokenRefreshTimer: ReturnType<typeof setInterval> | null = null;
 
     readonly currentUser$ = this.currentUserSubject.asObservable();
     readonly isSignedIn$ = this.isSignedInSubject.asObservable();
+
+    /**
+     * The auth state, emitted only once it actually means something.
+     *
+     * `currentUser$`/`isSignedIn$` are BehaviorSubjects seeded with "nobody is
+     * signed in", which is indistinguishable from a real signed-out answer.
+     * Anything that must not act on the seed — route guards above all — should
+     * read this instead: it stays silent until the session restore has finished
+     * AND its result has been published, then replays the settled snapshot to
+     * every later subscriber.
+     *
+     * This is what makes F5 on a deep link work. On a cold navigation the guard
+     * subscribes before the restore completes, so it waits here rather than
+     * reading "signed out" and bouncing the admin to the landing page.
+     */
+    readonly authResolved$: Observable<AuthSnapshot> = combineLatest([
+        this.isInitialized$,
+        this.isRestoringSession$,
+        this.isSignedInSubject,
+        this.currentUserSubject,
+    ]).pipe(
+        filter(([isInitialized, isRestoring]) => isInitialized && !isRestoring),
+        map(([, , isSignedIn, user]) => ({ isSignedIn, user })),
+    );
 
     async initAuth(): Promise<void> {
         // Skip auth initialization on server - will run after hydration
@@ -91,20 +133,27 @@ export class AuthService implements OnDestroy {
     }
 
     private checkAuthStatus(): void {
+        this.isRestoringSession$.next(true);
         this.generatedAuthService
             .getCurrentUser()
             .pipe(
                 catchError(_error => {
                     this.currentUserSubject.next(null);
                     this.isSignedInSubject.next(false);
-                    this.isInitialized$.next(true);
+                    this.settleSessionRestore();
                     return EMPTY;
                 }),
             )
             .subscribe(user => {
-                this.isInitialized$.next(true);
+                // Publish WHO before publishing THAT-WE-KNOW. Flipping
+                // `isInitialized$` first used to wake every waiting guard
+                // synchronously, while `currentUser$` still held its seeded
+                // null — so a refresh on /admin/board resolved as "not the
+                // admin" and redirected to "/". Order is the fix; the guards
+                // additionally read `authResolved$` so it cannot regress.
                 this.currentUserSubject.next(user);
                 this.isSignedInSubject.next(!!user);
+                this.settleSessionRestore();
 
                 // Check if we have a stored return URL
                 const returnUrl = sessionStorage.getItem('authReturnUrl');
@@ -113,6 +162,17 @@ export class AuthService implements OnDestroy {
                     void this.router.navigateByUrl(returnUrl);
                 }
             });
+    }
+
+    /**
+     * Marks the session restore finished. Clears the in-flight flag first so
+     * that the `isInitialized$` emission is the last thing to change — by then
+     * every input to `authResolved$` already holds its final value, so the
+     * snapshot subscribers receive is the real one.
+     */
+    private settleSessionRestore(): void {
+        this.isRestoringSession$.next(false);
+        this.isInitialized$.next(true);
     }
 
     private setupTokenRefresh(): void {
