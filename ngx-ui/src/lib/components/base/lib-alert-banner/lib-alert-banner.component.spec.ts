@@ -98,6 +98,38 @@ describe('LibAlertBannerComponent', () => {
         expect(fixture.componentInstance.dismissCount).toBe(1);
     });
 
+    it('renders bare content that matches none of the named slots', () => {
+        // Regression guard. This banner used to project only its named slots,
+        // so `<lib-alert-banner variant="error">{{ message }}</lib-alert-banner>`
+        // — which reads as obviously correct — rendered a lone icon and threw
+        // the message away. An admin console shipped that way, and a server's
+        // refusal reached the operator as an error icon with no words.
+        @Component({
+            standalone: true,
+            imports: [LibAlertBannerComponent, TranslateModule],
+            template: `<lib-alert-banner variant="error">{{ message }}</lib-alert-banner>`,
+        })
+        class BareHost {
+            message = 'Ticket #17: job #93 finished but never published.';
+        }
+
+        TestBed.configureTestingModule({
+            imports: [
+                BareHost,
+                TranslateModule.forRoot({
+                    loader: { provide: TranslateLoader, useClass: FakeLoader },
+                }),
+            ],
+        });
+        const fixture = TestBed.createComponent(BareHost);
+        fixture.detectChanges();
+
+        const content = fixture.nativeElement.querySelector(
+            '.lib-alert-banner-content',
+        ) as HTMLElement;
+        expect(content.textContent).toContain('job #93 finished but never published');
+    });
+
     it('renders the variant-mapped icon', () => {
         setupHost();
         const cases: Record<AlertBannerVariant, string> = {
