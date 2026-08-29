@@ -45,6 +45,19 @@ export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutra
             <div class="lib-alert-banner-content">
                 <ng-content select="[libAlertTitle]" />
                 <ng-content select="[libAlertDescription]" />
+                <!--
+                    Catch-all, and load-bearing.
+
+                    Without it, content matching none of the named slots is
+                    silently DROPPED and the banner renders as a lone icon with
+                    no words beside it. A banner whose only child is an
+                    interpolated message reads as obviously correct and shipped
+                    an admin console where a server's refusal was invisible:
+                    the operator saw an error icon and nothing to read. Losing
+                    a message is never the right default, so the named slots
+                    are for structure, not for opting in to being rendered.
+                -->
+                <ng-content />
             </div>
 
             <div class="lib-alert-banner-actions">
