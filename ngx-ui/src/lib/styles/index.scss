@@ -53,19 +53,19 @@
 /// @param {Map} $tertiary - Deprecated/ignored (see $primary).
 /// @param {String} $typography - Typography config (default: Roboto)
 /// @param {Number} $density - Density scale (default: 0)
-@mixin theme($primary: null, $tertiary: null, $typography: Roboto, $density: 0) {
+@mixin theme($primary: null, $tertiary: null, $typography: Roboto, $density: 0, $brand: null) {
     // Apply the "material" look (palettes are ignored; see param docs)
     @if $primary and $tertiary {
-        @include material.look($primary, $tertiary, $typography, $density);
+        @include material.look($primary, $tertiary, $typography, $density, $brand);
         // Apply Retro look with same palettes (for color consistency)
-        @include retro.look($primary, $tertiary, $typography, $density);
+        @include retro.look($primary, $tertiary, $typography, $density, $brand);
     } @else if $primary {
-        @include material.look($palette: $primary, $typography: $typography, $density: $density);
-        @include retro.look($palette: $primary, $typography: $typography, $density: $density);
+        @include material.look($palette: $primary, $typography: $typography, $density: $density, $brand: $brand);
+        @include retro.look($palette: $primary, $typography: $typography, $density: $density, $brand: $brand);
     } @else {
-        @include material.look($typography: $typography, $density: $density);
+        @include material.look($typography: $typography, $density: $density, $brand: $brand);
         // Apply Retro look with defaults
-        @include retro.look($typography: $typography, $density: $density);
+        @include retro.look($typography: $typography, $density: $density, $brand: $brand);
     }
 
     // ==========================================

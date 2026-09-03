@@ -1,0 +1,44 @@
+// ============================================================
+// BRAND PALETTE PLUMBING
+//
+// A look (material, retro) owns the *selectors* — `html.look-material.dark`,
+// `.contrast-high`, and so on. An app owns the *values*. This partial is the
+// seam between the two, so an app never writes one of those selectors itself.
+//
+// Without it, an app wanting its own palette has to include a look and then
+// override the colours after it, which emits two full palettes and leaves the
+// app guessing at the library's selector shape. With it:
+//
+//   @use '@singularity/ngx-ui/styles/themes/material' as theme;
+//   @use './generated-colors' as brand;
+//   @include theme.look($brand: brand.$brand);
+//
+// `$brand` is the map every generated palette file ends with — see
+// `scripts/generate-theme.mjs`. Passing nothing keeps ngx-ui's own palette,
+// so every existing call site is unaffected.
+// ============================================================
+
+@use 'sass:map';
+
+/// Emit one mode's palette as `--ui-*` custom properties.
+@mixin emit($colors) {
+    @each $name, $value in $colors {
+        --ui-#{$name}: #{$value};
+    }
+}
+
+/// Pick a mode out of an app's brand map, falling back to the library's own.
+///
+/// @param {Map|null} $brand - the app's palettes, or null for the default
+/// @param {String} $mode - 'light' | 'dark' | 'light-hc' | 'dark-hc'
+/// @param {Map} $fallback - the library's palettes
+@function palette($brand, $mode, $fallback) {
+    $source: if($brand == null, $fallback, $brand);
+    $found: map.get($source, $mode);
+    @if $found == null {
+        @error 'brand palette is missing the "#{$mode}" mode. A brand map needs '
+             + 'all four: light, dark, light-hc, dark-hc — the high-contrast axis '
+             + 'is not optional, it is how users who need more than AA get it.';
+    }
+    @return $found;
+}
