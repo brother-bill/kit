@@ -34,6 +34,7 @@
 
 // Export individual modules for advanced usage
 @forward 'tokens';
+@forward 'motion';
 @forward 'components';
 // Note: themes are forwarded with prefixes to avoid mixin name conflicts
 @forward 'themes/material' as material-*;
