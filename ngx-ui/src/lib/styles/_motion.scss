@@ -1,0 +1,119 @@
+// ============================================================
+// MOTION TOKENS
+//
+// One place that decides how long anything takes and how it eases, and one
+// place that turns motion off. Before this partial there were no motion tokens
+// at all and 63 hand-written `prefers-reduced-motion` blocks scattered across
+// the libraries and the apps, each deciding for itself what "reduced" meant.
+//
+// ## How to disable motion
+//
+// Durations are tokens, so switching motion off is redefining those tokens at
+// whatever scope you want — no media query in your component, no JS.
+//
+//   * the user's OS setting          → handled here, globally
+//   * a whole app                    → put `.ui-motion-reduced` on <html> or the
+//                                      app root (or `data-ui-motion="reduced"`)
+//   * one component or subtree       → same class/attribute on its host
+//   * a component that animates in JS → inject `LibMotionService` (the Web
+//                                      Animations API can't read CSS tokens)
+//
+// ## Why 1ms and not 0s
+//
+// A zero-length transition fires no `transitionend`, so any code awaiting one
+// hangs forever — a class of bug that only appears for users who asked for
+// reduced motion, which is precisely who cannot afford it. 1ms is visually
+// instant and still fires the event.
+// ============================================================
+
+/// Motion tokens plus the rules that switch them off. Emitted from
+/// `tokens.tokens()`, so every look gets them.
+@mixin motion() {
+    :root {
+        // ── Durations ──────────────────────────────────────────
+        // Named for the job, not for a t-shirt size: the name should tell you
+        // whether it belongs on the thing you are animating.
+
+        /// State layers, hover, focus rings — feedback that must feel immediate.
+        --ui-motion-duration-instant: 80ms;
+        /// Small in-place changes: a chip, a checkbox, an icon swap.
+        --ui-motion-duration-quick: 140ms;
+        /// The default. Panels, expansion, list enter/exit, tab underlines.
+        --ui-motion-duration-base: 220ms;
+        /// Large surfaces that displace other content: dialogs, sheets, drawers.
+        --ui-motion-duration-slow: 320ms;
+        /// Whole-view changes. Rare, and never on something the user is waiting for.
+        --ui-motion-duration-deliberate: 480ms;
+
+        // ── Easings ────────────────────────────────────────────
+        // Asymmetric by design: things arriving decelerate so the eye can catch
+        // them, things leaving accelerate so they get out of the way.
+
+        /// Anything that starts and ends on screen — position, size, colour.
+        --ui-motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+        /// Entrances. Fast out of the gate, settles gently.
+        --ui-motion-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+        /// Exits. Starts gently, leaves quickly.
+        --ui-motion-ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+        /// For the one moment on a screen that should feel deliberate.
+        --ui-motion-ease-emphasis: cubic-bezier(0.3, 0, 0, 1);
+        /// Overshoot spring, for a confirmation or a value landing. `linear()`
+        /// needs Chrome 113 / Safari 17.2 / Firefox 112; where it is not
+        /// understood the declaration is invalid at the use site and the browser
+        /// falls back to `ease`, which is an acceptable degradation.
+        --ui-motion-ease-spring: linear(
+            0,
+            0.006,
+            0.025 2.8%,
+            0.101 6.1%,
+            0.539 18.9%,
+            0.721 25.3%,
+            0.849 31.5%,
+            0.937 38.1%,
+            0.991 45.7%,
+            1.006 50.1%,
+            1.017 63.9%,
+            1
+        );
+
+        // ── Composed shorthands ────────────────────────────────
+        // `transition: opacity var(--ui-motion-enter);` reads better than
+        // repeating a duration and an easing at every call site, and it keeps
+        // the pairing consistent (entrances decelerate, exits accelerate).
+        --ui-motion-state: var(--ui-motion-duration-instant) var(--ui-motion-ease-standard);
+        --ui-motion-enter: var(--ui-motion-duration-base) var(--ui-motion-ease-enter);
+        --ui-motion-exit: var(--ui-motion-duration-quick) var(--ui-motion-ease-exit);
+        --ui-motion-move: var(--ui-motion-duration-base) var(--ui-motion-ease-standard);
+    }
+
+    // The user's own setting always wins, and is never overridable by an app —
+    // there is deliberately no "force motion on" escape hatch.
+    @media (prefers-reduced-motion: reduce) {
+        :root {
+            @include reduced-tokens();
+        }
+    }
+
+    // App- or component-level opt-out. Both spellings exist because a host
+    // binding is cleaner as an attribute (`host: { '[attr.data-ui-motion]': ... }`)
+    // and a static wrapper is cleaner as a class.
+    .ui-motion-reduced,
+    [data-ui-motion='reduced'] {
+        @include reduced-tokens();
+    }
+}
+
+/// The token values that mean "no motion". Exposed so a consumer can attach
+/// them to a selector of its own — e.g. a settings-driven class on the app root.
+///
+/// @example
+///   .my-app[data-animations='off'] { @include ui.motion-reduced(); }
+@mixin reduced-tokens() {
+    --ui-motion-duration-instant: 1ms;
+    --ui-motion-duration-quick: 1ms;
+    --ui-motion-duration-base: 1ms;
+    --ui-motion-duration-slow: 1ms;
+    --ui-motion-duration-deliberate: 1ms;
+    // Easing is left alone on purpose: at 1ms it is unobservable, and keeping
+    // the tokens defined means a rule reading one still resolves.
+}

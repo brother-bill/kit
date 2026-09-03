@@ -8,11 +8,17 @@
 
 @use 'sass:color';
 @use './core/palette';
+@use './motion';
 
 // ==========================================
 // BASE TOKENS MIXIN
 // ==========================================
 @mixin tokens() {
+    // Durations, easings, and the one place motion is switched off. Emitted
+    // here so every look inherits it — see _motion.scss for how to disable
+    // motion for an app, a subtree, or a single component.
+    @include motion.motion();
+
     :root {
         // ==========================================
         // SPACING SCALE
