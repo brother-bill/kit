@@ -37,7 +37,13 @@
     // Apply base tokens first
     @include tokens.tokens();
 
-    // Retro-specific VISUAL token overrides (no colors here)
+    // Retro-specific VISUAL token overrides (no colors here).
+    //
+    // Note this look deliberately ignores an app's `shape`, `density` and
+    // `type` brand tokens, unlike material. Pixel corners, the 0px radius and
+    // Press Start 2P ARE the retro look — an app overriding them would be
+    // asking for a look and then removing the thing that makes it one. Colour
+    // still comes from the app's brand, because a palette is not an identity.
     .look-retro {
         // Typography - Pixel/monospace fonts
         --font-family-base: 'Press Start 2P', 'Courier New', monospace;

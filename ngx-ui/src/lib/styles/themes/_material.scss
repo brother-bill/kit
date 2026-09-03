@@ -82,6 +82,12 @@
         --scrollbar-width: 8px;
     }
 
+    // The app's own shape, density and type, last so they beat the look's
+    // literals above. Emits nothing unless a brand named them.
+    :root {
+        @include brand.tokens($brand);
+    }
+
     // ==========================================
     // LIGHT MODE (.look-material.light)
     // ==========================================
@@ -99,6 +105,11 @@
         background-color: var(--ui-surface);
         color: var(--ui-on-surface);
         font: var(--ui-body-medium);
+
+        // Again here, not only on :root: static.typography() re-declares the
+        // family tokens inside this selector, and `html.look-material.dark`
+        // out-specifies `:root`, so a brand's type would silently lose.
+        @include brand.tokens($brand);
     }
 
     // ==========================================
@@ -115,6 +126,11 @@
         background-color: var(--ui-surface);
         color: var(--ui-on-surface);
         font: var(--ui-body-medium);
+
+        // Again here, not only on :root: static.typography() re-declares the
+        // family tokens inside this selector, and `html.look-material.dark`
+        // out-specifies `:root`, so a brand's type would silently lose.
+        @include brand.tokens($brand);
     }
 
     // ==========================================

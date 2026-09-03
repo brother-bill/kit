@@ -433,10 +433,16 @@ $colors-dark-hc: (
     'on-info-container': #bbdefb,
 );
 
-/// Every palette this file defines, in the shape look() expects.
+// Non-colour brand tokens: type families, radius scale, control density.
+// Empty when the config names none of them, in which case the library's own
+// values stand and nothing is emitted.
+$tokens: ();
+
+/// Everything this file defines, in the shape look() expects.
 $brand: (
     'light': $colors-light,
     'dark': $colors-dark,
     'light-hc': $colors-light-hc,
     'dark-hc': $colors-dark-hc,
+    'tokens': $tokens,
 );
