@@ -13,14 +13,10 @@ import {
     output,
     signal,
 } from '@angular/core';
+import { LibMotionService } from '../../../services/motion/lib-motion.service';
 import { LibSoundFxService } from '../../../services/sound-fx/lib-sound-fx.service';
 
 const PUNCTUATION_PAUSE_CHARS = new Set(['.', '!', '?', ',', ';', ':']);
-
-function prefersReducedMotion(): boolean {
-    if (typeof window === 'undefined') return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 /**
  * Reveals text one character at a time (RPG-style). Click or press Enter/Space
@@ -83,9 +79,9 @@ export class LibGameTypedTextComponent implements OnDestroy {
     private timer: number | null = null;
     private currentRun = 0;
 
-    private readonly reduced = computed(() =>
-        this.instant() ? true : prefersReducedMotion(),
-    );
+    private readonly motion = inject(LibMotionService);
+
+    private readonly reduced = computed(() => this.instant() || !this.motion.enabled());
 
     constructor() {
         effect(() => {

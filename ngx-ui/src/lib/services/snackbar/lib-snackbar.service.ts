@@ -80,7 +80,8 @@ export class LibSnackbarRef {
             box-shadow:
                 0 3px 5px -1px rgb(0 0 0 / 0.2),
                 0 6px 10px 0 rgb(0 0 0 / 0.14);
-            animation: lib-snackbar-in 0.15s ease-out;
+            animation: lib-snackbar-in var(--ui-motion-duration-quick)
+                var(--ui-motion-ease-enter);
         }
         .lib-snackbar__message {
             flex: 1 1 auto;
@@ -93,11 +94,6 @@ export class LibSnackbarRef {
             from {
                 opacity: 0;
                 transform: translateY(8px);
-            }
-        }
-        @media (prefers-reduced-motion: reduce) {
-            lib-snackbar {
-                animation: none;
             }
         }
     `,

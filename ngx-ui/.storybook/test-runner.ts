@@ -307,7 +307,12 @@ async function sweepTextSpacing(page: Page, storyId: string): Promise<void> {
                 const clippedY = clipsY && el.scrollHeight > el.clientHeight + 1;
                 // Ellipsis is a visible truncation affordance, not silent loss.
                 const hasEllipsis = cs.textOverflow === 'ellipsis';
-                if ((clippedX && !hasEllipsis) || clippedY) {
+                // So is -webkit-line-clamp: it draws its own "…" after the
+                // last clamped line, and scrollHeight > clientHeight is how a
+                // working clamp always measures, spacing overrides or not.
+                const lineClamp = cs.getPropertyValue('-webkit-line-clamp');
+                const hasLineClamp = lineClamp !== '' && lineClamp !== 'none';
+                if ((clippedX && !hasEllipsis) || (clippedY && !hasLineClamp)) {
                     const label = (el.textContent ?? '').trim().slice(0, 40);
                     const tag = el.tagName.toLowerCase();
                     const cls = el.className

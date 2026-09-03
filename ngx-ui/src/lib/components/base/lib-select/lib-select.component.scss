@@ -47,7 +47,7 @@
     transform: translateY(-50%);
     color: var(--ui-on-surface-variant);
     pointer-events: none; // clicks fall through to the trigger input
-    transition: transform 0.15s ease;
+    transition: transform var(--ui-motion-duration-quick) var(--ui-motion-ease-standard);
 }
 
 .lib-select--open .lib-select__arrow {
@@ -145,8 +145,3 @@
     cursor: default;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .lib-select__arrow {
-        transition: none;
-    }
-}

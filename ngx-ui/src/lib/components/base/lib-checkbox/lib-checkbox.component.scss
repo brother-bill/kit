@@ -43,8 +43,8 @@
     background: transparent;
     color: var(--ui-on-primary);
     transition:
-        background-color 0.15s ease,
-        border-color 0.15s ease;
+        background-color var(--ui-motion-duration-quick) var(--ui-motion-ease-standard),
+        border-color var(--ui-motion-duration-quick) var(--ui-motion-ease-standard);
 }
 
 .lib-checkbox__check {
@@ -52,8 +52,8 @@
     opacity: 0;
     transform: scale(0.6);
     transition:
-        opacity 0.1s ease,
-        transform 0.1s ease;
+        opacity var(--ui-motion-state),
+        transform var(--ui-motion-state);
 }
 
 .lib-checkbox__dash {
@@ -93,9 +93,3 @@
     cursor: default;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .lib-checkbox__box,
-    .lib-checkbox__check {
-        transition: none;
-    }
-}

@@ -377,7 +377,7 @@ th.checkbox-cell {
     background: transparent;
     color: inherit;
     cursor: pointer;
-    transition: background-color 0.15s ease;
+    transition: background-color var(--ui-motion-duration-quick) var(--ui-motion-ease-standard);
 
     &:hover,
     &:focus-visible {
@@ -403,15 +403,6 @@ th.checkbox-cell {
     text-align: center;
     color: var(--ui-on-surface-variant, #666);
     font-style: italic;
-}
-
-// Accessibility: Reduced motion
-@media (prefers-reduced-motion: reduce) {
-    .editable-cell-widget,
-    .cell-edit-input,
-    .bulk-actions-trigger {
-        transition: none;
-    }
 }
 
 // Accessibility: High contrast mode

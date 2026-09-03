@@ -81,31 +81,29 @@
     }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .lib-command-bar__panel {
-        animation: lib-command-bar-rise 140ms ease-out;
+.lib-command-bar__panel {
+    animation: lib-command-bar-rise var(--ui-motion-duration-quick) var(--ui-motion-ease-enter);
+}
+.lib-command-bar--panel-below .lib-command-bar__panel {
+    animation-name: lib-command-bar-drop;
+}
+@keyframes lib-command-bar-drop {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
     }
-    .lib-command-bar--panel-below .lib-command-bar__panel {
-        animation-name: lib-command-bar-drop;
+    to {
+        opacity: 1;
+        transform: translateY(0);
     }
-    @keyframes lib-command-bar-drop {
-        from {
-            opacity: 0;
-            transform: translateY(-6px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
+}
+@keyframes lib-command-bar-rise {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
     }
-    @keyframes lib-command-bar-rise {
-        from {
-            opacity: 0;
-            transform: translateY(6px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
+    to {
+        opacity: 1;
+        transform: translateY(0);
     }
 }
