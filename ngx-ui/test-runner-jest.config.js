@@ -7,10 +7,13 @@ const base = getJestConfig();
  * duplicate package.json names inside transient agent worktrees
  * (`.claude/worktrees/*`). Those paths never exist in CI, but ignoring them
  * keeps local output clean and avoids any chance of a haste collision failure.
+ * Anchored to <rootDir> so it only excludes worktrees *inside* the scanned
+ * tree — an agent worktree (whose own absolute path contains `.claude`) can
+ * still run this gate on itself.
  */
 module.exports = {
     ...base,
-    modulePathIgnorePatterns: [...(base.modulePathIgnorePatterns ?? []), '/\\.claude/'],
+    modulePathIgnorePatterns: [...(base.modulePathIgnorePatterns ?? []), '<rootDir>/\\.claude/'],
     // Story render + axe sweep occasionally exceeds the 5s jest default under
     // parallel load (WSL2); individual suites always pass in isolation.
     testTimeout: 30000,

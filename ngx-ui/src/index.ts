@@ -67,6 +67,7 @@ export * from './lib/components/base/lib-button-toggle/lib-button-toggle.compone
 export * from './lib/components/base/lib-paginator/lib-paginator.component';
 export * from './lib/components/base/lib-tabs/lib-tabs.component';
 export * from './lib/components/base/lib-expansion-panel/lib-expansion-panel.component';
+export * from './lib/components/base/lib-disclosure/lib-disclosure.directive';
 export * from './lib/components/base/lib-list/lib-list.component';
 export * from './lib/components/base/lib-autocomplete/lib-autocomplete.component';
 export * from './lib/components/base/lib-calendar/lib-calendar.component';

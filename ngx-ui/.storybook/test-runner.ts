@@ -50,6 +50,7 @@ const HOVER_TARGETS = [
     '[href]',
     'input',
     'select',
+    'summary',
     '[role="option"]',
     '[role="gridcell"]',
     '[role="tab"]',

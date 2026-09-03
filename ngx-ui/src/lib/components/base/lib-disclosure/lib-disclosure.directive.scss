@@ -1,0 +1,92 @@
+// Chrome and CSS-path animation for the `details[libDisclosure]` directive.
+// A directive can't ship CSS via styleUrl, so these rules are exposed as a
+// mixin and emitted globally by `styles/_components.scss` → `components()`.
+//
+// Colour and motion come from tokens only. There is deliberately no
+// `prefers-reduced-motion` block here: the `--ui-motion-*` durations already
+// resolve to 1ms under the OS setting, `.ui-motion-reduced`, and
+// `data-ui-motion="reduced"` (see `styles/_motion.scss`).
+
+@mixin disclosure-component-theme() {
+    details.lib-disclosure {
+        // Lets ::details-content transition block-size to/from `auto`
+        // (inherited by the pseudo). No effect where unsupported — the
+        // directive's JS fallback animates there instead.
+        interpolate-size: allow-keywords;
+
+        color: var(--ui-on-surface);
+
+        > summary {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            // WCAG 2.2 AA target-size minimum is 24px; 44px matches the
+            // library's touch-target height for interactive rows.
+            min-height: 44px;
+            box-sizing: border-box;
+            padding: 0.5rem 0.75rem;
+            border-radius: var(--radius-md);
+            font-weight: 500;
+            cursor: pointer;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+
+            // Replace the native marker with the chevron below.
+            list-style: none;
+
+            &::-webkit-details-marker {
+                display: none;
+            }
+
+            // Chevron marker, drawn from currentColor so it follows the text
+            // through every look/mode. Points right when closed, down when open.
+            &::before {
+                content: '';
+                flex: 0 0 auto;
+                width: 0.4375rem;
+                height: 0.4375rem;
+                margin: 0 0.25rem;
+                border-right: 2px solid currentColor;
+                border-bottom: 2px solid currentColor;
+                transform: rotate(-45deg);
+                transition: transform var(--ui-motion-duration-base) var(--ui-motion-ease-standard);
+            }
+
+            &:hover {
+                background: var(--ui-surface-container-high);
+            }
+
+            &:focus-visible {
+                // Inset so the ring survives the overflow clip during the
+                // JS-fallback animation.
+                outline: 2px solid var(--ui-primary);
+                outline-offset: -2px;
+            }
+        }
+
+        &[open] > summary::before {
+            transform: rotate(45deg);
+        }
+
+        // CSS animation path (Chromium): slide the UA's content box between 0
+        // and its natural size. `content-visibility` must transition discretely
+        // alongside, or the content vanishes the moment `open` is removed —
+        // exactly the mid-animation clipping this directive exists to prevent.
+        &::details-content {
+            block-size: 0;
+            overflow-y: clip;
+            transition:
+                block-size var(--ui-motion-duration-base) var(--ui-motion-ease-exit),
+                content-visibility var(--ui-motion-duration-base) var(--ui-motion-ease-exit);
+            transition-behavior: allow-discrete;
+        }
+
+        &[open]::details-content {
+            block-size: auto;
+            transition:
+                block-size var(--ui-motion-duration-base) var(--ui-motion-ease-enter),
+                content-visibility var(--ui-motion-duration-base) var(--ui-motion-ease-enter);
+            transition-behavior: allow-discrete;
+        }
+    }
+}
