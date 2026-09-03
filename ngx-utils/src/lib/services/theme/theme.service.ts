@@ -1,16 +1,37 @@
 import type { OnDestroy } from '@angular/core';
 import { inject, Injectable, signal, computed, PLATFORM_ID } from '@angular/core';
 import type { Observable } from 'rxjs';
-import { BehaviorSubject, combineLatest, map, Subject, takeUntil, tap } from 'rxjs';
+import {
+    BehaviorSubject,
+    combineLatest,
+    distinctUntilChanged,
+    fromEvent,
+    map,
+    Subject,
+    takeUntil,
+    tap,
+} from 'rxjs';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 
 /**
- * Theme Mode - Controls light/dark color scheme
+ * Theme Mode - Controls light/dark color scheme.
+ *
+ * SYSTEM follows the OS `prefers-color-scheme` live (including automatic
+ * light/dark switches at sunset) and is the default when nothing is stored.
+ * LIGHT and DARK are explicit pins that ignore OS changes.
  */
 export enum ThemeMode {
     LIGHT = 'light',
     DARK = 'dark',
+    SYSTEM = 'system',
 }
+
+/**
+ * The mode actually applied to the page. SYSTEM always resolves to one of
+ * these, so anything rendering the current appearance (not the preference)
+ * should consume this type.
+ */
+export type ResolvedThemeMode = ThemeMode.LIGHT | ThemeMode.DARK;
 
 /**
  * Theme Look - Controls visual style (Material Design vs Retro)
@@ -45,7 +66,8 @@ export const THEME_CONTRAST_KEY = 'user-theme-contrast';
 export const themeKey = THEME_MODE_KEY;
 
 /**
- * Full theme configuration
+ * Full theme configuration. `mode` is the stored preference — it may be
+ * SYSTEM; use `resolvedMode`/`resolvedMode$` for what is actually applied.
  */
 export interface ThemeConfig {
     mode: ThemeMode;
@@ -62,10 +84,25 @@ export class ThemeService implements OnDestroy {
     private destroy$ = new Subject<void>();
     private initialized$ = new BehaviorSubject(false);
 
-    // Theme Mode (light/dark)
+    // Live OS preference. Seeded from a one-shot matchMedia read (browser
+    // only); init() subscribes to 'change' so SYSTEM mode tracks the OS.
+    private readonly systemPrefersDark$$ = new BehaviorSubject<boolean>(
+        this.getInitialSystemPrefersDark(),
+    );
+
+    // Theme Mode — the stored preference (may be SYSTEM)
     private readonly mode$$ = new BehaviorSubject<ThemeMode>(this.getInitialMode());
     public readonly mode$: Observable<ThemeMode> = this.mode$$.asObservable();
-    public readonly isDarkMode$: Observable<boolean> = this.mode$.pipe(
+
+    // The mode actually applied to the page (SYSTEM resolved to light/dark)
+    public readonly resolvedMode$: Observable<ResolvedThemeMode> = combineLatest([
+        this.mode$,
+        this.systemPrefersDark$$,
+    ]).pipe(
+        map(([mode, prefersDark]) => this.resolveMode(mode, prefersDark)),
+        distinctUntilChanged(),
+    );
+    public readonly isDarkMode$: Observable<boolean> = this.resolvedMode$.pipe(
         map(mode => mode === ThemeMode.DARK),
     );
 
@@ -83,7 +120,7 @@ export class ThemeService implements OnDestroy {
         map(contrast => contrast === ThemeContrast.HIGH),
     );
 
-    // Combined theme config
+    // Combined theme config (mode is the stored preference, may be SYSTEM)
     public readonly config$: Observable<ThemeConfig> = combineLatest([
         this.mode$,
         this.look$,
@@ -92,9 +129,13 @@ export class ThemeService implements OnDestroy {
 
     // Signal-based API for modern Angular
     public readonly mode = signal<ThemeMode>(this.mode$$.value);
+    private readonly systemPrefersDark = signal<boolean>(this.systemPrefersDark$$.value);
+    public readonly resolvedMode = computed<ResolvedThemeMode>(() =>
+        this.resolveMode(this.mode(), this.systemPrefersDark()),
+    );
     public readonly look = signal<ThemeLook>(this.look$$.value);
     public readonly contrast = signal<ThemeContrast>(this.contrast$$.value);
-    public readonly isDarkMode = computed(() => this.mode() === ThemeMode.DARK);
+    public readonly isDarkMode = computed(() => this.resolvedMode() === ThemeMode.DARK);
     public readonly isRetro = computed(() => this.look() === ThemeLook.RETRO);
     public readonly isHighContrast = computed(() => this.contrast() === ThemeContrast.HIGH);
 
@@ -106,17 +147,35 @@ export class ThemeService implements OnDestroy {
     public init(): void {
         if (this.initialized$.value) return;
 
+        // Track the OS color scheme live so SYSTEM mode follows it
+        if (isPlatformBrowser(this.platformId)) {
+            const mediaQuery = this.document.defaultView?.matchMedia(
+                '(prefers-color-scheme: dark)',
+            );
+            if (mediaQuery) {
+                this.systemPrefersDark$$.next(mediaQuery.matches);
+                fromEvent<MediaQueryListEvent>(mediaQuery, 'change')
+                    .pipe(takeUntil(this.destroy$))
+                    .subscribe(event => this.systemPrefersDark$$.next(event.matches));
+            }
+        }
+
         // Sync signals with subjects
         this.mode$.pipe(takeUntil(this.destroy$)).subscribe(mode => this.mode.set(mode));
+        this.systemPrefersDark$$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(prefersDark => this.systemPrefersDark.set(prefersDark));
         this.look$.pipe(takeUntil(this.destroy$)).subscribe(look => this.look.set(look));
         this.contrast$
             .pipe(takeUntil(this.destroy$))
             .subscribe(contrast => this.contrast.set(contrast));
 
-        // Apply theme on changes
-        this.config$
+        // Apply theme on preference changes AND live OS scheme changes
+        combineLatest([this.config$, this.systemPrefersDark$$])
             .pipe(
-                tap(config => this.applyTheme(config)),
+                tap(([config, prefersDark]) =>
+                    this.applyTheme(config, this.resolveMode(config.mode, prefersDark)),
+                ),
                 takeUntil(this.destroy$),
             )
             .subscribe();
@@ -128,17 +187,23 @@ export class ThemeService implements OnDestroy {
         this.mode$$.complete();
         this.look$$.complete();
         this.contrast$$.complete();
+        this.systemPrefersDark$$.complete();
         this.destroy$.next();
         this.destroy$.complete();
     }
 
     // ==========================================
-    // MODE (light/dark) methods
+    // MODE (light/dark/system) methods
     // ==========================================
 
+    /**
+     * Pins the opposite of the currently *resolved* mode — so toggling out of
+     * SYSTEM behaves as the user expects ("it's dark, make it light").
+     * Use setMode(ThemeMode.SYSTEM) to return to following the OS.
+     */
     public toggleMode(): void {
-        const newMode = this.mode$$.value === ThemeMode.LIGHT ? ThemeMode.DARK : ThemeMode.LIGHT;
-        this.setMode(newMode);
+        const resolved = this.resolveMode(this.mode$$.value, this.systemPrefersDark$$.value);
+        this.setMode(resolved === ThemeMode.LIGHT ? ThemeMode.DARK : ThemeMode.LIGHT);
     }
 
     public setMode(mode: ThemeMode): void {
@@ -209,7 +274,14 @@ export class ThemeService implements OnDestroy {
     // Private methods
     // ==========================================
 
-    private applyTheme(config: ThemeConfig): void {
+    private resolveMode(mode: ThemeMode, prefersDark: boolean): ResolvedThemeMode {
+        if (mode === ThemeMode.SYSTEM) {
+            return prefersDark ? ThemeMode.DARK : ThemeMode.LIGHT;
+        }
+        return mode;
+    }
+
+    private applyTheme(config: ThemeConfig, resolvedMode: ResolvedThemeMode): void {
         // Skip on server - theme will be applied after hydration
         if (!isPlatformBrowser(this.platformId)) {
             return;
@@ -218,14 +290,14 @@ export class ThemeService implements OnDestroy {
         const { mode, look, contrast } = config;
         const root = this.document.documentElement;
 
-        // Persist to localStorage
+        // Persist the *preference* to localStorage ('system' round-trips)
         localStorage.setItem(THEME_MODE_KEY, mode);
         localStorage.setItem(THEME_LOOK_KEY, look);
         localStorage.setItem(THEME_CONTRAST_KEY, contrast);
 
-        // Apply mode classes
+        // Apply the *resolved* mode classes
         root.classList.remove('light', 'dark');
-        root.classList.add(mode);
+        root.classList.add(resolvedMode);
 
         // Apply look classes
         root.classList.remove('look-material', 'look-retro');
@@ -235,23 +307,28 @@ export class ThemeService implements OnDestroy {
         root.classList.toggle('contrast-high', contrast === ThemeContrast.HIGH);
 
         // Set color-scheme for browser native elements
-        root.style.colorScheme = mode;
+        root.style.colorScheme = resolvedMode;
+    }
+
+    private getInitialSystemPrefersDark(): boolean {
+        // matchMedia must never run on the server
+        if (!isPlatformBrowser(this.platformId)) {
+            return false;
+        }
+
+        return (
+            this.document.defaultView?.matchMedia('(prefers-color-scheme: dark)').matches ?? false
+        );
     }
 
     private getInitialMode(): ThemeMode {
         // Return default on server
         if (!isPlatformBrowser(this.platformId)) {
-            return ThemeMode.LIGHT;
+            return ThemeMode.SYSTEM;
         }
 
         const savedMode = localStorage.getItem(THEME_MODE_KEY);
-        if (!savedMode) {
-            const prefersDark = this.document.defaultView?.matchMedia(
-                '(prefers-color-scheme: dark)',
-            ).matches;
-            return prefersDark ? ThemeMode.DARK : ThemeMode.LIGHT;
-        }
-        return this.isValidMode(savedMode) ? savedMode : ThemeMode.LIGHT;
+        return this.isValidMode(savedMode) ? savedMode : ThemeMode.SYSTEM;
     }
 
     private getInitialLook(): ThemeLook {
