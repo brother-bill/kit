@@ -12,6 +12,7 @@
 @use '../tokens';
 @use '../components';
 @use './generated-colors' as gen;
+@use './brand' as brand;
 @use './static-tokens' as static;
 @use '../components/game-menu' as game-menu;
 @use '../components/game-button' as game-button;
@@ -27,13 +28,22 @@
     $palette: null,
     $tertiary: null,
     $typography: Roboto,
-    $density: 0
+    $density: 0,
+    /// An app's palettes, as emitted by `generate-theme.mjs` (`$brand` in the
+    /// generated file). Null keeps ngx-ui's own. See themes/_brand.scss.
+    $brand: null
 ) {
     // $palette/$tertiary accepted for back-compat but ignored (Material removed).
     // Apply base tokens first
     @include tokens.tokens();
 
-    // Retro-specific VISUAL token overrides (no colors here)
+    // Retro-specific VISUAL token overrides (no colors here).
+    //
+    // Note this look deliberately ignores an app's `shape`, `density` and
+    // `type` brand tokens, unlike material. Pixel corners, the 0px radius and
+    // Press Start 2P ARE the retro look — an app overriding them would be
+    // asking for a look and then removing the thing that makes it one. Colour
+    // still comes from the app's brand, because a palette is not an identity.
     .look-retro {
         // Typography - Pixel/monospace fonts
         --font-family-base: 'Press Start 2P', 'Courier New', monospace;
@@ -91,7 +101,7 @@
         @include static.typography();
         @include static.elevation();
 
-        @include gen.colors-light();
+        @include brand.emit(brand.palette($brand, 'light', gen.$brand));
 
         // Retro shadow colors derived from theme tokens
         --retro-shadow-light: var(--ui-surface-bright);
@@ -113,7 +123,7 @@
         @include static.typography();
         @include static.elevation();
 
-        @include gen.colors-dark();
+        @include brand.emit(brand.palette($brand, 'dark', gen.$brand));
 
         // Retro shadow colors derived from theme tokens
         --retro-shadow-light: var(--ui-surface-bright);
@@ -130,11 +140,11 @@
     // Same third axis as the material look — mcu contrast-1.0 palette.
     // ==========================================
     html.look-retro.light.contrast-high {
-        @include gen.colors-light-hc();
+        @include brand.emit(brand.palette($brand, 'light-hc', gen.$brand));
     }
 
     html.look-retro.dark.contrast-high {
-        @include gen.colors-dark-hc();
+        @include brand.emit(brand.palette($brand, 'dark-hc', gen.$brand));
     }
 
     // ==========================================

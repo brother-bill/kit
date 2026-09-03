@@ -26,8 +26,21 @@ import {
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const STYLES = resolve(__dirname, '../src/lib/styles');
-const CONFIG_PATH = resolve(STYLES, 'themes/theme.config.json');
-const OUT_PATH = resolve(STYLES, 'themes/_generated-colors.scss');
+
+// An app owns its own palette by passing its own config and output path — that
+// is what makes two apps on this system look like different products rather
+// than one product with different words in it. Defaults are ngx-ui's, so every
+// existing caller is unaffected.
+//
+//   node scripts/generate-theme.mjs \
+//     --config ../../apps/client-time/src/brand.config.json \
+//     --out    ../../apps/client-time/src/generated-colors.scss
+const argOf = flag => {
+    const i = process.argv.indexOf(flag);
+    return i === -1 ? null : process.argv[i + 1];
+};
+const CONFIG_PATH = resolve(process.cwd(), argOf('--config') ?? resolve(STYLES, 'themes/theme.config.json'));
+const OUT_PATH = resolve(process.cwd(), argOf('--out') ?? resolve(STYLES, 'themes/_generated-colors.scss'));
 
 // --- M3 color roles (camelCase accessor -> kebab token name) ---
 const ROLES = [
@@ -79,11 +92,104 @@ const SEMANTIC = {
     },
 };
 
+
+// --- Non-colour brand tokens -------------------------------------------------
+// Colour alone does not make two apps look like different products. Shape,
+// density and type carry at least as much of an identity, and leaving them out
+// is why an app that wanted a different radius had to write CSS after the
+// include -- which is how the fleet console accumulated 2,624 lines of its own.
+//
+// These are PRESETS, not free-form values, because the point is a small number
+// of coherent choices an app picks from, not another surface to hand-tune.
+
+const RADIUS = {
+    // Instrument panels, dense operator surfaces. Corners you can aim at.
+    sharp: {
+        '--radius-none': '0', '--radius-sm': '2px', '--radius-md': '3px',
+        '--radius-lg': '4px', '--radius-xl': '6px', '--radius-2xl': '8px',
+        '--radius-full': '9999px',
+        '--button-radius': '3px', '--card-radius': '4px',
+        '--input-radius': '3px', '--dialog-radius': '6px',
+    },
+    // The library default, restated so an app can name it explicitly.
+    soft: {
+        '--radius-none': '0', '--radius-sm': '4px', '--radius-md': '6px',
+        '--radius-lg': '8px', '--radius-xl': '12px', '--radius-2xl': '16px',
+        '--radius-full': '9999px',
+        '--button-radius': '6px', '--card-radius': '12px',
+        '--input-radius': '6px', '--dialog-radius': '12px',
+    },
+    // Consumer-facing. Marketing and onboarding surfaces.
+    round: {
+        '--radius-none': '0', '--radius-sm': '8px', '--radius-md': '12px',
+        '--radius-lg': '16px', '--radius-xl': '20px', '--radius-2xl': '24px',
+        '--radius-full': '9999px',
+        '--button-radius': '20px', '--card-radius': '16px',
+        '--input-radius': '12px', '--dialog-radius': '20px',
+    },
+};
+
+const DENSITY = {
+    // 32px controls, for a console showing forty rows at once. Still clears the
+    // WCAG 2.2 AA 24x24 target minimum, and comfortably so.
+    compact: {
+        '--button-min-height': '32px',
+        '--input-height': '32px',
+        '--toolbar-height': '52px',
+        '--sidenav-item-height': '40px',
+    },
+    // The library default, restated so an app can name it explicitly.
+    comfortable: {
+        '--button-min-height': '40px',
+        '--input-height': '40px',
+        '--toolbar-height': '64px',
+        '--sidenav-item-height': '48px',
+    },
+};
+
+/**
+ * The non-colour half of a brand, as complete custom-property names.
+ *
+ * Names are written out in full rather than prefixed on emit, because this
+ * repo's token namespace is genuinely mixed: the M3 roles and type are
+ * `--ui-*`, while shape and component sizing are bare (`--radius-md`,
+ * `--button-min-height`). Guessing a prefix here would silently write
+ * `--ui-radius-md`, which nothing reads.
+ *
+ * Returns {} when the config names none of these, so an app that only cares
+ * about colour emits nothing and behaves exactly as it did before.
+ */
+function brandTokens(cfg) {
+    const out = {};
+
+    if (cfg.type) {
+        // Full stacks, not single families: a brand that names one face with no
+        // fallback renders in Times on the first machine that lacks it.
+        if (cfg.type.ui) out['--ui-font-family'] = cfg.type.ui;
+        if (cfg.type.display) out['--ui-font-family-display'] = cfg.type.display;
+        if (cfg.type.mono) out['--ui-font-family-mono'] = cfg.type.mono;
+    }
+
+    if (cfg.shape) {
+        const scale = RADIUS[cfg.shape];
+        if (!scale) throw new Error(`unknown shape "${cfg.shape}" — one of: ${Object.keys(RADIUS).join(', ')}`);
+        Object.assign(out, scale);
+    }
+
+    if (cfg.density) {
+        const scale = DENSITY[cfg.density];
+        if (!scale) throw new Error(`unknown density "${cfg.density}" — one of: ${Object.keys(DENSITY).join(', ')}`);
+        Object.assign(out, scale);
+    }
+
+    return out;
+}
+
 const kebab = s => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 
 function buildScheme(seedHex, opts, isDark, contrast) {
     const source = Hct.fromInt(argbFromHex(seedHex));
-    const overrides = ['tertiary', 'secondary', 'neutral'].filter(k => opts[k]);
+    const overrides = ['tertiary', 'secondary', 'neutral', 'neutralVariant'].filter(k => opts[k]);
     // No hue overrides -> let TonalSpot derive everything from the seed (pure M3).
     if (overrides.length === 0) {
         return new SchemeTonalSpot(source, isDark, contrast);
@@ -100,7 +206,15 @@ function buildScheme(seedHex, opts, isDark, contrast) {
         secondaryPalette: opts.secondary ? pal(opts.secondary) : base.secondaryPalette,
         tertiaryPalette: opts.tertiary ? pal(opts.tertiary) : base.tertiaryPalette,
         neutralPalette: opts.neutral ? pal(opts.neutral) : base.neutralPalette,
-        neutralVariantPalette: base.neutralVariantPalette,
+        // Outlines and surface-variant come from the neutral-VARIANT palette. Left
+        // seed-derived it stays the accent's hue while the surfaces move, so an
+        // app with an authored petrol ground kept green borders. It follows the
+        // authored neutral by default; `neutralVariant` overrides it explicitly.
+        neutralVariantPalette: opts.neutralVariant
+            ? pal(opts.neutralVariant)
+            : opts.neutral
+              ? pal(opts.neutral)
+              : base.neutralVariantPalette,
     });
 }
 
@@ -120,6 +234,30 @@ function colorsFor(isDark, cfg, contrastOverride) {
 
 const emitVars = (map, indent) =>
     Object.entries(map).map(([k, v]) => `${indent}--ui-${k}: ${v};`).join('\n');
+
+// Sass map form of the same palette. The mixins stay for back-compat; the maps
+// are what an app hands to `look($brand: ...)` so the library keeps ownership
+// of the selectors and nothing is emitted twice.
+const emitMap = (name, map) => {
+    const entries = Object.entries(map);
+    if (entries.length === 0) return `$${name}: ();`;
+    return (
+        `$${name}: (\n` +
+        // Quoted values: a font stack contains commas and would otherwise be
+        // read as extra map entries.
+        entries
+            .map(([k, v]) => {
+                const raw = String(v);
+                // A font stack has commas, which Sass would read as further map
+                // entries, so it has to be a quoted string. Double quotes: the
+                // stacks themselves quote family names with single ones.
+                const needsQuoting = /[,\s]/.test(raw);
+                return `    '${k}': ${needsQuoting ? `#{"${raw.replace(/"/g, '\\"')}"}` : raw},`;
+            })
+            .join('\n') +
+        `\n);`
+    );
+};
 
 // --- WCAG contrast gate ------------------------------------------------------
 // The mcu core roles are AA "by construction", but the SEMANTIC block is
@@ -185,6 +323,7 @@ function main() {
     // already clear 4.5:1; dedicated hc semantic hexes are a future refinement.
     const lightHc = colorsFor(false, cfg, 1.0);
     const darkHc = colorsFor(true, cfg, 1.0);
+    const tokens = brandTokens(cfg);
 
     const failures = [
         ...validateContrast(light, 'light'),
@@ -202,8 +341,12 @@ function main() {
     const banner =
         `// ============================================================\n` +
         `// GENERATED by scripts/generate-theme.mjs — DO NOT EDIT BY HAND\n` +
-        `// Seed: ${cfg.seed}  Tertiary: ${cfg.tertiary ?? '(derived)'}  Contrast: ${cfg.contrast ?? 0}\n` +
-        `// Edit themes/theme.config.json then run: npm run gen:theme -w @singularity/ngx-ui\n` +
+        `// Seed: ${cfg.seed}  Tertiary: ${cfg.tertiary ?? '(derived)'}\n` +
+        `// Neutral: ${cfg.neutral ?? '(derived from seed)'}  Contrast: ${cfg.contrast ?? 0}\n` +
+        `// Config: ${cfg.name ? cfg.name + ' — ' : ''}${CONFIG_PATH.split('/').slice(-3).join('/')}\n` +
+        `// Regenerate: pnpm --filter @singularity/ngx-ui run gen:theme${
+            argOf('--config') ? ':' + (cfg.name ?? 'app') : ''
+        }\n` +
         `// ============================================================\n`;
 
     const scss = `${banner}
@@ -228,6 +371,33 @@ ${emitVars(lightHc, '        ')}
 @mixin colors-dark-hc() {
 ${emitVars(darkHc, '        ')}
 }
+
+// ── Map form ─────────────────────────────────────────────────────────
+// Hand these to material.look(\$brand: ...) so the library emits them in
+// its own selectors. Prefer this over the mixins above in an app: including a
+// look AND then overriding its colors emits two palettes.
+
+${emitMap('colors-light', light)}
+
+${emitMap('colors-dark', dark)}
+
+${emitMap('colors-light-hc', lightHc)}
+
+${emitMap('colors-dark-hc', darkHc)}
+
+// Non-colour brand tokens: type families, radius scale, control density.
+// Empty when the config names none of them, in which case the library's own
+// values stand and nothing is emitted.
+${emitMap('tokens', tokens)}
+
+/// Everything this file defines, in the shape look() expects.
+$brand: (
+    'light': $colors-light,
+    'dark': $colors-dark,
+    'light-hc': $colors-light-hc,
+    'dark-hc': $colors-dark-hc,
+    'tokens': $tokens,
+);
 `;
     if (checkOnly) {
         // CI mode: validate contrast (above) and fail on uncommitted drift.

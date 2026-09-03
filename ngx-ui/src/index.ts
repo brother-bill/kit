@@ -27,6 +27,14 @@ export * from './lib/directives/lib-roving-toolbar.directive';
 // Global-selector a11y directives (apply to every <a>)
 // ========================================
 export * from './lib/components/base/lib-external-link';
+
+// ========================================
+// Instrument kit — operator surfaces
+// ========================================
+export * from './lib/components/base/lib-live-dot';
+export * from './lib/components/base/lib-capacity-meter';
+export * from './lib/components/base/lib-sparkline';
+
 export * from './lib/components/base/lib-a11y-global';
 
 // ========================================
@@ -67,6 +75,7 @@ export * from './lib/components/base/lib-button-toggle/lib-button-toggle.compone
 export * from './lib/components/base/lib-paginator/lib-paginator.component';
 export * from './lib/components/base/lib-tabs/lib-tabs.component';
 export * from './lib/components/base/lib-expansion-panel/lib-expansion-panel.component';
+export * from './lib/components/base/lib-disclosure/lib-disclosure.directive';
 export * from './lib/components/base/lib-list/lib-list.component';
 export * from './lib/components/base/lib-autocomplete/lib-autocomplete.component';
 export * from './lib/components/base/lib-calendar/lib-calendar.component';
@@ -86,6 +95,7 @@ export * from './lib/components/base/lib-if-breakpoint';
 // Services
 // ========================================
 export * from './lib/services/breakpoint/breakpoint.service';
+export * from './lib/services/motion/lib-motion.service';
 export * from './lib/services/date/date.service';
 export * from './lib/services/responsive-dialog/responsive-dialog.service';
 export * from './lib/services/responsive-dialog/lib-dialog-ref';

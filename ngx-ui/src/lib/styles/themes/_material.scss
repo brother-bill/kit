@@ -23,6 +23,7 @@
 @use '../tokens';
 @use '../components';
 @use './generated-colors' as gen;
+@use './brand' as brand;
 @use './static-tokens' as static;
 @use '../components/game-menu' as game-menu;
 @use '../components/game-button' as game-button;
@@ -39,7 +40,10 @@
     $palette: null,
     $tertiary: null,
     $typography: Roboto,
-    $density: 0
+    $density: 0,
+    /// An app's palettes, as emitted by `generate-theme.mjs` (`$brand` in the
+    /// generated file). Null keeps ngx-ui's own. See themes/_brand.scss.
+    $brand: null
 ) {
     // $palette/$tertiary are accepted for API back-compat but ignored — colors
     // come from theme.config.json (generated-colors). Material is fully removed.
@@ -78,6 +82,12 @@
         --scrollbar-width: 8px;
     }
 
+    // The app's own shape, density and type, last so they beat the look's
+    // literals above. Emits nothing unless a brand named them.
+    :root {
+        @include brand.tokens($brand);
+    }
+
     // ==========================================
     // LIGHT MODE (.look-material.light)
     // ==========================================
@@ -90,11 +100,16 @@
         @include static.elevation();
 
         // 2. Our brand colors (source of truth).
-        @include gen.colors-light();
+        @include brand.emit(brand.palette($brand, 'light', gen.$brand));
 
         background-color: var(--ui-surface);
         color: var(--ui-on-surface);
         font: var(--ui-body-medium);
+
+        // Again here, not only on :root: static.typography() re-declares the
+        // family tokens inside this selector, and `html.look-material.dark`
+        // out-specifies `:root`, so a brand's type would silently lose.
+        @include brand.tokens($brand);
     }
 
     // ==========================================
@@ -106,11 +121,16 @@
         @include static.typography();
         @include static.elevation();
 
-        @include gen.colors-dark();
+        @include brand.emit(brand.palette($brand, 'dark', gen.$brand));
 
         background-color: var(--ui-surface);
         color: var(--ui-on-surface);
         font: var(--ui-body-medium);
+
+        // Again here, not only on :root: static.typography() re-declares the
+        // family tokens inside this selector, and `html.look-material.dark`
+        // out-specifies `:root`, so a brand's type would silently lose.
+        @include brand.tokens($brand);
     }
 
     // ==========================================
@@ -120,11 +140,11 @@
     // OS-level `prefers-contrast: more` default.
     // ==========================================
     html.look-material.light.contrast-high {
-        @include gen.colors-light-hc();
+        @include brand.emit(brand.palette($brand, 'light-hc', gen.$brand));
     }
 
     html.look-material.dark.contrast-high {
-        @include gen.colors-dark-hc();
+        @include brand.emit(brand.palette($brand, 'dark-hc', gen.$brand));
     }
 
     // Component styles when Material look is active
