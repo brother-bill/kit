@@ -25,7 +25,9 @@
     background: transparent;
     color: var(--ui-on-surface);
     cursor: text;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition:
+        border-color var(--ui-motion-duration-quick) var(--ui-motion-ease-standard),
+        box-shadow var(--ui-motion-duration-quick) var(--ui-motion-ease-standard);
 }
 
 .lib-form-field__infix {
@@ -112,7 +114,9 @@ textarea.lib-input {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    transition: transform 0.15s ease, color 0.15s ease;
+    transition:
+        transform var(--ui-motion-duration-quick) var(--ui-motion-ease-standard),
+        color var(--ui-motion-duration-quick) var(--ui-motion-ease-standard);
 }
 
 .lib-form-field--floating .lib-form-field__label {
@@ -200,9 +204,3 @@ textarea.lib-input {
     color: var(--ui-error);
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .lib-form-field__box,
-    .lib-form-field__label {
-        transition: none;
-    }
-}

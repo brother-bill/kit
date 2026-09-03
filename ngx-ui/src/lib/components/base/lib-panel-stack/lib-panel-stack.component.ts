@@ -42,8 +42,8 @@ export class LibPanelStepDirective {
  * - Escape pops one step (consumed) before it is allowed to reach whatever
  *   hosts the panel — so backing out of a sub-step never dismisses the whole
  *   popup/dialog.
- * - Step changes animate with a short slide/fade (direction-aware), disabled
- *   under `prefers-reduced-motion`.
+ * - Step changes animate with a short slide/fade (direction-aware), timed by
+ *   the `--ui-motion-*` tokens (instant under reduced motion).
  *
  * ```html
  * <lib-panel-stack #stack>
@@ -106,10 +106,12 @@ export class LibPanelStepDirective {
             }
 
             .lib-panel-stack__step--push {
-                animation: lib-panel-stack-in-fwd 160ms ease-out;
+                animation: lib-panel-stack-in-fwd var(--ui-motion-duration-quick)
+                    var(--ui-motion-ease-enter);
             }
             .lib-panel-stack__step--pop {
-                animation: lib-panel-stack-in-back 160ms ease-out;
+                animation: lib-panel-stack-in-back var(--ui-motion-duration-quick)
+                    var(--ui-motion-ease-enter);
             }
 
             @keyframes lib-panel-stack-in-fwd {
@@ -133,12 +135,6 @@ export class LibPanelStepDirective {
                 }
             }
 
-            @media (prefers-reduced-motion: reduce) {
-                .lib-panel-stack__step--push,
-                .lib-panel-stack__step--pop {
-                    animation: none;
-                }
-            }
         `,
     ],
     host: { class: 'lib-panel-stack' },

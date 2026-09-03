@@ -30,7 +30,8 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, input } from '@a
             box-shadow:
                 0 2px 4px rgb(0 0 0 / 0.2),
                 0 1px 2px rgb(0 0 0 / 0.12);
-            animation: lib-tooltip-fade-in 0.12s ease-out;
+            animation: lib-tooltip-fade-in var(--ui-motion-duration-quick)
+                var(--ui-motion-ease-enter);
         }
 
         @keyframes lib-tooltip-fade-in {
@@ -44,11 +45,6 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, input } from '@a
             }
         }
 
-        @media (prefers-reduced-motion: reduce) {
-            lib-tooltip-content {
-                animation: none;
-            }
-        }
     `,
     host: {
         'aria-hidden': 'true',

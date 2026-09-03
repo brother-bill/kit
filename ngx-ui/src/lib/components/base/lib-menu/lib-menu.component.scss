@@ -52,7 +52,7 @@ lib-menu {
     color: var(--ui-on-surface);
     border-radius: 0.25rem;
     outline: none;
-    transition: background-color 0.1s ease;
+    transition: background-color var(--ui-motion-state);
     white-space: nowrap; // Prevent text wrapping
 
     // Hover state
@@ -110,15 +110,6 @@ lib-menu {
         .lib-menu-item-icon {
             color: var(--ui-error);
         }
-    }
-}
-
-// ============================================================================
-// ACCESSIBILITY: Reduced motion
-// ============================================================================
-@media (prefers-reduced-motion: reduce) {
-    .lib-menu-item {
-        transition: none;
     }
 }
 

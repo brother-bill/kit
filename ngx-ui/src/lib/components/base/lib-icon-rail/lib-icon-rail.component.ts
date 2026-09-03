@@ -11,6 +11,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
+import { LibMotionService } from '../../../services/motion/lib-motion.service';
 
 /**
  * Horizontal scroll-snap rail with prev/next buttons — the scrolling chrome
@@ -76,6 +77,7 @@ export class LibIconRailComponent {
 
     private readonly viewport = viewChild.required<ElementRef<HTMLElement>>('viewport');
     private readonly zone = inject(NgZone);
+    private readonly motion = inject(LibMotionService);
 
     protected readonly overflowing = signal(false);
     protected readonly atStart = signal(true);
@@ -96,7 +98,7 @@ export class LibIconRailComponent {
 
     protected scrollByPage(direction: 1 | -1): void {
         const el = this.viewport().nativeElement;
-        el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: 'smooth' });
+        el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: this.scrollBehavior() });
     }
 
     protected syncEdges(): void {
@@ -109,6 +111,17 @@ export class LibIconRailComponent {
 
     /** Scroll a child element into view (e.g. the roving-focus target). */
     scrollIntoView(child: HTMLElement): void {
-        child.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+        child.scrollIntoView({
+            block: 'nearest',
+            inline: 'nearest',
+            behavior: this.scrollBehavior(),
+        });
+    }
+
+    // An explicit `behavior: 'smooth'` overrides CSS `scroll-behavior`, so a
+    // stylesheet cannot switch these scrolls off — the motion system has to be
+    // consulted here in JS.
+    private scrollBehavior(): ScrollBehavior {
+        return this.motion.enabled() ? 'smooth' : 'auto';
     }
 }

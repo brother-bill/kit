@@ -79,7 +79,7 @@
         border: var(--lib-game-btn-border-width, 2px) solid
             var(--lib-game-btn-border-color, currentColor);
         border-radius: var(--lib-game-btn-radius, 0);
-        transition: transform 60ms ease-out, opacity 100ms ease-out;
+        transition: transform var(--ui-motion-state), opacity var(--ui-motion-state);
         image-rendering: pixelated;
         // Beat the retro theme's global `html.look-retro button { ... !important }`
         // overrides so consumers' CSS-var values stick.
@@ -114,10 +114,9 @@
         }
     }
 
+    // Kept: removes the press-down displacement itself, which a duration
+    // token cannot express (the transition is already instant via tokens).
     @media (prefers-reduced-motion: reduce) {
-        .lib-game-btn {
-            transition: none;
-        }
         .lib-game-btn:not(:disabled):not([aria-disabled='true']):active {
             transform: none;
         }

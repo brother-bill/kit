@@ -49,6 +49,8 @@ import {
             }
         }
 
+        /* Kept: halves the sweep speed instead of stopping the loop — a frozen
+           ring reads as stalled, and no token can slow (rather than stop) it. */
         @media (prefers-reduced-motion: reduce) {
             .lib-spinner__circle {
                 animation-duration: 1.6s;
