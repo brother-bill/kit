@@ -89,6 +89,8 @@ export type ProgressBarColor = 'primary' | 'accent' | 'warn';
             }
         }
 
+        /* Kept: swaps the looping sweep for a static dimmed bar — a state
+           change no duration token can express. */
         @media (prefers-reduced-motion: reduce) {
             .lib-progress-bar--indeterminate .lib-progress-bar__fill,
             .lib-progress-bar--query .lib-progress-bar__fill {
