@@ -27,6 +27,14 @@ export * from './lib/directives/lib-roving-toolbar.directive';
 // Global-selector a11y directives (apply to every <a>)
 // ========================================
 export * from './lib/components/base/lib-external-link';
+
+// ========================================
+// Instrument kit — operator surfaces
+// ========================================
+export * from './lib/components/base/lib-live-dot';
+export * from './lib/components/base/lib-capacity-meter';
+export * from './lib/components/base/lib-sparkline';
+
 export * from './lib/components/base/lib-a11y-global';
 
 // ========================================

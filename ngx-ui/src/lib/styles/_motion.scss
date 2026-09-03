@@ -80,6 +80,17 @@
         // `transition: opacity var(--ui-motion-enter);` reads better than
         // repeating a duration and an easing at every call site, and it keeps
         // the pairing consistent (entrances decelerate, exits accelerate).
+        /// Ambient, looping animation: a heartbeat lamp, a shimmer, a marquee.
+        /// Use as `animation-iteration-count: var(--ui-motion-loops)`.
+        ///
+        /// Reduced motion must STOP a loop, not shorten it. Every other token
+        /// here collapses to 1ms, which is right for a transition and actively
+        /// harmful for a loop — a 1ms infinite animation is a strobe, and
+        /// flashing is a seizure risk (WCAG 2.3.1), so the "accessible" setting
+        /// would produce something far worse than what it replaced. Zero
+        /// iterations is the only correct answer.
+        --ui-motion-loops: infinite;
+
         --ui-motion-state: var(--ui-motion-duration-instant) var(--ui-motion-ease-standard);
         --ui-motion-enter: var(--ui-motion-duration-base) var(--ui-motion-ease-enter);
         --ui-motion-exit: var(--ui-motion-duration-quick) var(--ui-motion-ease-exit);
@@ -114,6 +125,8 @@
     --ui-motion-duration-base: 1ms;
     --ui-motion-duration-slow: 1ms;
     --ui-motion-duration-deliberate: 1ms;
+    // Not 1ms: see the token's own note. A shortened loop is a strobe.
+    --ui-motion-loops: 0;
     // Easing is left alone on purpose: at 1ms it is unobservable, and keeping
     // the tokens defined means a rule reading one still resolves.
 }
