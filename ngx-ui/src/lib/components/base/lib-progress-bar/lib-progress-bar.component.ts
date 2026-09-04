@@ -89,8 +89,19 @@ export type ProgressBarColor = 'primary' | 'accent' | 'warn';
             }
         }
 
-        /* Kept: swaps the looping sweep for a static dimmed bar — a state
-           change no duration token can express. */
+        /* The one sanctioned media query left in this library, and it is a
+           real exception rather than an oversight. Reduced motion here is not
+           "the same thing, slower": the sweep is replaced by a different
+           rendering — full width, dimmed — because a frozen sweep at 40% width
+           would read as "stuck at 40%", which is a lie about progress. That is
+           a state change, and a token can only carry a value.
+
+           Cost of the exception: the app- and subtree-level opt-outs
+           (.ui-motion-reduced, data-ui-motion="reduced") do NOT reach it,
+           only the OS setting does. The way out is a host binding driven by
+           LibMotionService — the documented route for anything CSS tokens
+           cannot express — which is worth doing when this component is next
+           touched. */
         @media (prefers-reduced-motion: reduce) {
             .lib-progress-bar--indeterminate .lib-progress-bar__fill,
             .lib-progress-bar--query .lib-progress-bar__fill {

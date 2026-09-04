@@ -40,20 +40,16 @@ import {
             border-style: solid;
             border-color: color-mix(in srgb, currentColor 25%, transparent);
             border-top-color: currentColor;
-            animation: lib-spinner-rotate 0.8s linear infinite;
+            // Deliberately not --ui-motion-loops: stopping this ring would
+            // say "stalled", not "busy". --ui-motion-loop-slowdown halves the
+            // sweep under reduced motion instead — see styles/_motion.scss.
+            animation: lib-spinner-rotate calc(0.8s * var(--ui-motion-loop-slowdown, 1))
+                linear infinite;
         }
 
         @keyframes lib-spinner-rotate {
             to {
                 transform: rotate(360deg);
-            }
-        }
-
-        /* Kept: halves the sweep speed instead of stopping the loop — a frozen
-           ring reads as stalled, and no token can slow (rather than stop) it. */
-        @media (prefers-reduced-motion: reduce) {
-            .lib-spinner__circle {
-                animation-duration: 1.6s;
             }
         }
     `,

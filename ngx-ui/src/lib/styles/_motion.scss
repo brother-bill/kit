@@ -91,6 +91,47 @@
         /// iterations is the only correct answer.
         --ui-motion-loops: infinite;
 
+        /// Displacement multiplier for motion a duration token cannot switch
+        /// off: a press-down translate, an entrance that rises, a dialog that
+        /// scales in. Multiply the *offset*, never the final state —
+        /// `translateY(calc(18px * var(--ui-motion-shift)))` — so reduced
+        /// motion lands the element exactly where it was always going to end
+        /// up, with no journey.
+        ///
+        /// This exists because the alternative is a `prefers-reduced-motion`
+        /// block in the component, and such a block silently ignores the
+        /// app- and subtree-level opt-outs below: a user who turns motion off
+        /// in your settings screen would still see the element fly in.
+        --ui-motion-shift: 1;
+
+        /// For `scroll-behavior`, which is a keyword rather than a duration
+        /// and so cannot collapse with the tokens above.
+        --ui-motion-scroll: smooth;
+
+        /// Multiplier for `animation-delay` in a staggered entrance:
+        /// `animation: rise var(--ui-motion-duration-slow)
+        /// calc(100ms * var(--ui-motion-stagger)) both`.
+        ///
+        /// Delays need their own token because a duration token cannot shorten
+        /// one, and a delay is the dangerous half of a staggered `both`-fill
+        /// entrance: the element is pinned at the `from` state — usually
+        /// `opacity: 0` — for the whole delay, so collapsing the duration
+        /// alone still hides content for 300ms. At `0` the sequence starts
+        /// immediately and the 1ms duration finishes it.
+        --ui-motion-stagger: 1;
+
+        /// Multiplier for the duration of a loop that must keep running to stay
+        /// meaningful — a spinner, where a frozen ring reads as stalled rather
+        /// than as busy. Those are the loops `--ui-motion-loops: 0` would
+        /// break, so they slow down instead: a smooth continuous rotation is
+        /// not a strobe and carries none of the 2.3.1 risk that shortening a
+        /// loop does. Use as
+        /// `animation-duration: calc(800ms * var(--ui-motion-loop-slowdown))`.
+        ///
+        /// Reach for `--ui-motion-loops` first. This is only for the loop whose
+        /// absence would misinform the user.
+        --ui-motion-loop-slowdown: 1;
+
         --ui-motion-state: var(--ui-motion-duration-instant) var(--ui-motion-ease-standard);
         --ui-motion-enter: var(--ui-motion-duration-base) var(--ui-motion-ease-enter);
         --ui-motion-exit: var(--ui-motion-duration-quick) var(--ui-motion-ease-exit);
@@ -127,6 +168,14 @@
     --ui-motion-duration-deliberate: 1ms;
     // Not 1ms: see the token's own note. A shortened loop is a strobe.
     --ui-motion-loops: 0;
+    // No journey — the offset collapses and the element renders at its
+    // destination. See the token's note for why offsets, not final states.
+    --ui-motion-shift: 0;
+    --ui-motion-scroll: auto;
+    // No waiting at opacity: 0. See the token's note.
+    --ui-motion-stagger: 0;
+    // Halved sweep speed, not a stopped one. See the token's note.
+    --ui-motion-loop-slowdown: 2;
     // Easing is left alone on purpose: at 1ms it is unobservable, and keeping
     // the tokens defined means a rule reading one still resolves.
 }

@@ -58,6 +58,27 @@ const row = (name: string, note: string, extra: string) => `
  * Reduced motion resolves every duration to **1ms, not 0** — a zero-length
  * transition fires no `transitionend`, so code awaiting one would hang for
  * exactly the users who asked for less motion.
+ *
+ * ## What a duration token cannot switch off
+ *
+ * Four tokens exist because collapsing a duration does not cover every kind of
+ * motion. Each is the reason a component would otherwise reach for its own
+ * media query — and a media query in a component silently ignores every scope
+ * in the table above except the first.
+ *
+ * | Token | Normal | Reduced | For |
+ * |---|---|---|---|
+ * | `--ui-motion-shift` | `1` | `0` | Multiply a displacement **offset**: `translateY(calc(18px * var(--ui-motion-shift)))`. Never the final state — the element must land where it was always going to. |
+ * | `--ui-motion-stagger` | `1` | `0` | Multiply an `animation-delay`. A delay is the dangerous half of a `both`-fill entrance: it pins the element at `opacity: 0`, and no duration token shortens it. |
+ * | `--ui-motion-loops` | `infinite` | `0` | `animation-iteration-count` for ambient loops. Stop them; never shorten them — a 1ms infinite animation is a strobe (WCAG 2.3.1). |
+ * | `--ui-motion-loop-slowdown` | `1` | `2` | Multiply the duration of a loop that must keep running to stay truthful — a spinner, where a frozen ring reads as stalled. Reach for `--ui-motion-loops` first. |
+ * | `--ui-motion-scroll` | `smooth` | `auto` | `scroll-behavior`, a keyword rather than a duration. |
+ *
+ * The one place in this library that still owns a `prefers-reduced-motion`
+ * block is `lib-progress-bar`, and its comment says why: reduced motion there
+ * is a different *rendering* (full width, dimmed), not the same one slower,
+ * because a sweep frozen at 40% would read as "stuck at 40%". A token carries
+ * a value; it cannot carry a state change.
  */
 const meta: Meta = {
     title: 'Foundations/Motion',
