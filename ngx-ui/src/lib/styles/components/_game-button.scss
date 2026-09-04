@@ -14,7 +14,8 @@
  *   --lib-game-btn-padding
  *   --lib-game-btn-min-height
  *   --lib-game-btn-focus-ring
- *   --lib-game-btn-active-translate     (transform on :active, default 1px 1px)
+ *   --lib-game-btn-active-x             (press offset on :active, default 1px)
+ *   --lib-game-btn-active-y             (press offset on :active, default 1px)
  *
  * Per-variant tokens (data-variant="primary|secondary|ghost"):
  *
@@ -38,7 +39,8 @@
         --lib-game-btn-padding: 8px 20px;
         --lib-game-btn-min-height: 44px;
         --lib-game-btn-focus-ring: var(--ui-primary, #ffd84d);
-        --lib-game-btn-active-translate: 1px 1px;
+        --lib-game-btn-active-x: 1px;
+        --lib-game-btn-active-y: 1px;
         --lib-game-btn-bg-primary: var(--ui-primary, #ffd84d);
         --lib-game-btn-color-primary: var(--ui-on-primary, #000000);
     }
@@ -54,7 +56,8 @@
         --lib-game-btn-padding: 10px 16px;
         --lib-game-btn-min-height: 44px;
         --lib-game-btn-focus-ring: var(--ui-primary, #1976d2);
-        --lib-game-btn-active-translate: 0 0;
+        --lib-game-btn-active-x: 0;
+        --lib-game-btn-active-y: 0;
         --lib-game-btn-bg-primary: var(--ui-primary, #1976d2);
         --lib-game-btn-color-primary: var(--ui-on-primary, #ffffff);
     }
@@ -93,7 +96,14 @@
         }
 
         &:not(:disabled):not([aria-disabled='true']):active {
-            transform: translate(var(--lib-game-btn-active-translate, 1px 1px));
+            // Two axes rather than one `1px 1px` token so each offset can be
+            // multiplied by --ui-motion-shift: reduced motion removes the
+            // press-down displacement with no media query here, and a query
+            // here would ignore the app- and subtree-level opt-outs.
+            transform: translate(
+                calc(var(--lib-game-btn-active-x, 1px) * var(--ui-motion-shift, 1)),
+                calc(var(--lib-game-btn-active-y, 1px) * var(--ui-motion-shift, 1))
+            );
         }
 
         &:disabled,
@@ -111,14 +121,6 @@
         &[data-variant='ghost'] {
             border-color: transparent;
             background: transparent;
-        }
-    }
-
-    // Kept: removes the press-down displacement itself, which a duration
-    // token cannot express (the transition is already instant via tokens).
-    @media (prefers-reduced-motion: reduce) {
-        .lib-game-btn:not(:disabled):not([aria-disabled='true']):active {
-            transform: none;
         }
     }
 }
