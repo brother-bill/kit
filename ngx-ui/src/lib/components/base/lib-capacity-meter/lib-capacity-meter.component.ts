@@ -46,7 +46,8 @@ import {
             [attr.aria-valuemin]="0"
             [attr.aria-valuemax]="max()"
             [attr.aria-valuetext]="valueText()"
-            [attr.data-tone]="tone()">
+            [attr.data-tone]="tone()"
+            [class.is-continuous]="!segmented()">
             @if (segmented()) {
                 @for (cell of cells(); track $index) {
                     <span class="lib-capacity-meter__cell" [class.is-filled]="cell"></span>
@@ -86,6 +87,15 @@ import {
         .lib-capacity-meter__fill {
             background: var(--lib-capacity-meter-color);
             transition: inline-size var(--ui-motion-move);
+        }
+
+        /* The fill's percent width needs a definite track width to resolve
+           against. Segmented mode gets one intrinsically (fixed-width cells);
+           continuous mode has only the percent-sized fill, so the
+           shrink-wrapped track collapses to zero and the meter vanishes.
+           Default to the segmented mode's max footprint (12 cells + gaps). */
+        .lib-capacity-meter__track.is-continuous {
+            inline-size: var(--lib-capacity-meter-track-width, 12em);
         }
 
         /* Tone is derived from fullness, not passed in: "nearly full" is a

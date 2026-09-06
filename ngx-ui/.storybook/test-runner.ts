@@ -25,10 +25,14 @@ type Page = Parameters<NonNullable<TestRunnerConfig['postVisit']>>[0];
  *
  * Visual regression (opt-in): STORYBOOK_VRT=1 additionally screenshots every
  * story after its checks pass and compares against the committed baseline in
- * `.storybook/__image_snapshots__` (per look/mode). Update baselines with
- * `test-storybook:vrt:update`. Pixel output depends on the rendering stack,
- * so baselines are only comparable on a matching platform/browser build —
- * treat this as a local/pinned-CI tool, not a cross-machine gate.
+ * `.storybook/__image_snapshots__` (per look/mode). Pixel output depends on
+ * the rendering stack, so baselines are only comparable on a matching
+ * platform/browser build. The committed baselines are canonical for ONE
+ * stack — node:22-bookworm + playwright's chromium deps + the lockfile-
+ * pinned Chromium, i.e. the fleet-agent container (which runs this natively)
+ * and .github/workflows/vrt.yml (which reconstructs it). On any other
+ * machine, run/update through scripts/vrt-in-container.sh; a bare-metal
+ * `test-storybook:vrt` will report font-rasterization noise, not drift.
  */
 const look = process.env['STORYBOOK_LOOK'] ?? 'material';
 const mode = process.env['STORYBOOK_MODE'] ?? 'light';

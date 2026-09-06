@@ -43,7 +43,7 @@ describe('LibCapacityMeterComponent', () => {
     });
 
     it('falls back to a continuous bar past maxSegments, where counting stops helping', () => {
-        const { fixture, host, cells, fill } = setup();
+        const { fixture, host, cells, fill, track } = setup();
         host.max.set(1000);
         host.value.set(412);
         fixture.detectChanges();
@@ -51,6 +51,15 @@ describe('LibCapacityMeterComponent', () => {
         expect(cells()).toHaveLength(0);
         expect(fill()).not.toBeNull();
         expect(fill()!.style.inlineSize).toBe('41.2%');
+        // The percent fill only resolves against a definite track width; the
+        // is-continuous class is what carries it (a shrink-wrapped track
+        // otherwise collapses to zero and the meter renders as nothing).
+        expect(track().classList.contains('is-continuous')).toBe(true);
+    });
+
+    it('keeps the intrinsic cell-driven width while segmented', () => {
+        const { track } = setup();
+        expect(track().classList.contains('is-continuous')).toBe(false);
     });
 
     it('speaks the fraction, because a bare number tells a screen reader nothing', () => {

@@ -64,6 +64,13 @@
 .lib-sidenav-container.is-side .lib-sidenav:not(.is-open) {
     width: 0;
 }
+// `position="end"` while docked: the drawer is an in-flow flex child that
+// the DOM puts first, so only flex `order` can move it to the trailing edge
+// — the `.is-end` left/right rule below applies exclusively to over mode's
+// absolute positioning and does nothing here.
+.lib-sidenav-container.is-side .lib-sidenav.is-end {
+    order: 1;
+}
 
 // ===== Over (overlay) mode =====
 .lib-sidenav-container.is-over .lib-sidenav {

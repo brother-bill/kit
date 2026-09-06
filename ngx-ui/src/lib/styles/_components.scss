@@ -43,6 +43,13 @@
     // Shadows are deliberately NOT set here — the attribute selector would
     // outrank `.lib-btn--elevated`/`--fab` and flatten their elevation. Each
     // appearance owns its own box-shadow in the directive stylesheet.
+    // `.lib-btn` (the class the directive always applies), not just the
+    // attribute: `[libBtn]="expr"` is a property binding and writes NO DOM
+    // attribute, so `button[libBtn]` misses every dynamically-bound button —
+    // lib-confirm-dialog's primary button rendered in UA Arial because this
+    // whole layer failed to match it. The attribute forms stay for static
+    // markup that carries the attribute without the directive.
+    button.lib-btn,
     button[libBtn],
     button[libIconBtn] {
         font-family: var(--button-font-family);

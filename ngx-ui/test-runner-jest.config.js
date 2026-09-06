@@ -11,8 +11,26 @@ const base = getJestConfig();
  * tree — an agent worktree (whose own absolute path contains `.claude`) can
  * still run this gate on itself.
  */
+/**
+ * The VRT workflow runs this suite as root inside the `node:22-bookworm`
+ * rendering container, where Chromium's sandbox refuses to start. The sandbox
+ * has no effect on rasterization, so dropping it cannot shift a baseline —
+ * and keying on uid rather than a CI env var means local runs (never root)
+ * keep the sandbox without anyone remembering a flag.
+ */
+const runningAsRoot = typeof process.getuid === 'function' && process.getuid() === 0;
+
 module.exports = {
     ...base,
+    ...(runningAsRoot && {
+        testEnvironmentOptions: {
+            ...base.testEnvironmentOptions,
+            'jest-playwright': {
+                ...base.testEnvironmentOptions?.['jest-playwright'],
+                launchOptions: { args: ['--no-sandbox'] },
+            },
+        },
+    }),
     modulePathIgnorePatterns: [...(base.modulePathIgnorePatterns ?? []), '<rootDir>/\\.claude/'],
     // Story render + axe sweep occasionally exceeds the 5s jest default under
     // parallel load (WSL2); individual suites always pass in isolation.

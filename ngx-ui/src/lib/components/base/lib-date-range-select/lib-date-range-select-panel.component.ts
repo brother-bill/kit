@@ -111,6 +111,14 @@ export class LibDateRangeSelectPanelComponent {
     /** External trigger element for overlay positioning */
     triggerElement = input<HTMLElement>();
 
+    /**
+     * Reference "now" for preset labels and ranges; `null` means the real
+     * clock. Exists so stories and tests can pin the date — "This month
+     * (September)" baked wall-clock text into VRT baselines, which made the
+     * screenshot rot monthly. Apps should leave it unset.
+     */
+    referenceDate = input<Date | null>(null);
+
     // Note: valueChange is automatically created by the `value = model<...>()` declaration.
     // Do NOT declare a separate `valueChange = output<...>()` — it would shadow the model's
     // built-in output, breaking two-way `[(value)]` binding for consumers.
@@ -152,7 +160,7 @@ export class LibDateRangeSelectPanelComponent {
 
     /** Generate preset options with dynamic labels based on current date */
     readonly presetOptions = computed<DateRangePreset[]>(() => {
-        const today = new Date();
+        const today = this.referenceDate() ?? new Date();
         const currentYear = today.getFullYear();
         const lastYear = currentYear - 1;
         const currentMonth = today.toLocaleString(this.locale, { month: 'long' });
@@ -330,7 +338,7 @@ export class LibDateRangeSelectPanelComponent {
         start: Date;
         end: Date;
     } {
-        const today = new Date();
+        const today = new Date(this.referenceDate() ?? Date.now());
         today.setHours(0, 0, 0, 0);
 
         switch (preset) {
