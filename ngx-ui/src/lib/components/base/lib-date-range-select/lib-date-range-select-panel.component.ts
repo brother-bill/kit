@@ -85,8 +85,25 @@ export class LibDateRangeSelectPanelComponent {
     /** Icon displayed on the trigger when nothing selected */
     icon = input<string>('event');
 
-    /** Label shown when no selection. Required so consumers pass a translated string. */
-    label = input.required<string>();
+    /**
+     * Label shown when no selection.
+     *
+     * Deliberately NOT `input.required`. The documented usage — and the only
+     * usage there is — renders the trigger's `{{ panel.displayValue() }}`
+     * ABOVE the `<lib-date-range-select-panel>` element, because the panel
+     * takes the trigger's own element via `[triggerElement]`. The two forward-
+     * reference each other, so one of them has to come second, and the trigger
+     * has to be the one that exists first.
+     *
+     * That ordering means `displayValue()` is read during the same change-
+     * detection pass, before this input's binding has been applied — and a
+     * required input read before it is set throws NG0950. tt-budget's
+     * transactions view logged that error on every load while binding `[label]`
+     * perfectly correctly; the binding was fine, the read was just earlier.
+     *
+     * An empty default resolves in the same pass, so nothing flashes.
+     */
+    label = input<string>('');
 
     /** Whether the component is disabled */
     disabled = input<boolean>(false);
