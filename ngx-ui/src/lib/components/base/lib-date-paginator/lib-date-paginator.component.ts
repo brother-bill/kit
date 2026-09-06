@@ -7,6 +7,7 @@ import {
     DestroyRef,
     type ElementRef,
     inject,
+    LOCALE_ID,
     model,
     signal,
     viewChild,
@@ -229,6 +230,9 @@ export type DatePaginatorDisplayMode =
     },
 })
 export class LibDatePaginatorComponent {
+    /** App locale drives month-name and date formatting */
+    private readonly locale = inject(LOCALE_ID);
+
     /** Current date range value (syncs with date pill filter) */
     value = model<DateRangeValue | null>(null);
 
@@ -505,7 +509,7 @@ export class LibDatePaginatorComponent {
 
     /** Format month and year for display */
     private formatMonthYear(date: Date): string {
-        return date.toLocaleDateString('en-US', {
+        return date.toLocaleDateString(this.locale, {
             month: 'short',
             year: 'numeric',
         });
@@ -518,26 +522,26 @@ export class LibDatePaginatorComponent {
 
         if (sameMonth) {
             // Same month: "Dec 1 - 15, 2025"
-            return `${start.toLocaleDateString('en-US', {
+            return `${start.toLocaleDateString(this.locale, {
                 month: 'short',
                 day: 'numeric',
             })} - ${end.getDate()}, ${end.getFullYear()}`;
         } else if (sameYear) {
             // Same year: "Nov 15 - Dec 15, 2025"
-            return `${start.toLocaleDateString('en-US', {
+            return `${start.toLocaleDateString(this.locale, {
                 month: 'short',
                 day: 'numeric',
-            })} - ${end.toLocaleDateString('en-US', {
+            })} - ${end.toLocaleDateString(this.locale, {
                 month: 'short',
                 day: 'numeric',
             })}, ${end.getFullYear()}`;
         } else {
             // Different years
-            return `${start.toLocaleDateString('en-US', {
+            return `${start.toLocaleDateString(this.locale, {
                 month: 'short',
                 day: 'numeric',
                 year: 'numeric',
-            })} - ${end.toLocaleDateString('en-US', {
+            })} - ${end.toLocaleDateString(this.locale, {
                 month: 'short',
                 day: 'numeric',
                 year: 'numeric',

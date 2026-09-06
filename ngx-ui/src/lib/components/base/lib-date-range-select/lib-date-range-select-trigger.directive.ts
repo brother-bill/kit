@@ -9,7 +9,7 @@ import { Directive, ElementRef, inject, input } from '@angular/core';
  * <button libDateRangeSelectTrigger [panel]="datePanel">
  *   {{ datePanel.displayValue() }}
  * </button>
- * <lib-date-range-select-panel #datePanel />
+ * <lib-date-range-select-panel #datePanel [label]="'my.label.key' | translate" />
  * ```
  */
 @Directive({

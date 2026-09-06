@@ -17,7 +17,7 @@ class FakeLoader {
 @Component({
     standalone: true,
     imports: [LibDateRangeSelectPanelComponent],
-    template: `<lib-date-range-select-panel [(value)]="value" />`,
+    template: `<lib-date-range-select-panel label="Date" [(value)]="value" />`,
 })
 class HostComponent {
     value: WritableSignal<DateRangeValue | null> = signal<DateRangeValue | null>(null);
