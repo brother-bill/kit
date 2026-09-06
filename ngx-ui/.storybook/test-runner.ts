@@ -363,8 +363,24 @@ const config: TestRunnerConfig = {
     },
 
     async postVisit(page, context) {
-        const storyContext = await getStoryContext(page, context);
+        // Page first, context second — NOT the other way round.
+        //
+        // `getStoryContext` is not a local lookup: it evaluates
+        // `globalThis.__getContext` inside the page, and that global is
+        // installed by the test-runner as part of bringing the story up. Ask
+        // for it while the page is still coming up and it is simply not there
+        // yet, which surfaces as `TypeError: globalThis.__getContext is not a
+        // function` — an error that names the symptom and hides the cause,
+        // because the story itself is fine (the two that failed are one-line
+        // stories with no play function at all).
+        //
+        // This only ever bites under load, which is why it survived two green
+        // consecutive container runs and then failed on the workflow's first
+        // real GHA run (2026-09-06, run 34033207647): 157 snapshots passed and
+        // 2 stories died here. Waiting for readiness first removes the race
+        // rather than widening a tolerance — the assertions below are unchanged.
         await waitForPageReady(page);
+        const storyContext = await getStoryContext(page, context);
         // Give overlay/panel play functions' final state a settled frame.
         await page.evaluate(() => new Promise(requestAnimationFrame));
 

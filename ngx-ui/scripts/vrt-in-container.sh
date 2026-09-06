@@ -25,7 +25,11 @@ SCRIPT="test-storybook:vrt"
 BROWSER_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/ngx-ui-vrt-browsers"
 mkdir -p "$BROWSER_CACHE"
 
+# COREPACK_ENABLE_DOWNLOAD_PROMPT=0: on a fresh image corepack asks whether it
+# may download pnpm and, with no TTY, waits forever. The run then dies before
+# VRT starts, with an empty log and a bare exit 1.
 docker run --rm --ipc=host \
+    -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     -v "$PWD":/workspace \
     -v "$BROWSER_CACHE":/vrt-browsers \
     -w /workspace/libs/ngx-ui \
@@ -33,7 +37,16 @@ docker run --rm --ipc=host \
     -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
     node:22-bookworm bash -ec "
         corepack enable >/dev/null
-        pnpm exec playwright install-deps chromium >/dev/null
+        # Not silenced. This shells out to apt-get, so it is the step most
+        # likely to fail on a machine with no network route to the Debian
+        # mirrors - and when it did, set -e killed the run with an empty log
+        # and a bare exit 1, which tells the operator nothing at all.
+        if ! pnpm exec playwright install-deps chromium; then
+            echo 'vrt-in-container: playwright install-deps chromium failed.' >&2
+            echo 'It installs the Chromium system libraries via apt-get, so this' >&2
+            echo 'is usually no network route to the Debian mirrors.' >&2
+            exit 1
+        fi
         pnpm exec playwright install chromium
         trap 'chown -R \"\$HOST_UID:\$HOST_GID\" storybook-static .storybook/__image_snapshots__ /vrt-browsers 2>/dev/null || true' EXIT
         pnpm run build-storybook
