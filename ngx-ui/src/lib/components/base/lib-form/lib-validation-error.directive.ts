@@ -18,8 +18,7 @@
 //   <lib-error libValidationError />
 // </lib-form-field>
 
-import type { OnInit } from '@angular/core';
-import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
+import { DestroyRef, Directive, ElementRef, effect, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { ValidationErrors } from '@angular/forms';
 import { injectOptionalTranslate } from '../../../providers/optional-translate';
@@ -30,28 +29,23 @@ import { LibErrorMessagesDirective } from './lib-error-messages.directive';
     selector: '[libValidationError]',
     standalone: true,
 })
-export class LibValidationErrorDirective implements OnInit {
+export class LibValidationErrorDirective {
     private readonly parent = inject(LibErrorMessagesDirective, { optional: true });
     private readonly el = inject(ElementRef<HTMLElement>);
     private readonly translate = injectOptionalTranslate();
     private readonly destroyRef = inject(DestroyRef);
     private readonly globalPrefix = inject(LIB_VALIDATION_ERROR_PREFIX, { optional: true });
 
-    private lastErrors: ValidationErrors | null = null;
-
     constructor() {
         // Without ngx-translate there are no language changes to react to;
         // rendering falls back to the built-in English defaults below.
         this.translate?.onLangChange
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => this.render(this.lastErrors));
-    }
+            .subscribe(() => this.render(this.parent?.errors() ?? null));
 
-    ngOnInit(): void {
-        if (!this.parent) return;
-        this.parent.errors$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(errors => {
-            this.lastErrors = errors;
-            this.render(errors);
+        effect(() => {
+            if (!this.parent) return;
+            this.render(this.parent.errors());
         });
     }
 

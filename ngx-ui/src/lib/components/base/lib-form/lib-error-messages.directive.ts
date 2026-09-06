@@ -9,12 +9,11 @@
 // </lib-form-field>
 
 import type { AfterViewInit } from '@angular/core';
-import { DestroyRef, Directive, contentChild, inject, input } from '@angular/core';
+import { DestroyRef, Directive, contentChild, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { ValidationErrors } from '@angular/forms';
 import { FormGroupDirective, NgForm } from '@angular/forms';
-import type { Observable } from 'rxjs';
-import { BehaviorSubject, merge } from 'rxjs';
+import { merge } from 'rxjs';
 import { LibInputDirective } from '../lib-form-field/lib-input.directive';
 import { LibSelectComponent } from '../lib-select/lib-select.component';
 
@@ -33,8 +32,10 @@ export class LibErrorMessagesDirective implements AfterViewInit {
      */
     readonly prefix = input<string | undefined>();
 
-    readonly errors$: Observable<ValidationErrors | null>;
-    private readonly errorsSubject = new BehaviorSubject<ValidationErrors | null>(null);
+    private readonly _errors = signal<ValidationErrors | null>(null);
+    /** Current validation errors of the projected control. */
+    readonly errors = this._errors.asReadonly();
+
     private readonly form: NgForm | FormGroupDirective;
     private readonly destroyRef = inject(DestroyRef);
 
@@ -48,19 +49,18 @@ export class LibErrorMessagesDirective implements AfterViewInit {
             );
         }
         this.form = form;
-        this.errors$ = this.errorsSubject.asObservable();
     }
 
     ngAfterViewInit(): void {
         const ctrl = this.libInput()?.ngControl ?? this.libSelect()?.ngControl;
         if (!ctrl) return;
 
-        this.errorsSubject.next(ctrl.errors ?? null);
+        this._errors.set(ctrl.errors ?? null);
 
         merge(this.form.ngSubmit, ctrl.statusChanges!)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => {
-                this.errorsSubject.next(ctrl.errors ?? null);
+                this._errors.set(ctrl.errors ?? null);
             });
     }
 }

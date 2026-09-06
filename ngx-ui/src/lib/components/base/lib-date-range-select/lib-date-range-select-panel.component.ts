@@ -114,7 +114,7 @@ export class LibDateRangeSelectPanelComponent {
     calendarRange = signal<CalendarRange>({ start: null, end: null });
 
     /** Whether we're selecting the start or end date */
-    protected selectingEnd = false;
+    protected readonly selectingEnd = signal(false);
 
     /**
      * Shared floating-panel behavior. Outside-click dismissal happens at
@@ -227,10 +227,10 @@ export class LibDateRangeSelectPanelComponent {
 
         const currentRange = this.calendarRange();
 
-        if (!this.selectingEnd || !currentRange.start) {
+        if (!this.selectingEnd() || !currentRange.start) {
             // First click or no start date - set start date
             this.calendarRange.set({ start: date, end: null });
-            this.selectingEnd = true;
+            this.selectingEnd.set(true);
         } else {
             // Second click - set end date (swap if needed)
             const start = currentRange.start;
@@ -247,7 +247,7 @@ export class LibDateRangeSelectPanelComponent {
             }
 
             this.calendarRange.set({ start: newStart, end: newEnd });
-            this.selectingEnd = false;
+            this.selectingEnd.set(false);
 
             // Clear preset when manually selecting dates
             this.selectedPreset.set([]);
@@ -296,7 +296,7 @@ export class LibDateRangeSelectPanelComponent {
         this.value.set(null);
         this.selectedPreset.set([]);
         this.calendarRange.set({ start: null, end: null });
-        this.selectingEnd = false;
+        this.selectingEnd.set(false);
         // valueChange is automatically emitted by the model signal
     }
 

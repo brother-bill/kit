@@ -121,6 +121,41 @@ describe('LibPillTreePanelComponent', () => {
         expect(panelInst.displayValue()).toBe('Groceries');
     });
 
+    it('Enter on the active parent node toggles its expansion', async () => {
+        setup();
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.detectChanges();
+        // treeNodes is seeded in an afterRenderEffect — wait for it before querying the tree.
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const parentItem = fixture.nativeElement.querySelector(
+            '[data-value="food"]',
+        ) as HTMLElement;
+        expect(parentItem).not.toBeNull();
+        // The Aria tree marks its active item with data-active (first item by default).
+        expect(parentItem.getAttribute('data-active')).toBe('true');
+        const group = fixture.nativeElement.querySelector('.tree-group') as HTMLElement;
+        expect(group.classList.contains('is-expanded')).toBe(false);
+
+        // The tree's own keydown handler swallows keys it handles (stopPropagation), so
+        // the panel-level Enter branch fires for keydowns that bypass the tree list —
+        // dispatch from the tree body, which the panel handler resolves against the
+        // active item.
+        const treeBody = fixture.nativeElement.querySelector('.tree-body') as HTMLElement;
+        treeBody.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+        );
+        fixture.detectChanges();
+        expect(group.classList.contains('is-expanded')).toBe(true);
+
+        treeBody.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+        );
+        fixture.detectChanges();
+        expect(group.classList.contains('is-expanded')).toBe(false);
+    });
+
     it('displayValue summarises multi-selection by leaf count, ignoring parent values', () => {
         setup();
         const fixture = TestBed.createComponent(HostComponent);

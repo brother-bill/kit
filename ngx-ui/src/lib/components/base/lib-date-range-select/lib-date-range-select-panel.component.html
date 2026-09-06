@@ -27,7 +27,7 @@
     <div class="custom-calendar-section">
         <div class="calendar-header">
             <span class="calendar-label">Custom range</span>
-            @if (selectingEnd) {
+            @if (selectingEnd()) {
             <span class="calendar-hint">Select end date</span>
             } @else if (calendarRange().start) {
             <span class="calendar-hint">Select end date</span>

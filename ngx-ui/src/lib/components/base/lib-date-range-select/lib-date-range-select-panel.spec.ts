@@ -89,6 +89,34 @@ describe('LibDateRangeSelectPanelComponent', () => {
         expect(panel.displayValue()).toBe('Date');
     });
 
+    it('custom range: first calendar click arms end-date selection, second click emits the range', async () => {
+        setup();
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.detectChanges();
+        // Let the afterRenderEffect that syncs value -> calendarRange run first.
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const calendarDe = fixture.debugElement.query(({ name }) => name === 'lib-calendar');
+        expect(calendarDe).not.toBeNull();
+
+        const start = new Date(2026, 0, 10);
+        const end = new Date(2026, 0, 20);
+
+        calendarDe.triggerEventHandler('selectedChange', start);
+        fixture.detectChanges();
+
+        // Mid-selection: hint prompts for the end date, nothing emitted yet.
+        const hint = fixture.nativeElement.querySelector('.calendar-hint') as HTMLElement;
+        expect(hint.textContent).toContain('Select end date');
+        expect(fixture.componentInstance.value()).toBeNull();
+
+        calendarDe.triggerEventHandler('selectedChange', end);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.value()).toEqual({ preset: null, start, end });
+    });
+
     it('hasSelection reflects whether a value is set', () => {
         setup();
         const fixture = TestBed.createComponent(HostComponent);
