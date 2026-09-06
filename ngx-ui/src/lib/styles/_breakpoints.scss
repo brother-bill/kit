@@ -29,7 +29,19 @@
 // Or pull just the values:
 //   .a { max-width: bp.$lg; }
 //
+// The mixins emit their media queries in `em`, not `px` (WCAG 2.2 SC 1.4.4):
+// in media-query context `1em` is the browser's *initial* font size — the
+// user's default-font-size setting, unaffected by any `html { font-size }` —
+// so a raised default font brings the compact layout in exactly when the
+// text needs the room. At the factory 16px default the queries resolve to
+// the same pixel thresholds as before. The `$xs..$xl` values stay in px:
+// they are the canonical numbers (mirrored in TS) and remain correct for
+// property use (`max-width: bp.$lg`), where `em` would wrongly resolve
+// against the element's own font size.
+//
 // =============================================================================
+
+@use 'sass:math';
 
 $xs: 320px !default;
 $sm: 600px !default;
@@ -52,10 +64,16 @@ $breakpoints: (
     @return map-get($breakpoints, $name);
 }
 
+// px → em at the 16px initial-font-size ratio. Only for media-query output;
+// see the header for why property use keeps px.
+@function to-em($px) {
+    @return math.div($px, 16px) * 1em;
+}
+
 // Render the contained block when the viewport is STRICTLY BELOW the named
 // breakpoint. The `- 1px` is required because CSS media queries are inclusive.
 @mixin below($name) {
-    @media (max-width: #{value($name) - 1px}) {
+    @media (max-width: #{to-em(value($name) - 1px)}) {
         @content;
     }
 }
@@ -63,7 +81,7 @@ $breakpoints: (
 // Render the contained block when the viewport is at or above the named
 // breakpoint.
 @mixin at-or-above($name) {
-    @media (min-width: #{value($name)}) {
+    @media (min-width: #{to-em(value($name))}) {
         @content;
     }
 }
@@ -72,7 +90,7 @@ $breakpoints: (
 // and `$max` (exclusive). Half-open like CSS media queries and the TS
 // `isBetween()` signal.
 @mixin between($min, $max) {
-    @media (min-width: #{value($min)}) and (max-width: #{value($max) - 1px}) {
+    @media (min-width: #{to-em(value($min))}) and (max-width: #{to-em(value($max) - 1px)}) {
         @content;
     }
 }

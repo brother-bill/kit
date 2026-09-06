@@ -178,8 +178,22 @@ export class LibPillSelectPanelComponent {
     /** Icon displayed on the trigger when nothing selected */
     icon = input<string>('label');
 
-    /** Label shown when no selection. Required so consumers pass a translated string. */
-    label = input.required<string>();
+    /**
+     * Label shown when no selection.
+     *
+     * Deliberately NOT `input.required` — same reasoning as
+     * `lib-date-range-select-panel`. The documented usage renders the
+     * trigger's `{{ panel.displayValue() }}` ABOVE this element (the panel
+     * takes the trigger via `[triggerElement]`, so the panel must come
+     * second), which means `displayValue()` reads this input during the same
+     * change-detection pass, before its binding is applied — and a required
+     * input read before it is set throws NG0950. The Storybook stories bound
+     * `[label]` perfectly correctly and still rendered an empty crashed story;
+     * the read was just earlier than the binding.
+     *
+     * An empty default resolves in the same pass, so nothing flashes.
+     */
+    label = input<string>('');
 
     /** Whether the component is disabled */
     disabled = input<boolean>(false);

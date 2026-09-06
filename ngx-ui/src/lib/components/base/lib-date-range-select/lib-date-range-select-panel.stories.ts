@@ -31,6 +31,10 @@ const meta: Meta<LibDateRangeSelectPanelComponent> = {
         label: 'Date',
         disabled: false,
         value: null,
+        // Pinned to match the June-2026 dates the stories use. Without it the
+        // preset labels read the real clock ("This month (September)") and the
+        // VRT baseline rots monthly.
+        referenceDate: new Date(2026, 5, 15),
     },
     render: (args) => ({
         props: args,
@@ -50,6 +54,7 @@ const meta: Meta<LibDateRangeSelectPanelComponent> = {
                     [label]="label"
                     [disabled]="disabled"
                     [value]="value"
+                    [referenceDate]="referenceDate"
                     [triggerElement]="trigger" />
             </div>
         `,

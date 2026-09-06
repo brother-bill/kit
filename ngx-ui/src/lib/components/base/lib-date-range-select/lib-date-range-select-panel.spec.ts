@@ -23,10 +23,24 @@ class HostComponent {
     value: WritableSignal<DateRangeValue | null> = signal<DateRangeValue | null>(null);
 }
 
+@Component({
+    standalone: true,
+    imports: [LibDateRangeSelectPanelComponent],
+    template: `<lib-date-range-select-panel
+        label="Date"
+        [(value)]="value"
+        [referenceDate]="referenceDate" />`,
+})
+class PinnedClockHostComponent {
+    value: WritableSignal<DateRangeValue | null> = signal<DateRangeValue | null>(null);
+    referenceDate = new Date(2026, 5, 15);
+}
+
 const setup = () =>
     TestBed.configureTestingModule({
         imports: [
             HostComponent,
+            PinnedClockHostComponent,
             TranslateModule.forRoot({ loader: { provide: TranslateLoader, useClass: FakeLoader } }),
         ],
     });
@@ -75,6 +89,29 @@ describe('LibDateRangeSelectPanelComponent', () => {
         panel.clear();
         fixture.detectChanges();
         expect(fixture.componentInstance.value()).toBeNull();
+    });
+
+    it('referenceDate pins the clock the preset labels read (stories/VRT determinism)', () => {
+        setup();
+        const fixture = TestBed.createComponent(PinnedClockHostComponent);
+        fixture.detectChanges();
+
+        const panelDe = fixture.debugElement.query(
+            ({ name }) => name === 'lib-date-range-select-panel',
+        );
+        const panel = panelDe.componentInstance as LibDateRangeSelectPanelComponent;
+
+        // June 2026, whatever today's real date is.
+        expect(panel.presetOptions().find(o => o.value === 'thisMonth')?.label).toBe(
+            'This month (June)',
+        );
+        expect(panel.presetOptions().find(o => o.value === 'lastMonth')?.label).toBe(
+            'Last month (May)',
+        );
+
+        panel.value.set({ preset: 'thisMonth', start: new Date(2026, 5, 1), end: new Date(2026, 5, 30) });
+        fixture.detectChanges();
+        expect(panel.displayValue()).toBe('This month (June)');
     });
 
     it('displayValue falls back to label when no selection', () => {

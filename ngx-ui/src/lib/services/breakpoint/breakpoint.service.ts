@@ -80,25 +80,34 @@ export interface ResponsiveState {
  * is preserved for back-compat with consumers that haven't migrated yet.
  */
 /**
+ * px → em at the 16px initial-font-size ratio, for media-query strings. In
+ * media-query context `1em` is the browser's *initial* font size (the user's
+ * default-font-size setting), so em queries move with enlarged text — WCAG
+ * 2.2 SC 1.4.4 — while resolving to the same pixel thresholds at the factory
+ * 16px default. Mirrors `to-em()` in `_breakpoints.scss`; keep in lockstep.
+ */
+const toEm = (px: number): string => `${px / 16}em`;
+
+/**
  * Mutually-exclusive media queries — one per breakpoint band. CDK fires the
  * observable when ANY of these flips its match status, which happens exactly
  * when crossing a band boundary. The `name` is what we surface as `current()`.
  */
 const BAND_QUERIES: readonly { name: LibBreakpointName; query: string }[] = [
-    { name: 'xs', query: `(max-width: ${LIB_BREAKPOINTS.sm - 1}px)` },
+    { name: 'xs', query: `(max-width: ${toEm(LIB_BREAKPOINTS.sm - 1)})` },
     {
         name: 'sm',
-        query: `(min-width: ${LIB_BREAKPOINTS.sm}px) and (max-width: ${LIB_BREAKPOINTS.md - 1}px)`,
+        query: `(min-width: ${toEm(LIB_BREAKPOINTS.sm)}) and (max-width: ${toEm(LIB_BREAKPOINTS.md - 1)})`,
     },
     {
         name: 'md',
-        query: `(min-width: ${LIB_BREAKPOINTS.md}px) and (max-width: ${LIB_BREAKPOINTS.lg - 1}px)`,
+        query: `(min-width: ${toEm(LIB_BREAKPOINTS.md)}) and (max-width: ${toEm(LIB_BREAKPOINTS.lg - 1)})`,
     },
     {
         name: 'lg',
-        query: `(min-width: ${LIB_BREAKPOINTS.lg}px) and (max-width: ${LIB_BREAKPOINTS.xl - 1}px)`,
+        query: `(min-width: ${toEm(LIB_BREAKPOINTS.lg)}) and (max-width: ${toEm(LIB_BREAKPOINTS.xl - 1)})`,
     },
-    { name: 'xl', query: `(min-width: ${LIB_BREAKPOINTS.xl}px)` },
+    { name: 'xl', query: `(min-width: ${toEm(LIB_BREAKPOINTS.xl)})` },
 ];
 
 /** Numeric ordering for `isAtOrAbove` / `isBelow` / `isBetween` math. */
@@ -266,6 +275,14 @@ export class BreakpointService {
      */
     private detectInitialBand(): LibBreakpointName {
         if (typeof window === 'undefined') return 'lg';
+        // Evaluate the actual band queries so the initial answer agrees with
+        // the observer's em-based thresholds under an enlarged default font.
+        if (typeof window.matchMedia === 'function') {
+            const band = BAND_QUERIES.find(b => window.matchMedia(b.query).matches);
+            if (band) return band.name;
+        }
+        // Fallback (jsdom mocks matchMedia to match nothing): px compare,
+        // which assumes the factory 16px default font.
         const w = window.innerWidth;
         if (w >= LIB_BREAKPOINTS.xl) return 'xl';
         if (w >= LIB_BREAKPOINTS.lg) return 'lg';

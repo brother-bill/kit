@@ -152,18 +152,18 @@
         --ui-inverse-surface: #2c322e;
         --ui-inverse-on-surface: #ffffff;
         --ui-inverse-primary: #8ed5b1;
-        --ui-success: #286d2c;
+        --ui-success: #0a3d10;
         --ui-on-success: #ffffff;
         --ui-success-container: #c8e6c9;
-        --ui-on-success-container: #1b5e20;
-        --ui-warn: #b34c00;
+        --ui-on-success-container: #0a3d10;
+        --ui-warn: #7a2800;
         --ui-on-warn: #ffffff;
         --ui-warn-container: #ffe0b2;
-        --ui-on-warn-container: #7a2800;
-        --ui-info: #1565c0;
+        --ui-on-warn-container: #5d2e00;
+        --ui-info: #0d47a1;
         --ui-on-info: #ffffff;
         --ui-info-container: #bbdefb;
-        --ui-on-info-container: #0d47a1;
+        --ui-on-info-container: #002e69;
 }
 
 /// High-contrast dark roles (mcu contrast 1.0). Include inside your
@@ -206,15 +206,15 @@
         --ui-inverse-surface: #dee4de;
         --ui-inverse-on-surface: #000000;
         --ui-inverse-primary: #005337;
-        --ui-success: #81c784;
+        --ui-success: #a5d6a7;
         --ui-on-success: #0a3d10;
         --ui-success-container: #1b5e20;
         --ui-on-success-container: #c8e6c9;
-        --ui-warn: #ffb74d;
-        --ui-on-warn: #7a2800;
+        --ui-warn: #ffcc80;
+        --ui-on-warn: #5d2e00;
         --ui-warn-container: #5d2e00;
         --ui-on-warn-container: #ffe0b2;
-        --ui-info: #64b5f6;
+        --ui-info: #90caf9;
         --ui-on-info: #002e69;
         --ui-info-container: #0d47a1;
         --ui-on-info-container: #bbdefb;
@@ -367,18 +367,18 @@ $colors-light-hc: (
     'inverse-surface': #2c322e,
     'inverse-on-surface': #ffffff,
     'inverse-primary': #8ed5b1,
-    'success': #286d2c,
+    'success': #0a3d10,
     'on-success': #ffffff,
     'success-container': #c8e6c9,
-    'on-success-container': #1b5e20,
-    'warn': #b34c00,
+    'on-success-container': #0a3d10,
+    'warn': #7a2800,
     'on-warn': #ffffff,
     'warn-container': #ffe0b2,
-    'on-warn-container': #7a2800,
-    'info': #1565c0,
+    'on-warn-container': #5d2e00,
+    'info': #0d47a1,
     'on-info': #ffffff,
     'info-container': #bbdefb,
-    'on-info-container': #0d47a1,
+    'on-info-container': #002e69,
 );
 
 $colors-dark-hc: (
@@ -419,15 +419,15 @@ $colors-dark-hc: (
     'inverse-surface': #dee4de,
     'inverse-on-surface': #000000,
     'inverse-primary': #005337,
-    'success': #81c784,
+    'success': #a5d6a7,
     'on-success': #0a3d10,
     'success-container': #1b5e20,
     'on-success-container': #c8e6c9,
-    'warn': #ffb74d,
-    'on-warn': #7a2800,
+    'warn': #ffcc80,
+    'on-warn': #5d2e00,
     'warn-container': #5d2e00,
     'on-warn-container': #ffe0b2,
-    'info': #64b5f6,
+    'info': #90caf9,
     'on-info': #002e69,
     'info-container': #0d47a1,
     'on-info-container': #bbdefb,

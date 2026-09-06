@@ -90,6 +90,29 @@ const SEMANTIC = {
         info: '#64b5f6', 'on-info': '#002e69',
         'info-container': '#0d47a1', 'on-info-container': '#bbdefb',
     },
+    // Dedicated high-contrast variants for the `.contrast-high` axis, mirroring
+    // how mcu contrast-1.0 pushes accent roles toward the extremes. The standard
+    // hexes clear 4.5:1 on resting surfaces but not on hover-composited ones:
+    // hc-light success #286d2c hit 4.29:1 on surface-container (#dee4de) under
+    // an 8% black hover wash (caught by the storybook hover-contrast sweep on
+    // the sidenav-nav trailing balances).
+    lightHc: {
+        // success from #286d2c to #0a3d10: 8.4:1 on the hovered container.
+        success: '#0a3d10', 'on-success': '#ffffff',
+        'success-container': '#c8e6c9', 'on-success-container': '#0a3d10',
+        warn: '#7a2800', 'on-warn': '#ffffff',
+        'warn-container': '#ffe0b2', 'on-warn-container': '#5d2e00',
+        info: '#0d47a1', 'on-info': '#ffffff',
+        'info-container': '#bbdefb', 'on-info-container': '#002e69',
+    },
+    darkHc: {
+        success: '#a5d6a7', 'on-success': '#0a3d10',
+        'success-container': '#1b5e20', 'on-success-container': '#c8e6c9',
+        warn: '#ffcc80', 'on-warn': '#5d2e00',
+        'warn-container': '#5d2e00', 'on-warn-container': '#ffe0b2',
+        info: '#90caf9', 'on-info': '#002e69',
+        'info-container': '#0d47a1', 'on-info-container': '#bbdefb',
+    },
 };
 
 
@@ -242,7 +265,8 @@ function buildScheme(seedHex, opts, isDark, contrast) {
 }
 
 function colorsFor(isDark, cfg, contrastOverride) {
-    const scheme = buildScheme(cfg.seed, cfg, isDark, contrastOverride ?? cfg.contrast ?? 0);
+    const contrast = contrastOverride ?? cfg.contrast ?? 0;
+    const scheme = buildScheme(cfg.seed, cfg, isDark, contrast);
     const mdc = MaterialDynamicColors;
     const out = {};
     for (const role of ROLES) {
@@ -251,7 +275,9 @@ function colorsFor(isDark, cfg, contrastOverride) {
             out[kebab(role)] = hexFromArgb(dc.getArgb(scheme));
         }
     }
-    Object.assign(out, SEMANTIC[isDark ? 'dark' : 'light']);
+    // Hand-authored semantics follow the contrast axis like the mcu roles do.
+    const hc = contrast >= 1;
+    Object.assign(out, SEMANTIC[isDark ? (hc ? 'darkHc' : 'dark') : hc ? 'lightHc' : 'light']);
     return out;
 }
 
@@ -342,8 +368,7 @@ function main() {
     const light = colorsFor(false, cfg);
     const dark = colorsFor(true, cfg);
     // High-contrast variants (mcu contrastLevel 1.0) for the `.contrast-high`
-    // theme axis. SEMANTIC hexes are shared with the standard palette — they
-    // already clear 4.5:1; dedicated hc semantic hexes are a future refinement.
+    // theme axis, including the dedicated SEMANTIC.lightHc/darkHc hexes.
     const lightHc = colorsFor(false, cfg, 1.0);
     const darkHc = colorsFor(true, cfg, 1.0);
     const tokens = brandTokens(cfg);

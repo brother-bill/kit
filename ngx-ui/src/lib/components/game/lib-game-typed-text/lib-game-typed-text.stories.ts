@@ -64,5 +64,11 @@ const meta: Meta<LibGameTypedTextComponent> = {
 export default meta;
 type Story = StoryObj<LibGameTypedTextComponent>;
 
-export const Typing: Story = {};
+export const Typing: Story = {
+    // The reveal is JS-driven (40 chars/s + punctuation pauses), so a
+    // screenshot catches it at an arbitrary character count — `animations:
+    // 'disabled'` freezes CSS animations, not timers. Instant covers the
+    // fully-rendered look; this story exists for the motion itself.
+    parameters: { vrt: { disable: true } },
+};
 export const Instant: Story = { args: { instant: true } };
