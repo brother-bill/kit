@@ -1,3 +1,4 @@
+import type { TemplateRef } from '@angular/core';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -14,6 +15,9 @@ import { LibSidenavNavComponent } from '../lib-sidenav-nav/lib-sidenav-nav.compo
 import type {
     LibSidenavNavSection,
     LibSidenavNavClickEvent,
+    LibSidenavNavTrackByFn,
+    LibSidenavNavItemTrailingContext,
+    LibSidenavNavSectionTrailingContext,
 } from '../lib-sidenav-nav/lib-sidenav-nav.types';
 
 /**
@@ -67,6 +71,9 @@ import type {
                         <div class="lib-sidenav-nav-wrapper">
                             <lib-sidenav-nav
                                 [sections]="sections()"
+                                [trackBy]="navTrackBy()"
+                                [itemTrailingTemplate]="navItemTrailingTemplate()"
+                                [sectionTrailingTemplate]="navSectionTrailingTemplate()"
                                 (itemClick)="navItemClick.emit($event)" />
                         </div>
                         }
@@ -88,6 +95,14 @@ import type {
 export class LibSidenavComponent {
     // ===== Inputs =====
     sections = input<LibSidenavNavSection[]>([]);
+
+    // Forwarded verbatim to the inner lib-sidenav-nav (which this component
+    // instantiates, so consumers can't bind it directly).
+    navTrackBy = input<LibSidenavNavTrackByFn>();
+    navItemTrailingTemplate = input<TemplateRef<LibSidenavNavItemTrailingContext> | null>(null);
+    navSectionTrailingTemplate = input<TemplateRef<LibSidenavNavSectionTrailingContext> | null>(
+        null,
+    );
 
     /** Backdrop in `over` mode. Null = auto (shown in over mode). */
     hasBackdrop = input<boolean | null>(null);
