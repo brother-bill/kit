@@ -9,7 +9,7 @@ This form system is a self-contained part of ngx-ui built on Angular Aria and CD
 - **Input Clear**: `[libInputClear]` adds a clear button to any input
 - **Number Formatting**: `[libNumberFormat]` — automatic decimal formatting on blur
 - **Error Messages**: `[libErrorMessages]` + `[libValidationError]` — auto-populate `<lib-error>` with translated validation messages
-- **Required Indicator**: `[libRequired]` — auto-detects `Validators.required` and adds `aria-required` + visual asterisk
+- **Required Indicator**: `[libRequired]` — auto-detects `Validators.required` and adds `aria-required`; the visual asterisk is rendered by `<lib-form-field>` from its control's `required` signal
 - **Form Field Sizing**: `.lib-form-sm` / `.lib-form-lg` wrapper classes
 
 ## Installation
@@ -270,7 +270,7 @@ Translation lookup order:
 
 ### 6. Required Indicator Directive
 
-Automatically detects `Validators.required` on the bound control, sets `aria-required="true"`, and adds a visual `*` marker to the nearest `<lib-label>` inside the enclosing `<lib-form-field>`.
+Automatically detects `Validators.required` on the bound control and sets `aria-required="true"`. The visual `*` marker is not the directive's doing: `<lib-form-field>` renders it from its control's `LibFormFieldControl.required` signal (`libInput` / `lib-select` derive that from the same validator), so aria state and asterisk agree by construction.
 
 ```typescript
 import {LibRequiredDirective} from '@singularity/ngx-ui';
@@ -300,7 +300,7 @@ Valid selector forms:
 <input libInput [(ngModel)]="value" libRequired />
 ```
 
-The directive watches `statusChanges` and updates the marker dynamically if validators are added or removed at runtime.
+The directive watches `statusChanges` and updates `aria-required` dynamically if validators are added or removed at runtime; the form field's asterisk tracks the same changes through the control's `required` signal.
 
 ### 7. Form Field Sizing
 
@@ -536,7 +536,7 @@ All components follow WCAG 2.1 AA:
 - `<lib-error>` carries `role="alert"` and `aria-live="polite"` for screen-reader announcements
 - `aria-describedby` on the input is kept in sync with active `<lib-hint>` and `<lib-error>` ids
 - `[libInputClear]` button must receive an accessible name from the consumer (see example above)
-- `[libRequired]` adds `aria-required="true"` and a visual `*` marker
+- `[libRequired]` adds `aria-required="true"`; the visual `*` marker is rendered by `<lib-form-field>` (aria-hidden, so screen readers hear the aria state, not the asterisk)
 
 ## API Reference
 

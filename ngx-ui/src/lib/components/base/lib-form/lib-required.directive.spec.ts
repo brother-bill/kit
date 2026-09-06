@@ -3,6 +3,9 @@ import { Component } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { describe, it, expect } from 'vitest';
 import { LibRequiredDirective } from './lib-required.directive';
+import { LibFormFieldComponent } from '../lib-form-field/lib-form-field.component';
+import { LibInputDirective } from '../lib-form-field/lib-input.directive';
+import { LibLabelComponent } from '../lib-form-field/lib-form-field-parts';
 
 @Component({
     standalone: true,
@@ -58,5 +61,44 @@ describe('LibRequiredDirective', () => {
         fixture.detectChanges();
 
         expect(input.getAttribute('aria-required')).toBe('false');
+    });
+
+    it('the asterisk comes from lib-form-field via the control required signal, not DOM injection', () => {
+        @Component({
+            standalone: true,
+            imports: [
+                ReactiveFormsModule,
+                LibRequiredDirective,
+                LibFormFieldComponent,
+                LibInputDirective,
+                LibLabelComponent,
+            ],
+            template: `
+                <lib-form-field>
+                    <lib-label>Email</lib-label>
+                    <input libInput [formControl]="email" libRequired />
+                </lib-form-field>
+            `,
+        })
+        class FieldHost {
+            email = new FormControl('', [Validators.required]);
+        }
+        TestBed.configureTestingModule({ imports: [FieldHost] });
+        const fixture = TestBed.createComponent(FieldHost);
+        fixture.detectChanges();
+
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('.lib-form-field__required')).not.toBeNull();
+        // The legacy Material marker must no longer be injected anywhere.
+        expect(host.querySelector('.mat-mdc-form-field-required-marker')).toBeNull();
+
+        fixture.componentInstance.email.clearValidators();
+        fixture.componentInstance.email.updateValueAndValidity();
+        fixture.detectChanges();
+
+        expect(host.querySelector('.lib-form-field__required')).toBeNull();
+        // libInput (null) and libRequired ('false') both bind aria-required when
+        // not required — either way it must no longer read as required.
+        expect(host.querySelector('input')?.getAttribute('aria-required')).not.toBe('true');
     });
 });
