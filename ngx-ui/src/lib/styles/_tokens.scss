@@ -44,8 +44,25 @@
         // ==========================================
         // TYPOGRAPHY (defaults, overridden by looks)
         // ==========================================
-        --font-family-base: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-            sans-serif;
+        // Follows the brand's UI family rather than hard-coding a system stack.
+        //
+        // `--ui-font-family` is emitted by `static.typography()` inside
+        // `html.look-*.light` / `.dark`, i.e. on the same element as `:root`,
+        // so the substitution resolves. The fallback is the stack this token
+        // used to hold, and it is what renders when no look/mode class is
+        // applied at all (a bare Storybook frame, a page before hydration).
+        //
+        // `.look-retro` redefines this token outright and pmd-online overrides
+        // it in its own styles.scss, so neither is affected.
+        --font-family-base: var(
+            --ui-font-family,
+            system-ui,
+            -apple-system,
+            BlinkMacSystemFont,
+            'Segoe UI',
+            Roboto,
+            sans-serif
+        );
         --font-family-mono: 'Courier New', Consolas, Monaco, monospace;
         --font-size-base: 1rem;
         --line-height-base: 1.5;

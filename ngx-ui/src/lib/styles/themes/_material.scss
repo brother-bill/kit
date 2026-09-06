@@ -54,7 +54,11 @@
     :root {
         // Buttons - Modern rounded
         --button-radius: 6px;
-        --button-font-family: var(--ui-font-family);
+        // No --button-font-family here. It used to say `var(--ui-font-family)`,
+        // which is now what `--font-family-base` resolves to anyway — and the
+        // override existed only for buttons, so `--input-font-family` kept the
+        // system stack and an input rendered in system-ui beside a button in
+        // the brand sans. Both now follow the base token.
         --button-font-size: 0.875rem;
         --button-font-weight: 500;
         --button-min-height: 40px;
