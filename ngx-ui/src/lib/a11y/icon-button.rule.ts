@@ -24,19 +24,13 @@ export const iconButtonRule: ValidationRule = {
                 );
 
             if (hasOnlyIcons) {
+                // No auto-fix: deriving an aria-label from the icon name would
+                // silently ship an untranslated English label. Surfacing the
+                // violation in dev is the fix.
                 return {
                     severity: 'error',
                     message: 'Icon button missing accessible label',
                     element,
-                    fix: () => {
-                        // Auto-fix based on icon name. lib-icon exposes its name via
-                        // the data-icon attribute.
-                        const icon = element.querySelector('mat-icon, lib-icon');
-                        const iconName = icon?.getAttribute('data-icon') ?? icon?.textContent ?? '';
-                        if (iconName.trim()) {
-                            element.setAttribute('aria-label', iconName.trim().replace(/_/g, ' '));
-                        }
-                    },
                 };
             }
         }

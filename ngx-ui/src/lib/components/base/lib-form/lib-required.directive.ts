@@ -1,8 +1,10 @@
 // Required Visual Indicator Directive
 //
-// Automatically detects if a form control has Validators.required and:
-// 1. Adds aria-required attribute
-// 2. Adds required asterisk (*) to the form-field label
+// Automatically detects if a form control has Validators.required and adds the
+// aria-required attribute. The visual asterisk is not this directive's job:
+// <lib-form-field> renders it from its control's LibFormFieldControl.required
+// signal (libInput / lib-select derive that from the same validator), so the
+// marker and aria state agree by construction — no DOM-walking.
 //
 // Usage:
 // <lib-form-field>
@@ -16,7 +18,7 @@
 // });
 
 import type { AfterViewInit } from '@angular/core';
-import { DestroyRef, Directive, ElementRef, Renderer2, inject, signal } from '@angular/core';
+import { DestroyRef, Directive, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgControl, Validators } from '@angular/forms';
 
@@ -36,93 +38,20 @@ export class LibRequiredDirective implements AfterViewInit {
      */
     readonly isRequired = signal(false);
 
-    private readonly host = inject(ElementRef);
-    private readonly renderer = inject(Renderer2);
     private readonly ngControl = inject(NgControl);
     private readonly destroyRef = inject(DestroyRef);
 
     ngAfterViewInit(): void {
-        this.checkRequired();
-        this.watchValidatorChanges();
-    }
-
-    private checkRequired(): void {
         const control = this.ngControl.control;
         if (!control) {
             return;
         }
 
-        // Check if control has required validator
-        const required = control.hasValidator(Validators.required);
-        this.isRequired.set(required);
+        this.isRequired.set(control.hasValidator(Validators.required));
 
-        if (required) {
-            this.addRequiredMarkerToLabel();
-        }
-    }
-
-    private watchValidatorChanges(): void {
         // Watch for validator changes (e.g., setValidators, clearValidators)
-        const control = this.ngControl.control;
-        if (!control) {
-            return;
-        }
-
         control.statusChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-            const wasRequired = this.isRequired();
-            const isNowRequired = control.hasValidator(Validators.required);
-            this.isRequired.set(isNowRequired);
-
-            // Update marker if required status changed
-            if (wasRequired !== isNowRequired) {
-                if (isNowRequired) {
-                    this.addRequiredMarkerToLabel();
-                } else {
-                    this.removeRequiredMarkerFromLabel();
-                }
-            }
+            this.isRequired.set(control.hasValidator(Validators.required));
         });
-    }
-
-    private addRequiredMarkerToLabel(): void {
-        const matFormField = this.host.nativeElement.closest('.mat-mdc-form-field');
-        if (!matFormField) {
-            return;
-        }
-
-        const label = matFormField.querySelector('label');
-        if (!label) {
-            return;
-        }
-
-        // Check if marker already exists
-        if (label.querySelector('.mat-mdc-form-field-required-marker')) {
-            return;
-        }
-
-        const span = this.renderer.createElement('span');
-        span.setAttribute(
-            'class',
-            'mat-mdc-form-field-required-marker mdc-floating-label--required',
-        );
-        span.setAttribute('aria-hidden', 'true');
-        this.renderer.appendChild(label, span);
-    }
-
-    private removeRequiredMarkerFromLabel(): void {
-        const matFormField = this.host.nativeElement.closest('.mat-mdc-form-field');
-        if (!matFormField) {
-            return;
-        }
-
-        const label = matFormField.querySelector('label');
-        if (!label) {
-            return;
-        }
-
-        const marker = label.querySelector('.mat-mdc-form-field-required-marker');
-        if (marker) {
-            this.renderer.removeChild(label, marker);
-        }
     }
 }

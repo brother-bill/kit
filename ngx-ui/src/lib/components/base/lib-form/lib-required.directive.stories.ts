@@ -9,9 +9,9 @@ import { LibLabelComponent, LibHintComponent } from '../lib-form-field/lib-form-
 
 /**
  * `libRequired` detects `Validators.required` on the bound reactive control and
- * reflects it as `aria-required` on the input (and a required marker on the
- * label). Applied to a labelled `<input libInput>` whose `lib-form-field` also
- * renders the asterisk. Toggle the validator with the control below.
+ * reflects it as `aria-required` on the input. The label's asterisk is rendered
+ * by `lib-form-field` from its control's `required` signal, which tracks the
+ * same validator. Toggle the validator with the control below.
  */
 @Component({
     selector: 'lib-required-demo',

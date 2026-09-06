@@ -25,10 +25,10 @@ const sections: LibSidenavNavSection[] = [
         title: 'Accounts',
         icon: 'account_balance',
         isCollapsible: true,
-        totalBalance: 4210.55,
+        data: { trailing: '$4,211' },
         items: [
-            { label: 'Checking', icon: 'circle', data: { balance: 1820.3 } },
-            { label: 'Savings', icon: 'circle', data: { balance: 2390.25 } },
+            { label: 'Checking', icon: 'circle', data: { trailing: '$1,820' } },
+            { label: 'Savings', icon: 'circle', data: { trailing: '$2,390' } },
         ],
     },
 ];
@@ -58,7 +58,9 @@ const meta: Meta<LibSidenavComponent> = {
                     [opened]="opened"
                     [position]="position"
                     [rail]="rail"
-                    [sections]="sections">
+                    [sections]="sections"
+                    [navItemTrailingTemplate]="itemTrailing"
+                    [navSectionTrailingTemplate]="sectionTrailing">
                     <h2 lib-sidenav-header style="padding: 1rem; margin: 0;">tt-budget</h2>
                     <div lib-sidenav-footer style="padding: 1rem;">
                         <button libBtn="primary" appearance="text">Settings</button>
@@ -68,6 +70,16 @@ const meta: Meta<LibSidenavComponent> = {
                         <p>Projected page content reflows beside the docked drawer.</p>
                     </section>
                 </lib-sidenav>
+                <ng-template #itemTrailing let-item>
+                    @if (item.data?.trailing) {
+                    <span style="color: var(--ui-success)">{{ item.data.trailing }}</span>
+                    }
+                </ng-template>
+                <ng-template #sectionTrailing let-section>
+                    @if (section.data?.trailing) {
+                    <span style="color: var(--ui-success)">{{ section.data.trailing }}</span>
+                    }
+                </ng-template>
             </div>
         `,
     }),

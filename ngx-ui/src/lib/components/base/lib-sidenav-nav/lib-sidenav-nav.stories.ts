@@ -7,8 +7,10 @@ import type { LibSidenavNavSection } from './lib-sidenav-nav.types';
 /**
  * The navigation list rendered inside `lib-sidenav`. Sections are either route
  * links (`lib-list` + `routerLink`), action buttons, or collapsible
- * expansion-panel groups with running balances. Route links require a router,
- * provided here.
+ * expansion-panel groups. Trailing content (amounts, counts, …) is supplied by
+ * the consumer via `itemTrailingTemplate` / `sectionTrailingTemplate` — the
+ * lib only reserves the layout column. Route links require a router, provided
+ * here.
  */
 const sections: LibSidenavNavSection[] = [
     {
@@ -23,15 +25,15 @@ const sections: LibSidenavNavSection[] = [
         title: 'Accounts',
         icon: 'account_balance',
         isCollapsible: true,
-        totalBalance: 4210.55,
+        data: { trailing: '$4,211' },
         items: [
             {
                 label: 'Checking',
                 icon: 'circle',
-                data: { balance: 1820.3 },
+                data: { trailing: '$1,820' },
                 secondaryActionIcon: 'more_vert',
             },
-            { label: 'Savings', icon: 'circle', data: { balance: 2390.25 } },
+            { label: 'Savings', icon: 'circle', data: { trailing: '$2,390' } },
         ],
     },
     {
@@ -55,8 +57,21 @@ const meta: Meta<LibSidenavNavComponent> = {
         props: args,
         template: `
             <nav aria-label="Primary" style="width: 280px;">
-                <lib-sidenav-nav [sections]="sections" />
+                <lib-sidenav-nav
+                    [sections]="sections"
+                    [itemTrailingTemplate]="itemTrailing"
+                    [sectionTrailingTemplate]="sectionTrailing" />
             </nav>
+            <ng-template #itemTrailing let-item>
+                @if (item.data?.trailing) {
+                <span style="color: var(--ui-success)">{{ item.data.trailing }}</span>
+                }
+            </ng-template>
+            <ng-template #sectionTrailing let-section>
+                @if (section.data?.trailing) {
+                <span style="color: var(--ui-success)">{{ section.data.trailing }}</span>
+                }
+            </ng-template>
         `,
     }),
 };
@@ -68,8 +83,8 @@ export const Default: Story = {};
 
 /**
  * The hover-revealed secondary action is overlaid on the item's right edge;
- * the item must reserve its footprint so the balance text can never sit
- * under it (regression: balance overlap at 272px sidenav width).
+ * the item must reserve its footprint so the trailing content can never sit
+ * under it (regression: trailing-text overlap at 272px sidenav width).
  */
 export const SecondaryActionClearance: Story = {
     play: async ({ canvasElement }) => {
@@ -93,21 +108,21 @@ export const SecondaryActionClearance: Story = {
         const container = canvasElement.querySelector<HTMLElement>(
             '.lib-sidenav-nav-item-container.has-secondary-action',
         )!;
-        const balance = container.querySelector<HTMLElement>('.lib-sidenav-nav-item-balance')!;
+        const trailing = container.querySelector<HTMLElement>('.lib-sidenav-nav-item-trailing')!;
         const action = container.querySelector<HTMLElement>('.lib-sidenav-nav-secondary-action')!;
 
-        // The balance box must end before the overlaid action button starts.
-        await expect(balance.getBoundingClientRect().right).toBeLessThanOrEqual(
+        // The trailing box must end before the overlaid action button starts.
+        await expect(trailing.getBoundingClientRect().right).toBeLessThanOrEqual(
             action.getBoundingClientRect().left,
         );
 
-        // All balances share one right-edge column, action button or not
+        // All trailing slots share one right-edge column, action button or not
         // ("Savings" has no secondary action).
-        const balances = canvasElement.querySelectorAll<HTMLElement>(
-            '.lib-sidenav-nav-item-balance',
+        const trailings = canvasElement.querySelectorAll<HTMLElement>(
+            '.lib-sidenav-nav-item-trailing',
         );
-        await expect(balances.length).toBeGreaterThan(1);
-        const rightEdges = [...balances].map(el => Math.round(el.getBoundingClientRect().right));
+        await expect(trailings.length).toBeGreaterThan(1);
+        const rightEdges = [...trailings].map(el => Math.round(el.getBoundingClientRect().right));
         await expect(new Set(rightEdges).size).toBe(1);
 
         // The header chevron is centered on the same axis as the action button.
@@ -123,12 +138,12 @@ export const SecondaryActionClearance: Story = {
             ),
         ).toBeLessThanOrEqual(1);
 
-        // The header total lines up on the item balance column too.
-        const headerBalance = canvasElement.querySelector<HTMLElement>(
-            '.lib-sidenav-nav-section-balance',
+        // The header's trailing slot lines up on the item trailing column too.
+        const headerTrailing = canvasElement.querySelector<HTMLElement>(
+            '.lib-sidenav-nav-section-trailing',
         )!;
         await expect(
-            Math.abs(headerBalance.getBoundingClientRect().right - rightEdges[0]),
+            Math.abs(headerTrailing.getBoundingClientRect().right - rightEdges[0]),
         ).toBeLessThanOrEqual(1);
     },
 };

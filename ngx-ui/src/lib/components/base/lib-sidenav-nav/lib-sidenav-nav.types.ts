@@ -14,8 +14,11 @@ export interface LibSidenavNavSection {
     /** CSS class for the section */
     class?: string;
 
-    /** Optional total balance to display */
-    totalBalance?: number;
+    /**
+     * Custom data for the section. The lib never reads it; it is available
+     * to consumer-supplied templates (see `sectionTrailingTemplate`).
+     */
+    data?: unknown;
 }
 
 export interface LibSidenavNavItem {
@@ -29,7 +32,7 @@ export interface LibSidenavNavItem {
      */
     subLabel?: string;
 
-    /** Interpolation params for `subLabel` (e.g. `{ amount: '$1,209.77' }`). */
+    /** Interpolation params for `subLabel` (e.g. `{ amount: '…' }`). */
     subLabelParams?: Record<string, unknown>;
 
     /** Router link path */
@@ -72,4 +75,21 @@ export interface LibSidenavNavClickEvent<T = unknown> {
 
     /** Whether this is a secondary action click */
     isSecondaryAction?: boolean;
+}
+
+/**
+ * Consumer-supplied identity for `@for` tracking of nav items. Return a
+ * stable key per item; when absent the lib falls back to `route`, then
+ * `label`+index.
+ */
+export type LibSidenavNavTrackByFn = (item: LibSidenavNavItem, index: number) => string | number;
+
+/** Context of the template rendered at the trailing edge of an item row. */
+export interface LibSidenavNavItemTrailingContext {
+    $implicit: LibSidenavNavItem;
+}
+
+/** Context of the template rendered at the trailing edge of a collapsible section's header. */
+export interface LibSidenavNavSectionTrailingContext {
+    $implicit: LibSidenavNavSection;
 }

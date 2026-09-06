@@ -5,7 +5,11 @@ import { describe, it, expect } from 'vitest';
 import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { LibSidenavNavComponent } from './lib-sidenav-nav.component';
-import type { LibSidenavNavSection, LibSidenavNavClickEvent } from './lib-sidenav-nav.types';
+import type {
+    LibSidenavNavSection,
+    LibSidenavNavItem,
+    LibSidenavNavClickEvent,
+} from './lib-sidenav-nav.types';
 
 class FakeLoader {
     getTranslation() {
@@ -13,7 +17,6 @@ class FakeLoader {
             a11y: {
                 sidenav_navigation_label: 'Primary',
                 more_options_for: 'More options for {{label}}',
-                total_balance: 'Total {{amount}}',
             },
         });
     }
@@ -30,6 +33,33 @@ class HostComponent {
     onClick(e: LibSidenavNavClickEvent) {
         this.clicks.push(e);
     }
+}
+
+@Component({
+    standalone: true,
+    imports: [LibSidenavNavComponent],
+    template: `
+        <lib-sidenav-nav
+            [sections]="sections()"
+            [trackBy]="trackBy"
+            [itemTrailingTemplate]="itemTpl"
+            [sectionTrailingTemplate]="sectionTpl" />
+        <ng-template #itemTpl let-item>
+            <span class="test-item-trailing">{{ item.label }}!</span>
+        </ng-template>
+        <ng-template #sectionTpl let-section>
+            <span class="test-section-trailing">{{ section.title }}!</span>
+        </ng-template>
+    `,
+})
+class TemplatesHostComponent {
+    sections: WritableSignal<LibSidenavNavSection[]> = signal<LibSidenavNavSection[]>([]);
+    trackByCalls: string[] = [];
+    trackBy = (item: LibSidenavNavItem, index: number): string => {
+        const id = `custom-${item.label}-${index}`;
+        this.trackByCalls.push(id);
+        return id;
+    };
 }
 
 const setup = () =>
@@ -159,5 +189,77 @@ describe('LibSidenavNavComponent', () => {
         expect(fixture.componentInstance.clicks[0].isSecondaryAction).toBe(true);
         // secondaryActionData takes priority over data
         expect(fixture.componentInstance.clicks[0].data).toEqual({ kind: 'menu' });
+    });
+
+    it('uses the consumer trackBy for item identity, falling back to route then label+index', () => {
+        setup();
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.detectChanges();
+
+        const navInst = fixture.debugElement.query(({ name }) => name === 'lib-sidenav-nav')
+            .componentInstance as LibSidenavNavComponent;
+
+        // No trackBy input: route wins, then label+index.
+        expect(navInst.getItemTrackId({ label: 'Home', route: '/home' }, 0)).toBe('/home');
+        expect(navInst.getItemTrackId({ label: 'Settings' }, 3)).toBe('Settings-3');
+
+        const tplFixture = TestBed.createComponent(TemplatesHostComponent);
+        tplFixture.componentInstance.sections.set([
+            { title: 'Tools', items: [{ label: 'Settings', route: '/settings' }] },
+        ]);
+        tplFixture.detectChanges();
+        const tplNav = tplFixture.debugElement.query(({ name }) => name === 'lib-sidenav-nav')
+            .componentInstance as LibSidenavNavComponent;
+        // Consumer identity wins over the route fallback.
+        expect(tplNav.getItemTrackId({ label: 'Settings', route: '/settings' }, 0)).toBe(
+            'custom-Settings-0',
+        );
+        expect(tplFixture.componentInstance.trackByCalls.length).toBeGreaterThan(0);
+    });
+
+    it('renders consumer trailing templates in the section header and item rows', async () => {
+        setup();
+        const fixture = TestBed.createComponent(TemplatesHostComponent);
+        fixture.componentInstance.sections.set([
+            {
+                title: 'Accounts',
+                isCollapsible: true,
+                items: [{ label: 'Checking', icon: 'circle' }],
+            },
+        ]);
+        fixture.detectChanges();
+
+        // Section trailing template renders in the (always-visible) header.
+        const sectionTrailing = fixture.nativeElement.querySelector(
+            '.lib-sidenav-nav-section-trailing .test-section-trailing',
+        ) as HTMLElement;
+        expect(sectionTrailing).toBeTruthy();
+        expect(sectionTrailing.textContent).toContain('Accounts!');
+
+        // Item rows live in the lazily-rendered panel body; expand it.
+        const header = fixture.nativeElement.querySelector(
+            '.lib-expansion-panel__header',
+        ) as HTMLButtonElement;
+        header.click();
+        fixture.detectChanges();
+
+        const itemTrailing = fixture.nativeElement.querySelector(
+            '.lib-sidenav-nav-item-trailing .test-item-trailing',
+        ) as HTMLElement;
+        expect(itemTrailing).toBeTruthy();
+        expect(itemTrailing.textContent).toContain('Checking!');
+    });
+
+    it('renders no trailing wrapper when no templates are provided', () => {
+        setup();
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.componentInstance.sections.set([
+            { title: 'Accounts', isCollapsible: true, items: [{ label: 'Checking' }] },
+        ]);
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement.querySelector('.lib-sidenav-nav-section-trailing'),
+        ).toBeNull();
     });
 });

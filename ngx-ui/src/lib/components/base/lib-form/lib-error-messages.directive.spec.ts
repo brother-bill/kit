@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { Component, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { describe, it, expect } from 'vitest';
-import { firstValueFrom, skip } from 'rxjs';
 import { LibErrorMessagesDirective } from './lib-error-messages.directive';
 import { LibFormFieldComponent } from '../lib-form-field/lib-form-field.component';
 import { LibInputDirective } from '../lib-form-field/lib-input.directive';
@@ -28,20 +27,18 @@ class HostComponent {
 }
 
 describe('LibErrorMessagesDirective', () => {
-    it('emits initial errors via errors$ on init', async () => {
+    it('exposes initial errors via the errors signal on init', async () => {
         TestBed.configureTestingModule({ imports: [HostComponent] });
         const fixture = TestBed.createComponent(HostComponent);
         fixture.detectChanges();
         await fixture.whenStable();
 
         const directive = fixture.componentInstance.errorMessages;
-        const value = await firstValueFrom(directive.errors$);
-        // The form starts invalid (required); initial emission may be null then errors,
-        // but BehaviorSubject's last value should reflect ngAfterViewInit's emit.
-        expect(value).toEqual({ required: true });
+        // The form starts invalid (required); ngAfterViewInit seeds the signal.
+        expect(directive.errors()).toEqual({ required: true });
     });
 
-    it('emits new errors when the control statusChanges fires', async () => {
+    it('updates the errors signal when the control statusChanges fires', async () => {
         TestBed.configureTestingModule({ imports: [HostComponent] });
         const fixture = TestBed.createComponent(HostComponent);
         fixture.detectChanges();
@@ -49,18 +46,15 @@ describe('LibErrorMessagesDirective', () => {
 
         const directive = fixture.componentInstance.errorMessages;
         const ctrl = fixture.componentInstance.form.controls.x;
-
-        // Wait for the next emission after the initial one
-        const next = firstValueFrom(directive.errors$.pipe(skip(1)));
+        expect(directive.errors()).toEqual({ required: true });
 
         ctrl.setValue('not empty');
         ctrl.updateValueAndValidity();
 
-        const value = await next;
-        expect(value).toBeNull();
+        expect(directive.errors()).toBeNull();
     });
 
-    it('emits when ngSubmit fires', async () => {
+    it('refreshes the errors signal when ngSubmit fires', async () => {
         @Component({
             standalone: true,
             imports: [
@@ -92,15 +86,17 @@ describe('LibErrorMessagesDirective', () => {
         await fixture.whenStable();
 
         const directive = fixture.componentInstance.errorMessages;
-        const collected: unknown[] = [];
-        directive.errors$.subscribe(v => collected.push(v));
+        const ctrl = fixture.componentInstance.form.controls.x;
+
+        // Change the errors without emitting statusChanges, so only the
+        // ngSubmit path can refresh the signal.
+        ctrl.setErrors({ custom: true }, { emitEvent: false });
+        expect(directive.errors()).toEqual({ required: true });
 
         const button = fixture.nativeElement.querySelector('#submit') as HTMLButtonElement;
         button.click();
         fixture.detectChanges();
 
-        // After submit, last emission should still reflect required error.
-        expect(collected[collected.length - 1]).toEqual({ required: true });
-        expect(collected.length).toBeGreaterThanOrEqual(2);
+        expect(directive.errors()).toEqual({ custom: true });
     });
 });

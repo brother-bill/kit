@@ -4,7 +4,6 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
     afterRenderEffect,
     ChangeDetectionStrategy,
-    ChangeDetectorRef,
     Component,
     computed,
     contentChildren,
@@ -16,6 +15,7 @@ import {
     signal,
     viewChild,
     ViewEncapsulation,
+    type WritableSignal,
 } from '@angular/core';
 import {
     LibPanelStackComponent,
@@ -30,10 +30,11 @@ import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 import type { PillTreeNode, PillTreeChangeEvent } from './lib-pill-tree.types';
 
 /**
- * Internal node type with mutable expanded state
+ * Internal node type with per-node expansion state as a writable signal,
+ * two-way bound to the Aria TreeItem's `expanded` model.
  */
-interface InternalTreeNode extends PillTreeNode {
-    expanded: boolean;
+interface InternalTreeNode extends Omit<PillTreeNode, 'expanded' | 'children'> {
+    expanded: WritableSignal<boolean>;
     children?: InternalTreeNode[];
 }
 
@@ -155,9 +156,6 @@ export class LibPillTreePanelComponent {
 
     /** Unique ID for the tree (for aria-controls) */
     treeId = this.idGenerator.getId('lib-pill-tree-');
-
-    /** Change detector ref for manual change detection */
-    private cdr = inject(ChangeDetectorRef);
 
     /** Whether the popup is open */
     isOpen = signal(false);
@@ -473,10 +471,7 @@ export class LibPillTreePanelComponent {
             if (node.children?.length) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
-                setTimeout(() => {
-                    node.expanded = !node.expanded;
-                    this.cdr.detectChanges();
-                }, 0);
+                node.expanded.update(expanded => !expanded);
                 return;
             }
         }
@@ -493,11 +488,11 @@ export class LibPillTreePanelComponent {
         }
     }
 
-    /** Create internal nodes with mutable expanded state */
+    /** Create internal nodes with per-node expansion signals */
     private createInternalNodes(options: PillTreeNode[]): InternalTreeNode[] {
         return options.map(opt => ({
             ...opt,
-            expanded: opt.expanded ?? false,
+            expanded: signal(opt.expanded ?? false),
             children: opt.children ? this.createInternalNodes(opt.children) : undefined,
         }));
     }
@@ -516,7 +511,7 @@ export class LibPillTreePanelComponent {
                 if (filteredChildren && filteredChildren.length > 0) {
                     filtered.push({
                         ...node,
-                        expanded: true,
+                        expanded: signal(true),
                         children: filteredChildren,
                     });
                 } else {

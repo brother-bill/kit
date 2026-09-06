@@ -28,7 +28,11 @@ import type { PillSelectOption } from './lib-pill-select.types';
  * <button #trigger (click)="panel.toggle()" (keydown.enter)="panel.open()">
  *   {{ panel.displayValue() }}
  * </button>
- * <lib-pill-select-panel #panel [triggerElement]="trigger" [options]="options" />
+ * <lib-pill-select-panel
+ *   #panel
+ *   [label]="'my.label.key' | translate"
+ *   [triggerElement]="trigger"
+ *   [options]="options" />
  * ```
  */
 @Component({
@@ -174,8 +178,8 @@ export class LibPillSelectPanelComponent {
     /** Icon displayed on the trigger when nothing selected */
     icon = input<string>('label');
 
-    /** Label shown when no selection */
-    label = input<string>('Select');
+    /** Label shown when no selection. Required so consumers pass a translated string. */
+    label = input.required<string>();
 
     /** Whether the component is disabled */
     disabled = input<boolean>(false);

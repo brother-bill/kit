@@ -34,6 +34,9 @@ export * from './lib/components/base/lib-external-link';
 export * from './lib/components/base/lib-live-dot';
 export * from './lib/components/base/lib-capacity-meter';
 export * from './lib/components/base/lib-sparkline';
+export * from './lib/components/base/lib-log-view';
+export * from './lib/components/base/lib-stat';
+export * from './lib/components/base/lib-timeline';
 
 export * from './lib/components/base/lib-a11y-global';
 

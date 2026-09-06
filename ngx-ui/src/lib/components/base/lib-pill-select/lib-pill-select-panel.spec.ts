@@ -9,7 +9,11 @@ import type { PillSelectOption } from './lib-pill-select.types';
     imports: [LibPillSelectPanelComponent],
     template: `
         <button #t>Trigger</button>
-        <lib-pill-select-panel [options]="options()" [(value)]="value" [triggerElement]="t" />
+        <lib-pill-select-panel
+            label="Select"
+            [options]="options()"
+            [(value)]="value"
+            [triggerElement]="t" />
     `,
 })
 class HostComponent {
@@ -77,7 +81,7 @@ describe('LibPillSelectPanelComponent', () => {
 
         const panelDe = fixture.debugElement.query(({ name }) => name === 'lib-pill-select-panel');
         const panelInst = panelDe.componentInstance as LibPillSelectPanelComponent;
-        // No value selected → display the configured label fallback ("Select" by default).
+        // No value selected → display the label passed by the host.
         expect(panelInst.displayValue()).toBe('Select');
     });
 

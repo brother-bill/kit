@@ -127,6 +127,16 @@ const RADIUS = {
         '--button-radius': '20px', '--card-radius': '16px',
         '--input-radius': '12px', '--dialog-radius': '20px',
     },
+    // Zero geometry: panes, not cards. `full` stays a circle so status dots
+    // and avatars survive; dialogs keep 2px so the one floating surface reads
+    // as an object rather than a tear in the grid.
+    terminal: {
+        '--radius-none': '0', '--radius-sm': '0', '--radius-md': '0',
+        '--radius-lg': '0', '--radius-xl': '0', '--radius-2xl': '0',
+        '--radius-full': '9999px',
+        '--button-radius': '0', '--card-radius': '0',
+        '--input-radius': '0', '--dialog-radius': '2px',
+    },
 };
 
 const DENSITY = {
@@ -144,6 +154,15 @@ const DENSITY = {
         '--input-height': '40px',
         '--toolbar-height': '64px',
         '--sidenav-item-height': '48px',
+    },
+    // Tighter than compact. 28px still clears WCAG 2.2 §2.5.8's 24x24 target
+    // minimum with 4px of headroom — an app choosing this owns verifying its
+    // own hit boxes, because nothing below 32px has margin for sloppy padding.
+    terminal: {
+        '--button-min-height': '28px',
+        '--input-height': '28px',
+        '--toolbar-height': '44px',
+        '--sidenav-item-height': '32px',
     },
 };
 
@@ -168,6 +187,10 @@ function brandTokens(cfg) {
         if (cfg.type.ui) out['--ui-font-family'] = cfg.type.ui;
         if (cfg.type.display) out['--ui-font-family-display'] = cfg.type.display;
         if (cfg.type.mono) out['--ui-font-family-mono'] = cfg.type.mono;
+        // Human-authored text (briefs, notes, questions) in an otherwise
+        // machine-voiced app. Read via `.prose` — a token nothing reads is a
+        // bug, not a feature.
+        if (cfg.type.prose) out['--ui-font-family-prose'] = cfg.type.prose;
     }
 
     if (cfg.shape) {

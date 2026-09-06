@@ -39,6 +39,22 @@ const themeDecorator: Decorator = (storyFn, context) => {
     return storyFn();
 };
 
+/**
+ * Text-scaling stories: `parameters: { rootFontSize: '24px' }` renders a story
+ * at an enlarged root font size — the ten-second check from responsive.md that
+ * everything sized in rem/em grows instead of clipping. A decorator rather
+ * than a `<style>` tag in the story template because Angular hoists template
+ * styles into the (emulated-encapsulation) wrapper component, where an
+ * `html { … }` rule matches nothing. Runs for every story, so stories without
+ * the parameter actively reset the root — no leakage between stories.
+ * Pair it with `docs: { disable: true }`: on the docs page all stories share
+ * one document root, and the last-rendered story's setting would win.
+ */
+const rootFontSizeDecorator: Decorator = (storyFn, context) => {
+    document.documentElement.style.fontSize = (context.parameters['rootFontSize'] as string) ?? '';
+    return storyFn();
+};
+
 const preview: Preview = {
     initialGlobals: { look: 'material', mode: 'light', contrast: 'standard' },
     globalTypes: {
@@ -62,6 +78,7 @@ const preview: Preview = {
     },
     decorators: [
         themeDecorator,
+        rootFontSizeDecorator,
         // Render every story under the same DI a real consumer app gets.
         applicationConfig({
             providers: [

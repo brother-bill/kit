@@ -40,9 +40,9 @@ import {
             border-style: solid;
             border-color: color-mix(in srgb, currentColor 25%, transparent);
             border-top-color: currentColor;
-            // Deliberately not --ui-motion-loops: stopping this ring would
-            // say "stalled", not "busy". --ui-motion-loop-slowdown halves the
-            // sweep under reduced motion instead — see styles/_motion.scss.
+            /* Deliberately not --ui-motion-loops: stopping this ring would
+               say "stalled", not "busy". --ui-motion-loop-slowdown halves the
+               sweep under reduced motion instead — see styles/_motion.scss. */
             animation: lib-spinner-rotate calc(0.8s * var(--ui-motion-loop-slowdown, 1))
                 linear infinite;
         }

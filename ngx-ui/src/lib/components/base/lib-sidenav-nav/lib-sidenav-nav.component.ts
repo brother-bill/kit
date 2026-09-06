@@ -1,3 +1,4 @@
+import type { TemplateRef } from '@angular/core';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -5,7 +6,7 @@ import {
     output,
     ViewEncapsulation,
 } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import {
@@ -24,6 +25,9 @@ import type {
     LibSidenavNavSection,
     LibSidenavNavItem,
     LibSidenavNavClickEvent,
+    LibSidenavNavTrackByFn,
+    LibSidenavNavItemTrailingContext,
+    LibSidenavNavSectionTrailingContext,
 } from './lib-sidenav-nav.types';
 
 @Component({
@@ -43,12 +47,12 @@ import type {
         LibExpansionPanelHeaderComponent,
         LibPanelTitleComponent,
         LibTranslatePipe,
-        CurrencyPipe,
+        NgTemplateOutlet,
     ],
     template: `
         <div class="lib-sidenav-nav">
             @for (section of sections(); track $index) { @if (section.isCollapsible) {
-            <!-- Collapsible section (account types) -->
+            <!-- Collapsible section -->
             <lib-expansion-panel class="lib-sidenav-nav-expansion">
                 <lib-expansion-panel-header class="lib-sidenav-nav-expansion-header">
                     <lib-panel-title class="lib-sidenav-nav-expansion-title">
@@ -56,21 +60,11 @@ import type {
                         <lib-icon [name]="section.icon" />
                         } @if (section.title) {
                         <span>{{ section.title | translate }}</span>
-                        } @if (section.totalBalance !== undefined) {
-                        <span
-                            class="lib-sidenav-nav-section-balance"
-                            [class.balance-positive]="section.totalBalance >= 0"
-                            [class.balance-negative]="section.totalBalance < 0"
-                            [attr.aria-label]="
-                                'a11y.total_balance'
-                                    | translate
-                                        : {
-                                              amount:
-                                                  (section.totalBalance
-                                                  | currency : 'USD' : 'symbol' : '1.0-0')
-                                          }
-                            ">
-                            {{ section.totalBalance | currency : 'USD' : 'symbol' : '1.0-0' }}
+                        } @if (sectionTrailingTemplate(); as sectionTrailing) {
+                        <span class="lib-sidenav-nav-section-trailing">
+                            <ng-container
+                                [ngTemplateOutlet]="sectionTrailing"
+                                [ngTemplateOutletContext]="{ $implicit: section }" />
                         </span>
                         }
                     </lib-panel-title>
@@ -80,11 +74,11 @@ import type {
                 <lib-list class="lib-sidenav-nav-section-items">
                     @for (item of section.items; track getItemTrackId(item, $index)) { @if
                     (item.isSubheader) {
-                    <!-- Institution divider -->
+                    <!-- Subheader divider -->
                     @if ($index > 0) {
                     <lib-divider />
                     } } @else {
-                    <!-- Clickable account item -->
+                    <!-- Clickable item -->
                     <div
                         class="lib-sidenav-nav-item-container"
                         [class.has-secondary-action]="item.secondaryActionIcon">
@@ -105,12 +99,11 @@ import type {
                                 }}</span>
                                 }
                             </span>
-                            @if (hasBalance(item.data)) {
-                            <span
-                                class="lib-sidenav-nav-item-balance"
-                                [class.balance-positive]="getBalance(item.data) >= 0"
-                                [class.balance-negative]="getBalance(item.data) < 0">
-                                {{ getBalance(item.data) | currency : 'USD' : 'symbol' : '1.0-0' }}
+                            @if (itemTrailingTemplate(); as itemTrailing) {
+                            <span class="lib-sidenav-nav-item-trailing">
+                                <ng-container
+                                    [ngTemplateOutlet]="itemTrailing"
+                                    [ngTemplateOutletContext]="{ $implicit: item }" />
                             </span>
                             }
                         </button>
@@ -239,8 +232,9 @@ import type {
                 /* 12px right padding centers the 24px chevron on the same
                    vertical axis as the item rows' 32px secondary-action
                    button (inset 8px): both centers land 24px from the edge.
-                   With the chevron's 8px left margin, the section total then
-                   ends 44px from the edge — the item balance column. */
+                   With the chevron's 8px left margin, the section's trailing
+                   content then ends 44px from the edge — the item rows'
+                   trailing column. */
                 padding: 0 12px 0 0;
                 height: 48px;
                 min-height: 48px;
@@ -270,20 +264,14 @@ import type {
                 flex-shrink: 0;
             }
 
-            /* Section balance styling */
-            .lib-sidenav-nav-section-balance {
+            /* Trailing slot in a collapsible section header (consumer-supplied
+               template, e.g. a total). The lib owns the layout; content and
+               colors come from the template. */
+            .lib-sidenav-nav-section-trailing {
                 margin-left: auto;
                 font-size: 1rem;
                 font-weight: 600;
                 padding-left: 0.5rem;
-            }
-
-            .lib-sidenav-nav-section-balance.balance-positive {
-                color: var(--ui-success);
-            }
-
-            .lib-sidenav-nav-section-balance.balance-negative {
-                color: var(--ui-error);
             }
 
             /* Items within expansion panel. Prefixed to outrank the .lib-list
@@ -336,7 +324,7 @@ import type {
                 flex-shrink: 0;
             }
 
-            /* Dot icon styling for account items (inside expansion panels).
+            /* Dot icon styling for section items (inside expansion panels).
                Same specificity as the rule above but declared later, so the
                dot margins win for section-item icons via source order. */
             .lib-sidenav-nav-section-items .lib-list-item lib-icon[libListItemIcon] {
@@ -367,28 +355,20 @@ import type {
                 text-align: left;
             }
 
-            /* Balance styling */
-            .lib-sidenav-nav-item-balance {
+            /* Trailing slot on an item row (consumer-supplied template). The
+               lib owns the layout; content and colors come from the template. */
+            .lib-sidenav-nav-item-trailing {
                 font-size: 1rem;
                 font-weight: 500;
                 flex-shrink: 0;
                 text-align: right;
             }
 
-            /* Secondary line under the item label (e.g. "$1,209.77 available") */
+            /* Secondary line under the item label */
             .lib-sidenav-nav-item-sublabel {
                 font-size: 0.7rem;
                 color: var(--ui-on-surface-variant);
                 font-variant-numeric: tabular-nums;
-            }
-
-            /* Use higher specificity for balance color overrides */
-            .lib-sidenav-nav button[libListItem] .lib-sidenav-nav-item-balance.balance-positive {
-                color: var(--ui-success);
-            }
-
-            .lib-sidenav-nav button[libListItem] .lib-sidenav-nav-item-balance.balance-negative {
-                color: var(--ui-error);
             }
 
             /* List item adjustments */
@@ -463,12 +443,12 @@ import type {
                 background-color: rgba(255, 255, 255, 0.12);
             }
 
-            /* One shared right column for ALL account rows — with or without a
-               secondary action — so the balances stay vertically aligned:
+            /* One shared right column for ALL item rows — with or without a
+               secondary action — so trailing content stays vertically aligned:
                8px action inset + 32px action button + 4px gap = 44px. Rows
                without an action reserve the same footprint on purpose; the
-               section header lines its total up on the same 44px edge (see
-               the header padding + chevron rules above). */
+               section header lines its trailing slot up on the same 44px edge
+               (see the header padding + chevron rules above). */
             .lib-sidenav-nav-item-container button[libListItem] {
                 padding-right: 44px;
             }
@@ -478,6 +458,18 @@ import type {
 export class LibSidenavNavComponent {
     // Navigation sections configuration
     sections = input.required<LibSidenavNavSection[]>();
+
+    // Consumer-supplied identity for item tracking. Without it, items fall
+    // back to route, then label + index.
+    trackBy = input<LibSidenavNavTrackByFn>();
+
+    // Template rendered at the trailing edge of each collapsible-section item
+    // row, with the item as implicit context (e.g. an amount or status).
+    itemTrailingTemplate = input<TemplateRef<LibSidenavNavItemTrailingContext> | null>(null);
+
+    // Template rendered at the trailing edge of a collapsible section's
+    // header, with the section as implicit context.
+    sectionTrailingTemplate = input<TemplateRef<LibSidenavNavSectionTrailingContext> | null>(null);
 
     // Event emitted when a nav item is clicked
     itemClick = output<LibSidenavNavClickEvent>();
@@ -508,15 +500,11 @@ export class LibSidenavNavComponent {
     }
 
     // Helper to get unique track ID for items
-    getItemTrackId(item: LibSidenavNavItem, index: number): string {
-        // Use accountNumericId from data if available (guaranteed unique database ID)
-        if (
-            item.data &&
-            typeof item.data === 'object' &&
-            'accountNumericId' in item.data &&
-            typeof item.data.accountNumericId === 'number'
-        ) {
-            return `account-${item.data.accountNumericId}`;
+    getItemTrackId(item: LibSidenavNavItem, index: number): string | number {
+        // Consumer-supplied identity wins (e.g. a database id carried in data)
+        const trackBy = this.trackBy();
+        if (trackBy) {
+            return trackBy(item, index);
         }
         // Use route if available (for navigation items)
         if (item.route) {
@@ -524,20 +512,5 @@ export class LibSidenavNavComponent {
         }
         // Fallback to label + index
         return `${item.label}-${index}`;
-    }
-
-    // Type guard for data with balance
-    hasBalance(data: unknown): data is { balance: number } {
-        return (
-            data !== null &&
-            typeof data === 'object' &&
-            'balance' in data &&
-            typeof (data as { balance: unknown }).balance === 'number'
-        );
-    }
-
-    // Helper to get balance from data
-    getBalance(data: unknown): number {
-        return this.hasBalance(data) ? data.balance : 0;
     }
 }

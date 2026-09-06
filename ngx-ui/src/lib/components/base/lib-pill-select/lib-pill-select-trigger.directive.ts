@@ -9,7 +9,7 @@ import { Directive, ElementRef, inject, input } from '@angular/core';
  * <button libPillSelectTrigger [panel]="selectPanel">
  *   {{ selectPanel.displayValue() }}
  * </button>
- * <lib-pill-select-panel #selectPanel [options]="options" />
+ * <lib-pill-select-panel #selectPanel [label]="'my.label.key' | translate" [options]="options" />
  * ```
  */
 @Directive({

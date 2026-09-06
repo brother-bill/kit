@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Component, signal, type WritableSignal } from '@angular/core';
+import { Component, LOCALE_ID, signal, type WritableSignal } from '@angular/core';
 import { describe, it, expect } from 'vitest';
 import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
 import { of } from 'rxjs';
@@ -90,6 +90,21 @@ describe('LibDatePaginatorComponent', () => {
         const panelDe = fixture.debugElement.query(({ name }) => name === 'lib-date-paginator');
         const panel = panelDe.componentInstance as LibDatePaginatorComponent;
         expect(panel.displayMode()).toBe('allTime');
+    });
+
+    it('formats the month label via the injected LOCALE_ID, not a hardcoded locale', () => {
+        setup();
+        TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'ja' }] });
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.componentInstance.value.set({
+            preset: null,
+            start: new Date(2026, 3, 1),
+            end: new Date(2026, 3, 30),
+        });
+        fixture.detectChanges();
+        const panelDe = fixture.debugElement.query(({ name }) => name === 'lib-date-paginator');
+        const panel = panelDe.componentInstance as LibDatePaginatorComponent;
+        expect(panel.displayLabel()).toBe('2026年4月');
     });
 
     it('displayMode reports "month" when start/end span a full calendar month', () => {

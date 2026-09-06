@@ -5,7 +5,9 @@ import {
     Component,
     computed,
     type ElementRef,
+    inject,
     input,
+    LOCALE_ID,
     model,
     signal,
     viewChild,
@@ -58,7 +60,7 @@ export interface DateRangePreset {
  * <button #trigger (click)="panel.toggle()" (keydown.enter)="panel.open()">
  *   {{ panel.displayValue() }}
  * </button>
- * <lib-date-range-select-panel #panel [triggerElement]="trigger" />
+ * <lib-date-range-select-panel #panel [label]="'my.label.key' | translate" [triggerElement]="trigger" />
  * ```
  */
 @Component({
@@ -74,14 +76,17 @@ export interface DateRangePreset {
     encapsulation: ViewEncapsulation.None,
 })
 export class LibDateRangeSelectPanelComponent {
+    /** App locale drives month-name and date formatting */
+    private readonly locale = inject(LOCALE_ID);
+
     /** Current date range value */
     value = model<DateRangeValue | null>(null);
 
     /** Icon displayed on the trigger when nothing selected */
     icon = input<string>('event');
 
-    /** Label shown when no selection */
-    label = input<string>('Date');
+    /** Label shown when no selection. Required so consumers pass a translated string. */
+    label = input.required<string>();
 
     /** Whether the component is disabled */
     disabled = input<boolean>(false);
@@ -109,7 +114,7 @@ export class LibDateRangeSelectPanelComponent {
     calendarRange = signal<CalendarRange>({ start: null, end: null });
 
     /** Whether we're selecting the start or end date */
-    protected selectingEnd = false;
+    protected readonly selectingEnd = signal(false);
 
     /**
      * Shared floating-panel behavior. Outside-click dismissal happens at
@@ -133,9 +138,9 @@ export class LibDateRangeSelectPanelComponent {
         const today = new Date();
         const currentYear = today.getFullYear();
         const lastYear = currentYear - 1;
-        const currentMonth = today.toLocaleString('en-US', { month: 'long' });
+        const currentMonth = today.toLocaleString(this.locale, { month: 'long' });
         const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1).toLocaleString(
-            'en-US',
+            this.locale,
             { month: 'long' },
         );
 
@@ -222,10 +227,10 @@ export class LibDateRangeSelectPanelComponent {
 
         const currentRange = this.calendarRange();
 
-        if (!this.selectingEnd || !currentRange.start) {
+        if (!this.selectingEnd() || !currentRange.start) {
             // First click or no start date - set start date
             this.calendarRange.set({ start: date, end: null });
-            this.selectingEnd = true;
+            this.selectingEnd.set(true);
         } else {
             // Second click - set end date (swap if needed)
             const start = currentRange.start;
@@ -242,7 +247,7 @@ export class LibDateRangeSelectPanelComponent {
             }
 
             this.calendarRange.set({ start: newStart, end: newEnd });
-            this.selectingEnd = false;
+            this.selectingEnd.set(false);
 
             // Clear preset when manually selecting dates
             this.selectedPreset.set([]);
@@ -291,7 +296,7 @@ export class LibDateRangeSelectPanelComponent {
         this.value.set(null);
         this.selectedPreset.set([]);
         this.calendarRange.set({ start: null, end: null });
-        this.selectingEnd = false;
+        this.selectingEnd.set(false);
         // valueChange is automatically emitted by the model signal
     }
 
@@ -365,7 +370,7 @@ export class LibDateRangeSelectPanelComponent {
 
     /** Format date for display */
     private formatDate(date: Date): string {
-        return new Intl.DateTimeFormat('en-US', {
+        return new Intl.DateTimeFormat(this.locale, {
             month: 'short',
             day: 'numeric',
             year: 'numeric',
