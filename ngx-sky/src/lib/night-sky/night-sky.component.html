@@ -1,7 +1,10 @@
 <div class="sky__wash"></div>
 <div class="sky__milkyway"></div>
 
-<div class="sky__rig">
+<!-- The shader field. Empty until the chunk lands; the SVG below is the page until then. -->
+<canvas #field class="sky__field"></canvas>
+
+<div class="sky__rig sky__base">
     <svg
         class="sky__svg"
         [attr.width]="skyW"

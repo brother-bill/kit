@@ -61,6 +61,34 @@
     animation: sky-push 90s ease-in-out infinite alternate;
 }
 
+// The shader field. Sits over the CSS wash and under nothing — when it comes
+// up, the SVG base cross-fades out rather than being torn down, so a context
+// loss can fade it straight back in.
+.sky__field {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    opacity: 0;
+    transition: opacity 900ms ease-out;
+}
+
+:host(.night-sky--field) {
+    .sky__field {
+        opacity: 1;
+    }
+
+    // The base is redundant once the field is drawing, and 640 animated SVG
+    // nodes are not free to keep compositing behind an opaque canvas.
+    .sky__base,
+    .sky__wash,
+    .sky__milkyway {
+        opacity: 0;
+        transition: opacity 900ms ease-out;
+    }
+}
+
 .sky__svg {
     position: absolute;
     left: -18%;
