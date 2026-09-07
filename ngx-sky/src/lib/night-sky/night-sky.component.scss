@@ -274,3 +274,75 @@
         opacity: 0;
     }
 }
+
+/* ==========================================================================
+   THE LONG EVENING — light mode
+   ==========================================================================
+
+   Not the night sky with the brightness turned up. A different place at a
+   different hour, drawn by a different fragment program, sharing only this
+   component's plumbing: one fixed full-viewport layer, a shader over an SVG
+   base, and the same never-an-empty-box contract.
+
+   The one composition rule that governs everything here: the UPPER 60% OF THE
+   FRAME STAYS PALE. Hero copy sits on it in Ink #171717, and a sunset that ran
+   saturated all the way to the top would be a beautiful sky you could not read
+   a headline against.
+   ========================================================================== */
+
+:host(.night-sky--dusk) {
+    /* The horizon colour, so a gap between layers shows warm rather than the
+       night ground. Same argument as `background: #07040a` above. */
+    background: #ffc07a;
+
+    /* Grain multiplies here instead of overlaying. On a light ground `overlay`
+       blows out to a milky haze; `multiply` keeps it as paper tooth. */
+    .sky__grain {
+        opacity: 0.055;
+        mix-blend-mode: multiply;
+    }
+
+    /* Barely there, and warm. The night vignette exists to sink the reading
+       column into the dark; this one only stops the corners from glaring. */
+    .sky__vignette {
+        background: radial-gradient(
+            120% 95% at 50% 38%,
+            rgb(120 78 40 / 0%) 46%,
+            rgb(120 78 40 / 14%) 100%
+        );
+    }
+
+    /* The push would crop the skyline against the bottom edge as it scales.
+       The shader's own parallax is the motion in this scene. */
+    .sky__rig {
+        animation: none;
+    }
+}
+
+.city__svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* Lights coming on across the evening, each on its own phase. Never a blink —
+   the same restraint the stars are held to. */
+.city__window {
+    opacity: 0.55;
+    animation: city-window 9s ease-in-out infinite alternate;
+}
+
+@keyframes city-window {
+    from {
+        opacity: 0.32;
+    }
+    to {
+        opacity: 0.95;
+    }
+}
+
+:host(.night-sky--still) .city__window {
+    animation: none;
+}

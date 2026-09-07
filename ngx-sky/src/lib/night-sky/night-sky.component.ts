@@ -1,10 +1,13 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    DestroyRef,
     ElementRef,
+    Injector,
     afterNextRender,
+    computed,
+    effect,
     inject,
+    input,
     signal,
     viewChild,
 } from '@angular/core';
@@ -18,7 +21,16 @@ import {
     STARS_MID,
     STARS_NEAR,
 } from './night-sky.data';
-import type { SkyHandle } from './night-sky-gl';
+import { CITY_LAYERS, CITY_WINDOWS } from './city.data';
+import type { SkyHandle, SkyMood } from './night-sky-gl';
+
+/**
+ * The three skyline fills, precomputed: twilight ink #282132 mixed toward the
+ * sky at the horizon (#ffd08e) by each layer's haze. Aerial perspective is the
+ * depth cue here, exactly as dust extinction is in the night sky — and both
+ * are properties a stack of flat silhouettes cannot have.
+ */
+const CITY_FILLS = ['#bf9b72', '#876e5a', '#4a3d41'] as const;
 
 /**
  * The night sky the page scrolls over.
@@ -58,11 +70,19 @@ import type { SkyHandle } from './night-sky-gl';
         'aria-hidden': 'true',
         '[class.night-sky--still]': '!motion.enabled()',
         '[class.night-sky--field]': 'fieldUp()',
+        '[class.night-sky--dusk]': 'dusk()',
     },
 })
 export class NightSkyComponent {
+    /** Which atmosphere. One shader, three skies — see MOODS in night-sky-gl. */
+    readonly mood = input<SkyMood>('aurora');
+
+    /** The city program, not the star program — a different place, not a
+     *  brighter one. */
+    protected readonly dusk = computed(() => this.mood() === 'dusk');
+
     protected readonly motion = inject(LibMotionService);
-    private readonly destroyRef = inject(DestroyRef);
+    private readonly injector = inject(Injector);
 
     private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('field');
 
@@ -77,29 +97,54 @@ export class NightSkyComponent {
     protected readonly beacons = BEACONS;
     protected readonly comets = COMETS;
 
+    protected readonly cityLayers = CITY_LAYERS;
+    protected readonly cityWindows = CITY_WINDOWS;
+    protected readonly cityFills = CITY_FILLS;
+
     constructor() {
+        // Browser only. The effect lives INSIDE afterNextRender so it never
+        // runs during prerender, and re-runs whenever the mood changes —
+        // which is what a theme toggle is: aurora and dusk are two different
+        // GLSL programs, so switching them means tearing the context down and
+        // building a new one, not writing a uniform.
         afterNextRender(() => {
-            if (!this.motion.enabled()) return;
+            effect(
+                onCleanup => {
+                    const mood = this.mood();
+                    if (!this.motion.enabled()) return;
 
-            const el = this.canvasRef()?.nativeElement;
-            if (!el) return;
+                    const el = this.canvasRef()?.nativeElement;
+                    if (!el) return;
 
-            let handle: SkyHandle | null = null;
+                    let handle: SkyHandle | null = null;
+                    let cancelled = false;
 
-            // three.js entered this app through exactly one import and left a
-            // 527 kB chunk behind it. This is the only entry point for the
-            // renderer, it is a few kB of our own source, and it stays out of
-            // the initial bundle for the same reason.
-            void import('./night-sky-gl')
-                .then(({ startSky }) => {
-                    handle = startSky(el);
-                    if (handle) this.fieldUp.set(true);
-                })
-                .catch(() => {
-                    /* The SVG base layer is already the page; nothing to recover. */
-                });
+                    // three.js entered this app through exactly one import and
+                    // left a 527 kB chunk behind it. This is the only entry
+                    // point for the renderer, it is a few kB of our own
+                    // source, and it stays out of the initial bundle for the
+                    // same reason.
+                    void import('./night-sky-gl')
+                        .then(({ startSky }) => {
+                            // A fast toggle can resolve this import after the
+                            // effect has already been torn down; without the
+                            // guard that leaks a live rAF loop per flip.
+                            if (cancelled) return;
+                            handle = startSky(el, mood);
+                            if (handle) this.fieldUp.set(true);
+                        })
+                        .catch(() => {
+                            /* The SVG base layer is already the page. */
+                        });
 
-            this.destroyRef.onDestroy(() => handle?.destroy());
+                    onCleanup(() => {
+                        cancelled = true;
+                        handle?.destroy();
+                        this.fieldUp.set(false);
+                    });
+                },
+                { injector: this.injector },
+            );
         });
     }
 }

@@ -37,6 +37,12 @@ precision highp float;
 
 uniform vec2  uRes;
 uniform float uTime;
+uniform vec3  uCool;    // gas, cool pole
+uniform vec3  uWarm;    // gas, warm pole
+uniform vec3  uTint;    // gas, third accent
+uniform vec3  uGround;  // the committed ground the sky sits on
+uniform float uGas;     // how much gas structure shows
+uniform float uStar;    // star gain
 out vec4 outColor;
 
 // ---------------------------------------------------------------- hashing
@@ -147,13 +153,10 @@ void main() {
     // Two emission colours, mixed by a second, slower field so the cloud is
     // never one hue. Cool violet through the middle, warm amber at the edges.
     float hueMix = fbm(uv * 0.9 - vec2(t * 0.3, 0.0));
-    vec3 cool = vec3(0.30, 0.24, 0.62);
-    vec3 warm = vec3(0.66, 0.28, 0.20);
-    vec3 mint = vec3(0.16, 0.52, 0.42);
-    vec3 gasCol = mix(cool, warm, smoothstep(0.35, 0.75, hueMix));
-    gasCol = mix(gasCol, mint, smoothstep(0.62, 0.95, detail) * 0.45);
+    vec3 gasCol = mix(uCool, uWarm, smoothstep(0.35, 0.75, hueMix));
+    gasCol = mix(gasCol, uTint, smoothstep(0.62, 0.95, detail) * 0.45);
 
-    vec3 col = gasCol * gas * 0.30;
+    vec3 col = gasCol * gas * uGas;
 
     // ---- dust ------------------------------------------------------------
     // The extinction layer. This is the depth cue the SVG sky could not have:
@@ -166,10 +169,10 @@ void main() {
     // Three depths, each drifting at its own rate. The parallax between them
     // is what reads as distance.
     vec3 stars = vec3(0.0);
-    stars += starLayer(uv + vec2(t * 0.26, t * 0.14),  9.0, 0.880, 1.00);
-    stars += starLayer(uv + vec2(t * 0.48, t * 0.26), 18.0, 0.890, 0.72);
-    stars += starLayer(uv + vec2(t * 0.80, t * 0.44), 34.0, 0.905, 0.48);
-    stars += starLayer(uv + vec2(t * 1.20, t * 0.66), 62.0, 0.915, 0.30);
+    stars += starLayer(uv + vec2(t * 0.26, t * 0.14),  9.0, 0.880, 1.00 * uStar);
+    stars += starLayer(uv + vec2(t * 0.48, t * 0.26), 18.0, 0.890, 0.72 * uStar);
+    stars += starLayer(uv + vec2(t * 0.80, t * 0.44), 34.0, 0.905, 0.48 * uStar);
+    stars += starLayer(uv + vec2(t * 1.20, t * 0.66), 62.0, 0.915, 0.30 * uStar);
 
     col += stars * extinction;
 
@@ -179,7 +182,7 @@ void main() {
     col *= mix(0.45, 1.0, vig);
 
     // The committed ground, so the sky sits on the brand rather than on black.
-    col += vec3(0.027, 0.016, 0.039);
+    col += uGround;
 
     // Filmic-ish shoulder, then grain — the last thing that separates a render
     // from a raw buffer.
@@ -191,9 +194,283 @@ void main() {
 }
 `;
 
+/**
+ * THE LONG EVENING — the light-mode sky.
+ *
+ * Same idea as the night program and the same reason for existing: a city at
+ * golden hour drawn as a FIELD, not as objects. Buildings are a flat-topped
+ * step function of x evaluated per pixel, three depths of it, each mixed
+ * toward the sky by an aerial-perspective term. That haze mix is this
+ * program's equivalent of the night program's dust extinction — the one cue
+ * that makes distance read, and the one a stack of PNGs cannot fake because
+ * the amount of air in front of a building has to vary with its depth.
+ *
+ * The upper 60% of the frame is deliberately PALE. Hero copy sits on it in
+ * Ink #171717, and a sunset that ran saturated all the way up would be a
+ * beautiful sky nobody could read a headline against.
+ */
+const CITY_FRAG = `#version 300 es
+precision highp float;
+
+uniform vec2  uRes;
+uniform float uTime;
+out vec4 outColor;
+
+float hash11(float p) {
+    p = fract(p * 0.1031);
+    p *= p + 33.33;
+    p *= p + p;
+    return fract(p);
+}
+
+float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 5; i++) {
+        v += a * vnoise(p);
+        p *= 2.07;
+        a *= 0.5;
+    }
+    return v;
+}
+
+// Where the city meets the sky, in uv units below centre. uv is normalised by
+// HEIGHT, so -0.34 is 84% down the viewport at every aspect ratio — and that
+// stability is the whole reason the hero copy can be placed against this.
+//
+// The first cut put it at -0.135 and the skyline ate the middle of the frame:
+// the lede rendered over rooftops and the CTA sat on a wall of windows. A
+// backdrop that competes with the text it is behind is not a backdrop.
+const float HORIZON = -0.34;
+
+/**
+ * The roofline of one depth layer: a flat top per column, so the silhouette
+ * is architecture rather than noise. One column in twenty gets a spire, which
+ * is what stops a skyline reading as a bar chart.
+ */
+float cityTop(float x, float seed, float cellW, float baseH, float spire) {
+    float c = floor(x / cellW) + seed;
+    float r = hash11(c);
+    float h = baseH * (0.28 + 0.72 * r);
+    h *= mix(1.0, spire, step(0.955, hash11(c + 31.7)));
+    return HORIZON + h;
+}
+
+void main() {
+    vec2 frag = gl_FragCoord.xy;
+    vec2 uv = (frag - 0.5 * uRes) / uRes.y;
+    // Half a pixel in uv units — the antialiasing width for every roofline.
+    float px = 1.2 / uRes.y;
+    float t = uTime;
+
+    // ---- sky -------------------------------------------------------------
+    // Gold at the horizon, peach through the middle, pale blue overhead. The
+    // last stop is the one that keeps the headline readable.
+    float h = clamp((uv.y - HORIZON) / 0.72, 0.0, 1.0);
+    vec3 sky = mix(vec3(1.000, 0.816, 0.560), vec3(0.996, 0.902, 0.812), smoothstep(0.0, 0.30, h));
+    sky = mix(sky, vec3(0.878, 0.894, 0.949), smoothstep(0.26, 0.78, h));
+    sky = mix(sky, vec3(0.796, 0.831, 0.925), smoothstep(0.70, 1.00, h));
+
+    vec3 col = sky;
+
+    // ---- sun -------------------------------------------------------------
+    // Off to the right, so the reading column on the left stays the calm part
+    // of the frame. Bloom first, then the disc punched over it.
+    vec2 sunP = vec2(0.50, HORIZON + 0.145);
+    float sd = length(uv - sunP);
+    col += vec3(1.00, 0.74, 0.42) * exp(-sd * 5.2) * 0.55;
+    col = mix(col, vec3(1.000, 0.965, 0.900), smoothstep(0.052, 0.040, sd));
+
+    // ---- cloud bands -----------------------------------------------------
+    // fbm stretched 4.6x vertically, which is what turns cloud into STRATUS —
+    // long horizontal shelves rather than the popcorn a square fbm gives.
+    float cd = fbm(vec2(uv.x * 1.15 + t * 0.006, (uv.y - 0.08) * 4.6));
+    float band = smoothstep(0.44, 0.78, cd)
+               * smoothstep(-0.02, 0.16, uv.y)
+               * smoothstep(0.62, 0.30, uv.y);
+    float lit = exp(-length(uv - sunP) * 2.1);
+    vec3 cloud = mix(vec3(0.98, 0.90, 0.88), vec3(1.00, 0.80, 0.58), lit);
+    cloud = mix(cloud, vec3(0.72, 0.68, 0.76), 0.35 * smoothstep(0.20, 0.55, uv.y));
+    col = mix(col, cloud, band * 0.62);
+
+    // ---- horizon glow ----------------------------------------------------
+    col += vec3(1.00, 0.72, 0.42) * exp(-abs(uv.y - HORIZON) * 26.0) * 0.30;
+
+    // Twilight indigo. Never black — a black silhouette at golden hour is a
+    // cutout, and the whole point here is air.
+    vec3 ink = vec3(0.157, 0.129, 0.196);
+
+    // ---- skyline, far to near --------------------------------------------
+    // The three drift rates are the parallax. They are tiny on purpose: this
+    // is a slow camera pan over a still city, not a moving city.
+    // Every layer is toned PER BUILDING. This is the difference between a
+    // skyline and a wall: below the horizon all three masks are 1, so without
+    // a per-building term the bottom sixth of the frame is a single flat fill
+    // and the towers stop existing at exactly the point they get closest.
+    float ax = uv.x + t * 0.0012;
+    float topA = cityTop(ax, 3.0, 0.115, 0.068, 1.45);
+    float toneA = 0.90 + 0.20 * hash11(floor(ax / 0.115) + 3.0);
+    col = mix(col, mix(ink, col, 0.70) * toneA, smoothstep(topA + px, topA - px, uv.y));
+
+    float ex = uv.x + t * 0.0022;
+    float topB = cityTop(ex, 17.0, 0.078, 0.095, 1.40);
+    float toneB = 0.88 + 0.24 * hash11(floor(ex / 0.078) + 17.0);
+    col = mix(col, mix(ink, col, 0.44) * toneB, smoothstep(topB + px, topB - px, uv.y));
+
+    float nx = uv.x + t * 0.0036;
+    float topC = cityTop(nx, 41.0, 0.052, 0.135, 1.0);
+    float mC = smoothstep(topC + px, topC - px, uv.y);
+
+    // The near layer darkens toward the bottom of the frame. Without this the
+    // foreground is one flat fill from the roofline to the edge of the screen,
+    // which is what a silhouette looks like and not what a city looks like.
+    vec3 nearCol = mix(ink, col, 0.16) * (1.0 - smoothstep(HORIZON, -0.52, uv.y) * 0.30);
+
+    // ---- windows ---------------------------------------------------------
+    // Keyed to the BUILDING, not to the screen: bi is the building index and
+    // rows are measured DOWN FROM THAT BUILDING'S OWN ROOFLINE, so every column
+    // of windows starts a fixed distance below its roof and stays inside its
+    // walls. A global lattice — which is what the first cut used — ignores
+    // where the buildings are, and the result reads as confetti thrown at a
+    // wall rather than as lit floors.
+    float bx = nx / 0.052;
+    float bi = floor(bx);
+    float bf = fract(bx);
+
+    // Same per-building tone as the layers behind, plus a hairline down each
+    // party wall — the two cues that let one tower be told from the next once
+    // their rooflines are off screen.
+    nearCol *= 0.88 + 0.24 * hash11(bi + 5.5);
+    nearCol *= 1.0 - 0.14 * (smoothstep(0.03, 0.0, bf) + smoothstep(0.97, 1.0, bf));
+
+    // Some buildings are simply dark. A city where every tower is lit is a
+    // render; a city with gaps is a city.
+    float lived = step(0.34, hash11(bi + 71.3));
+
+    float below = topC - uv.y;              // depth beneath this roof
+    vec2 wq = vec2(bf * 4.0, below * 58.0);
+    vec2 wc = floor(wq);
+    vec2 wf = fract(wq);
+
+    float on = step(0.68, hash21(vec2(bi * 4.0 + wc.x, wc.y))) * lived;
+    float shape = step(0.16, wf.x) * step(wf.x, 0.60) * step(0.20, wf.y) * step(wf.y, 0.64);
+    float breathe = 0.55 + 0.45 * sin(t * 0.5 + hash21(wc + bi + 9.1) * 43.0);
+    // Skip the top row so nothing sits on the roof edge, then fade with depth:
+    // upper floors lit, lower floors falling into the evening. Without the
+    // fade the whole foreground is an evenly-lit field to the bottom of the
+    // screen, which is the one thing a real skyline never looks like.
+    float depth = step(0.014, below) * (1.0 - smoothstep(0.09, 0.32, below));
+
+    nearCol += vec3(1.00, 0.74, 0.36) * on * shape * breathe * depth * 0.62;
+
+    col = mix(col, nearCol, mC);
+
+    // ---- rim light -------------------------------------------------------
+    // The sun is behind the city, so every roofline catches a thread of it.
+    // One line of pixels, and it is most of what separates "buildings" from
+    // "a shape cut out of the sky".
+    col += vec3(1.00, 0.82, 0.55) * exp(-max(below, 0.0) * 620.0) * mC * 0.55;
+    col += vec3(1.00, 0.82, 0.55) * exp(-max(topB - uv.y, 0.0) * 620.0)
+         * smoothstep(topB + px, topB - px, uv.y) * (1.0 - mC) * 0.30;
+
+    // ---- finish ----------------------------------------------------------
+    // A far gentler vignette than the night program: this frame wants air, and
+    // the night one wants the reading column sitting in the dark.
+    float vig = 1.0 - smoothstep(0.55, 1.35, length(uv * vec2(0.80, 1.0)));
+    col *= mix(0.90, 1.0, vig);
+
+    float grain = hash21(frag + fract(uTime) * 100.0);
+    col += (grain - 0.5) * 0.016;
+
+    outColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+`;
+
 export interface SkyHandle {
     destroy(): void;
 }
+
+/**
+ * Atmospheres.
+ *
+ * The three night moods are one program: they differ in what the gas is made
+ * of and how loudly it speaks, not in how it is drawn. `dusk` is the other
+ * program entirely — light mode is not the night sky with the brightness
+ * turned up, it is a different place at a different hour, and pretending
+ * otherwise is how you get a grey page.
+ */
+export type SkyMood = 'aurora' | 'void' | 'ember' | 'dusk';
+
+/** Moods drawn by the city program rather than the star program. */
+const CITY_MOODS: ReadonlySet<string> = new Set(['dusk']);
+
+interface MoodSpec {
+    cool: [number, number, number];
+    warm: [number, number, number];
+    tint: [number, number, number];
+    ground: [number, number, number];
+    gas: number;
+    star: number;
+}
+
+const MOODS: Record<SkyMood, MoodSpec> = {
+    // Violet through amber with a mint filament — the sky as it stands today.
+    aurora: {
+        cool: [0.30, 0.24, 0.62],
+        warm: [0.66, 0.28, 0.20],
+        tint: [0.16, 0.52, 0.42],
+        ground: [0.027, 0.016, 0.039],
+        gas: 0.30,
+        star: 1.0,
+    },
+    // Dala's lesson: the void IS the design. Almost no gas, pure black ground,
+    // and the stars carry the whole frame.
+    void: {
+        cool: [0.16, 0.14, 0.34],
+        warm: [0.26, 0.16, 0.30],
+        tint: [0.10, 0.30, 0.34],
+        ground: [0.0, 0.0, 0.0],
+        gas: 0.11,
+        star: 1.35,
+    },
+    // Slash's lesson: monochrome restraint with one warm accent. A near-black
+    // canvas warmed by copper rather than coloured by it.
+    ember: {
+        cool: [0.20, 0.17, 0.22],
+        warm: [0.52, 0.34, 0.18],
+        tint: [0.42, 0.30, 0.16],
+        ground: [0.031, 0.031, 0.037],
+        gas: 0.20,
+        star: 0.9,
+    },
+    // The city program takes no mood uniforms — its palette is the hour of the
+    // day, which is not a parameter. The row exists so the record stays total.
+    dusk: {
+        cool: [0, 0, 0],
+        warm: [0, 0, 0],
+        tint: [0, 0, 0],
+        ground: [0, 0, 0],
+        gas: 0,
+        star: 0,
+    },
+};
 
 function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader | null {
     const sh = gl.createShader(type);
@@ -211,7 +488,7 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLSh
  * Start rendering into `canvas`. Returns null when WebGL2 is unavailable or
  * the program fails to build — the caller keeps the SVG sky in that case.
  */
-export function startSky(canvas: HTMLCanvasElement): SkyHandle | null {
+export function startSky(canvas: HTMLCanvasElement, mood: SkyMood = 'aurora'): SkyHandle | null {
     const gl = canvas.getContext('webgl2', {
         alpha: false,
         antialias: false,
@@ -223,7 +500,11 @@ export function startSky(canvas: HTMLCanvasElement): SkyHandle | null {
     if (!gl) return null;
 
     const vs = compile(gl, gl.VERTEX_SHADER, VERT);
-    const fs = compile(gl, gl.FRAGMENT_SHADER, FRAG);
+    const fs = compile(
+        gl,
+        gl.FRAGMENT_SHADER,
+        CITY_MOODS.has(mood) ? CITY_FRAG : FRAG,
+    );
     if (!vs || !fs) return null;
 
     const prog = gl.createProgram();
@@ -247,6 +528,17 @@ export function startSky(canvas: HTMLCanvasElement): SkyHandle | null {
 
     const uRes = gl.getUniformLocation(prog, 'uRes');
     const uTime = gl.getUniformLocation(prog, 'uTime');
+
+    // The city program declares none of these. `getUniformLocation` returns null
+    // for a name the program does not have, and `gl.uniform*` with a null
+    // location is a defined no-op — so this needs no branch.
+    const m = MOODS[mood] ?? MOODS.aurora;
+    gl.uniform3f(gl.getUniformLocation(prog, 'uCool'), ...m.cool);
+    gl.uniform3f(gl.getUniformLocation(prog, 'uWarm'), ...m.warm);
+    gl.uniform3f(gl.getUniformLocation(prog, 'uTint'), ...m.tint);
+    gl.uniform3f(gl.getUniformLocation(prog, 'uGround'), ...m.ground);
+    gl.uniform1f(gl.getUniformLocation(prog, 'uGas'), m.gas);
+    gl.uniform1f(gl.getUniformLocation(prog, 'uStar'), m.star);
 
     // Half-resolution on high-DPR screens. The field is all low-frequency
     // detail plus points; at 2x it costs four times the fill for detail nobody
