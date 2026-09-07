@@ -1,4 +1,5 @@
 <div class="sky__wash"></div>
+<div class="sky__milkyway"></div>
 
 <div class="sky__rig">
     <svg
@@ -9,25 +10,21 @@
         focusable="false">
         <defs>
             <radialGradient id="ns-halo">
-                <stop offset="0%" stop-color="#fffaf3" stop-opacity=".55" />
-                <stop offset="100%" stop-color="#fffaf3" stop-opacity="0" />
+                <stop offset="0%" stop-color="#fffaf3" stop-opacity=".5" />
+                <stop offset="45%" stop-color="#ffe9d2" stop-opacity=".16" />
+                <stop offset="100%" stop-color="#ffe9d2" stop-opacity="0" />
             </radialGradient>
-            <linearGradient id="ns-streak" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#fffaf3" stop-opacity="0" />
-                <stop offset="100%" stop-color="#fffaf3" stop-opacity=".95" />
+            <linearGradient id="ns-tail" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#cfe0ff" stop-opacity="0" />
+                <stop offset="55%" stop-color="#e8f0ff" stop-opacity=".45" />
+                <stop offset="100%" stop-color="#ffffff" stop-opacity=".95" />
             </linearGradient>
         </defs>
 
-        <g class="sky__plane sky__plane--far">
-            @for (s of far; track $index) {
-                <circle
-                    class="sky__star"
-                    [attr.cx]="s.x"
-                    [attr.cy]="s.y"
-                    [attr.r]="s.r"
-                    [attr.opacity]="s.o"
-                    [style.animation-delay.s]="s.delay"
-                    [style.animation-duration.s]="s.dur" />
+        <!-- Dust: never animated. Density without cost. -->
+        <g class="sky__plane sky__plane--dust">
+            @for (s of dust; track $index) {
+                <circle [attr.cx]="s.x" [attr.cy]="s.y" [attr.r]="s.r" [attr.fill]="s.c" [attr.opacity]="s.o" />
             }
         </g>
 
@@ -38,6 +35,7 @@
                     [attr.cx]="s.x"
                     [attr.cy]="s.y"
                     [attr.r]="s.r"
+                    [attr.fill]="s.c"
                     [attr.opacity]="s.o"
                     [style.animation-delay.s]="s.delay"
                     [style.animation-duration.s]="s.dur" />
@@ -51,6 +49,7 @@
                     [attr.cx]="s.x"
                     [attr.cy]="s.y"
                     [attr.r]="s.r"
+                    [attr.fill]="s.c"
                     [attr.opacity]="s.o"
                     [style.animation-delay.s]="s.delay"
                     [style.animation-duration.s]="s.dur" />
@@ -61,33 +60,50 @@
                     class="sky__star"
                     [attr.cx]="b.x"
                     [attr.cy]="b.y"
-                    r="9"
+                    r="13"
                     fill="url(#ns-halo)"
                     [style.animation-delay.s]="b.delay"
                     [style.animation-duration.s]="b.dur" />
                 <circle
-                    class="sky__star sky__star--core"
+                    class="sky__star"
                     [attr.cx]="b.x"
                     [attr.cy]="b.y"
                     [attr.r]="b.r"
+                    [attr.fill]="b.c"
                     [style.animation-delay.s]="b.delay"
                     [style.animation-duration.s]="b.dur" />
             }
         </g>
 
-        @for (sh of shooters; track $index) {
-            <g class="sky__shooter" [style.animation-delay.s]="sh.delay">
-                <line
-                    [attr.x1]="sh.x"
-                    [attr.y1]="sh.y"
-                    [attr.x2]="sh.x + 130"
-                    [attr.y2]="sh.y + 64"
-                    stroke="url(#ns-streak)"
-                    stroke-width="1.8"
-                    stroke-linecap="round" />
+        <!--
+          A comet is a head that leads and a tail that stretches behind it and
+          retracts as it goes. The group travels; the tail scales from its own
+          leading edge; the whole thing runs an intensity envelope. Three
+          animations, not one translate.
+        -->
+        @for (c of comets; track $index) {
+            <g
+                class="sky__comet"
+                [style.animation-delay.s]="c.delay"
+                [style.animation-duration.s]="c.dur"
+                [attr.transform]="'translate(' + c.x + ' ' + c.y + ') rotate(' + c.angle + ')'">
+                <g class="sky__comet-move" [style.animation-delay.s]="c.delay" [style.animation-duration.s]="c.dur">
+                    <rect
+                        class="sky__comet-tail"
+                        [style.animation-delay.s]="c.delay"
+                        [style.animation-duration.s]="c.dur"
+                        [attr.x]="-c.len"
+                        y="-0.9"
+                        [attr.width]="c.len"
+                        height="1.8"
+                        rx="0.9"
+                        fill="url(#ns-tail)" />
+                    <circle class="sky__comet-head" r="1.6" fill="#ffffff" />
+                </g>
             </g>
         }
     </svg>
 </div>
 
 <div class="sky__grain"></div>
+<div class="sky__vignette"></div>

@@ -2,36 +2,54 @@
  * The starfield, precomputed.
  *
  * Deterministic on purpose: a seeded generator run at module load, not
- * `Math.random()` at render. The same sky every time means a VRT baseline is
- * possible at all, and SSR and the client agree on the markup.
+ * `Math.random()` at render. The same sky every time means SSR and the client
+ * agree on the markup, and a VRT baseline is possible at all.
  *
- * Sizes and opacities are deliberately NOT subtle. The first cut of this used
- * 0.4-0.9px stars drifting 40px over 70s — about half a pixel per second — and
- * the operator's report was that nothing appeared to move at all. It didn't:
- * the motion was below the threshold of perception. These values are the ones
- * that read.
+ * THREE THINGS THIS FILE GETS RIGHT THAT THE FIRST TWO CUTS DID NOT:
+ *
+ * 1. Density. 244 stars read as scattered dots. A sky reads as a sky at ~640,
+ *    and most of that has to be faint dust you never consciously see.
+ * 2. Restraint. Every star twinkling is the tell that makes a starfield look
+ *    cheap — real skies mostly hold still. Only the mid and near planes
+ *    animate, ~40% of the total, and they breathe between 0.35 and 0.85
+ *    rather than blinking from 0.08 to 1.
+ * 3. Colour. A field of one white is flat. Real stars run blue-white through
+ *    amber, and the variation is most of what sells it.
  */
 
 export interface Star {
-    /** Position in the sky's own coordinate space (see SKY_W / SKY_H). */
     x: number;
     y: number;
     r: number;
-    /** Resting opacity; the twinkle animation swings around it. */
+    /** Resting opacity. Static stars keep it; twinkling stars swing around it. */
     o: number;
-    /** Seconds, so neighbouring stars never pulse in lockstep. */
+    /** Stellar tint — see TINTS. */
+    c: string;
+    /** Seconds. Only meaningful for the animated planes. */
     delay: number;
     dur: number;
 }
 
-/**
- * The sky is drawn larger than the viewport and offset, so the parallax
- * layers can travel a few hundred pixels without an edge ever entering frame.
- */
-export const SKY_W = 1800;
-export const SKY_H = 2400;
+/** Drawn larger than the viewport so parallax never walks an edge into frame. */
+export const SKY_W = 2200;
+export const SKY_H = 2800;
 
-/** Mulberry32 — small, fast, and identical across engines. */
+/**
+ * Stellar tints, weighted toward warm white. Sampled rather than computed so
+ * the palette stays deliberate: cool blue-white for the hot ones, a warm
+ * cream majority, and a few amber and rose points for depth.
+ */
+const TINTS = [
+    '#fff6ec', '#fff6ec', '#fff6ec', '#fff6ec', '#fff6ec',
+    '#ffffff', '#ffffff',
+    '#cfe0ff', '#cfe0ff',
+    '#b9d0ff',
+    '#ffd9b0',
+    '#ffc79a',
+    '#ffb9c6',
+] as const;
+
+/** Mulberry32 — small, fast, identical across engines. */
 function seeded(seed: number): () => number {
     let a = seed >>> 0;
     return () => {
@@ -42,8 +60,9 @@ function seeded(seed: number): () => number {
     };
 }
 
+const rand = seeded(20260907);
+
 function build(
-    rand: () => number,
     count: number,
     rMin: number,
     rMax: number,
@@ -59,34 +78,53 @@ function build(
             y: Math.round(rand() * SKY_H * 10) / 10,
             r: Math.round((rMin + rand() * (rMax - rMin)) * 100) / 100,
             o: Math.round((oMin + rand() * (oMax - oMin)) * 100) / 100,
-            delay: Math.round(rand() * 600) / 100,
+            c: TINTS[Math.floor(rand() * TINTS.length)],
+            delay: Math.round(rand() * 900) / 100,
             dur: Math.round((durMin + rand() * (durMax - durMin)) * 100) / 100,
         });
     }
     return out;
 }
 
-const rand = seeded(20260907);
+/**
+ * Dust. 380 stars that never animate — this is the layer that turns a
+ * scattering of points into a sky, and it costs nothing to run because
+ * nothing about it moves.
+ */
+export const STARS_DUST: Star[] = build(380, 0.35, 0.85, 0.18, 0.45, 0, 0);
 
-/** Three parallax planes. Far is dense and small, near is sparse and large. */
-export const STARS_FAR: Star[] = build(rand, 130, 0.9, 1.6, 0.35, 0.7, 4.5, 8);
-export const STARS_MID: Star[] = build(rand, 70, 1.5, 2.4, 0.55, 0.9, 3, 5.5);
-export const STARS_NEAR: Star[] = build(rand, 26, 2.4, 3.6, 0.75, 1, 2, 3.6);
+/** Mid plane: a gentle breath, never a blink. */
+export const STARS_MID: Star[] = build(180, 0.8, 1.5, 0.4, 0.7, 6, 11);
+
+/** Near plane: fewer, larger, slowest. */
+export const STARS_NEAR: Star[] = build(70, 1.4, 2.4, 0.55, 0.9, 8, 14);
+
+/** The bright few, with a halo. These carry the eye. */
+export const BEACONS: Star[] = build(12, 1.6, 2.2, 0.85, 1, 7, 12);
 
 /**
- * The handful of bright stars with a halo. These are what the eye actually
- * catches — 226 small stars twinkling read as texture, not as a night sky.
+ * Comets.
+ *
+ * The previous version was a static `<line>` that slid across on a transform —
+ * a sliding sprite, not an animated comet, and it looked exactly like one. A
+ * real streak has a head that leads, a tail that stretches out behind it and
+ * retracts as it fades, and an intensity envelope over its whole life. That
+ * takes a head, a tail with its own transform-origin, and three staggered
+ * animations; see the stylesheet.
  */
-export const BEACONS: Star[] = build(rand, 9, 1.8, 2.1, 0.9, 1, 3, 5);
-
-/** Streaks. Mostly absent: the keyframes hold them invisible for ~86% of the cycle. */
-export interface Shooter {
+export interface Comet {
     x: number;
     y: number;
+    /** Degrees. Varying the angle stops them reading as one repeated asset. */
+    angle: number;
+    /** Tail length in sky units. */
+    len: number;
     delay: number;
+    dur: number;
 }
-export const SHOOTERS: readonly Shooter[] = [
-    { x: 1180, y: 120, delay: 3 },
-    { x: 980, y: 520, delay: 11 },
-    { x: 1320, y: 860, delay: 19 },
+
+export const COMETS: readonly Comet[] = [
+    { x: 1620, y: 240, angle: 27, len: 210, delay: 4, dur: 19 },
+    { x: 1180, y: 900, angle: 19, len: 160, delay: 13, dur: 23 },
+    { x: 1900, y: 1420, angle: 34, len: 250, delay: 26, dur: 31 },
 ];

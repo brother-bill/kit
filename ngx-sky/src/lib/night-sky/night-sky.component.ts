@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { LibMotionService } from '@singularity/ngx-ui';
 import {
     BEACONS,
-    SHOOTERS,
+    COMETS,
     SKY_H,
     SKY_W,
-    STARS_FAR,
+    STARS_DUST,
     STARS_MID,
     STARS_NEAR,
 } from './night-sky.data';
@@ -22,6 +22,10 @@ import {
  * Deliberately no WebGL. This replaced a three.js coin pile that cost a
  * **527 kB lazy chunk** to render one boxed object inside a card; the whole
  * sky is inline SVG plus a stylesheet, and has far more presence for it.
+ *
+ * ~640 stars, of which 380 never animate. That split is deliberate on two
+ * counts: every star twinkling is the tell that makes a starfield look cheap,
+ * and a static plane costs nothing to run, so the density is close to free.
  *
  * Motion is gated on `LibMotionService.enabled()` rather than a hand-written
  * media query — ticket #57 collapsed 63 of those onto the service, and a new
@@ -44,9 +48,9 @@ export class NightSkyComponent {
 
     protected readonly skyW = SKY_W;
     protected readonly skyH = SKY_H;
-    protected readonly far = STARS_FAR;
+    protected readonly dust = STARS_DUST;
     protected readonly mid = STARS_MID;
     protected readonly near = STARS_NEAR;
     protected readonly beacons = BEACONS;
-    protected readonly shooters = SHOOTERS;
+    protected readonly comets = COMETS;
 }
