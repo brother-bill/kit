@@ -1,0 +1,93 @@
+<div class="sky__wash"></div>
+
+<div class="sky__rig">
+    <svg
+        class="sky__svg"
+        [attr.width]="skyW"
+        [attr.height]="skyH"
+        [attr.viewBox]="'0 0 ' + skyW + ' ' + skyH"
+        focusable="false">
+        <defs>
+            <radialGradient id="ns-halo">
+                <stop offset="0%" stop-color="#fffaf3" stop-opacity=".55" />
+                <stop offset="100%" stop-color="#fffaf3" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="ns-streak" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fffaf3" stop-opacity="0" />
+                <stop offset="100%" stop-color="#fffaf3" stop-opacity=".95" />
+            </linearGradient>
+        </defs>
+
+        <g class="sky__plane sky__plane--far">
+            @for (s of far; track $index) {
+                <circle
+                    class="sky__star"
+                    [attr.cx]="s.x"
+                    [attr.cy]="s.y"
+                    [attr.r]="s.r"
+                    [attr.opacity]="s.o"
+                    [style.animation-delay.s]="s.delay"
+                    [style.animation-duration.s]="s.dur" />
+            }
+        </g>
+
+        <g class="sky__plane sky__plane--mid">
+            @for (s of mid; track $index) {
+                <circle
+                    class="sky__star"
+                    [attr.cx]="s.x"
+                    [attr.cy]="s.y"
+                    [attr.r]="s.r"
+                    [attr.opacity]="s.o"
+                    [style.animation-delay.s]="s.delay"
+                    [style.animation-duration.s]="s.dur" />
+            }
+        </g>
+
+        <g class="sky__plane sky__plane--near">
+            @for (s of near; track $index) {
+                <circle
+                    class="sky__star"
+                    [attr.cx]="s.x"
+                    [attr.cy]="s.y"
+                    [attr.r]="s.r"
+                    [attr.opacity]="s.o"
+                    [style.animation-delay.s]="s.delay"
+                    [style.animation-duration.s]="s.dur" />
+            }
+
+            @for (b of beacons; track $index) {
+                <circle
+                    class="sky__star"
+                    [attr.cx]="b.x"
+                    [attr.cy]="b.y"
+                    r="9"
+                    fill="url(#ns-halo)"
+                    [style.animation-delay.s]="b.delay"
+                    [style.animation-duration.s]="b.dur" />
+                <circle
+                    class="sky__star sky__star--core"
+                    [attr.cx]="b.x"
+                    [attr.cy]="b.y"
+                    [attr.r]="b.r"
+                    [style.animation-delay.s]="b.delay"
+                    [style.animation-duration.s]="b.dur" />
+            }
+        </g>
+
+        @for (sh of shooters; track $index) {
+            <g class="sky__shooter" [style.animation-delay.s]="sh.delay">
+                <line
+                    [attr.x1]="sh.x"
+                    [attr.y1]="sh.y"
+                    [attr.x2]="sh.x + 130"
+                    [attr.y2]="sh.y + 64"
+                    stroke="url(#ns-streak)"
+                    stroke-width="1.8"
+                    stroke-linecap="round" />
+            </g>
+        }
+    </svg>
+</div>
+
+<div class="sky__grain"></div>
