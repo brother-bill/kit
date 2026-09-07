@@ -1,3 +1,26 @@
+@if (scene(); as s) {
+<!-- PAINTED PLATES. These replace the shader rather than layering over it —
+     see the contract in hero-plates.ts. Back to front, each moving at its own
+     depth against one shared pointer offset. -->
+<div class="plates" [style.--aspect]="s.aspect">
+    @for (p of s.plates; track p.src) {
+    <div class="plate" [style.--depth]="p.depth">
+        <img
+            class="plate__img"
+            [src]="p.src"
+            alt=""
+            decoding="async"
+            [attr.fetchpriority]="$first ? 'high' : 'auto'" />
+        @if (p.lights) {
+        <!-- The lit windows, on transparent, blended `screen` and breathed.
+             This is how the city comes alive without a video: modulate the
+             emissive plate, never the painting under it. -->
+        <img class="plate__lights" [src]="p.lights" alt="" decoding="async" />
+        }
+    </div>
+    }
+</div>
+} @else {
 <!-- The shader field. Empty until the chunk lands; the SVG below is the page until then. -->
 <canvas #field class="sky__field"></canvas>
 
@@ -163,6 +186,7 @@
         }
     </svg>
 </div>
+}
 }
 
 <div class="sky__grain"></div>

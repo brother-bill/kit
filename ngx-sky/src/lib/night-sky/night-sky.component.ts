@@ -22,6 +22,7 @@ import {
     STARS_NEAR,
 } from './night-sky.data';
 import { CITY_LAYERS, CITY_WINDOWS } from './city.data';
+import { sceneFor } from './hero-plates';
 import type { SkyHandle, SkyMood } from './night-sky-gl';
 
 /**
@@ -81,6 +82,13 @@ export class NightSkyComponent {
      *  brighter one. */
     protected readonly dusk = computed(() => this.mood() === 'dusk');
 
+    /**
+     * Painted art for this mood, if any. A scene REPLACES the procedural sky
+     * rather than layering over it — see the contract in hero-plates.ts — so
+     * this also gates the shader below.
+     */
+    protected readonly scene = computed(() => sceneFor(this.mood()));
+
     protected readonly motion = inject(LibMotionService);
     private readonly injector = inject(Injector);
 
@@ -111,6 +119,11 @@ export class NightSkyComponent {
             effect(
                 onCleanup => {
                     const mood = this.mood();
+                    // Painted plates are an alternative to the field, not a
+                    // backdrop for it: with a scene mounted the canvas is not
+                    // in the DOM and the shader would be paying for a frame
+                    // nobody sees.
+                    if (this.scene()) return;
                     if (!this.motion.enabled()) return;
 
                     const el = this.canvasRef()?.nativeElement;

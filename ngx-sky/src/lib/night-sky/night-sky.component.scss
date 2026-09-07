@@ -346,3 +346,83 @@
 :host(.night-sky--still) .city__window {
     animation: none;
 }
+
+/* ==========================================================================
+   PAINTED PLATES
+   ==========================================================================
+
+   The compositor for `hero-plates.ts`. Inert until a scene is configured —
+   with an empty manifest none of this is ever in the DOM.
+
+   Every plate covers the viewport and is offset by the SHARED pointer pair
+   (--par-x / --par-y) times its own depth. One budget in px, one pair of
+   inputs, so the whole scene retunes from the two numbers below rather than
+   from five hand-tuned transforms.
+   ========================================================================== */
+
+.plates {
+    position: absolute;
+    inset: 0;
+
+    /* How far the nearest plate (depth 1) travels. Small on purpose: parallax
+       that you notice as parallax has stopped being depth and started being an
+       effect. */
+    --par-range-x: 26px;
+    --par-range-y: 14px;
+}
+
+.plate {
+    position: absolute;
+    inset: 0;
+
+    /* The scale is not decoration — a plate translated by N px shows its own
+       edge unless it is oversized by at least that much, and the overscan has
+       to grow with depth for the same reason the travel does. */
+    transform: translate3d(
+            calc(var(--par-x, 0) * var(--depth) * var(--par-range-x) * -1),
+            calc(var(--par-y, 0) * var(--depth) * var(--par-range-y) * -1),
+            0
+        )
+        scale(calc(1 + var(--depth) * 0.05));
+    will-change: transform;
+}
+
+.plate__img,
+.plate__lights {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    /* Cover, never stretch: the art has one aspect and the viewport has
+       another, and cropping is the only honest reconciliation. */
+    object-fit: cover;
+    display: block;
+}
+
+/* The emissive plate: lit windows on transparent, screened over the painting
+   and breathing. Modulating THIS rather than the painting under it is what
+   lets a still image have a city coming on in it. */
+.plate__lights {
+    mix-blend-mode: screen;
+    animation: plate-breathe 11s ease-in-out infinite alternate;
+}
+
+@keyframes plate-breathe {
+    from {
+        opacity: 0.72;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+:host(.night-sky--still) {
+    .plate {
+        transform: none;
+    }
+
+    .plate__lights {
+        animation: none;
+        opacity: 0.9;
+    }
+}
