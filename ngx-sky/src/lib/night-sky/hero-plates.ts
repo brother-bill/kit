@@ -90,6 +90,30 @@ export interface HeroScene {
  */
 export const HERO_SCENES: Partial<Record<SkyMood, HeroScene>> = {};
 
+/**
+ * The painted skyline, mounted along the bottom of the night hero.
+ *
+ * Not a full HeroScene — those replace the shader outright. This is one plate
+ * that stands in for the DRAWN BUILDINGS only, while the shader keeps the sky
+ * above it and the street below it. That split is the point: the buildings are
+ * the part a painting does better than trigonometry, and the traffic is the
+ * part no still image can do at all.
+ *
+ * `null` falls back to the procedural skyline.
+ */
+export interface CityPlate {
+    avif: string;
+    webp: string;
+    /** Intrinsic aspect, so the layout can reserve its box before it loads. */
+    aspect: number;
+}
+
+export const NIGHT_CITY_PLATE: CityPlate | null = {
+    avif: '/hero/skyline-night.avif',
+    webp: '/hero/skyline-night.webp',
+    aspect: 2048 / 492,
+};
+
 export function sceneFor(mood: SkyMood): HeroScene | null {
     return HERO_SCENES[mood] ?? null;
 }

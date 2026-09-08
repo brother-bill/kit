@@ -189,5 +189,21 @@
 }
 }
 
+@if (cityPlate(); as plate) {
+<!-- The painted skyline, along the bottom of the night hero. Over the canvas —
+     it stands in for the drawn buildings — but the street and its traffic are
+     still rendered underneath, below this plate's own lower edge. -->
+<picture>
+    <source [srcset]="plate.avif" type="image/avif" />
+    <img
+        class="city-plate"
+        [src]="plate.webp"
+        alt=""
+        decoding="async"
+        fetchpriority="high"
+        [style.aspect-ratio]="plate.aspect" />
+</picture>
+}
+
 <div class="sky__grain"></div>
 <div class="sky__vignette"></div>

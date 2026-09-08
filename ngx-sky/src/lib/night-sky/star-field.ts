@@ -52,6 +52,11 @@ export interface StarFieldOptions {
     animate: boolean;
     /** Where the data lives, so a consumer can host it elsewhere. */
     base?: string;
+    /**
+     * A painted skyline is mounted over this canvas, so draw the street but not
+     * the buildings. The plate is a still image and cannot carry traffic.
+     */
+    plate?: boolean;
 }
 
 /* ------------------------------------------------------------------ constants */
@@ -437,6 +442,8 @@ uniform float uTime;
 uniform float uPan;
 uniform float uHorizon;
 uniform float uTwinkle;
+/** 1 when a painted skyline is mounted over this pass. */
+uniform float uPlate;
 out vec4 outColor;
 
 float hash11(float p) {
@@ -548,7 +555,11 @@ void main() {
     vec3 col = vec3(0.0);
     float alpha = 0.0;
 
-    for (int i = 0; i < 3; i++) {
+    // With a painted skyline mounted, the drawn one is redundant — but the
+    // STREET is not. The plate is a photograph of a skyline and stops at its
+    // own bottom edge; the road, its traffic and its markings are the things
+    // that move, and no still image can carry them.
+    for (int i = 0; i < 3 && uPlate < 0.5; i++) {
         float fi = float(i);
         float depth = 0.35 + fi * 0.32;
         float x = sx + uPan * depth;
@@ -646,13 +657,16 @@ void main() {
     float lamp = abs(fract(lx) - 0.5) * 2.0;   // 0 at the lamp, 1 between them
     float headY = roadTop + 0.030;
 
+    // The heads sit above the road, which is behind the painted plate's lower
+    // edge — so they would be hidden by it anyway. The plate carries its own
+    // light; what the street still needs from us is the pool on the ground.
     float head = smoothstep(0.10, 0.0, lamp) * smoothstep(0.010, 0.0, abs(sy - headY));
-    col += vec3(1.0, 0.84, 0.52) * head * 1.7;
+    col += vec3(1.0, 0.84, 0.52) * head * 1.7 * (1.0 - uPlate);
 
     // Cone: widening downward from the head, fading as it falls.
     float t = clamp((headY - sy) / 0.085, 0.0, 1.0);
     float cone = smoothstep(0.16 + t * 0.42, 0.0, lamp) * (1.0 - t * 0.75) * step(0.02, t);
-    col += vec3(1.0, 0.80, 0.46) * cone * 0.22;
+    col += vec3(1.0, 0.80, 0.46) * cone * 0.22 * (1.0 - uPlate);
 
     // Pool: an ellipse of lit tarmac under each lamp.
     float pool = smoothstep(0.55, 0.0, lamp)
@@ -1014,6 +1028,7 @@ export async function startStarField(
     const uCity = {
         res: U(cityProg, 'uRes'), time: U(cityProg, 'uTime'), pan: U(cityProg, 'uPan'),
         horizon: U(cityProg, 'uHorizon'), twinkle: U(cityProg, 'uTwinkle'),
+        plate: U(cityProg, 'uPlate'),
     };
 
     /**
@@ -1470,6 +1485,7 @@ export async function startStarField(
         gl.uniform1f(uCity.pan, yaw * 0.16);
         gl.uniform1f(uCity.horizon, HORIZON);
         gl.uniform1f(uCity.twinkle, twinkle);
+        gl.uniform1f(uCity.plate, opts.plate ? 1 : 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
 
         // 6 — transits and traffic, IN FRONT of the city. Satellites sit above

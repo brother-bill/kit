@@ -22,7 +22,7 @@ import {
     STARS_NEAR,
 } from './night-sky.data';
 import { CITY_LAYERS, CITY_WINDOWS } from './city.data';
-import { sceneFor } from './hero-plates';
+import { NIGHT_CITY_PLATE, sceneFor } from './hero-plates';
 import type { SkyHandle, SkyMood } from './night-sky-gl';
 
 /**
@@ -98,6 +98,14 @@ export class NightSkyComponent {
      */
     protected readonly scene = computed(() => sceneFor(this.mood()));
 
+    /**
+     * The painted skyline, for the night mood only. Golden hour has its own
+     * city in the shader and no plate has been painted for it.
+     */
+    protected readonly cityPlate = computed(() =>
+        this.mood() === 'aurora' && !this.scene() ? NIGHT_CITY_PLATE : null,
+    );
+
     protected readonly motion = inject(LibMotionService);
     private readonly injector = inject(Injector);
 
@@ -162,6 +170,7 @@ export class NightSkyComponent {
                                   // drift instead.
                                   interactive: matchMedia('(pointer: fine)').matches,
                                   animate: this.motion.enabled(),
+                                  plate: !!this.cityPlate(),
                                   // The page element, not the canvas: content
                                   // bands cover the backdrop, so a listener on
                                   // the canvas never sees the gesture.

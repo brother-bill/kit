@@ -418,3 +418,45 @@
         opacity: 0.9;
     }
 }
+
+/* ==========================================================================
+   THE PAINTED SKYLINE
+   ==========================================================================
+
+   One plate along the bottom of the night hero, standing in for the drawn
+   buildings while the shader keeps the sky above it and the street below.
+
+   Bottom-anchored at the road's kerb line, full width, at its own aspect. The
+   mask is what makes it belong to the scene rather than sit on top of it: the
+   plate carries its own hazy sky, and fading that top third out lets the real
+   star field show through where the paint would otherwise cover it. A hard top
+   edge would read as a photograph pasted onto a sky.
+   ========================================================================== */
+
+.city-plate {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 7%;
+    width: 100%;
+    height: auto;
+    display: block;
+    pointer-events: none;
+
+    /* The stops are a CONTRAST CONSTRAINT, not a taste.
+     *
+     * The painting carries its own hazy sky, and where that haze shows through
+     * at half strength it lands around #496c80 — a mid blue. The hero's
+     * smallest line sits at roughly 30% down this plate, and against that it
+     * measured 2.7:1, well under AA. Holding the plate near-transparent until
+     * 30% and only bringing it to full below 74% puts the solid city under the
+     * copy rather than behind it, and the towers still read because their tops
+     * are the part that should be dissolving into the sky anyway. */
+    mask-image: linear-gradient(
+        to bottom,
+        transparent 0%,
+        rgb(0 0 0 / 6%) 28%,
+        rgb(0 0 0 / 42%) 46%,
+        rgb(0 0 0 / 84%) 62%,
+        #000 74%
+    );
+}
