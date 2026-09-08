@@ -114,6 +114,21 @@ export const NIGHT_CITY_PLATE: CityPlate | null = {
     aspect: 2048 / 492,
 };
 
+/**
+ * The same skyline at golden hour, for light mode.
+ *
+ * A different render rather than a recolour, so it is a different city — but
+ * the architectural vocabulary matches (art deco setbacks, water towers, the
+ * spire, the trees in the middle distance) and nobody sees both at once.
+ *
+ * Uncropped: this one arrived without the letterbox the night plate had.
+ */
+export const DUSK_CITY_PLATE: CityPlate | null = {
+    avif: '/hero/skyline-dusk.avif',
+    webp: '/hero/skyline-dusk.webp',
+    aspect: 2048 / 576,
+};
+
 export function sceneFor(mood: SkyMood): HeroScene | null {
     return HERO_SCENES[mood] ?? null;
 }

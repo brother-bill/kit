@@ -22,7 +22,7 @@ import {
     STARS_NEAR,
 } from './night-sky.data';
 import { CITY_LAYERS, CITY_WINDOWS } from './city.data';
-import { NIGHT_CITY_PLATE, sceneFor } from './hero-plates';
+import { DUSK_CITY_PLATE, NIGHT_CITY_PLATE, sceneFor } from './hero-plates';
 import type { SkyHandle, SkyMood } from './night-sky-gl';
 
 /**
@@ -98,13 +98,13 @@ export class NightSkyComponent {
      */
     protected readonly scene = computed(() => sceneFor(this.mood()));
 
-    /**
-     * The painted skyline, for the night mood only. Golden hour has its own
-     * city in the shader and no plate has been painted for it.
-     */
-    protected readonly cityPlate = computed(() =>
-        this.mood() === 'aurora' && !this.scene() ? NIGHT_CITY_PLATE : null,
-    );
+    /** The painted skyline for this hour, if one has been painted. */
+    protected readonly cityPlate = computed(() => {
+        if (this.scene()) return null;
+        if (this.mood() === 'aurora') return NIGHT_CITY_PLATE;
+        if (this.mood() === 'dusk') return DUSK_CITY_PLATE;
+        return null;
+    });
 
     protected readonly motion = inject(LibMotionService);
     private readonly injector = inject(Injector);
@@ -177,7 +177,9 @@ export class NightSkyComponent {
                                   surface: el.closest<HTMLElement>('.page'),
                               }),
                           )
-                        : import('./night-sky-gl').then(({ startSky }) => startSky(el, mood));
+                        : import('./night-sky-gl').then(({ startSky }) =>
+                              startSky(el, mood, !!this.cityPlate()),
+                          );
 
                     void boot
                         .then(h => {

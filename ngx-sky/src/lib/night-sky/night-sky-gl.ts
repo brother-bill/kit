@@ -214,6 +214,8 @@ precision highp float;
 
 uniform vec2  uRes;
 uniform float uTime;
+/** 1 when a painted skyline is mounted over this pass. */
+uniform float uPlate;
 out vec4 outColor;
 
 float hash11(float p) {
@@ -293,10 +295,12 @@ void main() {
     // ---- sun -------------------------------------------------------------
     // Off to the right, so the reading column on the left stays the calm part
     // of the frame. Bloom first, then the disc punched over it.
+    // Suppressed entirely when a painted skyline is mounted: the painting has
+    // a sun in it, and two suns in one sky is not a subtle mistake.
     vec2 sunP = vec2(0.50, HORIZON + 0.145);
     float sd = length(uv - sunP);
-    col += vec3(1.00, 0.74, 0.42) * exp(-sd * 5.2) * 0.55;
-    col = mix(col, vec3(1.000, 0.965, 0.900), smoothstep(0.052, 0.040, sd));
+    col += vec3(1.00, 0.74, 0.42) * exp(-sd * 5.2) * 0.55 * (1.0 - uPlate);
+    col = mix(col, vec3(1.000, 0.965, 0.900), smoothstep(0.052, 0.040, sd) * (1.0 - uPlate));
 
     // ---- cloud bands -----------------------------------------------------
     // fbm stretched 4.6x vertically, which is what turns cloud into STRATUS —
@@ -317,78 +321,81 @@ void main() {
     // cutout, and the whole point here is air.
     vec3 ink = vec3(0.157, 0.129, 0.196);
 
-    // ---- skyline, far to near --------------------------------------------
-    // The three drift rates are the parallax. They are tiny on purpose: this
-    // is a slow camera pan over a still city, not a moving city.
-    // Every layer is toned PER BUILDING. This is the difference between a
-    // skyline and a wall: below the horizon all three masks are 1, so without
-    // a per-building term the bottom sixth of the frame is a single flat fill
-    // and the towers stop existing at exactly the point they get closest.
-    float ax = uv.x + t * 0.0012;
-    float topA = cityTop(ax, 3.0, 0.115, 0.068, 1.45);
-    float toneA = 0.90 + 0.20 * hash11(floor(ax / 0.115) + 3.0);
-    col = mix(col, mix(ink, col, 0.70) * toneA, smoothstep(topA + px, topA - px, uv.y));
+    // The drawn skyline, which a painted plate replaces outright.
+    if (uPlate < 0.5) {
+        // ---- skyline, far to near --------------------------------------------
+        // The three drift rates are the parallax. They are tiny on purpose: this
+        // is a slow camera pan over a still city, not a moving city.
+        // Every layer is toned PER BUILDING. This is the difference between a
+        // skyline and a wall: below the horizon all three masks are 1, so without
+        // a per-building term the bottom sixth of the frame is a single flat fill
+        // and the towers stop existing at exactly the point they get closest.
+        float ax = uv.x + t * 0.0012;
+        float topA = cityTop(ax, 3.0, 0.115, 0.068, 1.45);
+        float toneA = 0.90 + 0.20 * hash11(floor(ax / 0.115) + 3.0);
+        col = mix(col, mix(ink, col, 0.70) * toneA, smoothstep(topA + px, topA - px, uv.y));
 
-    float ex = uv.x + t * 0.0022;
-    float topB = cityTop(ex, 17.0, 0.078, 0.095, 1.40);
-    float toneB = 0.88 + 0.24 * hash11(floor(ex / 0.078) + 17.0);
-    col = mix(col, mix(ink, col, 0.44) * toneB, smoothstep(topB + px, topB - px, uv.y));
+        float ex = uv.x + t * 0.0022;
+        float topB = cityTop(ex, 17.0, 0.078, 0.095, 1.40);
+        float toneB = 0.88 + 0.24 * hash11(floor(ex / 0.078) + 17.0);
+        col = mix(col, mix(ink, col, 0.44) * toneB, smoothstep(topB + px, topB - px, uv.y));
 
-    float nx = uv.x + t * 0.0036;
-    float topC = cityTop(nx, 41.0, 0.052, 0.135, 1.0);
-    float mC = smoothstep(topC + px, topC - px, uv.y);
+        float nx = uv.x + t * 0.0036;
+        float topC = cityTop(nx, 41.0, 0.052, 0.135, 1.0);
+        float mC = smoothstep(topC + px, topC - px, uv.y);
 
-    // The near layer darkens toward the bottom of the frame. Without this the
-    // foreground is one flat fill from the roofline to the edge of the screen,
-    // which is what a silhouette looks like and not what a city looks like.
-    vec3 nearCol = mix(ink, col, 0.16) * (1.0 - smoothstep(HORIZON, -0.52, uv.y) * 0.30);
+        // The near layer darkens toward the bottom of the frame. Without this the
+        // foreground is one flat fill from the roofline to the edge of the screen,
+        // which is what a silhouette looks like and not what a city looks like.
+        vec3 nearCol = mix(ink, col, 0.16) * (1.0 - smoothstep(HORIZON, -0.52, uv.y) * 0.30);
 
-    // ---- windows ---------------------------------------------------------
-    // Keyed to the BUILDING, not to the screen: bi is the building index and
-    // rows are measured DOWN FROM THAT BUILDING'S OWN ROOFLINE, so every column
-    // of windows starts a fixed distance below its roof and stays inside its
-    // walls. A global lattice — which is what the first cut used — ignores
-    // where the buildings are, and the result reads as confetti thrown at a
-    // wall rather than as lit floors.
-    float bx = nx / 0.052;
-    float bi = floor(bx);
-    float bf = fract(bx);
+        // ---- windows ---------------------------------------------------------
+        // Keyed to the BUILDING, not to the screen: bi is the building index and
+        // rows are measured DOWN FROM THAT BUILDING'S OWN ROOFLINE, so every column
+        // of windows starts a fixed distance below its roof and stays inside its
+        // walls. A global lattice — which is what the first cut used — ignores
+        // where the buildings are, and the result reads as confetti thrown at a
+        // wall rather than as lit floors.
+        float bx = nx / 0.052;
+        float bi = floor(bx);
+        float bf = fract(bx);
 
-    // Same per-building tone as the layers behind, plus a hairline down each
-    // party wall — the two cues that let one tower be told from the next once
-    // their rooflines are off screen.
-    nearCol *= 0.88 + 0.24 * hash11(bi + 5.5);
-    nearCol *= 1.0 - 0.14 * (smoothstep(0.03, 0.0, bf) + smoothstep(0.97, 1.0, bf));
+        // Same per-building tone as the layers behind, plus a hairline down each
+        // party wall — the two cues that let one tower be told from the next once
+        // their rooflines are off screen.
+        nearCol *= 0.88 + 0.24 * hash11(bi + 5.5);
+        nearCol *= 1.0 - 0.14 * (smoothstep(0.03, 0.0, bf) + smoothstep(0.97, 1.0, bf));
 
-    // Some buildings are simply dark. A city where every tower is lit is a
-    // render; a city with gaps is a city.
-    float lived = step(0.34, hash11(bi + 71.3));
+        // Some buildings are simply dark. A city where every tower is lit is a
+        // render; a city with gaps is a city.
+        float lived = step(0.34, hash11(bi + 71.3));
 
-    float below = topC - uv.y;              // depth beneath this roof
-    vec2 wq = vec2(bf * 4.0, below * 58.0);
-    vec2 wc = floor(wq);
-    vec2 wf = fract(wq);
+        float below = topC - uv.y;              // depth beneath this roof
+        vec2 wq = vec2(bf * 4.0, below * 58.0);
+        vec2 wc = floor(wq);
+        vec2 wf = fract(wq);
 
-    float on = step(0.68, hash21(vec2(bi * 4.0 + wc.x, wc.y))) * lived;
-    float shape = step(0.16, wf.x) * step(wf.x, 0.60) * step(0.20, wf.y) * step(wf.y, 0.64);
-    float breathe = 0.55 + 0.45 * sin(t * 0.5 + hash21(wc + bi + 9.1) * 43.0);
-    // Skip the top row so nothing sits on the roof edge, then fade with depth:
-    // upper floors lit, lower floors falling into the evening. Without the
-    // fade the whole foreground is an evenly-lit field to the bottom of the
-    // screen, which is the one thing a real skyline never looks like.
-    float depth = step(0.014, below) * (1.0 - smoothstep(0.09, 0.32, below));
+        float on = step(0.68, hash21(vec2(bi * 4.0 + wc.x, wc.y))) * lived;
+        float shape = step(0.16, wf.x) * step(wf.x, 0.60) * step(0.20, wf.y) * step(wf.y, 0.64);
+        float breathe = 0.55 + 0.45 * sin(t * 0.5 + hash21(wc + bi + 9.1) * 43.0);
+        // Skip the top row so nothing sits on the roof edge, then fade with depth:
+        // upper floors lit, lower floors falling into the evening. Without the
+        // fade the whole foreground is an evenly-lit field to the bottom of the
+        // screen, which is the one thing a real skyline never looks like.
+        float depth = step(0.014, below) * (1.0 - smoothstep(0.09, 0.32, below));
 
-    nearCol += vec3(1.00, 0.74, 0.36) * on * shape * breathe * depth * 0.62;
+        nearCol += vec3(1.00, 0.74, 0.36) * on * shape * breathe * depth * 0.62;
 
-    col = mix(col, nearCol, mC);
+        col = mix(col, nearCol, mC);
 
-    // ---- rim light -------------------------------------------------------
-    // The sun is behind the city, so every roofline catches a thread of it.
-    // One line of pixels, and it is most of what separates "buildings" from
-    // "a shape cut out of the sky".
-    col += vec3(1.00, 0.82, 0.55) * exp(-max(below, 0.0) * 620.0) * mC * 0.55;
-    col += vec3(1.00, 0.82, 0.55) * exp(-max(topB - uv.y, 0.0) * 620.0)
-         * smoothstep(topB + px, topB - px, uv.y) * (1.0 - mC) * 0.30;
+        // ---- rim light -------------------------------------------------------
+        // The sun is behind the city, so every roofline catches a thread of it.
+        // One line of pixels, and it is most of what separates "buildings" from
+        // "a shape cut out of the sky".
+        col += vec3(1.00, 0.82, 0.55) * exp(-max(below, 0.0) * 620.0) * mC * 0.55;
+        col += vec3(1.00, 0.82, 0.55) * exp(-max(topB - uv.y, 0.0) * 620.0)
+             * smoothstep(topB + px, topB - px, uv.y) * (1.0 - mC) * 0.30;
+    }
 
     // ---- finish ----------------------------------------------------------
     // A far gentler vignette than the night program: this frame wants air, and
@@ -488,7 +495,11 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLSh
  * Start rendering into `canvas`. Returns null when WebGL2 is unavailable or
  * the program fails to build — the caller keeps the SVG sky in that case.
  */
-export function startSky(canvas: HTMLCanvasElement, mood: SkyMood = 'aurora'): SkyHandle | null {
+export function startSky(
+    canvas: HTMLCanvasElement,
+    mood: SkyMood = 'aurora',
+    plate = false,
+): SkyHandle | null {
     const gl = canvas.getContext('webgl2', {
         alpha: false,
         antialias: false,
@@ -539,6 +550,7 @@ export function startSky(canvas: HTMLCanvasElement, mood: SkyMood = 'aurora'): S
     gl.uniform3f(gl.getUniformLocation(prog, 'uGround'), ...m.ground);
     gl.uniform1f(gl.getUniformLocation(prog, 'uGas'), m.gas);
     gl.uniform1f(gl.getUniformLocation(prog, 'uStar'), m.star);
+    gl.uniform1f(gl.getUniformLocation(prog, 'uPlate'), plate ? 1 : 0);
 
     // Half-resolution on high-DPR screens. The field is all low-frequency
     // detail plus points; at 2x it costs four times the fill for detail nobody
