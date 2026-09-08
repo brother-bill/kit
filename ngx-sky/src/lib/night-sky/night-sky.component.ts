@@ -26,6 +26,15 @@ import { sceneFor } from './hero-plates';
 import type { SkyHandle, SkyMood } from './night-sky-gl';
 
 /**
+ * Which moods get the catalogue engine rather than the procedural one.
+ *
+ * `aurora` is the live landing sky and the only one worth the 70 kB of real
+ * stars. `void` and `ember` are comparison variants on their way out, and
+ * `dusk` is daylight — there are no stars to draw.
+ */
+const CATALOGUE_MOODS: ReadonlySet<string> = new Set(['aurora']);
+
+/**
  * The three skyline fills, precomputed: twilight ink #282132 mixed toward the
  * sky at the horizon (#ffd08e) by each layer's haze. Aerial perspective is the
  * depth cue here, exactly as dust extinction is in the night sky — and both
@@ -124,7 +133,14 @@ export class NightSkyComponent {
                     // in the DOM and the shader would be paying for a frame
                     // nobody sees.
                     if (this.scene()) return;
-                    if (!this.motion.enabled()) return;
+
+                    // The catalogue sky still runs under reduced motion. It is
+                    // a thing you look at and turn, not a thing that moves at
+                    // you: with `animate` off it simply holds still, which is
+                    // a better answer than replacing a real sky with a static
+                    // drawing of a fake one. Every other renderer here is pure
+                    // ambient motion and stays gated.
+                    if (!this.motion.enabled() && !CATALOGUE_MOODS.has(mood)) return;
 
                     const el = this.canvasRef()?.nativeElement;
                     if (!el) return;
@@ -133,17 +149,37 @@ export class NightSkyComponent {
                     let cancelled = false;
 
                     // three.js entered this app through exactly one import and
-                    // left a 527 kB chunk behind it. This is the only entry
-                    // point for the renderer, it is a few kB of our own
-                    // source, and it stays out of the initial bundle for the
-                    // same reason.
-                    void import('./night-sky-gl')
-                        .then(({ startSky }) => {
+                    // left a 527 kB chunk behind it. Both renderers below are a
+                    // few kB of our own source and stay out of the initial
+                    // bundle for the same reason.
+                    const boot = CATALOGUE_MOODS.has(mood)
+                        ? import('./star-field').then(({ startStarField }) =>
+                              startStarField(el, {
+                                  // Drag-to-look on a coarse pointer would have
+                                  // to take vertical drag away from the page
+                                  // scroll, which is the scroll-jacking this
+                                  // page removed on purpose. Touch gets the
+                                  // drift instead.
+                                  interactive: matchMedia('(pointer: fine)').matches,
+                                  animate: this.motion.enabled(),
+                                  // The page element, not the canvas: content
+                                  // bands cover the backdrop, so a listener on
+                                  // the canvas never sees the gesture.
+                                  surface: el.closest<HTMLElement>('.page'),
+                              }),
+                          )
+                        : import('./night-sky-gl').then(({ startSky }) => startSky(el, mood));
+
+                    void boot
+                        .then(h => {
                             // A fast toggle can resolve this import after the
                             // effect has already been torn down; without the
                             // guard that leaks a live rAF loop per flip.
-                            if (cancelled) return;
-                            handle = startSky(el, mood);
+                            if (cancelled) {
+                                h?.destroy();
+                                return;
+                            }
+                            handle = h;
                             if (handle) this.fieldUp.set(true);
                         })
                         .catch(() => {
