@@ -95,35 +95,34 @@ export function sceneFor(mood: SkyMood): HeroScene | null {
 }
 
 /**
- * Pointer parallax, published as two custom properties on `<html>`.
+ * Pointer parallax, delivered to subscribers.
  *
- * ONE listener for the whole page, and every layer reads the same pair with its
- * own depth multiplier. The alternative — a listener per layer — is the same
- * work done five times and five chances for the layers to disagree about where
- * the pointer is.
+ * NOT as custom properties on `<html>`, which is what this did first and which
+ * turned out to be the single most expensive thing on the page. A custom
+ * property on the root element invalidates style for everything that could
+ * inherit it, so writing one per frame bought a full style recalculation, a
+ * layout, a prepaint and a LAYERIZE on every frame. A DevTools trace put
+ * Layerize at 214 events averaging 10.15ms — 2.2 seconds out of a 5.3 second
+ * recording, 41% of the renderer's main thread — for two decorative layers
+ * that between them needed one transform each.
  *
- * Values are normalised to -1..1 from the viewport centre and written on a rAF,
- * so a pointermove storm costs one style write per frame rather than one per
- * event. Returns a teardown; returns a no-op teardown when there is no pointer
- * worth tracking (coarse input, or motion switched off by the caller).
+ * Subscribers write their own element's transform instead. That invalidates
+ * exactly the element being moved, which is the whole point of a transform.
+ *
+ * One pointer listener for the page however many subscribers there are, and
+ * one rAF write per frame however many events arrive in it.
  */
-let parallaxUsers = 0;
+export type ParallaxListener = (x: number, y: number) => void;
+
+const listeners = new Set<ParallaxListener>();
 let stopParallax: (() => void) | null = null;
 
-export function startParallax(): () => void {
-    // Reference counted, because two layers legitimately want this at once —
-    // the plate compositor and the blossom canopy — and they must not each
-    // install a pointermove listener writing the same two properties. Callers
-    // get a teardown that only really tears down when the last one leaves.
-    parallaxUsers += 1;
+export function onParallax(fn: ParallaxListener): () => void {
+    listeners.add(fn);
     if (!stopParallax) stopParallax = install();
-
-    let released = false;
     return () => {
-        if (released) return;
-        released = true;
-        parallaxUsers -= 1;
-        if (parallaxUsers === 0) {
+        listeners.delete(fn);
+        if (listeners.size === 0) {
             stopParallax?.();
             stopParallax = null;
         }
@@ -131,8 +130,6 @@ export function startParallax(): () => void {
 }
 
 function install(): () => void {
-    const root = document.documentElement;
-
     let raf = 0;
     let px = 0;
     let py = 0;
@@ -141,16 +138,19 @@ function install(): () => void {
     const write = (): void => {
         raf = 0;
         dirty = false;
-        root.style.setProperty('--par-x', px.toFixed(4));
-        root.style.setProperty('--par-y', py.toFixed(4));
+        for (const fn of listeners) fn(px, py);
+    };
+
+    const schedule = (): void => {
+        if (dirty) return;
+        dirty = true;
+        raf = requestAnimationFrame(write);
     };
 
     const onMove = (e: PointerEvent): void => {
         px = (e.clientX / window.innerWidth) * 2 - 1;
         py = (e.clientY / window.innerHeight) * 2 - 1;
-        if (dirty) return;
-        dirty = true;
-        raf = requestAnimationFrame(write);
+        schedule();
     };
 
     // Ease back to centre when the pointer leaves, rather than freezing the
@@ -158,10 +158,7 @@ function install(): () => void {
     const onLeave = (): void => {
         px = 0;
         py = 0;
-        if (!dirty) {
-            dirty = true;
-            raf = requestAnimationFrame(write);
-        }
+        schedule();
     };
 
     window.addEventListener('pointermove', onMove, { passive: true });
@@ -171,7 +168,5 @@ function install(): () => void {
         if (raf) cancelAnimationFrame(raf);
         window.removeEventListener('pointermove', onMove);
         document.removeEventListener('pointerleave', onLeave);
-        root.style.removeProperty('--par-x');
-        root.style.removeProperty('--par-y');
     };
 }

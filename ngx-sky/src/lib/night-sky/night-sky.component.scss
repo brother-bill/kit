@@ -364,11 +364,6 @@
     position: absolute;
     inset: 0;
 
-    /* How far the nearest plate (depth 1) travels. Small on purpose: parallax
-       that you notice as parallax has stopped being depth and started being an
-       effect. */
-    --par-range-x: 26px;
-    --par-range-y: 14px;
 }
 
 .plate {
@@ -377,13 +372,10 @@
 
     /* The scale is not decoration — a plate translated by N px shows its own
        edge unless it is oversized by at least that much, and the overscan has
-       to grow with depth for the same reason the travel does. */
-    transform: translate3d(
-            calc(var(--par-x, 0) * var(--depth) * var(--par-range-x) * -1),
-            calc(var(--par-y, 0) * var(--depth) * var(--par-range-y) * -1),
-            0
-        )
-        scale(calc(1 + var(--depth) * 0.05));
+       to grow with depth for the same reason the travel does. The translate is
+       written directly onto this element by the parallax subscriber; see
+       hero-plates.ts for why it is not a custom property. */
+    transform: scale(calc(1 + var(--depth) * 0.05));
     will-change: transform;
 }
 

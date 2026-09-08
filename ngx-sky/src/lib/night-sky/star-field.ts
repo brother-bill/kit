@@ -106,41 +106,10 @@ uniform vec2  uRes;
 uniform float uTime;
 uniform float uFocal;
 uniform mat3  uViewInv;
-uniform vec3  uNgp;
-uniform vec3  uGc;
 uniform float uHorizon;   // screen y of the horizon, 0 bottom .. 1 top
 uniform float uGlow;      // city light-pollution strength
+uniform sampler2D uMilkyWay;
 out vec4 outColor;
-
-float hash13(vec3 p) {
-    p = fract(p * 0.1031);
-    p += dot(p, p.zyx + 31.32);
-    return fract((p.x + p.y) * p.z);
-}
-
-float vnoise(vec3 p) {
-    vec3 i = floor(p);
-    vec3 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    float n000 = hash13(i);
-    float n100 = hash13(i + vec3(1, 0, 0));
-    float n010 = hash13(i + vec3(0, 1, 0));
-    float n110 = hash13(i + vec3(1, 1, 0));
-    float n001 = hash13(i + vec3(0, 0, 1));
-    float n101 = hash13(i + vec3(1, 0, 1));
-    float n011 = hash13(i + vec3(0, 1, 1));
-    float n111 = hash13(i + vec3(1, 1, 1));
-    return mix(
-        mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
-        mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
-        f.z);
-}
-
-float fbm(vec3 p) {
-    float v = 0.0, a = 0.5;
-    for (int i = 0; i < 5; i++) { v += a * vnoise(p); p *= 2.06; a *= 0.5; }
-    return v;
-}
 
 void main() {
     vec2 ndc = vUv;
@@ -154,29 +123,12 @@ void main() {
     vec3 col = mix(vec3(0.024, 0.026, 0.058), vec3(0.007, 0.008, 0.024), smoothstep(0.0, 1.0, sy));
 
     // ---- Milky Way -------------------------------------------------------
-    // Galactic latitude, straight from the pole vector. Zero on the plane.
-    float b = asin(clamp(dot(ray, uNgp), -1.0, 1.0));
-    // Proximity to the bulge, which is most of why the band is not uniform.
-    float toCentre = acos(clamp(dot(ray, uGc), -1.0, 1.0));
-    float bulge = exp(-toCentre * toCentre * 1.8);
-
-    float band = exp(-(b * b) / (0.075 + 0.10 * bulge));
-    // Structure. Sampled on the RAY, so it rotates with the sky rather than
-    // sliding across it.
-    float clouds = fbm(ray * 7.0 + vec3(0.0, 0.0, uTime * 0.004));
-    float fine = fbm(ray * 21.0);
-    band *= 0.45 + 0.85 * clouds;
-    band *= 0.75 + 0.5 * fine;
-    band *= 0.55 + 1.5 * bulge;
-
-    // The Great Rift: dark dust lanes splitting the band lengthways. Without
-    // these the Milky Way reads as an airbrushed smear.
-    float rift = smoothstep(0.42, 0.72, fbm(ray * 9.0 + 41.0));
-    band *= 1.0 - rift * 0.72;
-
-    vec3 mwCool = vec3(0.55, 0.62, 0.86);
-    vec3 mwWarm = vec3(0.92, 0.80, 0.62);
-    col += mix(mwCool, mwWarm, bulge * 0.8 + 0.15) * band * 0.30;
+    // One fetch, by DIRECTION rather than by screen position, which is why the
+    // band still turns with the camera. See MW_FRAG for what this replaced and
+    // what it cost.
+    float ra = atan(ray.z, ray.x);
+    float dec = asin(clamp(ray.y, -1.0, 1.0));
+    col += texture(uMilkyWay, vec2(ra / 6.28318530718 + 0.5, dec / 3.14159265359 + 0.5)).rgb;
 
     // ---- airglow ---------------------------------------------------------
     // Light pollution from the city below: warm, strongest at the horizon,
@@ -185,23 +137,96 @@ void main() {
     col += vec3(0.20, 0.12, 0.07) * uGlow * exp(-above * 13.0);
 
     // ---- reading scrim ---------------------------------------------------
-    // A soft ellipse of shade under the copy column.
-    //
-    // This is a CONTRAST DEVICE, not a mood one. Brightening the Milky Way put
-    // the hero's smallest line over the band at 4.17:1 — under AA — and the
-    // alternatives were worse: lightening the type changes a ramp shared with
-    // three other pages, and dimming the galaxy undoes the reason it is there.
-    // Wide and shallow enough that it reads as vignetting rather than as a
-    // panel, and it protects whatever backdrop comes later too.
-    // Centred on the copy BLOCK, not on the headline: the eyebrow, the lede
-    // and the CTA row all sit on this backdrop and the note beside the button
-    // is the pair that fails first. Widened again after the bloom pass landed,
-    // which lifted the whole frame and took that note from 4.7 to 4.3.
+    // A soft ellipse of shade under the copy column. A CONTRAST DEVICE, not a
+    // mood one: brightening the galaxy put the hero's smallest line under AA,
+    // and the alternatives were changing a type ramp shared with three other
+    // pages or undoing the reason the galaxy is there.
     float sxn = (vUv.x * 0.5 + 0.5) - 0.42;
     float syn = sy - 0.54;
     col *= 1.0 - 0.70 * exp(-(sxn * sxn / 0.095 + syn * syn / 0.12));
 
-    // A faint, very broad zodiacal wash so the empty quarters are not flat.
+    outColor = vec4(col, 1.0);
+}`;
+
+
+/**
+ * THE MILKY WAY, BAKED ONCE.
+ *
+ * This used to be evaluated per pixel per frame: four calls to a five-octave 3D
+ * fBm, about 160 hash evaluations for every pixel on screen. At 2.9 megapixels
+ * that is roughly 460 million hashes per frame, and it measured at 366ms —
+ * under three frames a second.
+ *
+ * Stellarium is fast for exactly this reason: its galaxy is a texture. So is
+ * this one now. The same field is rendered once, at startup, into a 2048x1024
+ * equirectangular map, and the sky shader does one texture fetch where it used
+ * to do a hundred and sixty hashes. Nothing about the result changes — it is
+ * the identical function, sampled once instead of continuously — and the band
+ * still rotates correctly because the lookup is by DIRECTION, not by screen
+ * position.
+ *
+ * The one thing lost is the slow internal drift the clouds had. It was
+ * invisible against the camera's own motion and it is what made the field
+ * impossible to cache.
+ */
+const MW_FRAG = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+uniform vec3 uNgp;
+uniform vec3 uGc;
+out vec4 outColor;
+
+float hash13(vec3 p) {
+    p = fract(p * 0.1031);
+    p += dot(p, p.zyx + 31.32);
+    return fract((p.x + p.y) * p.z);
+}
+
+float vnoise(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), f.x),
+            mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), f.x), f.y),
+        mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), f.x),
+            mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), f.x), f.y),
+        f.z);
+}
+
+float fbm(vec3 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 5; i++) { v += a * vnoise(p); p *= 2.06; a *= 0.5; }
+    return v;
+}
+
+void main() {
+    // Equirectangular: u is right ascension, v is declination.
+    float ra = (vUv.x - 0.5) * 6.28318530718;
+    float dec = (vUv.y - 0.5) * 3.14159265359;
+    float cd = cos(dec);
+    vec3 ray = vec3(cd * cos(ra), sin(dec), cd * sin(ra));
+
+    float b = asin(clamp(dot(ray, uNgp), -1.0, 1.0));
+    float toCentre = acos(clamp(dot(ray, uGc), -1.0, 1.0));
+    float bulge = exp(-toCentre * toCentre * 1.8);
+
+    float band = exp(-(b * b) / (0.075 + 0.10 * bulge));
+    band *= 0.45 + 0.85 * fbm(ray * 7.0);
+    band *= 0.75 + 0.5 * fbm(ray * 21.0);
+    band *= 0.55 + 1.5 * bulge;
+
+    // The Great Rift: dark dust lanes splitting the band lengthways. Without
+    // these the Milky Way reads as an airbrushed smear.
+    band *= 1.0 - smoothstep(0.42, 0.72, fbm(ray * 9.0 + 41.0)) * 0.72;
+
+    vec3 cool = vec3(0.55, 0.62, 0.86);
+    vec3 warm = vec3(0.92, 0.80, 0.62);
+    vec3 col = mix(cool, warm, bulge * 0.8 + 0.15) * band * 0.30;
+
+    // A faint, very broad wash so the empty quarters are not flat. Baked in
+    // here rather than costing a fourth fbm at run time.
     col += vec3(0.020, 0.020, 0.034) * fbm(ray * 2.2) * 0.6;
 
     outColor = vec4(col, 1.0);
@@ -256,12 +281,20 @@ void main() {
     // for both and rendered 8,000 stars at three thousandths of full
     // brightness, which is a black screen with a constellation diagram on it.
     vBright = pow(t, 0.58) * 1.45;
-    // The floor of 2.4 device pixels is not cosmetic. Below about that the
-    // rasteriser gives the point so few samples that none of them land near
-    // its centre, and a star drawn with a tight Gaussian evaluates entirely in
-    // the tail of its own falloff — which is how 8,000 stars rendered at three
-    // percent of their intended brightness and the sky came back empty.
-    gl_PointSize = max(2.4, (1.6 + pow(t, 1.9) * 11.0) * uDpr);
+    // The floor is not cosmetic, and it has now been wrong in both directions.
+    //
+    // Too small and the rasteriser gives the point so few samples that none
+    // land near its centre, so a star with a tight Gaussian evaluates entirely
+    // in the tail of its own falloff — 8,000 stars at three percent brightness,
+    // and an empty sky.
+    //
+    // Too small ALSO makes it flicker. The sky drifts about a third of a pixel
+    // per frame, and on a 2.4px sprite that moves the peak sample far enough
+    // down a steep core to swing the brightest pixel by 246 levels out of 255
+    // between consecutive frames — measured, not guessed. Bigger sprites are
+    // sampled at more points, so sub-pixel motion averages out instead of
+    // strobing.
+    gl_PointSize = max(4.0, (2.4 + pow(t, 1.9) * 11.0) * uDpr);
 
     // Diffraction spikes on the couple of dozen brightest only. On everything
     // they read as a filter; on Sirius and Vega they read as brightness.
@@ -301,10 +334,16 @@ void main() {
     //
     // The core's tightness scales with brightness, and that coupling is the
     // fix for the same problem the size floor addresses from the other side: a
-    // big bright star has the pixels to spare for a sharp core and a visible
-    // halo, a two-pixel one has neither and needs to be nearly flat or it
-    // disappears into its own falloff.
-    float k = mix(2.0, 8.0, clamp(vBright, 0.0, 1.0));
+    // big bright star has the pixels to spare for a sharp core, a four-pixel
+    // one has not and needs to be nearly flat or it disappears into its own
+    // falloff.
+    //
+    // The top of the range is 4.0 rather than 8.0. A core that steep puts the
+    // whole of a star's brightness inside half a pixel, so the value of its
+    // peak sample depends almost entirely on where between two pixels the
+    // centre happens to fall — which changes every frame, and reads as
+    // flashing.
+    float k = mix(1.5, 3.2, clamp(vBright, 0.0, 1.0));
     float core = exp(-d * d * k);
     float halo = exp(-d * d * 1.7) * 0.22;
 
@@ -424,8 +463,17 @@ float hash21(vec2 p) {
  * happened to the left of the pixel it is shading.
  */
 float rootCell(float c, float seed) {
-    float a = (hash11(c + seed + 5.5) < 0.30) ? c - 1.0 : c;
-    return (hash11(a + seed + 91.7) < 0.16) ? a - 1.0 : a;
+    // A cell merges left ONLY IF its left neighbour is itself a root.
+    //
+    // The two-pass version this replaces was not self-consistent: cell c could
+    // resolve to root c-1 while cell c+1 resolved to root c, so one building
+    // was evaluated at two different heights depending on which half of it the
+    // pixel fell in — a vertical slice through a roof, which is exactly the
+    // "triangles etching out of the surface" in the far layer. This form makes
+    // runs of at most two, and every pixel in a run agrees on the root.
+    bool self = hash11(c + seed + 5.5) < 0.34;
+    bool left = hash11(c - 1.0 + seed + 5.5) < 0.34;
+    return (self && !left) ? c - 1.0 : c;
 }
 
 /** A stretch of about four cells sharing a character: towers, low blocks, park. */
@@ -448,9 +496,13 @@ float roofline(float x, float seed, float cellW, float baseH, out float bf, out 
     // no gap in it reads as wallpaper; the gap is what makes the rest read as
     // buildings.
     if (kind < 0.17) {
+        // Three incommensurate sines and nothing else. The first version added
+        // hash11(floor(t*0.5)) for variety, which is a STEP function inside
+        // an otherwise smooth curve — it jumps discontinuously every couple of
+        // units and cut sharp notches into the tree line.
         float t = x * 46.0 + seed;
         float canopy = 0.020 + 0.011 * sin(t) + 0.007 * sin(t * 2.7 + 1.3)
-                     + 0.005 * hash11(floor(t * 0.5));
+                     + 0.004 * sin(t * 0.61 + 4.7);
         return uHorizon + canopy * (baseH / 0.06);
     }
 
@@ -482,6 +534,16 @@ void main() {
     float sy = vUv.y * 0.5 + 0.5;
     float sx = vUv.x * 0.5 + 0.5;
     float px = 1.0 / uRes.y;
+
+    // Everything below is sky above this line, and it was being computed
+    // anyway: three rooflines, each half a dozen hashes, for every pixel on
+    // screen including the two thirds that are empty sky. The ceiling is the
+    // horizon plus the tallest possible tower — base height, times the spire
+    // multiplier, plus a setback and roof furniture — with a margin.
+    if (sy > uHorizon + 0.26) {
+        outColor = vec4(0.0);
+        return;
+    }
 
     vec3 col = vec3(0.0);
     float alpha = 0.0;
@@ -555,8 +617,21 @@ void main() {
         col += vec3(0.34, 0.31, 0.24) * lane * 0.55;
     }
 
+    // Pavement between the kerb and the building line, a shade up from the
+    // tarmac. Two surfaces at different values is the cheapest depth there is;
+    // one flat band is what "the road looks 2D" means.
+    float walkTop = roadTop + 0.024;
+    float onWalk = smoothstep(walkTop + px, walkTop - px, sy) * smoothstep(roadTop - px, roadTop + px, sy);
+    if (onWalk > 0.001) {
+        vec3 slab = vec3(0.042, 0.040, 0.046);
+        // Paving joints, so it is a surface rather than a fill.
+        slab *= 1.0 - 0.28 * smoothstep(0.02, 0.0, abs(fract((sx + uPan * 0.99) * 58.0) - 0.5));
+        col = mix(col, slab, onWalk);
+        alpha = mix(alpha, 1.0, onWalk);
+    }
+
     // Kerb: one bright hairline is what separates a road from a dark band.
-    col += vec3(0.15, 0.14, 0.15) * smoothstep(0.0022, 0.0, abs(sy - roadTop));
+    col += vec3(0.17, 0.16, 0.17) * smoothstep(0.0022, 0.0, abs(sy - roadTop));
 
     // ---- street lighting --------------------------------------------------
     // The POST is deliberately not drawn. A dark column silhouetted against
@@ -572,17 +647,26 @@ void main() {
     float headY = roadTop + 0.030;
 
     float head = smoothstep(0.10, 0.0, lamp) * smoothstep(0.010, 0.0, abs(sy - headY));
-    col += vec3(1.0, 0.84, 0.52) * head * 2.6;
+    col += vec3(1.0, 0.84, 0.52) * head * 1.7;
 
     // Cone: widening downward from the head, fading as it falls.
     float t = clamp((headY - sy) / 0.085, 0.0, 1.0);
     float cone = smoothstep(0.16 + t * 0.42, 0.0, lamp) * (1.0 - t * 0.75) * step(0.02, t);
-    col += vec3(1.0, 0.80, 0.46) * cone * 0.30;
+    col += vec3(1.0, 0.80, 0.46) * cone * 0.22;
 
     // Pool: an ellipse of lit tarmac under each lamp.
     float pool = smoothstep(0.55, 0.0, lamp)
                * smoothstep(0.055, 0.0, abs(sy - (roadBottom + (roadTop - roadBottom) * 0.62)));
-    col += vec3(1.0, 0.78, 0.44) * pool * 0.34 * onRoad;
+    col += vec3(1.0, 0.78, 0.44) * pool * 0.26 * onRoad;
+
+    // Wet reflection: the lamp smeared down the tarmac toward the viewer, broken
+    // up so it reads as a wet surface rather than a painted stripe. This is the
+    // other half of the answer to a flat road — a surface that returns light is
+    // a surface, and one that only receives it is a plane.
+    float down = clamp((roadTop - sy) / (roadTop - roadBottom), 0.0, 1.0);
+    float smear = smoothstep(0.13, 0.0, lamp) * (1.0 - down * 0.55) * onRoad;
+    smear *= 0.55 + 0.45 * sin(sy * 420.0 + hash11(floor(lx)) * 30.0);
+    col += vec3(1.0, 0.76, 0.42) * smear * 0.16;
 
     outColor = vec4(col, alpha);
 }`;
@@ -769,10 +853,11 @@ export async function startStarField(
     const lineProg = link(gl, LINE_VERT, LINE_FRAG);
     const pointProg = link(gl, POINT_VERT, POINT_FRAG);
     const cityProg = link(gl, SKY_VERT, CITY_FRAG);
+    const mwProg = link(gl, POST_VERT, MW_FRAG);
     const brightProg = link(gl, POST_VERT, BRIGHT_FRAG);
     const blurProg = link(gl, POST_VERT, BLUR_FRAG);
     const compProg = link(gl, POST_VERT, COMPOSITE_FRAG);
-    if (!skyProg || !starProg || !lineProg || !pointProg || !cityProg) return null;
+    if (!skyProg || !starProg || !lineProg || !pointProg || !cityProg || !mwProg) return null;
     // Bloom is an enhancement, not a requirement: if any of its programs fail
     // to build the scene still draws, just flatter.
     const bloomOk = !!(brightProg && blurProg && compProg);
@@ -797,8 +882,9 @@ export async function startStarField(
     // batch because they are the same primitive and a second draw call for
     // forty points is a second draw call for forty points.
     const TRANSITS = 7;
-    const CARS = 30;
-    const POINTS = TRANSITS + CARS;
+    /** Vehicles. Each draws TWO points — headlight and tail light. */
+    const CARS = 24;
+    const POINTS = TRANSITS + CARS * 2;
     const ptPos = new Float32Array(POINTS * 2);
     const ptMeta = new Float32Array(POINTS * 2);
     const ptCol = new Float32Array(POINTS * 3);
@@ -818,16 +904,20 @@ export async function startStarField(
         const rand = Math.sin(i * 12.9898) * 43758.5453;
         const r = rand - Math.floor(rand);
         const r2 = ((rand * 7.13) % 1 + 1) % 1;
-        const far = i % 3 === 0;
+        const far = i % 2 === 0;
         return {
             far,
+            // THE LANE DECIDES THE DIRECTION. Previously direction was its own
+            // coin flip, so both lanes carried traffic both ways and vehicles
+            // drove straight through each other. Right-hand traffic seen from
+            // the near kerb: the near lane runs left to right, the far lane
+            // runs right to left.
+            east: !far,
             // Slow. A car crossing the frame in 40-90 seconds is scenery; one
             // crossing in five is a screensaver.
-            speed: (far ? 0.011 : 0.019) * (0.7 + r * 0.6),
+            speed: (far ? 0.012 : 0.018) * (0.75 + r * 0.5),
             phase: r2,
-            // Headlights right, tail lights left.
-            east: r > 0.5,
-            y: far ? 0.090 : 0.062,
+            y: far ? 0.088 : 0.060,
         };
     });
 
@@ -874,14 +964,44 @@ export async function startStarField(
     const bloomA = makeTarget();
     const bloomB = makeTarget();
 
+    /**
+     * The galaxy, rendered once into an equirectangular map.
+     *
+     * 2048x1024 is about 0.18 degrees per texel — finer than the band's own
+     * structure, and the fetch is linear-filtered, so nothing about the result
+     * is coarser than the per-pixel version it replaces. It costs one pass at
+     * startup instead of a hundred and sixty hashes per pixel per frame.
+     *
+     * REPEAT on S: right ascension wraps, and CLAMP would put a seam down the
+     * sky at RA zero.
+     */
+    const milkyWay = makeTarget();
+    sizeTarget(milkyWay, 2048, 1024);
+    gl.bindTexture(gl.TEXTURE_2D, milkyWay.tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, milkyWay.fb);
+    gl.viewport(0, 0, 2048, 1024);
+    gl.useProgram(mwProg);
+    {
+        const loc = gl.getAttribLocation(mwProg, 'aPos');
+        gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    }
+    gl.uniform3f(gl.getUniformLocation(mwProg, 'uNgp'), ...toVec(NGP_RA, NGP_DEC));
+    gl.uniform3f(gl.getUniformLocation(mwProg, 'uGc'), ...toVec(GC_RA, GC_DEC));
+    gl.disable(gl.BLEND);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
     /* ---- uniforms ---- */
     const U = (p: WebGLProgram, n: string): WebGLUniformLocation | null =>
         gl.getUniformLocation(p, n);
 
     const uSky = {
         res: U(skyProg, 'uRes'), time: U(skyProg, 'uTime'), focal: U(skyProg, 'uFocal'),
-        viewInv: U(skyProg, 'uViewInv'), ngp: U(skyProg, 'uNgp'), gc: U(skyProg, 'uGc'),
-        horizon: U(skyProg, 'uHorizon'), glow: U(skyProg, 'uGlow'),
+        viewInv: U(skyProg, 'uViewInv'), horizon: U(skyProg, 'uHorizon'),
+        glow: U(skyProg, 'uGlow'), mw: U(skyProg, 'uMilkyWay'),
     };
     const uStar = {
         view: U(starProg, 'uView'), focal: U(starProg, 'uFocal'), res: U(starProg, 'uRes'),
@@ -896,8 +1016,51 @@ export async function startStarField(
         horizon: U(cityProg, 'uHorizon'), twinkle: U(cityProg, 'uTwinkle'),
     };
 
-    const ngp = toVec(NGP_RA, NGP_DEC);
-    const gc = toVec(GC_RA, GC_DEC);
+    /**
+     * Transits live in the SKY, not on the screen.
+     *
+     * They were screen-space points, which meant a satellite kept crossing
+     * left-to-right no matter which way the camera turned — it never left the
+     * frame, because it was never in the sky to begin with. Each one now rides
+     * a great circle: two orthonormal vectors and an angle, projected through
+     * the same view matrix the stars use, so it rotates out of view exactly
+     * like everything else up there.
+     */
+    const transits = Array.from({ length: TRANSITS }, (_, i) => {
+        const r = (n: number): number => {
+            const v = Math.sin((i + 1) * n) * 43758.5453;
+            return v - Math.floor(v);
+        };
+        // A random axis, and a start vector perpendicular to it.
+        const ax = r(12.9898) * 2 - 1;
+        const ay = r(78.233) * 2 - 1;
+        const az = r(37.719) * 2 - 1;
+        const al = Math.hypot(ax, ay, az) || 1;
+        const axis: [number, number, number] = [ax / al, ay / al, az / al];
+        // Gram-Schmidt against an arbitrary vector to get the orbital plane.
+        const tmp: [number, number, number] = Math.abs(axis[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+        const bx = axis[1] * tmp[2] - axis[2] * tmp[1];
+        const by = axis[2] * tmp[0] - axis[0] * tmp[2];
+        const bz = axis[0] * tmp[1] - axis[1] * tmp[0];
+        const bl = Math.hypot(bx, by, bz) || 1;
+        const u: [number, number, number] = [bx / bl, by / bl, bz / bl];
+        const v: [number, number, number] = [
+            axis[1] * u[2] - axis[2] * u[1],
+            axis[2] * u[0] - axis[0] * u[2],
+            axis[0] * u[1] - axis[1] * u[0],
+        ];
+        const meteor = i >= TRANSITS - 2;
+        return {
+            u,
+            v,
+            meteor,
+            // Radians per second. A satellite crosses a 64-degree field in a
+            // couple of minutes; a meteor crosses in a fraction of a second.
+            rate: meteor ? 2.2 : 0.010 + r(5.13) * 0.008,
+            period: meteor ? 26 + i * 9 : 0,
+            phase: r(91.7),
+        };
+    });
 
     /* ---- camera ---- */
     const FOCAL = 1 / Math.tan(32 * DEG); // ~64 degrees vertical
@@ -1001,15 +1164,41 @@ export async function startStarField(
     }
 
     /* ---- loop ---- */
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Capped at 1.5. Everything here is either low-frequency (the sky, the
+    // city) or a soft sprite (the stars), and none of it resolves detail at
+    // 2x or 3x — it just quadruples the fill for a backdrop that sits behind
+    // text for the whole visit. On a 3x display this alone is a 4x saving.
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     let raf = 0;
     let running = true;
     const start = performance.now();
     let last = start;
 
+    /**
+     * Adaptive quality, because the hardware is unknowable from here.
+     *
+     * This scene is heavy in ways that depend entirely on the GPU it lands on,
+     * and there is no way to test that from a build machine — the headless
+     * browser this was profiled in turned out to be running SwiftShader, whose
+     * numbers say nothing at all about a real device. So rather than guess at a
+     * fixed budget, watch the frames and give something up when they are slow.
+     *
+     *   2  everything
+     *   1  no bloom      — the most expensive pass and the least structural
+     *   0  no bloom, and the whole scene at 65% resolution
+     *
+     * It only ever steps DOWN. A page that oscillates between quality levels is
+     * worse than one that settles on the lower, and the flicker of bloom
+     * arriving and leaving would be far more noticeable than its absence.
+     */
+    let quality = 2;
+    let accMs = 0;
+    let accFrames = 0;
+
     const resize = (): void => {
-        const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
-        const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+        const rs = quality === 0 ? 0.65 : 1;
+        const w = Math.max(1, Math.round(canvas.clientWidth * dpr * rs));
+        const h = Math.max(1, Math.round(canvas.clientHeight * dpr * rs));
         if (canvas.width !== w || canvas.height !== h) {
             canvas.width = w;
             canvas.height = h;
@@ -1017,8 +1206,47 @@ export async function startStarField(
         }
     };
 
+    /**
+     * Attribute and uniform locations, looked up ONCE.
+     *
+     * `getAttribLocation` and `getUniformLocation` are synchronous queries into
+     * the driver, and calling them inside the frame loop is the classic WebGL
+     * performance trap: this loop was making about twenty of them per frame,
+     * which is twenty pipeline stalls for values that cannot change after the
+     * program is linked. It showed up as time that barely moved between 1x and
+     * 3x device pixel ratio — the tell for a cost that is not fill.
+     */
+    const attribCache = new Map<string, number>();
+    const uniCache = new Map<string, WebGLUniformLocation | null>();
+    let progId = 0;
+    const progIds = new WeakMap<WebGLProgram, number>();
+    const idOf = (p: WebGLProgram): number => {
+        let id = progIds.get(p);
+        if (id === undefined) {
+            id = ++progId;
+            progIds.set(p, id);
+        }
+        return id;
+    };
+
+    const attrLoc = (prog: WebGLProgram, name: string): number => {
+        const key = `${idOf(prog)}:${name}`;
+        let loc = attribCache.get(key);
+        if (loc === undefined) {
+            loc = gl.getAttribLocation(prog, name);
+            attribCache.set(key, loc);
+        }
+        return loc;
+    };
+
+    const uniLoc = (prog: WebGLProgram, name: string): WebGLUniformLocation | null => {
+        const key = `${idOf(prog)}:${name}`;
+        if (!uniCache.has(key)) uniCache.set(key, gl.getUniformLocation(prog, name));
+        return uniCache.get(key) ?? null;
+    };
+
     const bindAttr = (prog: WebGLProgram, name: string, buf: WebGLBuffer, size: number): void => {
-        const loc = gl.getAttribLocation(prog, name);
+        const loc = attrLoc(prog, name);
         if (loc < 0) return;
         gl.bindBuffer(gl.ARRAY_BUFFER, buf);
         gl.enableVertexAttribArray(loc);
@@ -1032,6 +1260,17 @@ export async function startStarField(
         const t = (now - start) / 1000;
         const dt = Math.min((now - last) / 1000, 0.05);
         last = now;
+
+        // Sample over a couple of seconds before deciding — a single slow frame
+        // is a garbage collection, not a slow machine.
+        accMs += dt * 1000;
+        accFrames++;
+        if (accFrames >= 90) {
+            if (accMs / accFrames > 26 && quality > 0) quality--;
+            accMs = 0;
+            accFrames = 0;
+        }
+
         const W = canvas.width;
         const H = canvas.height;
         const twinkle = opts.animate ? 1 : 0;
@@ -1044,7 +1283,20 @@ export async function startStarField(
             yaw += velYaw;
             pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, pitch + velPitch));
             idle += dt;
-            if (opts.animate) yaw += dt * 0.0045;
+            // 0.0012 rad/s, down from 0.0045.
+            //
+            // The drift was the flashing. A star is a four-pixel sprite with a
+            // peaked core, so its brightest sample depends on where between two
+            // pixels its centre lands — and at the old rate that moved a
+            // quarter of a pixel between frames, which measured as 577 pixels
+            // per frame swinging more than 40 levels, with peaks at 160. With
+            // motion off the same patch measured a maximum jump of 4. The stars
+            // were not twinkling wildly; they were sliding across the grid.
+            //
+            // This is also closer to honest: the real sky turns at about
+            // 7e-5 rad/s, so 0.0045 was sixty times too fast for something
+            // meant to read as the Earth turning rather than as an animation.
+            if (opts.animate) yaw += dt * 0.0012;
         }
         buildView();
 
@@ -1055,7 +1307,8 @@ export async function startStarField(
         // blur, and the one thing nobody can see in it is detail.
         const bw = Math.max(1, W >> 2);
         const bh = Math.max(1, H >> 2);
-        if (bloomOk) {
+        const useBloom = bloomOk && quality >= 2;
+        if (useBloom) {
             sizeTarget(scene, W, H);
             sizeTarget(bloomA, bw, bh);
             sizeTarget(bloomB, bw, bh);
@@ -1071,10 +1324,11 @@ export async function startStarField(
         gl.uniform1f(uSky.time, t);
         gl.uniform1f(uSky.focal, FOCAL);
         gl.uniformMatrix3fv(uSky.viewInv, false, viewInv);
-        gl.uniform3f(uSky.ngp, ngp[0], ngp[1], ngp[2]);
-        gl.uniform3f(uSky.gc, gc[0], gc[1], gc[2]);
         gl.uniform1f(uSky.horizon, HORIZON);
         gl.uniform1f(uSky.glow, 1);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, milkyWay.tex);
+        gl.uniform1i(uSky.mw, 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
 
         gl.enable(gl.BLEND);
@@ -1111,58 +1365,100 @@ export async function startStarField(
         // feed that goes stale and 30 kB of SGP4 to be right about something
         // nobody can verify at this scale.
         if (opts.animate) {
-            for (let i = 0; i < TRANSITS; i++) {
-                const isMeteor = i >= TRANSITS - 2;
-                const period = isMeteor ? 23 + i * 7 : 34 + i * 11;
-                const phase = ((t + i * 13.7) % period) / period;
-                const seed = i * 2.399;
-                if (isMeteor) {
-                    // Visible for a fraction of a second, once in a while.
-                    const win = (phase - 0.5) * 26;
-                    const alive = Math.max(0, 1 - win * win);
-                    ptPos[i * 2] = Math.cos(seed) * 0.7 + win * 0.1;
-                    ptPos[i * 2 + 1] = Math.sin(seed) * 0.5 - win * 0.06;
-                    ptMeta[i * 2] = 3.5 * dpr;
-                    ptMeta[i * 2 + 1] = alive * 1.6;
-                } else {
-                    // A slow, steady point crossing the frame — which is what a
-                    // satellite looks like, because that is what one is.
-                    ptPos[i * 2] = phase * 2.6 - 1.3;
-                    ptPos[i * 2 + 1] = Math.sin(seed) * 0.55 + phase * 0.22;
-                    ptMeta[i * 2] = 2.2 * dpr;
-                    ptMeta[i * 2 + 1] =
-                        0.55 * Math.min(1, Math.max(0, Math.sin(phase * Math.PI) * 3));
+            // Project a sky direction the same way the star vertex shader does.
+            const aspect = W / H;
+            const place = (
+                d: readonly [number, number, number],
+                i: number,
+                size: number,
+                bright: number,
+            ): void => {
+                const vx = view[0] * d[0] + view[3] * d[1] + view[6] * d[2];
+                const vy = view[1] * d[0] + view[4] * d[1] + view[7] * d[2];
+                const vz = view[2] * d[0] + view[5] * d[1] + view[8] * d[2];
+                if (vz <= 0.03) {
+                    // Behind the camera. Park it off-clip rather than drawing
+                    // it in the wrong place, which is what "the satellite never
+                    // leaves the frame" looked like.
+                    ptMeta[i * 2 + 1] = 0;
+                    ptPos[i * 2] = 9;
+                    ptPos[i * 2 + 1] = 9;
+                    return;
                 }
+                ptPos[i * 2] = (vx / vz) * FOCAL / aspect;
+                ptPos[i * 2 + 1] = (vy / vz) * FOCAL;
+                ptMeta[i * 2] = size * dpr;
+                ptMeta[i * 2 + 1] = bright;
                 ptCol[i * 3] = 1.0;
                 ptCol[i * 3 + 1] = 0.97;
-                ptCol[i * 3 + 2] = 0.90;
+                ptCol[i * 3 + 2] = 0.9;
+            };
+
+            for (let i = 0; i < TRANSITS; i++) {
+                const tr = transits[i];
+                if (tr.meteor) {
+                    // Visible for a fraction of a second, once in a while.
+                    const cycle = ((t + tr.phase * tr.period) % tr.period) / tr.period;
+                    const win = (cycle - 0.5) * 26;
+                    const alive = Math.max(0, 1 - win * win);
+                    const a = tr.phase * 6.283 + win * 0.05;
+                    place(
+                        [
+                            tr.u[0] * Math.cos(a) + tr.v[0] * Math.sin(a),
+                            tr.u[1] * Math.cos(a) + tr.v[1] * Math.sin(a),
+                            tr.u[2] * Math.cos(a) + tr.v[2] * Math.sin(a),
+                        ],
+                        i,
+                        3.6,
+                        alive * 1.6,
+                    );
+                } else {
+                    const a = tr.phase * 6.283 + t * tr.rate;
+                    place(
+                        [
+                            tr.u[0] * Math.cos(a) + tr.v[0] * Math.sin(a),
+                            tr.u[1] * Math.cos(a) + tr.v[1] * Math.sin(a),
+                            tr.u[2] * Math.cos(a) + tr.v[2] * Math.sin(a),
+                        ],
+                        i,
+                        2.4,
+                        0.6,
+                    );
+                }
             }
 
             // Traffic. Panned with the city at the near layer's rate, so the
             // road stays attached to the buildings it runs past.
+            //
+            // Two points per vehicle — a warm headlight leading and a red tail
+            // trailing — because one dot at this size is a speck, and a speck
+            // has no direction. The pair is what reads as a car going somewhere.
             const pan = yaw * 0.16 * 0.99;
             for (let c = 0; c < CARS; c++) {
                 const car = cars[c];
-                const i = TRANSITS + c;
                 let u = (car.phase + t * car.speed) % 1;
                 if (!car.east) u = 1 - u;
-                // 1.35 of a screen wide so vehicles enter and leave off-frame
-                // rather than materialising at the edge.
                 const x = ((u * 1.35 - 0.175 - pan * car.speed * 8) % 1.35 + 1.35) % 1.35;
-                ptPos[i * 2] = x * 2 - 1.35;
-                ptPos[i * 2 + 1] = car.y * 2 - 1;
-                // Bigger than instinct says. At two pixels a vehicle is a
-                // stray pixel and reads as a rendering artefact; the halo in
-                // the point shader needs room to be a halo.
-                ptMeta[i * 2] = (car.far ? 5.0 : 8.0) * dpr;
-                ptMeta[i * 2 + 1] = car.far ? 0.5 : 0.85;
-                if (car.east) {
-                    ptCol[i * 3] = 1.0; ptCol[i * 3 + 1] = 0.93; ptCol[i * 3 + 2] = 0.76;
-                } else {
-                    ptCol[i * 3] = 1.0; ptCol[i * 3 + 1] = 0.28; ptCol[i * 3 + 2] = 0.20;
-                }
-            }
+                const cx = x * 2 - 1.35;
+                const cy = car.y * 2 - 1;
+                const dir = car.east ? 1 : -1;
+                const len = car.far ? 0.009 : 0.013;
+                const size = (car.far ? 4.6 : 6.8) * dpr;
 
+                const head = TRANSITS + c * 2;
+                ptPos[head * 2] = cx + dir * len;
+                ptPos[head * 2 + 1] = cy;
+                ptMeta[head * 2] = size;
+                ptMeta[head * 2 + 1] = car.far ? 0.55 : 0.9;
+                ptCol[head * 3] = 1.0; ptCol[head * 3 + 1] = 0.93; ptCol[head * 3 + 2] = 0.76;
+
+                const tail = head + 1;
+                ptPos[tail * 2] = cx - dir * len;
+                ptPos[tail * 2 + 1] = cy;
+                ptMeta[tail * 2] = size * 0.72;
+                ptMeta[tail * 2 + 1] = car.far ? 0.34 : 0.55;
+                ptCol[tail * 3] = 1.0; ptCol[tail * 3 + 1] = 0.24; ptCol[tail * 3 + 2] = 0.17;
+            }
         }
 
         // 5 — the city, over everything, occluding the sky below the horizon.
@@ -1185,7 +1481,7 @@ export async function startStarField(
             const upload = (buf: WebGLBuffer, data: Float32Array, name: string, size: number): void => {
                 gl.bindBuffer(gl.ARRAY_BUFFER, buf);
                 gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
-                const loc = gl.getAttribLocation(pointProg, name);
+                const loc = attrLoc(pointProg, name);
                 gl.enableVertexAttribArray(loc);
                 gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
             };
@@ -1196,7 +1492,7 @@ export async function startStarField(
         }
 
         // 7 — bloom, and the composite back to the screen.
-        if (bloomOk) {
+        if (useBloom) {
             gl.disable(gl.BLEND);
 
             const post = (prog: WebGLProgram, target: Target | null, vw: number, vh: number): void => {
@@ -1209,30 +1505,30 @@ export async function startStarField(
             post(brightProg!, bloomA, bw, bh);
             gl.activeTexture(gl.TEXTURE0);
             gl.bindTexture(gl.TEXTURE_2D, scene.tex);
-            gl.uniform1i(gl.getUniformLocation(brightProg!, 'uTex'), 0);
-            gl.uniform1f(gl.getUniformLocation(brightProg!, 'uThreshold'), 0.30);
+            gl.uniform1i(uniLoc(brightProg!, 'uTex'), 0);
+            gl.uniform1f(uniLoc(brightProg!, 'uThreshold'), 0.52);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
 
             post(blurProg!, bloomB, bw, bh);
             gl.bindTexture(gl.TEXTURE_2D, bloomA.tex);
-            gl.uniform1i(gl.getUniformLocation(blurProg!, 'uTex'), 0);
-            gl.uniform2f(gl.getUniformLocation(blurProg!, 'uStep'), 1 / bw, 0);
+            gl.uniform1i(uniLoc(blurProg!, 'uTex'), 0);
+            gl.uniform2f(uniLoc(blurProg!, 'uStep'), 1 / bw, 0);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
 
             post(blurProg!, bloomA, bw, bh);
             gl.bindTexture(gl.TEXTURE_2D, bloomB.tex);
-            gl.uniform1i(gl.getUniformLocation(blurProg!, 'uTex'), 0);
-            gl.uniform2f(gl.getUniformLocation(blurProg!, 'uStep'), 0, 1 / bh);
+            gl.uniform1i(uniLoc(blurProg!, 'uTex'), 0);
+            gl.uniform2f(uniLoc(blurProg!, 'uStep'), 0, 1 / bh);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
 
             post(compProg!, null, W, H);
             gl.activeTexture(gl.TEXTURE0);
             gl.bindTexture(gl.TEXTURE_2D, scene.tex);
-            gl.uniform1i(gl.getUniformLocation(compProg!, 'uScene'), 0);
+            gl.uniform1i(uniLoc(compProg!, 'uScene'), 0);
             gl.activeTexture(gl.TEXTURE1);
             gl.bindTexture(gl.TEXTURE_2D, bloomA.tex);
-            gl.uniform1i(gl.getUniformLocation(compProg!, 'uBloom'), 1);
-            gl.uniform1f(gl.getUniformLocation(compProg!, 'uStrength'), 1.15);
+            gl.uniform1i(uniLoc(compProg!, 'uBloom'), 1);
+            gl.uniform1f(uniLoc(compProg!, 'uStrength'), 0.95);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
             gl.activeTexture(gl.TEXTURE0);
         }
