@@ -896,8 +896,24 @@ export async function startStarField(
     // batch because they are the same primitive and a second draw call for
     // forty points is a second draw call for forty points.
     const TRANSITS = 7;
-    /** Vehicles. Each draws TWO points — headlight and tail light. */
-    const CARS = 24;
+    /**
+     * Vehicles. Each draws TWO points — headlight and tail light.
+     *
+     * ZERO WHILE A PLATE IS MOUNTED, and this is a placement problem rather
+     * than a rendering one. The traffic ran along a straight band at the foot
+     * of the frame, which is where the old skyline plate's kerb was. The plate
+     * is now the view from Harissa: the roads in it are the coast arterial and
+     * the streets threading the hillside, all of them curved, none of them
+     * where that band is. Cars kept driving across the picture.
+     *
+     * The traffic comes back on a path traced from the artwork — a `ROAD_PATHS`
+     * constant of normalised points, the same authored-data pattern as
+     * `stars.bin` and `blossom.data.ts` — with the points moving along it by
+     * arc length instead of along a line. Until those paths exist there is
+     * nowhere correct to put a car, and a car in the wrong place is the exact
+     * fault this is fixing.
+     */
+    const CARS = opts.plate ? 0 : 24;
     const POINTS = TRANSITS + CARS * 2;
     const ptPos = new Float32Array(POINTS * 2);
     const ptMeta = new Float32Array(POINTS * 2);
@@ -1476,21 +1492,38 @@ export async function startStarField(
             }
         }
 
-        // 5 — the city, over everything, occluding the sky below the horizon.
-        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        gl.useProgram(cityProg);
-        bindAttr(cityProg, 'aPos', quad, 2);
-        gl.uniform2f(uCity.res, W, H);
-        gl.uniform1f(uCity.time, t);
-        gl.uniform1f(uCity.pan, yaw * 0.16);
-        gl.uniform1f(uCity.horizon, HORIZON);
-        gl.uniform1f(uCity.twinkle, twinkle);
-        gl.uniform1f(uCity.plate, opts.plate ? 1 : 0);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        // 5 — the city and its street.
+        //
+        // SKIPPED ENTIRELY WHEN A PLATE IS MOUNTED, which it now always is.
+        // The plate used to be a skyline strip that stopped at the kerb, so the
+        // shader still drew the road, the lamps and the traffic below it. The
+        // plate is now the whole place — sea, city, terrace, ground and all —
+        // and it is opaque, so every one of those pixels was being computed and
+        // then covered. `uPlate` used to mean "skip the buildings"; there is
+        // nothing left for it to keep.
+        //
+        // The program is still linked and still correct, and the moment a road
+        // is placed against the artwork this is where it comes back — as the
+        // lamp row and the traffic only, on a path traced from the plate. See
+        // guidelines/frontend/hero-plates.md.
+        if (!opts.plate) {
+            gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+            gl.useProgram(cityProg);
+            bindAttr(cityProg, 'aPos', quad, 2);
+            gl.uniform2f(uCity.res, W, H);
+            gl.uniform1f(uCity.time, t);
+            gl.uniform1f(uCity.pan, yaw * 0.16);
+            gl.uniform1f(uCity.horizon, HORIZON);
+            gl.uniform1f(uCity.twinkle, twinkle);
+            gl.uniform1f(uCity.plate, 0);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
 
-        // 6 — transits and traffic, IN FRONT of the city. Satellites sit above
-        // the horizon so the order never shows on them; the headlights are the
-        // whole reason for it.
+        // 6 — transits, and traffic when there is a road for it.
+        //
+        // With a plate mounted, the car points are not generated at all (see
+        // CARS below), so this draws satellites and meteors only. Those live
+        // well above the horizon and are never occluded by the plate.
         if (opts.animate) {
             gl.blendFunc(gl.ONE, gl.ONE);
             gl.useProgram(pointProg);

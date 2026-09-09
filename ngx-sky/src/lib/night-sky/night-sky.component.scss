@@ -168,6 +168,52 @@
     background: radial-gradient(120% 90% at 50% 42%, rgb(0 0 0 / 0%) 42%, rgb(0 0 0 / 55%) 100%);
 }
 
+/* THE READING SCRIM — a contrast gate wearing a gradient.
+ *
+ * The plate is a lit city, and the reading column crosses it. Measured against
+ * rendered pixels with the copy over the lights: the lede came back at 1.16:1
+ * in dark and 2.04:1 in light, the hero note at 3.21 and 1.02. Those are not
+ * sampler artefacts — the text genuinely sits on streetlights.
+ *
+ * The rule this page has always followed is that when artwork pushes a pair
+ * under, THE ARTWORK DARKENS. The type ramp is shared with three other pages
+ * and does not move for a backdrop.
+ *
+ * So it is directional rather than global, because the composition allows it:
+ * the copy is a left column and the picture's best material — the harbour, the
+ * bay, the arterial sweeping right — is on the other side. Full strength across
+ * the reading column, gone by 72%, so the half nobody reads over keeps every
+ * light it has. Vertically it fades out below the copy so it never draws an
+ * edge of its own.
+ */
+.sky__read-scrim {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 80%;
+    background: linear-gradient(
+        to right,
+        rgb(6 4 3 / 90%) 0%,
+        rgb(6 4 3 / 86%) 32%,
+        rgb(6 4 3 / 70%) 50%,
+        rgb(6 4 3 / 30%) 64%,
+        rgb(6 4 3 / 0%) 76%
+    );
+    mask-image: linear-gradient(to bottom, #000 0%, #000 74%, transparent 100%);
+}
+
+/* Light mode lightens instead of darkening — same job, opposite direction,
+   because the type there is #2c2c2c on an off-white page. */
+:host-context(html.light) .sky__read-scrim {
+    background: linear-gradient(
+        to right,
+        rgb(254 255 252 / 95%) 0%,
+        rgb(254 255 252 / 93%) 42%,
+        rgb(254 255 252 / 84%) 56%,
+        rgb(254 255 252 / 46%) 68%,
+        rgb(254 255 252 / 0%) 82%
+    );
+}
+
 @keyframes sky-twinkle {
     from {
         opacity: 0.35;
@@ -420,43 +466,82 @@
 }
 
 /* ==========================================================================
-   THE PAINTED SKYLINE
+   THE VIEW FROM HARISSA
    ==========================================================================
 
-   One plate along the bottom of the night hero, standing in for the drawn
-   buildings while the shader keeps the sky above it and the street below.
+   One plate along the bottom of the hero — the bay, the city and the pines —
+   while the shader keeps the sky above it.
 
-   Bottom-anchored at the road's kerb line, full width, at its own aspect. The
-   mask is what makes it belong to the scene rather than sit on top of it: the
-   plate carries its own hazy sky, and fading that top third out lets the real
-   star field show through where the paint would otherwise cover it. A hard top
-   edge would read as a photograph pasted onto a sky.
+   TWO RULES, AND THE FIRST ONE IS A BUG FIX.
+
+   1. THE PLATE IS OPAQUE WHERE IT IS PAINTED. The plate this replaces faded in
+      across three quarters of its height so it could dissolve into the sky, and
+      the star field behind it showed through: stars visible through solid
+      buildings over most of the skyline, which is the thing a backdrop must not
+      do. The fade is now confined to the top sliver, where the plate is open
+      water and there is nothing behind it to reveal.
+
+   2. THE SEAM IS A GRADE, NOT A FADE. The plate's top band is sea, measured at
+      #1f2130 — L 0.0159, about 6.8x our night ground #0b0705, and biased blue
+      (B-R +17) where our sky is violet (B-R +7). Fading it out would only make
+      the mismatch translucent. `.city-scrim` lays a dark wash over the top of
+      the plate instead, so the sea arrives at the sky's own luminance and hue
+      and the horizon becomes dark-on-dark. That is the seam-free property this
+      vantage was chosen for, and it is worth doing in CSS rather than baking it
+      into the asset because it is the number most likely to need retuning
+      against the contrast gate.
    ========================================================================== */
 
-.city-plate {
+.city-plate,
+.city-scrim {
     position: absolute;
     inset-inline: 0;
-    bottom: 7%;
+    bottom: 0;
     width: 100%;
+    pointer-events: none;
+}
+
+.city-plate {
     height: auto;
     display: block;
-    pointer-events: none;
 
-    /* The stops are a CONTRAST CONSTRAINT, not a taste.
-     *
-     * The painting carries its own hazy sky, and where that haze shows through
-     * at half strength it lands around #496c80 — a mid blue. The hero's
-     * smallest line sits at roughly 30% down this plate, and against that it
-     * measured 2.7:1, well under AA. Holding the plate near-transparent until
-     * 30% and only bringing it to full below 74% puts the solid city under the
-     * copy rather than behind it, and the towers still read because their tops
-     * are the part that should be dissolving into the sky anyway. */
-    mask-image: linear-gradient(
+    /* Top 14% only, and it is short on purpose — see rule 1 above. Everything
+       below it is fully opaque, so nothing behind the plate is ever visible
+       through it. */
+    mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 55%) 6%, #000 14%);
+}
+
+/* The wash that lands the sea on our night. Same box as the plate — it is
+   sized from the plate's aspect by the component — and it only has weight over
+   the top third, which is the water. */
+.city-scrim {
+    aspect-ratio: var(--plate-aspect, 2.04);
+    background: linear-gradient(
         to bottom,
-        transparent 0%,
-        rgb(0 0 0 / 6%) 28%,
-        rgb(0 0 0 / 42%) 46%,
-        rgb(0 0 0 / 84%) 62%,
-        #000 74%
+        rgb(11 7 5 / 92%) 0%,
+        rgb(11 7 5 / 72%) 10%,
+        rgb(11 7 5 / 44%) 22%,
+        rgb(11 7 5 / 18%) 34%,
+        rgb(11 7 5 / 0%) 46%
     );
+}
+
+/* Golden hour needs none of it. The page ground is off-white, the plate's own
+   sky is pale, and a dark wash over a bright photograph is just dirt. The fade
+   stays — it is what stops the top edge reading as a pasted rectangle — but it
+   is even shorter, because a pale sky meeting a pale page has less to hide. */
+:host-context(html.light) {
+    .city-plate {
+        mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 62%) 5%, #000 11%);
+    }
+
+    .city-scrim {
+        background: linear-gradient(
+            to bottom,
+            rgb(254 255 252 / 82%) 0%,
+            rgb(254 255 252 / 46%) 12%,
+            rgb(254 255 252 / 14%) 26%,
+            rgb(254 255 252 / 0%) 40%
+        );
+    }
 }

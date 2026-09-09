@@ -91,15 +91,37 @@ export interface HeroScene {
 export const HERO_SCENES: Partial<Record<SkyMood, HeroScene>> = {};
 
 /**
- * The painted skyline, mounted along the bottom of the night hero.
+ * THE VIEW FROM HARISSA, mounted along the bottom of the hero.
  *
- * Not a full HeroScene — those replace the shader outright. This is one plate
- * that stands in for the DRAWN BUILDINGS only, while the shader keeps the sky
- * above it and the street below it. That split is the point: the buildings are
- * the part a painting does better than trigonometry, and the traffic is the
- * part no still image can do at all.
+ * Not a HeroScene — those replace the shader outright. This is one plate
+ * standing in for everything that is a PLACE, while the shader keeps the sky
+ * above it. That split is the point: the bay, the city and the pines are the
+ * part a photograph does better than trigonometry, and the sky is the part that
+ * has to hold 8,920 real stars and turn when you drag it.
  *
- * `null` falls back to the procedural skyline.
+ * ------------------------------------------------------------ the composition
+ *
+ * Read the bands in this order, because a skyline put them the other way round
+ * and this file's previous occupant was written for a skyline:
+ *
+ *   0 - 40%   the sea, running to the plate's top edge
+ *   40 - 65%  the city, lit, along the curve of the bay
+ *   65 - 100% pines and the balustrade terrace, near-silhouette
+ *
+ * The water is at the TOP. The foreground is trees. Two consequences: the
+ * plate's top edge is sea rather than roofline, which is why it can dissolve
+ * into a night sky without a visible seam; and the band under the hero copy is
+ * foliage, measured at 1.3x our night ground, which is the darkest and quietest
+ * thing in the frame and exactly what that band needs.
+ *
+ * ------------------------------------------------------------- the stars rule
+ *
+ * The plate is OPAQUE where it is painted. The previous plate faded in over
+ * three quarters of its height so it could dissolve into the sky, and the star
+ * field behind it showed through the buildings — stars visible through solid
+ * masonry across most of the skyline. A backdrop that the sky shines through is
+ * not a backdrop. The fade is now confined to the top ~14%, where the plate is
+ * open water and there is nothing to see through it anyway.
  */
 export interface CityPlate {
     avif: string;
@@ -109,24 +131,29 @@ export interface CityPlate {
 }
 
 export const NIGHT_CITY_PLATE: CityPlate | null = {
-    avif: '/hero/skyline-night.avif',
-    webp: '/hero/skyline-night.webp',
-    aspect: 2048 / 492,
+    avif: '/hero/bay-night.avif',
+    webp: '/hero/bay-night.webp',
+    aspect: 2560 / 1254,
 };
 
 /**
- * The same skyline at golden hour, for light mode.
+ * The same view by day, for light mode.
  *
- * A different render rather than a recolour, so it is a different city — but
- * the architectural vocabulary matches (art deco setbacks, water towers, the
- * spire, the trees in the middle distance) and nobody sees both at once.
+ * The same place at a different hour rather than a different place, which is
+ * what every earlier pairing got wrong: the night plate was one city and the
+ * golden-hour plate was another, and switching the theme moved you somewhere
+ * else. Here the headland, the bay and the terrace are in the same position in
+ * both, so the toggle reads as time passing.
  *
- * Uncropped: this one arrived without the letterbox the night plate had.
+ * NOTE: this source is 1024px wide against the night plate's 2560. It is the
+ * compressed copy that was to hand, and above about 1440px of viewport it will
+ * go soft. Replace it with a full-resolution export of the same photograph; the
+ * wiring does not change.
  */
 export const DUSK_CITY_PLATE: CityPlate | null = {
-    avif: '/hero/skyline-dusk.avif',
-    webp: '/hero/skyline-dusk.webp',
-    aspect: 2048 / 576,
+    avif: '/hero/bay-day.avif',
+    webp: '/hero/bay-day.webp',
+    aspect: 1024 / 500,
 };
 
 export function sceneFor(mood: SkyMood): HeroScene | null {
