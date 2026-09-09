@@ -193,13 +193,13 @@
 <!-- The view from Harissa, along the bottom of the hero, over the canvas. The
      shader keeps the sky above it; nothing is rendered underneath, because the
      plate is opaque wherever it is painted. -->
-<!-- The box crops the plate's TOP, not its bottom, and that distinction is the
-     whole trick: cropping the top buys sky for the star field while every pixel
-     below stays exactly where it was. Its aspect is the plate's own, divided by
-     the fraction we keep, so the crop is the same share of the picture at every
-     viewport width instead of eating further into the city as the page gets
-     wider. -->
-<div class="city-plate-box" [style.--crop-aspect]="plate.aspect / plateKeep">
+<!-- Hung from a fraction of the viewport height rather than stood on its floor,
+     so the sky above keeps the same half of the screen at every size and the
+     picture runs off the bottom. See the note on `skyShare`. -->
+<div
+    class="city-plate-box"
+    [style.--sky-share.%]="skyShare * 100"
+    [style.--plate-aspect]="plate.aspect">
     <picture>
         <source [srcset]="plate.avif" type="image/avif" />
         <img class="city-plate" [src]="plate.webp" alt="" decoding="async" fetchpriority="high" />

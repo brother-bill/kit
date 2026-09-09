@@ -192,10 +192,10 @@
     height: 80%;
     background: linear-gradient(
         to right,
-        rgb(6 4 3 / 90%) 0%,
-        rgb(6 4 3 / 86%) 32%,
-        rgb(6 4 3 / 70%) 50%,
-        rgb(6 4 3 / 30%) 64%,
+        rgb(6 4 3 / 58%) 0%,
+        rgb(6 4 3 / 52%) 32%,
+        rgb(6 4 3 / 36%) 50%,
+        rgb(6 4 3 / 14%) 64%,
         rgb(6 4 3 / 0%) 76%
     );
     /* IT MUST NOT REACH THE SKY. The first version started at full strength at
@@ -218,10 +218,10 @@
 :host-context(html.light) .sky__read-scrim {
     background: linear-gradient(
         to right,
-        rgb(254 255 252 / 95%) 0%,
-        rgb(254 255 252 / 93%) 42%,
-        rgb(254 255 252 / 84%) 56%,
-        rgb(254 255 252 / 46%) 68%,
+        rgb(254 255 252 / 66%) 0%,
+        rgb(254 255 252 / 60%) 42%,
+        rgb(254 255 252 / 44%) 56%,
+        rgb(254 255 252 / 20%) 68%,
         rgb(254 255 252 / 0%) 82%
     );
 }
@@ -507,9 +507,12 @@
 .city-plate-box {
     position: absolute;
     inset-inline: 0;
-    bottom: 0;
-    aspect-ratio: var(--crop-aspect, 2.62);
-    overflow: hidden;
+
+    /* HANGS from the sky's share of the height; its own aspect decides where it
+       ends, which is usually past the bottom of the screen. `bottom` is left
+       unset on purpose — pinning both edges would stretch the picture. */
+    top: var(--sky-share, 52%);
+    aspect-ratio: var(--plate-aspect, 2.04);
     pointer-events: none;
 
     /* Top edge only, and short on purpose. Everything below is fully opaque, so

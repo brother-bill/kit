@@ -100,20 +100,39 @@ export class NightSkyComponent {
 
     /** The painted skyline for this hour, if one has been painted. */
     /**
-     * How much of the plate to keep, measured from the bottom.
+     * The share of the viewport height the sky keeps, measured from the top.
      *
-     * The plate is 2.04:1 and the hero is 1.6:1, so mounted whole it stands
-     * 706px tall in a 900px viewport and leaves 194px of sky — most of which
-     * the blossom canopy occupies. The star field is 8,920 catalogue stars you
-     * can turn with a drag, and a 194px letterbox is not somewhere to put it.
+     * The plate is 2.04:1 and the hero is 1.6:1, so mounted whole and stood on
+     * the viewport floor it is 706px tall in a 900px viewport and leaves 194px
+     * of sky — most of which the blossom canopy occupies. Cropping its top
+     * bought some of that back and not enough. The star field is 8,920
+     * catalogue stars you can turn with a drag, and a letterbox is not
+     * somewhere to put it.
      *
-     * Cropping the TOP is what buys the room. The plate is bottom-anchored, so
-     * removing its upper band moves nothing: the city sits at the same pixels
-     * it did before and the terrace is untouched. What goes is open sea, of
-     * which there was 40% of the frame and of which 18% is plenty to fade into
-     * a night sky.
+     * So the plate now HANGS from a fraction of the viewport height rather than
+     * standing on its floor, and runs off the bottom of the screen.
+     *
+     * A fraction rather than a pixel offset, because the plate's height is
+     * driven by the page's width: dropping it by a fixed 306px gives the sky
+     * 52% of the screen at 1440 wide and 29% at 1920, since the plate grows
+     * taller as the page grows wider. Stated as a share, the sky gets the same
+     * half of the screen at every size.
+     *
+     * WHAT IT COSTS is the terrace and the pines, which fall below the fold.
+     * That is a real loss, and it buys two things besides the sky. The bottom
+     * of the frame was the busiest, most detailed part of the picture and it
+     * sat directly under the hero copy. And the pines were a second foreground
+     * canopy competing with `<app-blossom />` for the same job — the boughs
+     * frame the hero now, which is what they were built for.
+     *
+     * Nothing is clipped at the bottom edge. The plate simply continues past
+     * the viewport and the next content band scrolls over it, so there is no
+     * cut to see. If the terrace has to come back, the fix is not a smaller
+     * share here — it is making the hero taller than the viewport so the rest
+     * of the picture is reachable by scrolling, which means the plate stops
+     * being a fixed backdrop. That is a real change, not a number.
      */
-    protected readonly plateKeep = 0.78;
+    protected readonly skyShare = 0.52;
 
     protected readonly cityPlate = computed(() => {
         if (this.scene()) return null;
