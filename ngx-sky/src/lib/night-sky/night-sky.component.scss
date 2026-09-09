@@ -198,7 +198,19 @@
         rgb(6 4 3 / 30%) 64%,
         rgb(6 4 3 / 0%) 76%
     );
-    mask-image: linear-gradient(to bottom, #000 0%, #000 74%, transparent 100%);
+    /* IT MUST NOT REACH THE SKY. The first version started at full strength at
+       y=0, which is the star band — 90% of near-black laid over the one part of
+       the page the stars live in, and they duly vanished. It fades IN over the
+       first fifth so the sky is untouched, holds through the copy, and fades
+       out below it so it never draws an edge of its own. */
+    mask-image: linear-gradient(
+        to bottom,
+        transparent 0%,
+        rgb(0 0 0 / 22%) 13%,
+        #000 26%,
+        #000 74%,
+        transparent 100%
+    );
 }
 
 /* Light mode lightens instead of darkening — same job, opposite direction,
@@ -492,37 +504,43 @@
       against the contrast gate.
    ========================================================================== */
 
-.city-plate,
-.city-scrim {
+.city-plate-box {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    aspect-ratio: var(--crop-aspect, 2.62);
+    overflow: hidden;
+    pointer-events: none;
+
+    /* Top edge only, and short on purpose. Everything below is fully opaque, so
+       nothing behind the plate is ever visible through it — that is the whole
+       bug fix in rule 1 above. */
+    mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 55%) 7%, #000 16%);
+}
+
+/* Bottom-anchored inside the box at its own natural size, so the crop takes
+   the top and the picture below it does not shift by a pixel. */
+.city-plate {
     position: absolute;
     inset-inline: 0;
     bottom: 0;
     width: 100%;
-    pointer-events: none;
-}
-
-.city-plate {
     height: auto;
     display: block;
-
-    /* Top 14% only, and it is short on purpose — see rule 1 above. Everything
-       below it is fully opaque, so nothing behind the plate is ever visible
-       through it. */
-    mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 55%) 6%, #000 14%);
 }
 
-/* The wash that lands the sea on our night. Same box as the plate — it is
-   sized from the plate's aspect by the component — and it only has weight over
-   the top third, which is the water. */
+/* The wash that lands the sea on our night. Fills the cropped box, so its
+   stops are measured from the edge that is actually visible. */
 .city-scrim {
-    aspect-ratio: var(--plate-aspect, 2.04);
+    position: absolute;
+    inset: 0;
     background: linear-gradient(
         to bottom,
         rgb(11 7 5 / 92%) 0%,
-        rgb(11 7 5 / 72%) 10%,
-        rgb(11 7 5 / 44%) 22%,
-        rgb(11 7 5 / 18%) 34%,
-        rgb(11 7 5 / 0%) 46%
+        rgb(11 7 5 / 70%) 9%,
+        rgb(11 7 5 / 40%) 20%,
+        rgb(11 7 5 / 15%) 32%,
+        rgb(11 7 5 / 0%) 44%
     );
 }
 
@@ -531,17 +549,17 @@
    stays — it is what stops the top edge reading as a pasted rectangle — but it
    is even shorter, because a pale sky meeting a pale page has less to hide. */
 :host-context(html.light) {
-    .city-plate {
-        mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 62%) 5%, #000 11%);
+    .city-plate-box {
+        mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 62%) 6%, #000 13%);
     }
 
     .city-scrim {
         background: linear-gradient(
             to bottom,
-            rgb(254 255 252 / 82%) 0%,
-            rgb(254 255 252 / 46%) 12%,
-            rgb(254 255 252 / 14%) 26%,
-            rgb(254 255 252 / 0%) 40%
+            rgb(254 255 252 / 80%) 0%,
+            rgb(254 255 252 / 44%) 11%,
+            rgb(254 255 252 / 13%) 24%,
+            rgb(254 255 252 / 0%) 38%
         );
     }
 }

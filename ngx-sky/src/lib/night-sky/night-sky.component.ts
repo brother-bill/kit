@@ -99,6 +99,22 @@ export class NightSkyComponent {
     protected readonly scene = computed(() => sceneFor(this.mood()));
 
     /** The painted skyline for this hour, if one has been painted. */
+    /**
+     * How much of the plate to keep, measured from the bottom.
+     *
+     * The plate is 2.04:1 and the hero is 1.6:1, so mounted whole it stands
+     * 706px tall in a 900px viewport and leaves 194px of sky — most of which
+     * the blossom canopy occupies. The star field is 8,920 catalogue stars you
+     * can turn with a drag, and a 194px letterbox is not somewhere to put it.
+     *
+     * Cropping the TOP is what buys the room. The plate is bottom-anchored, so
+     * removing its upper band moves nothing: the city sits at the same pixels
+     * it did before and the terrace is untouched. What goes is open sea, of
+     * which there was 40% of the frame and of which 18% is plenty to fade into
+     * a night sky.
+     */
+    protected readonly plateKeep = 0.78;
+
     protected readonly cityPlate = computed(() => {
         if (this.scene()) return null;
         if (this.mood() === 'aurora') return NIGHT_CITY_PLATE;

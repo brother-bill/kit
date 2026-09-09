@@ -193,20 +193,23 @@
 <!-- The view from Harissa, along the bottom of the hero, over the canvas. The
      shader keeps the sky above it; nothing is rendered underneath, because the
      plate is opaque wherever it is painted. -->
-<picture>
-    <source [srcset]="plate.avif" type="image/avif" />
-    <img
-        class="city-plate"
-        [src]="plate.webp"
-        alt=""
-        decoding="async"
-        fetchpriority="high"
-        [style.aspect-ratio]="plate.aspect" />
-</picture>
-<!-- The wash that lands the sea on our night — see the note in the stylesheet.
-     A sibling rather than a pseudo-element because the plate is an <img>, and
-     it takes the plate's aspect so the two boxes coincide exactly. -->
-<div class="city-scrim" [style.--plate-aspect]="plate.aspect"></div>
+<!-- The box crops the plate's TOP, not its bottom, and that distinction is the
+     whole trick: cropping the top buys sky for the star field while every pixel
+     below stays exactly where it was. Its aspect is the plate's own, divided by
+     the fraction we keep, so the crop is the same share of the picture at every
+     viewport width instead of eating further into the city as the page gets
+     wider. -->
+<div class="city-plate-box" [style.--crop-aspect]="plate.aspect / plateKeep">
+    <picture>
+        <source [srcset]="plate.avif" type="image/avif" />
+        <img class="city-plate" [src]="plate.webp" alt="" decoding="async" fetchpriority="high" />
+    </picture>
+    <!-- The wash that lands the sea on our night — see the note in the
+         stylesheet. A sibling rather than a pseudo-element because the plate is
+         an <img>, and it fills the cropped box so its gradient is measured from
+         the edge you can actually see. -->
+    <div class="city-scrim"></div>
+</div>
 }
 
 <!-- Over the plate, under the content. A contrast gate — see the stylesheet. -->
