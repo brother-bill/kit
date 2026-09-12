@@ -37,18 +37,38 @@ docker run --rm --ipc=host \
     -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
     node:22-bookworm bash -ec "
         corepack enable >/dev/null
+
+        # --config.verify-deps-before-run=false on EVERY pnpm call here, and it
+        # is load-bearing rather than tidy.
+        #
+        # pnpm 11 verifies node_modules before each exec/run. node_modules is
+        # the HOST's, bind-mounted, and .modules.yaml records the host's store
+        # path - which does not exist inside this container. pnpm reads that as
+        # a broken install and offers to purge node_modules; with no TTY it
+        # aborts instead, with ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY. That
+        # abort is the friendly outcome. Answering the prompt (CI=true, or
+        # confirmModulesPurge=false) would let it DELETE THE HOST'S
+        # node_modules, which is why this turns the check off rather than
+        # satisfying it: the install is fine, only the recorded store path is
+        # unreachable from in here.
+        PNPM='pnpm --config.verify-deps-before-run=false'
+
         # Not silenced. This shells out to apt-get, so it is the step most
         # likely to fail on a machine with no network route to the Debian
         # mirrors - and when it did, set -e killed the run with an empty log
         # and a bare exit 1, which tells the operator nothing at all.
-        if ! pnpm exec playwright install-deps chromium; then
+        if ! \$PNPM exec playwright install-deps chromium; then
             echo 'vrt-in-container: playwright install-deps chromium failed.' >&2
-            echo 'It installs the Chromium system libraries via apt-get, so this' >&2
-            echo 'is usually no network route to the Debian mirrors.' >&2
+            echo 'Two things it does, either of which can be the cause:' >&2
+            echo '  - apt-get for the Chromium system libraries: no network' >&2
+            echo '    route to the Debian mirrors.' >&2
+            echo '  - pnpm resolving the workspace first: read the error above' >&2
+            echo '    for ERR_PNPM_*, which is a pnpm problem and not a network' >&2
+            echo '    one however much this message used to insist otherwise.' >&2
             exit 1
         fi
-        pnpm exec playwright install chromium
+        \$PNPM exec playwright install chromium
         trap 'chown -R \"\$HOST_UID:\$HOST_GID\" storybook-static .storybook/__image_snapshots__ /vrt-browsers 2>/dev/null || true' EXIT
-        pnpm run build-storybook
-        pnpm run $SCRIPT
+        \$PNPM run build-storybook
+        \$PNPM run $SCRIPT
     "

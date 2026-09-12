@@ -1,0 +1,420 @@
+// The night sky. Fixed behind the page; content scrolls over it.
+//
+// Third cut. The first was imperceptible (40px over 70s). The second was
+// perceptible but cheap: every star blinking 0.08 -> 1, and "comets" that were
+// a static line sliding across on a transform. Both are the same mistake in
+// opposite directions — motion chosen by feel instead of observed.
+//
+// What this one does differently:
+//   · ~640 stars, of which 380 NEVER animate. Density comes from the dust.
+//   · Twinkle breathes (0.35 -> 0.85) over 6-14s. Real skies barely move.
+//   · Comets have a head, a stretching tail and an intensity envelope.
+//   · The ground is a nebula plus a milky-way band, not a flat fill.
+
+:host {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: #07040a;
+    display: block;
+}
+
+// Nebula. Five washes now, and the palette runs cool as well as warm — an
+// all-warm sky reads as a sepia photograph rather than as night.
+.sky__wash {
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(90% 60% at 78% 8%, rgb(122 230 180 / 14%) 0%, rgb(122 230 180 / 0%) 55%),
+        radial-gradient(80% 55% at 14% 74%, rgb(255 150 90 / 13%) 0%, rgb(255 150 90 / 0%) 60%),
+        radial-gradient(120% 80% at 50% 108%, rgb(96 96 220 / 16%) 0%, rgb(96 96 220 / 0%) 62%),
+        radial-gradient(70% 50% at 88% 62%, rgb(180 90 220 / 11%) 0%, rgb(180 90 220 / 0%) 60%),
+        radial-gradient(60% 45% at 34% 4%, rgb(255 214 160 / 8%) 0%, rgb(255 214 160 / 0%) 65%);
+}
+
+// The galactic band: a soft diagonal of denser light. This is most of what
+// makes a field of dots read as a SKY rather than as confetti.
+.sky__milkyway {
+    position: absolute;
+    inset: -20%;
+    transform: rotate(-24deg);
+    background: linear-gradient(
+        to bottom,
+        rgb(255 255 255 / 0%) 38%,
+        rgb(214 226 255 / 5%) 45%,
+        rgb(236 226 255 / 9%) 50%,
+        rgb(214 226 255 / 5%) 55%,
+        rgb(255 255 255 / 0%) 62%
+    );
+    filter: blur(22px);
+}
+
+// Camera rig: a slow push. Deliberately gentler than the second cut — the
+// note was "movement should be more subtle", and depth reads better from a
+// long, barely-there drift than from anything you can time.
+.sky__rig {
+    position: absolute;
+    inset: 0;
+    transform-origin: 62% 38%;
+    animation: sky-push 90s ease-in-out infinite alternate;
+}
+
+// The shader field. Sits over the CSS wash and under nothing — when it comes
+// up, the SVG base cross-fades out rather than being torn down, so a context
+// loss can fade it straight back in.
+.sky__field {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    opacity: 0;
+    transition: opacity 900ms ease-out;
+}
+
+:host(.night-sky--field) {
+    .sky__field {
+        opacity: 1;
+    }
+
+    // The base is redundant once the field is drawing, and 640 animated SVG
+    // nodes are not free to keep compositing behind an opaque canvas.
+    .sky__base,
+    .sky__wash,
+    .sky__milkyway {
+        opacity: 0;
+        transition: opacity 900ms ease-out;
+    }
+}
+
+.sky__svg {
+    position: absolute;
+    left: -18%;
+    top: -22%;
+}
+
+.sky__star {
+    animation-name: sky-twinkle;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+}
+
+.sky__plane {
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+}
+
+// Parallax. Long and slow: the separation between planes is what reads as
+// depth, and it reads whether or not you can consciously see it happening.
+.sky__plane--dust {
+    animation-name: sky-cam-dust;
+    animation-duration: 150s;
+}
+
+.sky__plane--mid {
+    animation-name: sky-cam-mid;
+    animation-duration: 110s;
+}
+
+.sky__plane--near {
+    animation-name: sky-cam-near;
+    animation-duration: 78s;
+}
+
+// ---------------------------------------------------------------- comets
+
+// The whole comet fades in and out once per cycle.
+.sky__comet {
+    animation-name: comet-life;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+    opacity: 0;
+}
+
+// ...while an inner group carries it across its own axis.
+.sky__comet-move {
+    animation-name: comet-travel;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.5, 1);
+    animation-iteration-count: infinite;
+}
+
+// ...and the tail stretches from the head and retracts behind it. Scaling
+// from the leading edge is what makes it read as a tail rather than a stick.
+.sky__comet-tail {
+    transform-origin: 100% 50%;
+    animation-name: comet-tail;
+    animation-timing-function: ease-out;
+    animation-iteration-count: infinite;
+    transform: scaleX(0);
+}
+
+.sky__grain {
+    position: absolute;
+    inset: 0;
+    opacity: 0.1;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='150'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3'/></filter><rect width='150' height='150' filter='url(%23n)'/></svg>");
+}
+
+// Pulls the corners down so the reading column always sits on the darkest part
+// of the frame — a contrast floor, not decoration.
+.sky__vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(120% 90% at 50% 42%, rgb(0 0 0 / 0%) 42%, rgb(0 0 0 / 55%) 100%);
+}
+
+@keyframes sky-twinkle {
+    from {
+        opacity: 0.35;
+    }
+    to {
+        opacity: 0.85;
+    }
+}
+
+@keyframes sky-push {
+    from {
+        transform: scale(1);
+    }
+    to {
+        transform: scale(1.07);
+    }
+}
+
+@keyframes sky-cam-dust {
+    from {
+        transform: translate3d(0, 0, 0);
+    }
+    to {
+        transform: translate3d(-40px, -90px, 0);
+    }
+}
+
+@keyframes sky-cam-mid {
+    from {
+        transform: translate3d(0, 0, 0);
+    }
+    to {
+        transform: translate3d(-95px, -190px, 0);
+    }
+}
+
+@keyframes sky-cam-near {
+    from {
+        transform: translate3d(0, 0, 0);
+    }
+    to {
+        transform: translate3d(-180px, -330px, 0);
+    }
+}
+
+// Invisible for ~92% of the cycle. A comet you can predict is scenery.
+@keyframes comet-life {
+    0%,
+    92% {
+        opacity: 0;
+    }
+    93.5% {
+        opacity: 1;
+    }
+    98% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+
+@keyframes comet-travel {
+    0%,
+    92% {
+        transform: translateX(0);
+    }
+    100% {
+        transform: translateX(760px);
+    }
+}
+
+// Stretch out of nothing, hold, then retract as the head outruns it.
+@keyframes comet-tail {
+    0%,
+    92% {
+        transform: scaleX(0);
+    }
+    94.5% {
+        transform: scaleX(1);
+    }
+    98% {
+        transform: scaleX(0.72);
+    }
+    100% {
+        transform: scaleX(0);
+    }
+}
+
+// Motion off: the sky stays, it simply holds still. The class comes from
+// LibMotionService, which also covers the app-level motion kill switch — a
+// bare `prefers-reduced-motion` block would only catch half of that.
+:host(.night-sky--still) {
+    .sky__rig,
+    .sky__plane,
+    .sky__star,
+    .sky__comet,
+    .sky__comet-move,
+    .sky__comet-tail {
+        animation: none !important;
+    }
+
+    .sky__comet {
+        opacity: 0;
+    }
+}
+
+/* ==========================================================================
+   THE LONG EVENING — light mode
+   ==========================================================================
+
+   Not the night sky with the brightness turned up. A different place at a
+   different hour, drawn by a different fragment program, sharing only this
+   component's plumbing: one fixed full-viewport layer, a shader over an SVG
+   base, and the same never-an-empty-box contract.
+
+   The one composition rule that governs everything here: the UPPER 60% OF THE
+   FRAME STAYS PALE. Hero copy sits on it in Ink #171717, and a sunset that ran
+   saturated all the way to the top would be a beautiful sky you could not read
+   a headline against.
+   ========================================================================== */
+
+:host(.night-sky--dusk) {
+    /* The horizon colour, so a gap between layers shows warm rather than the
+       night ground. Same argument as `background: #07040a` above. */
+    background: #ffc07a;
+
+    /* Grain multiplies here instead of overlaying. On a light ground `overlay`
+       blows out to a milky haze; `multiply` keeps it as paper tooth. */
+    .sky__grain {
+        opacity: 0.055;
+        mix-blend-mode: multiply;
+    }
+
+    /* Barely there, and warm. The night vignette exists to sink the reading
+       column into the dark; this one only stops the corners from glaring. */
+    .sky__vignette {
+        background: radial-gradient(
+            120% 95% at 50% 38%,
+            rgb(120 78 40 / 0%) 46%,
+            rgb(120 78 40 / 14%) 100%
+        );
+    }
+
+    /* The push would crop the skyline against the bottom edge as it scales.
+       The shader's own parallax is the motion in this scene. */
+    .sky__rig {
+        animation: none;
+    }
+}
+
+.city__svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* Lights coming on across the evening, each on its own phase. Never a blink —
+   the same restraint the stars are held to. */
+.city__window {
+    opacity: 0.55;
+    animation: city-window 9s ease-in-out infinite alternate;
+}
+
+@keyframes city-window {
+    from {
+        opacity: 0.32;
+    }
+    to {
+        opacity: 0.95;
+    }
+}
+
+:host(.night-sky--still) .city__window {
+    animation: none;
+}
+
+/* ==========================================================================
+   PAINTED PLATES
+   ==========================================================================
+
+   The compositor for `hero-plates.ts`. Inert until a scene is configured —
+   with an empty manifest none of this is ever in the DOM.
+
+   Every plate covers the viewport and is offset by the SHARED pointer pair
+   (--par-x / --par-y) times its own depth. One budget in px, one pair of
+   inputs, so the whole scene retunes from the two numbers below rather than
+   from five hand-tuned transforms.
+   ========================================================================== */
+
+.plates {
+    position: absolute;
+    inset: 0;
+
+}
+
+.plate {
+    position: absolute;
+    inset: 0;
+
+    /* The scale is not decoration — a plate translated by N px shows its own
+       edge unless it is oversized by at least that much, and the overscan has
+       to grow with depth for the same reason the travel does. The translate is
+       written directly onto this element by the parallax subscriber; see
+       hero-plates.ts for why it is not a custom property. */
+    transform: scale(calc(1 + var(--depth) * 0.05));
+    will-change: transform;
+}
+
+.plate__img,
+.plate__lights {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    /* Cover, never stretch: the art has one aspect and the viewport has
+       another, and cropping is the only honest reconciliation. */
+    object-fit: cover;
+    display: block;
+}
+
+/* The emissive plate: lit windows on transparent, screened over the painting
+   and breathing. Modulating THIS rather than the painting under it is what
+   lets a still image have a city coming on in it. */
+.plate__lights {
+    mix-blend-mode: screen;
+    animation: plate-breathe 11s ease-in-out infinite alternate;
+}
+
+@keyframes plate-breathe {
+    from {
+        opacity: 0.72;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+:host(.night-sky--still) {
+    .plate {
+        transform: none;
+    }
+
+    .plate__lights {
+        animation: none;
+        opacity: 0.9;
+    }
+}

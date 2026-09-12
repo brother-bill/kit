@@ -363,24 +363,43 @@ const config: TestRunnerConfig = {
     },
 
     async postVisit(page, context) {
-        // Page first, context second — NOT the other way round.
+        // CONTEXT FIRST, then the page wait. The ordering is the whole fix, and
+        // it is the exact opposite of what this did before.
         //
         // `getStoryContext` is not a local lookup: it evaluates
-        // `globalThis.__getContext` inside the page, and that global is
-        // installed by the test-runner as part of bringing the story up. Ask
-        // for it while the page is still coming up and it is simply not there
-        // yet, which surfaces as `TypeError: globalThis.__getContext is not a
-        // function` — an error that names the symptom and hides the cause,
-        // because the story itself is fine (the two that failed are one-line
-        // stories with no play function at all).
+        // `globalThis.__getContext` INSIDE the page. That global arrives via
+        // `page.addScriptTag` in the test-runner's own `setupPage`, which runs
+        // ONCE per test file against whatever document `iframe.html` was at
+        // that moment. A script tag belongs to its document — so if the
+        // document is ever replaced, the global goes with it and every later
+        // call fails with `TypeError: globalThis.__getContext is not a
+        // function`, an error that names the symptom and hides the cause.
         //
-        // This only ever bites under load, which is why it survived two green
-        // consecutive container runs and then failed on the workflow's first
-        // real GHA run (2026-09-06, run 34033207647): 157 snapshots passed and
-        // 2 stories died here. Waiting for readiness first removes the race
-        // rather than widening a tolerance — the assertions below are unchanged.
-        await waitForPageReady(page);
+        // The test-runner does recover from a replaced document, but only when
+        // it happens DURING an evaluate: it string-matches 'Execution context
+        // was destroyed', resets the page and re-runs setup. A document
+        // replaced BETWEEN two evaluates throws nothing at all and is not
+        // recovered — and that is the gap we were sitting in.
+        //
+        // The previous fix put `waitForPageReady` ahead of this call, reading
+        // the error as "the page is still coming up". It cannot be: `__test(id)`
+        // has already rendered the story and run its play function in this same
+        // document, so the global was there moments earlier. What the wait
+        // actually bought was `networkidle` — time enough for an in-flight
+        // reload to land before we asked. It shipped at 1cfe809 and VRT went
+        // red again at 45241b2 (155/155 snapshots passed; one story died here).
+        //
+        // Both failures hit the FASTEST stories — one-liners with no play
+        // function — which is the tell. They are the ones whose postVisit
+        // overlaps the preview's own settling, so they are the ones a wait
+        // hands over to a replacement document.
+        //
+        // So: read the context in the document `__test` just ran in.
         const storyContext = await getStoryContext(page, context);
+
+        // NOW wait, and note what this wait is for: it is for the SCREENSHOT.
+        // Fonts still swapping when the shutter opens is drift nobody caused.
+        await waitForPageReady(page);
         // Give overlay/panel play functions' final state a settled frame.
         await page.evaluate(() => new Promise(requestAnimationFrame));
 

@@ -1,0 +1,193 @@
+@if (scene(); as s) {
+<!-- PAINTED PLATES. These replace the shader rather than layering over it —
+     see the contract in hero-plates.ts. Back to front, each moving at its own
+     depth against one shared pointer offset. -->
+<div class="plates" [style.--aspect]="s.aspect">
+    @for (p of s.plates; track p.src) {
+    <div class="plate" [style.--depth]="p.depth">
+        <img
+            class="plate__img"
+            [src]="p.src"
+            alt=""
+            decoding="async"
+            [attr.fetchpriority]="$first ? 'high' : 'auto'" />
+        @if (p.lights) {
+        <!-- The lit windows, on transparent, blended `screen` and breathed.
+             This is how the city comes alive without a video: modulate the
+             emissive plate, never the painting under it. -->
+        <img class="plate__lights" [src]="p.lights" alt="" decoding="async" />
+        }
+    </div>
+    }
+</div>
+} @else {
+<!-- The shader field. Empty until the chunk lands; the SVG below is the page until then. -->
+<canvas #field class="sky__field"></canvas>
+
+@if (dusk()) {
+<!-- THE LONG EVENING — light mode's base layer. Same contract as the star
+     field below: complete on its own, server-rendered, and what a visitor gets
+     when the shader cannot run. -->
+<div class="sky__rig sky__base city">
+    <svg class="city__svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" focusable="false">
+        <defs>
+            <linearGradient id="city-sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#cbd4ec" />
+                <stop offset="34%" stop-color="#e0e4f2" />
+                <stop offset="58%" stop-color="#fee6cf" />
+                <stop offset="76%" stop-color="#ffd08e" />
+                <stop offset="100%" stop-color="#ffc07a" />
+            </linearGradient>
+            <radialGradient id="city-sun">
+                <stop offset="0%" stop-color="#fff6e6" stop-opacity="1" />
+                <stop offset="18%" stop-color="#ffcf85" stop-opacity=".85" />
+                <stop offset="100%" stop-color="#ffb56a" stop-opacity="0" />
+            </radialGradient>
+            <!-- Windows are clipped to the near layer's own path rather than
+                 height-matched to it: the silhouette is the authority on its
+                 own shape, and asking the roofline twice is how the two
+                 answers drift apart. -->
+            <clipPath id="city-near">
+                <path [attr.d]="cityLayers[2].d" />
+            </clipPath>
+        </defs>
+
+        <rect width="1440" height="900" fill="url(#city-sky)" />
+        <!-- Placed where the shader puts it: uv (0.50, HORIZON + 0.145) lands
+             at 81.25% across and 69.5% down at any aspect ratio. The two
+             pictures are visible in sequence — this one for the first ~900ms,
+             then the shader crossfades over it — so a sun in a different place
+             reads as the page twitching. -->
+        <circle cx="1170" cy="625" r="250" fill="url(#city-sun)" />
+        <circle cx="1170" cy="625" r="26" fill="#fffaf0" />
+
+        @for (l of cityLayers; track $index) {
+            <path [attr.d]="l.d" [attr.fill]="cityFills[$index]" />
+        }
+
+        <g clip-path="url(#city-near)">
+            @for (w of cityWindows; track $index) {
+                <rect
+                    class="city__window"
+                    [attr.x]="w.x"
+                    [attr.y]="w.y"
+                    [attr.width]="w.w"
+                    [attr.height]="w.h"
+                    [style.animation-delay.s]="w.delay"
+                    fill="#ffbe5c" />
+            }
+        </g>
+    </svg>
+</div>
+} @else {
+<div class="sky__wash"></div>
+<div class="sky__milkyway"></div>
+
+<div class="sky__rig sky__base">
+    <svg
+        class="sky__svg"
+        [attr.width]="skyW"
+        [attr.height]="skyH"
+        [attr.viewBox]="'0 0 ' + skyW + ' ' + skyH"
+        focusable="false">
+        <defs>
+            <radialGradient id="ns-halo">
+                <stop offset="0%" stop-color="#fffaf3" stop-opacity=".5" />
+                <stop offset="45%" stop-color="#ffe9d2" stop-opacity=".16" />
+                <stop offset="100%" stop-color="#ffe9d2" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="ns-tail" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#cfe0ff" stop-opacity="0" />
+                <stop offset="55%" stop-color="#e8f0ff" stop-opacity=".45" />
+                <stop offset="100%" stop-color="#ffffff" stop-opacity=".95" />
+            </linearGradient>
+        </defs>
+
+        <!-- Dust: never animated. Density without cost. -->
+        <g class="sky__plane sky__plane--dust">
+            @for (s of dust; track $index) {
+                <circle [attr.cx]="s.x" [attr.cy]="s.y" [attr.r]="s.r" [attr.fill]="s.c" [attr.opacity]="s.o" />
+            }
+        </g>
+
+        <g class="sky__plane sky__plane--mid">
+            @for (s of mid; track $index) {
+                <circle
+                    class="sky__star"
+                    [attr.cx]="s.x"
+                    [attr.cy]="s.y"
+                    [attr.r]="s.r"
+                    [attr.fill]="s.c"
+                    [attr.opacity]="s.o"
+                    [style.animation-delay.s]="s.delay"
+                    [style.animation-duration.s]="s.dur" />
+            }
+        </g>
+
+        <g class="sky__plane sky__plane--near">
+            @for (s of near; track $index) {
+                <circle
+                    class="sky__star"
+                    [attr.cx]="s.x"
+                    [attr.cy]="s.y"
+                    [attr.r]="s.r"
+                    [attr.fill]="s.c"
+                    [attr.opacity]="s.o"
+                    [style.animation-delay.s]="s.delay"
+                    [style.animation-duration.s]="s.dur" />
+            }
+
+            @for (b of beacons; track $index) {
+                <circle
+                    class="sky__star"
+                    [attr.cx]="b.x"
+                    [attr.cy]="b.y"
+                    r="13"
+                    fill="url(#ns-halo)"
+                    [style.animation-delay.s]="b.delay"
+                    [style.animation-duration.s]="b.dur" />
+                <circle
+                    class="sky__star"
+                    [attr.cx]="b.x"
+                    [attr.cy]="b.y"
+                    [attr.r]="b.r"
+                    [attr.fill]="b.c"
+                    [style.animation-delay.s]="b.delay"
+                    [style.animation-duration.s]="b.dur" />
+            }
+        </g>
+
+        <!--
+          A comet is a head that leads and a tail that stretches behind it and
+          retracts as it goes. The group travels; the tail scales from its own
+          leading edge; the whole thing runs an intensity envelope. Three
+          animations, not one translate.
+        -->
+        @for (c of comets; track $index) {
+            <g
+                class="sky__comet"
+                [style.animation-delay.s]="c.delay"
+                [style.animation-duration.s]="c.dur"
+                [attr.transform]="'translate(' + c.x + ' ' + c.y + ') rotate(' + c.angle + ')'">
+                <g class="sky__comet-move" [style.animation-delay.s]="c.delay" [style.animation-duration.s]="c.dur">
+                    <rect
+                        class="sky__comet-tail"
+                        [style.animation-delay.s]="c.delay"
+                        [style.animation-duration.s]="c.dur"
+                        [attr.x]="-c.len"
+                        y="-0.9"
+                        [attr.width]="c.len"
+                        height="1.8"
+                        rx="0.9"
+                        fill="url(#ns-tail)" />
+                    <circle class="sky__comet-head" r="1.6" fill="#ffffff" />
+                </g>
+            </g>
+        }
+    </svg>
+</div>
+}
+}
+
+<div class="sky__grain"></div>
+<div class="sky__vignette"></div>
