@@ -79,6 +79,24 @@ describe('LibFormFieldComponent + LibInputDirective', () => {
         expect(field().classList.contains('lib-form-field--invalid')).toBe(true);
     });
 
+    /**
+     * The gap under a populated subscript is a `:has(> :is(lib-hint,
+     * lib-error))` rule, so it depends on the projected part landing as a
+     * DIRECT child of the strip — which is a fact about how `@if` + `ng-content`
+     * place an embedded view, not something the template states. jsdom can't
+     * evaluate the rule, but it can hold the structure it selects on.
+     */
+    it('projects the hint as a direct child of the subscript strip', () => {
+        const { fixture } = setup();
+        const subscript = fixture.nativeElement.querySelector('.lib-form-field__subscript');
+        expect(subscript.querySelector(':scope > lib-hint')).not.toBeNull();
+    });
+
+    it('does not mark a single-line field as multi-line', () => {
+        const { field } = setup();
+        expect(field().classList.contains('lib-form-field--textarea')).toBe(false);
+    });
+
     it('points aria-describedby at the hint, then at the error once errored', () => {
         const { fixture, input } = setup();
         const hint = fixture.nativeElement.querySelector('lib-hint') as HTMLElement;
@@ -91,5 +109,59 @@ describe('LibFormFieldComponent + LibInputDirective', () => {
         const error = fixture.nativeElement.querySelector('lib-error') as HTMLElement;
         expect(error).not.toBeNull();
         expect(input().getAttribute('aria-describedby') ?? '').toContain(error.id);
+    });
+});
+
+/**
+ * The multi-line geometry (top-aligned box, label floating out of the first
+ * line rather than 24px up from the box's centre, room under the control for
+ * the native resize grip) is all CSS keyed off one host class. jsdom paints
+ * nothing, so what is worth asserting here is that the class is derived from
+ * the control's type — including for a control that never registered through
+ * the token — and that a consumer is never asked to add it by hand.
+ */
+describe('LibFormFieldComponent — textarea variant', () => {
+    @Component({
+        standalone: true,
+        imports: [LibFormFieldComponent, LibInputDirective, LibLabelComponent, LibHintComponent],
+        template: `
+            <lib-form-field>
+                <lib-label>Task</lib-label>
+                <textarea libInput placeholder="Give the whole task up front"></textarea>
+                <lib-hint>Handed to the agent verbatim.</lib-hint>
+            </lib-form-field>
+        `,
+    })
+    class TextareaHostComponent {}
+
+    it('marks the field multi-line from the control type', () => {
+        TestBed.configureTestingModule({ imports: [TextareaHostComponent] });
+        const fixture = TestBed.createComponent(TextareaHostComponent);
+        fixture.detectChanges();
+        const field = fixture.nativeElement.querySelector('lib-form-field') as HTMLElement;
+        expect(field.classList.contains('lib-form-field--textarea')).toBe(true);
+    });
+
+    @Component({
+        standalone: true,
+        imports: [LibFormFieldComponent, LibLabelComponent],
+        template: `
+            <lib-form-field>
+                <lib-label>Task</lib-label>
+                <textarea placeholder="Give the whole task up front"></textarea>
+            </lib-form-field>
+        `,
+    })
+    class AdoptedTextareaHostComponent {}
+
+    it('marks an adopted bare textarea multi-line too', async () => {
+        TestBed.configureTestingModule({ imports: [AdoptedTextareaHostComponent] });
+        const fixture = TestBed.createComponent(AdoptedTextareaHostComponent);
+        fixture.detectChanges();
+        // Adoption runs in afterNextRender, so let the render hooks flush.
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const field = fixture.nativeElement.querySelector('lib-form-field') as HTMLElement;
+        expect(field.classList.contains('lib-form-field--textarea')).toBe(true);
     });
 });

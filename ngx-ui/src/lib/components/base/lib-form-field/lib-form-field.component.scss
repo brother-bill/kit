@@ -11,6 +11,13 @@
     // dialog uses --ui-surface-container-high) override this var; see
     // dialog-theme() in styles/_components.scss.
     --lff-notch-bg: var(--ui-surface);
+    // Breathing room UNDER a hint or error. The subscript strip is always
+    // reserved (min-height, below), so a field with NO hint already ends with
+    // a ~24px gap; a field WITH one spends that band on the text, which is why
+    // stacked hinted fields read as touching however generous the container's
+    // own gap is. Applied only when the strip has something in it — see the
+    // `:has()` rule at the bottom — so empty-subscript rhythm is unchanged.
+    --lff-subscript-gap: 0.5rem;
 }
 
 .lib-form-field__box {
@@ -85,8 +92,11 @@ textarea.lib-input {
     resize: vertical;
 }
 
-// Hide the native placeholder while the label is in its resting (centered)
-// position so the two don't overlap; reveal it once the label floats up.
+// Hide the native placeholder while the label is in its resting position so
+// the two don't overlap; reveal it once the label floats clear. This applies
+// to single-line AND multi-line fields: a textarea's resting label sits on
+// the first line of text (see the textarea section), which is exactly where
+// the placeholder's first line is.
 // Label-less fields (--no-label) have nothing to overlap with — their
 // placeholder is the only affordance and must stay visible.
 .lib-form-field:not(.lib-form-field--floating):not(.lib-form-field--no-label) .lib-input::placeholder,
@@ -98,6 +108,13 @@ textarea.lib-input {
 .lib-form-field--floating .lib-select__trigger::placeholder,
 .lib-form-field--no-label .lib-select__trigger::placeholder {
     color: var(--ui-on-surface-variant);
+    // Firefox paints ::placeholder through a reduced opacity of its own, so a
+    // colour that measures AA arrives on screen lighter than the token says.
+    // Neutralise it and the token holds: --ui-on-surface-variant over
+    // --ui-surface measures 8.77:1 light (#3b4950 on #f4faff) and 11.05:1
+    // dark (#bbc8d2 on #08151c) for client-time, and the notch/dialog
+    // surfaces are darker still — all well past the 4.5:1 that 1.4.3 wants.
+    opacity: 1;
 }
 
 // --- Floating label --------------------------------------------------------
@@ -130,6 +147,87 @@ textarea.lib-input {
 .lib-form-field__required {
     color: var(--ui-error);
     margin-left: 0.125rem;
+}
+
+// --- Textarea variant ------------------------------------------------------
+//
+// Everything above assumes the single-line box: 48px tall, control centred in
+// it, label lifted a flat 24px from that centre onto the outline. Both
+// assumptions fail on a multi-line control, and they fail together — a 3-row
+// textarea makes the infix ~90px tall, so "centred" drops the resting label
+// halfway down the body and the 24px lift lands the floated label ON the text
+// (and on the placeholder revealed underneath it).
+//
+// So the variant re-derives the geometry from custom properties rather than
+// nudging the magic number: --lff-line is the line box shared by the label
+// and the textarea, which is what makes the resting label sit exactly on the
+// first line of text, and the float offset is computed from it so the two
+// cannot drift apart when either is retuned.
+//
+// The class comes from the control's `controlType` (see isTextarea in the
+// component), so single-line inputs and lib-select never see any of this.
+
+.lib-form-field--textarea {
+    // Shared by the label and the control on purpose — see above.
+    --lff-line: 1.5rem;
+    --lff-ta-pad-top: 0.875rem; // matches the single-line control's padding
+    --lff-ta-pad-bottom: 0.5rem;
+    // Clearance between the control's bottom edge and the outline. The native
+    // resize grip is painted inside the TEXTAREA's own bottom-right corner,
+    // so with the control flush to the box that grip lands on the 1px border
+    // and inside the 8px corner radius — which is the "clipped drag handle".
+    --lff-ta-grip-clearance: 0.5rem;
+}
+
+.lib-form-field--textarea .lib-form-field__box {
+    // Top-align: with a multi-line control the FIRST line, not the centre of
+    // the body, is what the label and any prefix/suffix line up against.
+    align-items: stretch;
+    padding-block: 0 var(--lff-ta-grip-clearance);
+}
+
+.lib-form-field--textarea .lib-form-field__infix {
+    align-items: stretch;
+}
+
+// Icon affordances belong on the first line, not centred against the whole
+// body — `align-items: stretch` on the box would otherwise hand them the
+// full height to centre within.
+.lib-form-field--textarea .lib-form-field__prefix,
+.lib-form-field--textarea .lib-form-field__suffix {
+    align-items: flex-start;
+    padding-block-start: var(--lff-ta-pad-top);
+}
+
+.lib-form-field--textarea textarea.lib-input {
+    display: block;
+    box-sizing: border-box;
+    line-height: var(--lff-line);
+    padding-block: var(--lff-ta-pad-top) var(--lff-ta-pad-bottom);
+    // Floor for a manual resize: below two lines the grip has no room of its
+    // own and starts overlapping the text it is sitting on. `rows` still
+    // decides the initial height.
+    min-height: calc(2 * var(--lff-line) + var(--lff-ta-pad-top) + var(--lff-ta-pad-bottom));
+    // `resize: vertical` comes from the textarea rule above — every multi-line
+    // control gets it, adopted or not.
+}
+
+// Resting label: on the first line of text, not centred in the body.
+.lib-form-field--textarea .lib-form-field__label {
+    top: var(--lff-ta-pad-top);
+    line-height: var(--lff-line);
+    transform: none;
+    transform-origin: left top;
+}
+
+.lib-form-field--textarea.lib-form-field--floating .lib-form-field__label {
+    // Out of the first line and onto the outline. With a top transform-origin
+    // the scale leaves the box's top edge where it is, so: back up by the
+    // control's top padding to reach the box's content edge, then by half the
+    // SCALED line box to centre the text on the border. Padding, background
+    // and pointer-events still come from the shared --floating rule, so the
+    // notch looks identical to a single-line field's.
+    transform: translateY(calc(-1 * var(--lff-ta-pad-top) - 0.375 * var(--lff-line))) scale(0.75);
 }
 
 // --- States ----------------------------------------------------------------
@@ -191,6 +289,15 @@ textarea.lib-input {
     &:empty {
         display: none;
     }
+}
+
+// Room under a hint/error, added only when the strip actually carries one.
+// Conditional rather than a flat host margin because the reserved-but-empty
+// strip already ends a field with ~24px of clearance — paying it twice would
+// re-space every one of the library's fields to fix the ones with hints.
+.lib-form-field:not(.lib-form-field--no-subscript)
+    .lib-form-field__subscript:has(> :is(lib-hint, lib-error)) {
+    padding-block-end: var(--lff-subscript-gap);
 }
 
 .lib-hint {
