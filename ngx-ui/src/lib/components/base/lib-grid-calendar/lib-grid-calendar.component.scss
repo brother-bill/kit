@@ -391,6 +391,20 @@
     color: var(--calendar-outflow-color);
 }
 
+// The compact one-liner for a day with both kinds: the net, coloured by its
+// sign. The ± is the cue that there is a breakdown behind it.
+.day-net {
+    font-variant-numeric: tabular-nums;
+
+    &--up {
+        color: var(--calendar-inflow-color);
+    }
+
+    &--down {
+        color: var(--calendar-outflow-color);
+    }
+}
+
 // ============================================
 // Responsive Adjustments
 // ============================================
@@ -457,4 +471,71 @@
     .day-button {
         background-color: var(--ui-surface-container);
     }
+}
+
+// ============================================
+// Fit-to-viewport mode
+// ============================================
+// Every month block is exactly the viewport's height and the week rows share
+// what is left under the month header, so a whole month is on screen with no
+// scrolling inside it. Cells give up their square aspect for a row height the
+// component computes per month (a 6-week month gets shorter rows than a
+// 4-week one). Both heights arrive as custom properties from the component.
+.lib-grid-calendar--fit {
+    --calendar-month-gap: 0px;
+
+    .month-block {
+        height: var(--calendar-fit-block-height);
+        min-height: var(--calendar-fit-block-height);
+        margin-bottom: 0;
+        box-sizing: border-box;
+        overflow: hidden;
+    }
+
+    // Buttons AND placeholders: the first and last rows of a month are mostly
+    // neighbouring-month placeholders, and if they keep their square aspect
+    // those two rows come out taller than the rest and the sixth row leaves
+    // the block. Same height for every cell.
+    .day-button,
+    .day-placeholder {
+        aspect-ratio: auto;
+        min-height: 0;
+        height: calc(var(--calendar-fit-row-height) - var(--calendar-cell-gap));
+        overflow: hidden;
+    }
+
+    // The block is measured against the viewport, so nothing may sit between
+    // the viewport's top and the block's: no vertical padding on the wrapper.
+    .lib-grid-calendar-scroll-container .cdk-virtual-scroll-content-wrapper {
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+
+    // Type follows the row. A 24px day number and 16px amounts are sized for
+    // an 80px square; a fitted row can be 50px, and at that size they are
+    // most of the cell. Both scale with the row and stop at their usual size.
+    .day-button {
+        padding: 3px 6px 4px;
+    }
+
+    .day-number {
+        font-size: clamp(0.8rem, calc(var(--calendar-fit-row-height) * 0.3), 1.5rem);
+    }
+
+    .day-data {
+        gap: 1px;
+        padding-top: 2px;
+        font-size: clamp(0.66rem, calc(var(--calendar-fit-row-height) * 0.2), 1rem);
+        line-height: 1.25;
+    }
+
+    .day-checkbox {
+        transform: scale(0.85);
+        transform-origin: top right;
+    }
+
+    // No CSS scroll-snap here, deliberately: mandatory snapping re-aligned
+    // the viewport WHILE the virtual scroller was placing its content and
+    // landed the initial scroll one month early. The month-edge landing is
+    // done by the component instead (see `snapToMonth`).
 }

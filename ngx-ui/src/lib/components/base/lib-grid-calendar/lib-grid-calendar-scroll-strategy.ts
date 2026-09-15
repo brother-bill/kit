@@ -65,6 +65,13 @@ export interface CalendarHeightConfig {
     weekRowHeight: number;
     /** Additional padding/margin per month block */
     monthPadding: number;
+    /**
+     * When set, every month block is exactly this tall regardless of its
+     * week count — the fit-to-viewport mode, where the CSS pins each block to
+     * the viewport height and the week rows share what is left. Estimates
+     * are then exact, so scrollToIndex lands on a month edge every time.
+     */
+    fixedMonthHeight?: number;
 }
 
 const DEFAULT_HEIGHT_CONFIG: CalendarHeightConfig = {
@@ -97,6 +104,7 @@ export function estimateMonthHeight(
     month: CalendarMonthBlock,
     config: CalendarHeightConfig = DEFAULT_HEIGHT_CONFIG,
 ): number {
+    if (config.fixedMonthHeight) return config.fixedMonthHeight;
     const weekCount = month.weeks.length;
     return config.monthHeaderHeight + weekCount * config.weekRowHeight + config.monthPadding;
 }
@@ -463,7 +471,12 @@ export class CalendarMonthVirtualScrollStrategy implements VirtualScrollStrategy
             const height = this._getMonthHeight(this._months[i]);
             accumulatedOffset += height;
 
-            if (accumulatedOffset >= offset) {
+            // Strictly greater: an offset exactly at a block's top edge belongs
+            // to THAT block, not the one that ends there. With estimated
+            // heights the difference was academic; in fit mode every scroll
+            // position is a block edge, and `>=` put the month label one
+            // month behind the month on screen.
+            if (accumulatedOffset > offset) {
                 return i;
             }
         }
@@ -760,6 +773,11 @@ export class LibCalendarVirtualScrollDirective implements OnChanges {
     /**
      * Scrolls to a specific month by index.
      */
+    /** Fit-to-viewport mode passes its measured heights through here. */
+    updateConfig(config: Partial<CalendarHeightConfig>): void {
+        this._scrollStrategy.updateConfig(config);
+    }
+
     scrollToIndex(index: number, behavior: ScrollBehavior = 'auto'): void {
         this._scrollStrategy.scrollToIndex(index, behavior);
     }
