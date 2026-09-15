@@ -33,9 +33,10 @@ function ensureSprite(doc: Document): void {
 }
 
 /**
- * Framework-neutral icon, rendered from an inline SVG sprite of classic Material
- * Icons (see `icon-sprite.generated.ts`). No icon-font dependency. Inherits
- * colour from `currentColor` and sizes via `font-size` (1em).
+ * Framework-neutral icon, rendered from an inline SVG sprite of Material
+ * Symbols Rounded, wght 400 / opsz 24 (see `icon-sprite.generated.ts`). No
+ * icon-font dependency. Inherits colour from `currentColor` and sizes via
+ * `font-size` (1em).
  *
  * Decorative by default (`aria-hidden`). Provide `ariaLabel` to expose it as
  * a labelled `img` to assistive tech.
@@ -54,7 +55,7 @@ function ensureSprite(doc: Document): void {
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <svg class="lib-icon__svg" viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+        <svg class="lib-icon__svg" focusable="false" aria-hidden="true">
             <use [attr.href]="href()" />
         </svg>
     `,
@@ -65,7 +66,10 @@ function ensureSprite(doc: Document): void {
             justify-content: center;
             width: 1em;
             height: 1em;
-            font-size: 24px;
+            /* 24px at the default root — rem so icons keep pace with a fluid
+               or user-enlarged root font instead of shrinking relative to the
+               text beside them (WCAG 1.4.4). */
+            font-size: 1.5rem;
             line-height: 1;
             vertical-align: middle;
             flex-shrink: 0;

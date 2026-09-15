@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
 import { describe, it, expect } from 'vitest';
 import { LibIconComponent } from './lib-icon.component';
+import { ICON_SPRITE, LIB_ICON_NAMES } from './icon-sprite.generated';
 
 @Component({
     standalone: true,
@@ -51,6 +54,21 @@ describe('LibIconComponent', () => {
         expect(host().getAttribute('role')).toBe('img');
         expect(host().getAttribute('aria-label')).toBe('Delete');
         expect(host().hasAttribute('aria-hidden')).toBe(false);
+    });
+
+    it('bakes every name in icon-names.json into the sprite', () => {
+        // The sprite is shared by tt-budget, pmd-online and client-time. A name
+        // the generator could not resolve is only a console warning at
+        // generation time — this assertion turns it into a red test, so an icon
+        // set swap can never silently drop a glyph another app renders.
+        const names: string[] = JSON.parse(
+            readFileSync(join(__dirname, 'icon-names.json'), 'utf8'),
+        );
+        const baked = new Set<string>(LIB_ICON_NAMES);
+        expect(names.filter(n => !baked.has(n))).toEqual([]);
+        for (const name of names) {
+            expect(ICON_SPRITE).toContain(`id="mi-${name}"`);
+        }
     });
 
     it('injects the sprite into the document exactly once', () => {

@@ -172,11 +172,14 @@ const DENSITY = {
         '--sidenav-item-height': '40px',
     },
     // The library default, restated so an app can name it explicitly.
+    // Shell chrome (toolbar, nav items) is rem so it keeps pace with a fluid
+    // or user-enlarged root font; control boxes stay px per the responsive
+    // contract (WCAG 2.2 §2.5.8 specifies hit targets in CSS pixels).
     comfortable: {
         '--button-min-height': '40px',
         '--input-height': '40px',
-        '--toolbar-height': '64px',
-        '--sidenav-item-height': '48px',
+        '--toolbar-height': '4rem',
+        '--sidenav-item-height': '3rem',
     },
     // Tighter than compact. 28px still clears WCAG 2.2 §2.5.8's 24x24 target
     // minimum with 4px of headroom — an app choosing this owns verifying its
