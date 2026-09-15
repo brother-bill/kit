@@ -102,7 +102,7 @@
                             ngGridCellWidget
                             type="button"
                             class="day-button"
-                            [attr.aria-label]="cell.ariaLabel"
+                            [attr.aria-label]="cellAriaLabel(cell)"
                             [attr.data-day]="cell.day"
                             [attr.data-date-key]="cell.dateKey"
                             [attr.aria-pressed]="isSelectedDay(cell) || isDaySelected(cell)"
@@ -131,6 +131,17 @@
                             }
 
                             <span class="day-number">{{ cell.day }}</span>
+
+                            <!-- Tiny fit rows: the amounts leave the cell; a
+                                 net-direction dot marks the day as active,
+                                 with the figures in the tooltip + aria-label. -->
+                            @if (hasData(cell) && fitTiny(month)) { @if (getDayData(cell); as data) {
+                            <span
+                                class="day-dot"
+                                [class.day-dot--up]="data.inflow >= data.outflow"
+                                [class.day-dot--down]="data.inflow < data.outflow"
+                                aria-hidden="true"></span>
+                            } }
 
                             @if (hasData(cell) && !fitTiny(month)) { @if (getDayData(cell); as data) {
                             <div class="day-data">
