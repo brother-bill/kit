@@ -2,10 +2,10 @@
 /**
  * Pack a REAL skyline into one small binary.
  *
- *   node apps/tt-marketing/scripts/build-city-data.mjs
+ *   node libs/ngx-sky/scripts/build-city-data.mjs
  *
  * Downloads building footprints and heights from OpenStreetMap and writes
- * `public/sky/city.bin`. The output is committed; this script exists to
+ * `assets/sky/city.bin`. The output is committed; this script exists to
  * regenerate it, not to run at build time — exactly like `build-sky-data.mjs`.
  *
  * WHY REAL DATA, again. The procedural city this replaces drew plausible boxes
@@ -33,7 +33,7 @@
  *
  * SOURCE AND LICENCE
  *   OpenStreetMap contributors, ODbL 1.0. Attribution is REQUIRED and lives in
- *   `public/sky/ATTRIBUTION.md`, which ships with the data.
+ *   `assets/sky/ATTRIBUTION.md`, which ships with the data.
  */
 
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -41,7 +41,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT_DIR = join(HERE, '..', 'public', 'sky');
+const OUT_DIR = join(HERE, '..', 'assets', 'sky');
 
 /**
  * Road classes we draw, widest first. The index is what gets packed, and the
@@ -77,7 +77,7 @@ const ENDPOINT = process.env.OVERPASS_URL ?? 'https://overpass-api.de/api/interp
  * Overpass returns 406 without this. Not optional, and not a nicety — the
  * public instance rejects anonymous clients outright.
  */
-const UA = 'tt-marketing-city-data/1.0 (marketing hero skyline; OpenStreetMap ODbL)';
+const UA = 'ngx-sky-city-data/1.0 (marketing hero skyline; OpenStreetMap ODbL)';
 
 /** Metres per storey when only `building:levels` is tagged. */
 const STOREY_M = 3.2;

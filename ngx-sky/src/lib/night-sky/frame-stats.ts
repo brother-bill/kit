@@ -31,6 +31,11 @@ export function createStats(gl: WebGL2RenderingContext, name: string): FrameStat
     return {
         begin() {
             current = gl.createQuery();
+            // The DOM typings declare `createQuery(): WebGLQuery`, so the rule
+            // reads this guard as dead. It is not: every WebGL `create*` call
+            // returns null once the context is lost, and this renderer loses
+            // its context on purpose (see `destroy` in night-sky.component.ts).
+            // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
             if (current) gl.beginQuery(ext.TIME_ELAPSED_EXT, current);
         },
         end(cpu) {
