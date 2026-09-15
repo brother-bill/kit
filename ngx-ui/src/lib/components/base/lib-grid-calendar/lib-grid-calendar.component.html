@@ -57,6 +57,7 @@
         *cdkVirtualFor="let month of monthBlocks(); trackBy: trackMonth; templateCacheSize: 12"
         class="month-block"
         [class.month-buffer]="month.isBuffer"
+        [style.--calendar-fit-row-height.px]="fitMonth() ? fitRowHeight(month) : null"
         [attr.data-month-key]="month.monthKey"
         [attr.aria-label]="month.label">
         <!-- Month Header -->
@@ -106,6 +107,8 @@
                             [attr.data-date-key]="cell.dateKey"
                             [attr.aria-pressed]="isSelectedDay(cell) || isDaySelected(cell)"
                             [disabled]="month.isBuffer"
+                            [libTooltip]="fitCompact(month) && hasData(cell) ? dayBreakdown(getDayData(cell)) : ''"
+                            [libTooltipDisabled]="!fitCompact(month) || !hasData(cell)"
                             (click)="!month.isBuffer && onDayCellInteraction(cell, $event)"
                             (keydown.enter)="!month.isBuffer && onDayCellInteraction(cell, $event)"
                             (keydown.space)="
@@ -129,8 +132,39 @@
 
                             <span class="day-number">{{ cell.day }}</span>
 
-                            @if (hasData(cell)) { @if (getDayData(cell); as data) {
+                            @if (hasData(cell) && !fitTiny(month)) { @if (getDayData(cell); as data) {
                             <div class="day-data">
+                                @if (fitCompact(month)) {
+                                <!-- One line. Both kinds present: a ± net, coloured by
+                                     its sign, the breakdown in the tooltip. One kind:
+                                     that one, with its own sign. -->
+                                @if (showInflow() && showOutflow() && data.inflow !== 0 && data.outflow !== 0) {
+                                <span
+                                    class="day-net"
+                                    [class.day-net--up]="data.inflow >= data.outflow"
+                                    [class.day-net--down]="data.inflow < data.outflow">
+                                    ±{{
+                                        (data.inflow > data.outflow ? data.inflow - data.outflow : data.outflow - data.inflow)
+                                            | currency : currencyCode() : 'symbol' : '1.0-0'
+                                    }}
+                                </span>
+                                } @else if (showInflow() && data.inflow !== 0) {
+                                <!-- The sign is the glyph, so the number is its magnitude. -->
+                                <span class="day-inflow">
+                                    +{{
+                                        (data.inflow < 0 ? -data.inflow : data.inflow)
+                                            | currency : currencyCode() : 'symbol' : '1.0-0'
+                                    }}
+                                </span>
+                                } @else if (showOutflow() && data.outflow !== 0) {
+                                <span class="day-outflow">
+                                    −{{
+                                        (data.outflow < 0 ? -data.outflow : data.outflow)
+                                            | currency : currencyCode() : 'symbol' : '1.0-0'
+                                    }}
+                                </span>
+                                }
+                                } @else {
                                 @if (showInflow() && data.inflow !== 0) {
                                 <span class="day-inflow">
                                     +{{
@@ -144,6 +178,7 @@
                                             | currency : currencyCode() : 'symbol' : '1.0-0'
                                     }}
                                 </span>
+                                }
                                 }
                             </div>
                             } }

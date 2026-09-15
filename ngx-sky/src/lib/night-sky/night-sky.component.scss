@@ -11,14 +11,65 @@
 //   · Comets have a head, a stretching tail and an intensity envelope.
 //   · The ground is a nebula plus a milky-way band, not a flat fill.
 
+/* The sky's own palette. Light is the default and dark the override, the
+   same way the page mixin works: index.html stamps html.light/dark before
+   first paint, so whichever is on the bare selector is the no-script case.
+   These are the DOM layers only — the canvases carry their own day/night. */
 :host {
+    --sky-canvas-ground: #d9e6f5;
+    --sky-loader-ink: #2b3f57;
+    --sky-tip-ground: rgb(247 250 255 / 88%);
+    --sky-tip-ink: #17202b;
+    --sky-tip-muted: #4c5a6b;
+    --sky-tip-accent: #0f6f4c;
+    --sky-tip-hairline: rgb(23 32 43 / 14%);
+
     position: fixed;
     inset: 0;
     z-index: 0;
     overflow: hidden;
     pointer-events: none;
-    background: #07040a;
+    background: var(--sky-canvas-ground);
     display: block;
+}
+
+:host-context(html.dark) {
+    --sky-canvas-ground: #07040a;
+    --sky-loader-ink: #f4e9e2;
+    --sky-tip-ground: rgb(7 4 10 / 86%);
+    --sky-tip-ink: #f4e9e2;
+    --sky-tip-muted: #cbb6ab;
+    --sky-tip-accent: #7ae6b4;
+    --sky-tip-hairline: rgb(244 233 226 / 14%);
+}
+
+/* By day the SVG base (a star field) and the dark overlays have no place:
+   the canvases paint the daylight, and until they do the ground is a pale
+   sky on its own. */
+:host-context(html.light) {
+    .sky__base,
+    .sky__wash,
+    .sky__milkyway,
+    .sky__vignette {
+        display: none;
+    }
+
+    .sky__read-scrim {
+        background: linear-gradient(
+            to right,
+            rgb(247 250 255 / 55%) 0%,
+            rgb(247 250 255 / 48%) 32%,
+            rgb(247 250 255 / 30%) 50%,
+            rgb(247 250 255 / 12%) 64%,
+            rgb(247 250 255 / 0%) 76%
+        );
+    }
+
+    .sky__loader {
+        background:
+            radial-gradient(70% 55% at 50% 62%, rgb(255 255 255 / 60%) 0%, rgb(255 255 255 / 0%) 70%),
+            var(--sky-canvas-ground);
+    }
 }
 
 // Nebula. Five washes now, and the palette runs cool as well as warm — an
@@ -64,6 +115,37 @@
 // The shader field. Sits over the CSS wash and under nothing — when it comes
 // up, the SVG base cross-fades out rather than being torn down, so a context
 // loss can fade it straight back in.
+/* The mount point. It holds the canvas's place in the layer order, so the
+   canvas lands behind the SVG base and — crucially — behind the read scrim,
+   the grain and the vignette. */
+.sky__field-host {
+    position: absolute;
+    inset: 0;
+}
+
+/* The 3D city, over the star field and inside the same mount point so it
+   inherits the whole layer order. Transparent above the skyline. */
+.sky__city {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    opacity: 0;
+    transition: opacity 900ms ease-out;
+}
+
+:host(.night-sky--field) .sky__city {
+    opacity: 1;
+}
+
+/* Parked: the route has no city. Visibility rather than display, so the
+ * canvas keeps its layout size and the renderer resumes at the right
+ * resolution; and a hidden canvas is not composited, so it costs nothing. */
+.sky__city--parked {
+    visibility: hidden;
+}
+
 .sky__field {
     position: absolute;
     inset: 0;
@@ -81,11 +163,28 @@
 
     // The base is redundant once the field is drawing, and 640 animated SVG
     // nodes are not free to keep compositing behind an opaque canvas.
+    //
+    // Opacity alone was not enough: an element at opacity 0 still runs its
+    // animations and still gets composited, and this one carries ~260
+    // twinkling circles, three drifting planes and a slow zoom of the whole
+    // SVG. Measured as a steady GPU load with nothing on screen to show for
+    // it. So after the fade it is also hidden, which removes it from paint
+    // and compositing entirely, and its animations are paused.
     .sky__base,
     .sky__wash,
     .sky__milkyway {
         opacity: 0;
-        transition: opacity 900ms ease-out;
+        visibility: hidden;
+        transition: opacity 900ms ease-out, visibility 0s linear 900ms;
+    }
+
+    .sky__rig,
+    .sky__plane,
+    .sky__star,
+    .sky__comet,
+    .sky__comet-move,
+    .sky__comet-tail {
+        animation-play-state: paused;
     }
 }
 
@@ -168,6 +267,112 @@
     background: radial-gradient(120% 90% at 50% 42%, rgb(0 0 0 / 0%) 42%, rgb(0 0 0 / 55%) 100%);
 }
 
+/* THE LOADER.
+ *
+ * A dark haze — the same ground the sky sits on, with a faint warm centre so
+ * it reads as night air rather than as a blank — and a constellation being
+ * plotted: six points that come on one after another, with the figure's lines
+ * drawn between them, then the whole thing breathes out and starts again.
+ * Cheap (one small SVG, CSS only), and it stops the instant the canvases are
+ * ready. Without JavaScript the timeout keyframe removes it after 14s, so a
+ * visitor with scripts off gets the SVG sky rather than a haze forever. */
+.sky__loader {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background:
+        radial-gradient(70% 55% at 50% 62%, rgb(52 30 36 / 55%) 0%, rgb(52 30 36 / 0%) 70%),
+        var(--sky-canvas-ground);
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 900ms ease-out, visibility 0s linear 900ms;
+    /* A REAL duration. With 0s Chrome treats the animation as finished at
+       once, delay or not, and the forwards fill hid the loader from the very
+       first paint — exactly the moment it exists for. */
+    animation: loader-timeout 600ms ease-out 14s forwards;
+}
+
+/* On the open side of the frame, clear of the reading column: the copy is a
+   left-hand column and the figure would otherwise be plotted behind it. */
+.sky__loader-fig {
+    color: var(--sky-loader-ink);
+    position: absolute;
+    right: clamp(24px, 12vw, 200px);
+    top: 34%;
+    width: min(38vw, 240px);
+    height: auto;
+    overflow: visible;
+    animation: loader-breathe 6.4s ease-in-out infinite;
+}
+
+@media (max-width: 720px) {
+    .sky__loader-fig {
+        right: 50%;
+        top: 12%;
+        transform: translateX(50%);
+        width: 180px;
+    }
+}
+
+.sky__loader-lines path {
+    stroke-dasharray: 260;
+    stroke-dashoffset: 260;
+    opacity: 0.55;
+    animation: loader-draw 6.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.sky__loader-lines path:nth-child(2) {
+    animation-delay: 1.4s;
+}
+
+.sky__loader-dots circle {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: loader-dot 6.4s ease-out infinite;
+    animation-delay: calc(var(--i) * 0.42s);
+}
+
+:host(.night-sky--field) .sky__loader,
+:host(.night-sky--fallback) .sky__loader {
+    opacity: 0;
+    visibility: hidden;
+    animation: none;
+}
+
+:host(.night-sky--field) .sky__loader-fig,
+:host(.night-sky--field) .sky__loader-lines path,
+:host(.night-sky--field) .sky__loader-dots circle {
+    animation-play-state: paused;
+}
+
+@keyframes loader-timeout {
+    to {
+        opacity: 0;
+        visibility: hidden;
+    }
+}
+
+@keyframes loader-dot {
+    0% { opacity: 0; transform: scale(0.4); }
+    6% { opacity: 1; transform: scale(1.35); }
+    12% { opacity: 0.9; transform: scale(1); }
+    78% { opacity: 0.9; }
+    92%, 100% { opacity: 0; }
+}
+
+@keyframes loader-draw {
+    0%, 8% { stroke-dashoffset: 260; }
+    52% { stroke-dashoffset: 0; }
+    82% { stroke-dashoffset: 0; opacity: 0.55; }
+    92%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+@keyframes loader-breathe {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+}
+
 /* THE READING SCRIM — a contrast gate wearing a gradient.
  *
  * The plate is a lit city, and the reading column crosses it. Measured against
@@ -210,19 +415,6 @@
         #000 26%,
         #000 74%,
         transparent 100%
-    );
-}
-
-/* Light mode lightens instead of darkening — same job, opposite direction,
-   because the type there is #2c2c2c on an off-white page. */
-:host-context(html.light) .sky__read-scrim {
-    background: linear-gradient(
-        to right,
-        rgb(254 255 252 / 66%) 0%,
-        rgb(254 255 252 / 60%) 42%,
-        rgb(254 255 252 / 44%) 56%,
-        rgb(254 255 252 / 20%) 68%,
-        rgb(254 255 252 / 0%) 82%
     );
 }
 
@@ -318,14 +510,39 @@
 // Motion off: the sky stays, it simply holds still. The class comes from
 // LibMotionService, which also covers the app-level motion kill switch — a
 // bare `prefers-reduced-motion` block would only catch half of that.
-:host(.night-sky--still) {
+// Under the loader the SVG base is covered anyway; keep it from animating
+// until it is either revealed (fallback) or replaced (field).
+:host(:not(.night-sky--fallback):not(.night-sky--field)) {
     .sky__rig,
     .sky__plane,
     .sky__star,
     .sky__comet,
     .sky__comet-move,
     .sky__comet-tail {
+        animation-play-state: paused;
+    }
+}
+
+:host(.night-sky--still) {
+    .sky__rig,
+    .sky__plane,
+    .sky__star,
+    .sky__comet,
+    .sky__comet-move,
+    .sky__comet-tail,
+    .sky__loader-fig,
+    .sky__loader-lines path {
         animation: none !important;
+    }
+
+    // Motion off: the figure is simply there, plotted.
+    .sky__loader-dots circle {
+        animation: none !important;
+        opacity: 0.9;
+    }
+
+    .sky__loader-lines path {
+        stroke-dashoffset: 0;
     }
 
     .sky__comet {
@@ -333,236 +550,66 @@
     }
 }
 
-/* ==========================================================================
-   THE LONG EVENING — light mode
-   ==========================================================================
-
-   Not the night sky with the brightness turned up. A different place at a
-   different hour, drawn by a different fragment program, sharing only this
-   component's plumbing: one fixed full-viewport layer, a shader over an SVG
-   base, and the same never-an-empty-box contract.
-
-   The one composition rule that governs everything here: the UPPER 60% OF THE
-   FRAME STAYS PALE. Hero copy sits on it in Ink #171717, and a sunset that ran
-   saturated all the way to the top would be a beautiful sky you could not read
-   a headline against.
-   ========================================================================== */
-
-:host(.night-sky--dusk) {
-    /* The horizon colour, so a gap between layers shows warm rather than the
-       night ground. Same argument as `background: #07040a` above. */
-    background: #ffc07a;
-
-    /* Grain multiplies here instead of overlaying. On a light ground `overlay`
-       blows out to a milky haze; `multiply` keeps it as paper tooth. */
-    .sky__grain {
-        opacity: 0.055;
-        mix-blend-mode: multiply;
-    }
-
-    /* Barely there, and warm. The night vignette exists to sink the reading
-       column into the dark; this one only stops the corners from glaring. */
-    .sky__vignette {
-        background: radial-gradient(
-            120% 95% at 50% 38%,
-            rgb(120 78 40 / 0%) 46%,
-            rgb(120 78 40 / 14%) 100%
-        );
-    }
-
-    /* The push would crop the skyline against the bottom edge as it scales.
-       The shader's own parallax is the motion in this scene. */
-    .sky__rig {
-        animation: none;
-    }
+/* ---- the constellation tooltip ----
+ *
+ * A manual popover: the UA gives popovers `position: fixed; inset: 0;
+ * margin: auto` and a border, all of which go, so the element sits exactly
+ * where the pointer put it. Same glass as the mobile menu — the sky's own
+ * near-black over a blur — so it reads as part of the night, not a widget. */
+.sky__tip {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    width: max-content;
+    max-width: 240px;
+    padding: 0.55rem 0.8rem 0.6rem;
+    border: 1px solid var(--sky-tip-hairline);
+    border-radius: 10px;
+    background: var(--sky-tip-ground);
+    backdrop-filter: blur(14px);
+    color: var(--sky-tip-ink);
+    display: grid;
+    gap: 0.1rem;
+    pointer-events: none;
+    box-shadow: 0 8px 28px rgb(0 0 0 / 45%);
+    animation: sky-tip-in 160ms ease-out;
 }
 
-.city__svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    display: block;
+.sky__tip-name {
+    font-family: var(--ui-font-family-display);
+    font-size: 1.05rem;
+    font-weight: 560;
+    line-height: 1.2;
 }
 
-/* Lights coming on across the evening, each on its own phase. Never a blink —
-   the same restraint the stars are held to. */
-.city__window {
-    opacity: 0.55;
-    animation: city-window 9s ease-in-out infinite alternate;
+.sky__tip-meaning {
+    font-family: var(--ui-font-family);
+    font-size: 0.8rem;
+    color: var(--sky-tip-muted);
 }
 
-@keyframes city-window {
+.sky__tip-abbr {
+    font-family: var(--ui-font-family);
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--sky-tip-accent);
+    margin-top: 0.15rem;
+}
+
+@keyframes sky-tip-in {
     from {
-        opacity: 0.32;
-    }
-    to {
-        opacity: 0.95;
-    }
-}
-
-:host(.night-sky--still) .city__window {
-    animation: none;
-}
-
-/* ==========================================================================
-   PAINTED PLATES
-   ==========================================================================
-
-   The compositor for `hero-plates.ts`. Inert until a scene is configured —
-   with an empty manifest none of this is ever in the DOM.
-
-   Every plate covers the viewport and is offset by the SHARED pointer pair
-   (--par-x / --par-y) times its own depth. One budget in px, one pair of
-   inputs, so the whole scene retunes from the two numbers below rather than
-   from five hand-tuned transforms.
-   ========================================================================== */
-
-.plates {
-    position: absolute;
-    inset: 0;
-
-}
-
-.plate {
-    position: absolute;
-    inset: 0;
-
-    /* The scale is not decoration — a plate translated by N px shows its own
-       edge unless it is oversized by at least that much, and the overscan has
-       to grow with depth for the same reason the travel does. The translate is
-       written directly onto this element by the parallax subscriber; see
-       hero-plates.ts for why it is not a custom property. */
-    transform: scale(calc(1 + var(--depth) * 0.05));
-    will-change: transform;
-}
-
-.plate__img,
-.plate__lights {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    /* Cover, never stretch: the art has one aspect and the viewport has
-       another, and cropping is the only honest reconciliation. */
-    object-fit: cover;
-    display: block;
-}
-
-/* The emissive plate: lit windows on transparent, screened over the painting
-   and breathing. Modulating THIS rather than the painting under it is what
-   lets a still image have a city coming on in it. */
-.plate__lights {
-    mix-blend-mode: screen;
-    animation: plate-breathe 11s ease-in-out infinite alternate;
-}
-
-@keyframes plate-breathe {
-    from {
-        opacity: 0.72;
+        opacity: 0;
+        transform: translateY(4px);
     }
     to {
         opacity: 1;
-    }
-}
-
-:host(.night-sky--still) {
-    .plate {
         transform: none;
     }
+}
 
-    .plate__lights {
+@media (prefers-reduced-motion: reduce) {
+    .sky__tip {
         animation: none;
-        opacity: 0.9;
-    }
-}
-
-/* ==========================================================================
-   THE VIEW FROM HARISSA
-   ==========================================================================
-
-   One plate along the bottom of the hero — the bay, the city and the pines —
-   while the shader keeps the sky above it.
-
-   TWO RULES, AND THE FIRST ONE IS A BUG FIX.
-
-   1. THE PLATE IS OPAQUE WHERE IT IS PAINTED. The plate this replaces faded in
-      across three quarters of its height so it could dissolve into the sky, and
-      the star field behind it showed through: stars visible through solid
-      buildings over most of the skyline, which is the thing a backdrop must not
-      do. The fade is now confined to the top sliver, where the plate is open
-      water and there is nothing behind it to reveal.
-
-   2. THE SEAM IS A GRADE, NOT A FADE. The plate's top band is sea, measured at
-      #1f2130 — L 0.0159, about 6.8x our night ground #0b0705, and biased blue
-      (B-R +17) where our sky is violet (B-R +7). Fading it out would only make
-      the mismatch translucent. `.city-scrim` lays a dark wash over the top of
-      the plate instead, so the sea arrives at the sky's own luminance and hue
-      and the horizon becomes dark-on-dark. That is the seam-free property this
-      vantage was chosen for, and it is worth doing in CSS rather than baking it
-      into the asset because it is the number most likely to need retuning
-      against the contrast gate.
-   ========================================================================== */
-
-.city-plate-box {
-    position: absolute;
-    inset-inline: 0;
-
-    /* HANGS from the sky's share of the height; its own aspect decides where it
-       ends, which is usually past the bottom of the screen. `bottom` is left
-       unset on purpose — pinning both edges would stretch the picture. */
-    top: var(--sky-share, 52%);
-    aspect-ratio: var(--plate-aspect, 2.04);
-    pointer-events: none;
-
-    /* Top edge only, and short on purpose. Everything below is fully opaque, so
-       nothing behind the plate is ever visible through it — that is the whole
-       bug fix in rule 1 above. */
-    mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 55%) 7%, #000 16%);
-}
-
-/* Bottom-anchored inside the box at its own natural size, so the crop takes
-   the top and the picture below it does not shift by a pixel. */
-.city-plate {
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    width: 100%;
-    height: auto;
-    display: block;
-}
-
-/* The wash that lands the sea on our night. Fills the cropped box, so its
-   stops are measured from the edge that is actually visible. */
-.city-scrim {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-        to bottom,
-        rgb(11 7 5 / 92%) 0%,
-        rgb(11 7 5 / 70%) 9%,
-        rgb(11 7 5 / 40%) 20%,
-        rgb(11 7 5 / 15%) 32%,
-        rgb(11 7 5 / 0%) 44%
-    );
-}
-
-/* Golden hour needs none of it. The page ground is off-white, the plate's own
-   sky is pale, and a dark wash over a bright photograph is just dirt. The fade
-   stays — it is what stops the top edge reading as a pasted rectangle — but it
-   is even shorter, because a pale sky meeting a pale page has less to hide. */
-:host-context(html.light) {
-    .city-plate-box {
-        mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 62%) 6%, #000 13%);
-    }
-
-    .city-scrim {
-        background: linear-gradient(
-            to bottom,
-            rgb(254 255 252 / 80%) 0%,
-            rgb(254 255 252 / 44%) 11%,
-            rgb(254 255 252 / 13%) 24%,
-            rgb(254 255 252 / 0%) 38%
-        );
     }
 }

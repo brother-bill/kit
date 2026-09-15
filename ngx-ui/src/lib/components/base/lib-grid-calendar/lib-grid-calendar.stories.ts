@@ -72,3 +72,26 @@ type Story = StoryObj<LibGridCalendarComponent>;
 
 export const Default: Story = {};
 export const MultiSelect: Story = { args: { selectionMode: 'multi' } };
+
+/**
+ * The transactions view's configuration: multi-select with checkboxes, one
+ * buffer month, and the whole month fitted to a block the height of the
+ * container — 420px here, which puts a six-week month on 62px rows and so
+ * exercises the compact one-line amounts.
+ */
+export const FitMonth: Story = {
+    args: { selectionMode: 'multi', bufferMonths: 1, fitMonth: true },
+    render: (args) => ({
+        props: args,
+        template: `
+            <div style="width: 560px; height: 420px;">
+                <lib-grid-calendar
+                    [dayData]="dayData"
+                    [selectionMode]="selectionMode"
+                    [bufferMonths]="bufferMonths"
+                    [fitMonth]="fitMonth"
+                    style="display: block; height: 100%;" />
+            </div>
+        `,
+    }),
+};
