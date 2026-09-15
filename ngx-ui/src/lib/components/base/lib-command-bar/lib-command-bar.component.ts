@@ -115,6 +115,13 @@ export class LibCommandBarComponent {
     readonly submitted = output<string>();
     /** Expansion state changes. */
     readonly expandedChange = output<boolean>();
+    /**
+     * The input received focus. Emitted regardless of `autoExpand`, so a host
+     * that owns a SECOND surface (e.g. a filter panel anchored under the bar,
+     * while the bar's own panel holds something that must not open on focus)
+     * can react to focus without re-implementing focus tracking on the host.
+     */
+    readonly inputFocus = output<void>();
 
     private readonly host = inject(ElementRef<HTMLElement>).nativeElement;
     private readonly inputRef = viewChild.required<ElementRef<HTMLInputElement>>('input');
@@ -149,6 +156,7 @@ export class LibCommandBarComponent {
     }
 
     protected onInputFocus(): void {
+        this.inputFocus.emit();
         if (this.autoExpand()) this.open();
     }
 
