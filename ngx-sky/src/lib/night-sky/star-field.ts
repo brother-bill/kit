@@ -1,3 +1,7 @@
+import { createStats } from './frame-stats';
+import { pickDpr } from './render-budget';
+import { PANORAMA, type PanoramaStrip } from './panorama';
+
 /**
  * THE SKY, FROM A CATALOGUE.
  *
@@ -32,11 +36,29 @@
  */
 
 export interface StarFieldHandle {
+    /** Day or night. Crossfades over about a second; safe to call any time. */
+    setDay(day: boolean): void;
     destroy(): void;
 }
 
+/** Frame cap: 60Hz. See the note above `lastRender` in startStarField. */
+const DEFAULT_MAX_FPS = 60;
+
+export interface SkyHover {
+    /** Three-letter IAU abbreviation, e.g. 'Ori'. */
+    abbr: string;
+    x: number;
+    y: number;
+}
+
 export interface StarFieldOptions {
-    /** Drag to look around. Off on coarse pointers. */
+    /**
+     * Drag to look around.
+     *
+     * Whether a given GESTURE drags is decided per event from `pointerType`,
+     * not from here and not from a media query — see `onDown`. This flag only
+     * says whether the feature exists at all.
+     */
     interactive: boolean;
     /**
      * What to listen on for the drag.
@@ -50,8 +72,42 @@ export interface StarFieldOptions {
     surface?: HTMLElement | null;
     /** Ambient drift and twinkle. Off under reduced motion; drag still works. */
     animate: boolean;
+    /** Expose GPU/CPU frame time on window.__skyStats. Measurement only. */
+    stats?: boolean;
+    /**
+     * Frame-rate cap. 60 by default; 30 on devices that cannot drag, where
+     * nothing but the twinkle moves and the saved frames pay for drawing at
+     * the screen's own resolution instead of two-thirds of it.
+     */
+    maxFps?: number;
+    /** Device pixels per frame the canvas may fill — see render-budget.ts. */
+    pixelBudget?: number;
+    /** Start in daylight (the light theme). */
+    day?: boolean;
     /** Where the data lives, so a consumer can host it elsewhere. */
     base?: string;
+    /**
+     * Called once per frame with the current orientation, so another renderer
+     * can share this one's camera. The 3D city uses it: turning your head has
+     * to turn the sky and the ground by the SAME angle, or the two are not the
+     * same place.
+     */
+    onFrame?: (yaw: number, pitch: number) => void;
+    /**
+     * The pointer is over a constellation figure (or has left one: null).
+     * Mouse and pen only, only inside the drag zone, and only while the
+     * figures are actually showing. `x`/`y` are viewport pixels.
+     */
+    onHover?: (hit: SkyHover | null) => void;
+    /**
+     * Draw the shader's own skyline and its traffic.
+     *
+     * False when the 3D city is mounted, which replaces both. The procedural
+     * city invented buildings from a hash and pinned its road to a fixed screen
+     * height; see the note at the top of `city-3d.ts` for why neither was
+     * fixable in place.
+     */
+    drawGround?: boolean;
 }
 
 /* ------------------------------------------------------------------ constants */
@@ -108,8 +164,27 @@ uniform float uFocal;
 uniform mat3  uViewInv;
 uniform float uHorizon;   // screen y of the horizon, 0 bottom .. 1 top
 uniform float uGlow;      // city light-pollution strength
+uniform float uDay;       // 0 night .. 1 day
 uniform sampler2D uMilkyWay;
 out vec4 outColor;
+
+// Value noise for the clouds. Small: five octaves, four hashes each, per
+// pixel — a fraction of what the nebula cost before it was baked, and the
+// clouds have to move, so they cannot be baked.
+float chash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float cnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(chash(i), chash(i + vec2(1.0, 0.0)), f.x),
+               mix(chash(i + vec2(0.0, 1.0)), chash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float cfbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 5; i++) { v += a * cnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }
+    return v;
+}
 
 void main() {
     vec2 ndc = vUv;
@@ -143,7 +218,36 @@ void main() {
     // pages or undoing the reason the galaxy is there.
     float sxn = (vUv.x * 0.5 + 0.5) - 0.42;
     float syn = sy - 0.54;
-    col *= 1.0 - 0.70 * exp(-(sxn * sxn / 0.095 + syn * syn / 0.12));
+    float scrim = exp(-(sxn * sxn / 0.095 + syn * syn / 0.12));
+    col *= 1.0 - 0.70 * scrim;
+
+    // ---- day ------------------------------------------------------------
+    // The same sky, lit. A blue that deepens overhead, a sun high behind the
+    // viewer's right shoulder, and a sheet of cumulus on a plane above the
+    // camera, projected along the ray so it goes flat toward the horizon
+    // the way a real cloud deck does. It turns with the drag like the
+    // stars do, because it is in ray space, not screen space.
+    if (uDay > 0.001) {
+        float el = ray.y;
+        vec3 zenith = vec3(0.26, 0.50, 0.90);
+        vec3 horizon = vec3(0.78, 0.87, 0.96);
+        vec3 day = mix(horizon, zenith, smoothstep(-0.05, 0.75, el));
+        vec3 sun = normalize(vec3(0.95, 0.62, -0.45));
+        float s = max(dot(ray, sun), 0.0);
+        day += vec3(1.0, 0.96, 0.88) * (pow(s, 700.0) * 1.4 + pow(s, 14.0) * 0.18 + pow(s, 3.0) * 0.06);
+        if (el > 0.01) {
+            vec2 cp = ray.xz / (el + 0.14) * 1.5 + vec2(uTime * 0.010, uTime * 0.004);
+            float n = cfbm(cp * 0.85);
+            float cover = smoothstep(0.50, 0.70, n) * smoothstep(0.01, 0.22, el);
+            float thick = smoothstep(0.58, 0.95, n);
+            vec3 cloud = mix(vec3(0.99, 0.99, 1.0), vec3(0.78, 0.81, 0.87), thick);
+            day = mix(day, cloud, cover * 0.95);
+        }
+        // A pale haze behind the copy, so the ink reads: the night scrim's
+        // job, done the other way round.
+        day = mix(day, vec3(0.95, 0.97, 1.0), 0.40 * scrim);
+        col = mix(col, day, uDay);
+    }
 
     outColor = vec4(col, 1.0);
 }`;
@@ -322,6 +426,7 @@ precision highp float;
 in vec3  vTint;
 in float vBright;
 in float vSpike;
+uniform float uDim;   // 1 at night, 0 by day
 out vec4 outColor;
 
 void main() {
@@ -352,18 +457,22 @@ void main() {
     float sy = pow(max(0.0, 1.0 - abs(p.y) * 7.0), 3.0);
     float spike = (sx + sy) * exp(-d * d * 1.2) * vSpike * 0.5;
 
-    float a = (core + halo + spike) * vBright;
+    float a = (core + halo + spike) * vBright * uDim;
     outColor = vec4(vTint * a, a);
 }`;
 
 const LINE_VERT = `#version 300 es
 in vec3 aDir;
+in float aCon;   // which constellation this segment belongs to
 uniform mat3  uView;
 uniform float uFocal;
 uniform vec2  uRes;
+uniform float uHover; // the constellation under the pointer, or -1
 out float vFade;
+out float vHi;
 void main() {
     vec3 v = uView * aDir;
+    vHi = aCon == uHover ? 1.0 : 0.0;
     if (v.z <= 0.05) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         vFade = 0.0;
@@ -378,11 +487,18 @@ void main() {
 const LINE_FRAG = `#version 300 es
 precision highp float;
 in float vFade;
+in float vHi;
 uniform float uAlpha;
+uniform float uDay;
 out vec4 outColor;
 void main() {
-    float a = uAlpha * vFade * 0.17;
-    outColor = vec4(vec3(0.44, 0.58, 0.86) * a, a);
+    // The hovered figure comes up to the stars' own brightness; the rest stay
+    // the faint invitation they are. By day the figures stay — drawn in
+    // white on the blue, a little stronger, since there are no stars to
+    // anchor them — so the sky is still the same sky and the hover still works.
+    float a = uAlpha * vFade * mix(0.17 + vHi * 0.5, 0.34 + vHi * 0.5, uDay);
+    vec3 c = mix(mix(vec3(0.44, 0.58, 0.86), vec3(0.80, 0.88, 1.0), vHi), vec3(1.0), uDay);
+    outColor = vec4(c * a, a);
 }`;
 
 /**
@@ -408,6 +524,7 @@ const POINT_FRAG = `#version 300 es
 precision highp float;
 in float vB;
 in vec3  vC;
+uniform float uDim;
 out vec4 outColor;
 void main() {
     vec2 p = gl_PointCoord * 2.0 - 1.0;
@@ -416,7 +533,7 @@ void main() {
     // Tight core, wide halo. At two or three pixels the halo is most of what
     // you actually see, and it is what makes a headlight read as a light
     // rather than as a pixel.
-    float a = (exp(-d * d * 7.0) + exp(-d * d * 1.6) * 0.35) * vB;
+    float a = (exp(-d * d * 7.0) + exp(-d * d * 1.6) * 0.35) * vB * uDim;
     outColor = vec4(vC * a, a);
 }`;
 
@@ -437,6 +554,8 @@ uniform float uTime;
 uniform float uPan;
 uniform float uHorizon;
 uniform float uTwinkle;
+/** 1 when a painted skyline is mounted over this pass. */
+uniform float uPlate;
 out vec4 outColor;
 
 float hash11(float p) {
@@ -548,7 +667,11 @@ void main() {
     vec3 col = vec3(0.0);
     float alpha = 0.0;
 
-    for (int i = 0; i < 3; i++) {
+    // With a painted skyline mounted, the drawn one is redundant — but the
+    // STREET is not. The plate is a photograph of a skyline and stops at its
+    // own bottom edge; the road, its traffic and its markings are the things
+    // that move, and no still image can carry them.
+    for (int i = 0; i < 3 && uPlate < 0.5; i++) {
         float fi = float(i);
         float depth = 0.35 + fi * 0.32;
         float x = sx + uPan * depth;
@@ -646,13 +769,16 @@ void main() {
     float lamp = abs(fract(lx) - 0.5) * 2.0;   // 0 at the lamp, 1 between them
     float headY = roadTop + 0.030;
 
+    // The heads sit above the road, which is behind the painted plate's lower
+    // edge — so they would be hidden by it anyway. The plate carries its own
+    // light; what the street still needs from us is the pool on the ground.
     float head = smoothstep(0.10, 0.0, lamp) * smoothstep(0.010, 0.0, abs(sy - headY));
-    col += vec3(1.0, 0.84, 0.52) * head * 1.7;
+    col += vec3(1.0, 0.84, 0.52) * head * 1.7 * (1.0 - uPlate);
 
     // Cone: widening downward from the head, fading as it falls.
     float t = clamp((headY - sy) / 0.085, 0.0, 1.0);
     float cone = smoothstep(0.16 + t * 0.42, 0.0, lamp) * (1.0 - t * 0.75) * step(0.02, t);
-    col += vec3(1.0, 0.80, 0.46) * cone * 0.22;
+    col += vec3(1.0, 0.80, 0.46) * cone * 0.22 * (1.0 - uPlate);
 
     // Pool: an ellipse of lit tarmac under each lamp.
     float pool = smoothstep(0.55, 0.0, lamp)
@@ -746,6 +872,51 @@ void main() {
     outColor = vec4(c, 1.0);
 }`;
 
+
+/**
+ * A PAINTED STRIP, WRAPPED ON A CYLINDER.
+ *
+ * One texture width spans `uArc` radians of yaw, so the strip scrolls past as
+ * the sky turns and does it at its own rate — that differential is the parallax
+ * and it is the whole reason painted art is worth mounting at all.
+ *
+ * Wrapped MIRRORED_REPEAT, so the art is reflected at its own edges and the
+ * join is exact by construction. That removes the one demand a generator cannot
+ * satisfy — a tileable panorama — at the price of a mirrored city if you spin
+ * far enough, which is why the drag is soft-limited rather than free.
+ *
+ * `uBand` is (bottom, height) in screen fractions from the bottom edge. The
+ * height is computed on the CPU from the art's own aspect and the arc, so the
+ * strip is never stretched: widen the arc and it gets smaller, exactly as
+ * moving a real backdrop would.
+ */
+const PANO_FRAG = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+uniform sampler2D uTex;
+uniform float uOffset;   // pan, already divided by the arc
+uniform float uScale;    // texture widths across the screen
+uniform vec2  uBand;     // (bottom, height) as fractions of screen height
+uniform float uDim;
+out vec4 outColor;
+
+void main() {
+    float sx = vUv.x * 0.5 + 0.5;
+    float sy = vUv.y * 0.5 + 0.5;
+
+    float v = (sy - uBand.x) / uBand.y;
+    // Nothing above the strip and nothing below it. The sky owns everything
+    // this does not cover, which is the constraint the art is cut to.
+    if (v < 0.0 || v > 1.0) discard;
+
+    float u = (sx - 0.5) * uScale + uOffset + 0.5;
+
+    // v is measured up from the bottom; texture rows run down from the top.
+    vec4 c = texture(uTex, vec2(u, 1.0 - v));
+    outColor = vec4(c.rgb * uDim, c.a);
+}`;
+
 /* ---------------------------------------------------------------------- utils */
 
 function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader | null {
@@ -829,11 +1000,24 @@ export async function startStarField(
     }
 
     /* ---- decode constellation figures into GL_LINES pairs ---- */
+    // 'CON2' carries a three-letter abbreviation per polyline; the older
+    // 'CONS' does not, and still draws — it just has nothing to say on hover.
     const cv = new DataView(consBuf);
+    const tagged = cv.getUint32(0, true) === 0x324e4f43;
     const polyCount = cv.getUint32(4, true);
     const lineDirs: number[] = [];
+    /** Per line VERTEX: index into `conAbbrs`. */
+    const lineCon: number[] = [];
+    const conAbbrs: string[] = [];
     let o = 8;
     for (let p = 0; p < polyCount; p++) {
+        let con = -1;
+        if (tagged) {
+            const abbr = String.fromCharCode(cv.getUint8(o), cv.getUint8(o + 1), cv.getUint8(o + 2)).trim();
+            o += 3;
+            con = conAbbrs.indexOf(abbr);
+            if (con < 0) con = conAbbrs.push(abbr) - 1;
+        }
         const n = cv.getUint16(o, true);
         o += 2;
         const pts: [number, number, number][] = [];
@@ -843,9 +1027,11 @@ export async function startStarField(
         }
         for (let k = 0; k + 1 < pts.length; k++) {
             lineDirs.push(...pts[k], ...pts[k + 1]);
+            lineCon.push(con, con);
         }
     }
     const lineArray = new Float32Array(lineDirs);
+    const lineConArray = new Float32Array(lineCon);
 
     /* ---- programs ---- */
     const skyProg = link(gl, SKY_VERT, SKY_FRAG);
@@ -853,6 +1039,7 @@ export async function startStarField(
     const lineProg = link(gl, LINE_VERT, LINE_FRAG);
     const pointProg = link(gl, POINT_VERT, POINT_FRAG);
     const cityProg = link(gl, SKY_VERT, CITY_FRAG);
+    const panoProg = PANORAMA.length ? link(gl, SKY_VERT, PANO_FRAG) : null;
     const mwProg = link(gl, POST_VERT, MW_FRAG);
     const brightProg = link(gl, POST_VERT, BRIGHT_FRAG);
     const blurProg = link(gl, POST_VERT, BLUR_FRAG);
@@ -877,13 +1064,14 @@ export async function startStarField(
     const magBuf = mk(mags);
     const ciBuf = mk(cis);
     const lineBuf = mk(lineArray);
+    const lineConBuf = mk(lineConArray);
 
     // 7 transits (5 satellites, 2 meteors) plus 34 vehicles, drawn as one
     // batch because they are the same primitive and a second draw call for
     // forty points is a second draw call for forty points.
     const TRANSITS = 7;
     /** Vehicles. Each draws TWO points — headlight and tail light. */
-    const CARS = 24;
+    const CARS = opts.drawGround === false ? 0 : 24;
     const POINTS = TRANSITS + CARS * 2;
     const ptPos = new Float32Array(POINTS * 2);
     const ptMeta = new Float32Array(POINTS * 2);
@@ -1001,20 +1189,94 @@ export async function startStarField(
     const uSky = {
         res: U(skyProg, 'uRes'), time: U(skyProg, 'uTime'), focal: U(skyProg, 'uFocal'),
         viewInv: U(skyProg, 'uViewInv'), horizon: U(skyProg, 'uHorizon'),
-        glow: U(skyProg, 'uGlow'), mw: U(skyProg, 'uMilkyWay'),
+        glow: U(skyProg, 'uGlow'), mw: U(skyProg, 'uMilkyWay'), day: U(skyProg, 'uDay'),
     };
     const uStar = {
         view: U(starProg, 'uView'), focal: U(starProg, 'uFocal'), res: U(starProg, 'uRes'),
         dpr: U(starProg, 'uDpr'), time: U(starProg, 'uTime'), twinkle: U(starProg, 'uTwinkle'),
+        dim: U(starProg, 'uDim'),
     };
     const uLine = {
         view: U(lineProg, 'uView'), focal: U(lineProg, 'uFocal'),
-        res: U(lineProg, 'uRes'), alpha: U(lineProg, 'uAlpha'),
+        res: U(lineProg, 'uRes'), alpha: U(lineProg, 'uAlpha'), hover: U(lineProg, 'uHover'),
+        day: U(lineProg, 'uDay'),
     };
     const uCity = {
         res: U(cityProg, 'uRes'), time: U(cityProg, 'uTime'), pan: U(cityProg, 'uPan'),
         horizon: U(cityProg, 'uHorizon'), twinkle: U(cityProg, 'uTwinkle'),
+        plate: U(cityProg, 'uPlate'),
     };
+
+    const uPano = panoProg
+        ? {
+              tex: U(panoProg, 'uTex'),
+              offset: U(panoProg, 'uOffset'),
+              scale: U(panoProg, 'uScale'),
+              band: U(panoProg, 'uBand'),
+              dim: U(panoProg, 'uDim'),
+          }
+        : null;
+
+    /**
+     * One loaded strip. `tex` is null until the image decodes, and a strip that
+     * fails to load simply never draws — the sky behind it is a complete
+     * picture on its own, which is the same contract the SVG base layer has.
+     */
+    interface LoadedStrip {
+        spec: PanoramaStrip;
+        tex: WebGLTexture | null;
+        lights: WebGLTexture | null;
+        /** Art aspect, height over width. Drives the drawn band height. */
+        ratio: number;
+    }
+
+    const strips: LoadedStrip[] = PANORAMA.map(spec => ({
+        spec,
+        tex: null,
+        lights: null,
+        ratio: 0.25,
+    }));
+
+    const loadTexture = (src: string): Promise<{ tex: WebGLTexture; ratio: number } | null> =>
+        new Promise(resolve => {
+            const img = new Image();
+            img.decoding = 'async';
+            img.onload = () => {
+                const tex = gl.createTexture();
+                if (!tex) {
+                    resolve(null);
+                    return;
+                }
+                gl.bindTexture(gl.TEXTURE_2D, tex);
+                // Mirrored horizontally so the panorama closes on itself with
+                // no seam, whatever the art does at its edges. Clamped
+                // vertically because a strip has a top and a bottom.
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+                gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+                resolve({ tex, ratio: img.naturalHeight / img.naturalWidth });
+            };
+            img.onerror = () => resolve(null);
+            img.src = src;
+        });
+
+    // Not awaited: the sky is already a complete picture and a strip arriving a
+    // beat late is a strip fading in, not a broken frame.
+    for (const strip of strips) {
+        void loadTexture(strip.spec.src).then(r => {
+            if (!r) return;
+            strip.tex = r.tex;
+            strip.ratio = r.ratio;
+        });
+        if (strip.spec.lights) {
+            void loadTexture(strip.spec.lights).then(r => {
+                if (r) strip.lights = r.tex;
+            });
+        }
+    }
 
     /**
      * Transits live in the SKY, not on the screen.
@@ -1108,22 +1370,120 @@ export async function startStarField(
         viewInv[6] = m[6]; viewInv[7] = m[7]; viewInv[8] = m[8];
     }
 
-    /* ---- drag ---- */
-    let dragging = false;
-    let lastX = 0;
-    let lastY = 0;
-    let idle = 0;
-
     /** Anything with its own click behaviour keeps it. */
     const isInteractive = (t: EventTarget | null): boolean =>
         t instanceof Element &&
         !!t.closest('a, button, input, select, textarea, summary, [role="button"], app-site-header, app-site-footer');
 
+    /* ---- hover: which figure is under the pointer ---- */
+    /** The hovered constellation (index into conAbbrs), or -1. Read by the draw. */
+    let hoverCon = -1;
+    /** The figures' current alpha, so a hover is only reported when they show. */
+    let figuresNow = 0;
+
+    /**
+     * The same projection the line shader does, on the CPU, for every segment:
+     * a few hundred multiplies, cheaper than reading a pixel back. Returns the
+     * constellation whose figure passes within `radius` CSS pixels of the
+     * point, nearest first, or -1.
+     */
+    const hitTest = (px: number, py: number, radius: number): number => {
+        const cw = canvas.clientWidth;
+        const ch = canvas.clientHeight;
+        if (!cw || !ch) return -1;
+        const aspect = cw / ch;
+        const project = (i: number, out: Float32Array): boolean => {
+            const d0 = lineArray[i], d1 = lineArray[i + 1], d2 = lineArray[i + 2];
+            const vx = view[0] * d0 + view[3] * d1 + view[6] * d2;
+            const vy = view[1] * d0 + view[4] * d1 + view[7] * d2;
+            const vz = view[2] * d0 + view[5] * d1 + view[8] * d2;
+            if (vz <= 0.05) return false;
+            out[0] = ((vx / vz) * FOCAL / aspect * 0.5 + 0.5) * cw;
+            out[1] = (0.5 - (vy / vz) * FOCAL * 0.5) * ch;
+            return true;
+        };
+        const a = new Float32Array(2);
+        const b = new Float32Array(2);
+        let best = radius * radius;
+        let hit = -1;
+        for (let i = 0; i + 5 < lineArray.length; i += 6) {
+            if (!project(i, a) || !project(i + 3, b)) continue;
+            const ex = b[0] - a[0], ey = b[1] - a[1];
+            const len2 = ex * ex + ey * ey || 1;
+            const t = Math.max(0, Math.min(1, ((px - a[0]) * ex + (py - a[1]) * ey) / len2));
+            const dx = px - (a[0] + ex * t), dy = py - (a[1] + ey * t);
+            const d2 = dx * dx + dy * dy;
+            if (d2 < best) {
+                best = d2;
+                hit = lineConArray[i / 3];
+            }
+        }
+        return hit;
+    };
+
+    const setHover = (con: number, x: number, y: number): void => {
+        const changed = con !== hoverCon;
+        hoverCon = con;
+        if (con >= 0) opts.onHover?.({ abbr: conAbbrs[con], x, y });
+        else if (changed) opts.onHover?.(null);
+    };
+
+    const onHoverMove = (e: PointerEvent): void => {
+        if (!opts.onHover || !conAbbrs.length) return;
+        if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+        // Same zone as the drag, for the same reason: over the copy further
+        // down the page the sky is not what the pointer is on.
+        const inZone = e.target instanceof Element && !!e.target.closest('[data-sky-drag]') && !isInteractive(e.target);
+        if (dragging || !inZone || figuresNow < 0.25) {
+            if (hoverCon >= 0) setHover(-1, 0, 0);
+            return;
+        }
+        // Every event, no throttle: a few hundred segment projections is
+        // nothing, and a tooltip that moves at 25Hz on a 120Hz pointer is
+        // the stutter the owner saw.
+        const r = canvas.getBoundingClientRect();
+        setHover(hitTest(e.clientX - r.left, e.clientY - r.top, 14), e.clientX, e.clientY);
+    };
+    const onHoverLeave = (): void => {
+        if (hoverCon >= 0) setHover(-1, 0, 0);
+    };
+
+    /* ---- drag ---- */
+    /**
+     * How much of `yaw` is ambient drift rather than the visitor's own drag.
+     *
+     * The sky is allowed to drift; the ground is not. See `onFrame`.
+     */
+    let driftYaw = 0;
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    let idle = 0;
+
     const onDown = (e: PointerEvent): void => {
         if (e.button !== 0 || isInteractive(e.target)) return;
-        // Only while the sky is the thing on screen. Further down the page it
-        // is behind opaque bands and a drag there is someone selecting text.
-        if (window.scrollY > window.innerHeight * 0.85) return;
+
+        // MOUSE AND PEN ONLY, decided from the event rather than from
+        // `matchMedia('(pointer: fine)')`.
+        //
+        // That media query reports the PRIMARY pointing device, so a
+        // touchscreen laptop with a mouse plugged in can report `coarse` and
+        // silently turn the best thing on this page off — the sky still
+        // renders, the drag simply never arms, and there is nothing to see in
+        // the console. The pointer type of the actual gesture is ground truth
+        // and cannot be wrong about the device in your hand.
+        //
+        // Touch is still excluded, and for the original reason: a vertical
+        // drag here would have to be taken away from the page scroll, which is
+        // the scroll-jacking this page removed on purpose.
+        if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+        // ONLY FROM THE HERO. The surface is the whole app, because the
+        // listener has to sit above every content band — but a drag that
+        // starts over the pricing copy is someone selecting a sentence, and
+        // the scroll-offset guard this replaces let it turn the sky for the
+        // first screen of every section. The hero marks itself with
+        // `data-sky-drag`; nothing else does, so nothing else drags.
+        if (!(e.target instanceof Element) || !e.target.closest('[data-sky-drag]')) return;
 
         // Stops the browser starting a selection from this point; `user-select`
         // below stops one that a fast drag beats us to.
@@ -1161,14 +1521,21 @@ export async function startStarField(
         surface.addEventListener('pointermove', onMove);
         surface.addEventListener('pointerup', onUp);
         surface.addEventListener('pointercancel', onUp);
+        surface.addEventListener('pointermove', onHoverMove);
+        surface.addEventListener('pointerleave', onHoverLeave);
     }
 
     /* ---- loop ---- */
-    // Capped at 1.5. Everything here is either low-frequency (the sky, the
-    // city) or a soft sprite (the stars), and none of it resolves detail at
-    // 2x or 3x — it just quadruples the fill for a backdrop that sits behind
-    // text for the whole visit. On a 3x display this alone is a 4x saving.
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    // The device's own ratio, brought down only as far as the pixel budget
+    // needs — see render-budget.ts for why the old flat 1.5 cap was a blur on
+    // phones. Recomputed in resize(), since it depends on the canvas size.
+    let dpr = 1;
+    // Day/night as a crossfade: the target flips at once, the mix follows
+    // over about a second, so a theme toggle is a dawn and not a cut.
+    let dayTarget = opts.day ? 1 : 0;
+    let dayMix = dayTarget;
+    const frameMs = 1000 / (opts.maxFps ?? DEFAULT_MAX_FPS);
+    const minFrameMs = frameMs - 1.5;
     let raf = 0;
     let running = true;
     const start = performance.now();
@@ -1197,6 +1564,7 @@ export async function startStarField(
 
     const resize = (): void => {
         const rs = quality === 0 ? 0.65 : 1;
+        dpr = pickDpr(canvas.clientWidth, canvas.clientHeight, opts.pixelBudget);
         const w = Math.max(1, Math.round(canvas.clientWidth * dpr * rs));
         const h = Math.max(1, Math.round(canvas.clientHeight * dpr * rs));
         if (canvas.width !== w || canvas.height !== h) {
@@ -1253,20 +1621,48 @@ export async function startStarField(
         gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
     };
 
+    const stats = opts.stats ? createStats(gl, '__skyStats') : null;
+
+    /*
+     * SIXTY FRAMES A SECOND, NOT THE MONITOR'S. requestAnimationFrame runs at
+     * the display's refresh rate, and on a 240Hz panel this loop measured
+     * 239 frames a second — four times the draw calls and four times the
+     * canvas composites of a 60Hz screen, for a sky whose drift moves a
+     * fraction of a pixel per frame either way. The owner's GPU sat at 95%
+     * idle. A frame is skipped when the last one was under 15ms ago.
+     */
+    let lastRender = 0;
+
     const frame = (now: number): void => {
         if (!running) return;
+        if (now - lastRender < minFrameMs) {
+            raf = requestAnimationFrame(frame);
+            return;
+        }
+        lastRender = now;
+        const t0f = performance.now();
+        stats?.begin();
         resize();
 
         const t = (now - start) / 1000;
         const dt = Math.min((now - last) / 1000, 0.05);
         last = now;
+        if (dayMix !== dayTarget) {
+            const step = dt / 0.9;
+            dayMix = dayMix < dayTarget ? Math.min(dayTarget, dayMix + step) : Math.max(dayTarget, dayMix - step);
+        }
+        const night = 1 - dayMix;
 
         // Sample over a couple of seconds before deciding — a single slow frame
         // is a garbage collection, not a slow machine.
         accMs += dt * 1000;
         accFrames++;
         if (accFrames >= 90) {
-            if (accMs / accFrames > 26 && quality > 0) quality--;
+            // Relative to the cap, not a fixed 26ms: under a 30fps cap every
+            // interval is 33ms, and an absolute threshold would have marked
+            // a phone as slow on the first sample and thrown away the
+            // resolution the cap was there to afford.
+            if (accMs / accFrames > frameMs * 1.55 && quality > 0) quality--;
             accMs = 0;
             accFrames = 0;
         }
@@ -1274,6 +1670,27 @@ export async function startStarField(
         const W = canvas.width;
         const H = canvas.height;
         const twinkle = opts.animate ? 1 : 0;
+
+        /*
+         * THE GROUND GETS THE DRAG, NOT THE DRIFT.
+         *
+         * The ambient drift is 0.0012 rad/s, and the comment above records why
+         * it is already that low: at 0.0045 the stars were sliding across the
+         * pixel grid and reading as wild twinkling. A city is the same fault
+         * with far more to trip over — 2,200 buildings are tens of thousands of
+         * hard silhouette edges, and every one of them crawls. Measured at
+         * rest, the city canvas churned 8.3% of its pixels HARD between frames
+         * 220ms apart while the star field managed 0.46%, and it stayed at 8.3%
+         * with the window pattern switched off entirely. The windows were never
+         * the problem; the motion under them was.
+         *
+         * So the city holds still until the visitor actually drags it. The sky
+         * keeps its drift, because a star is a soft sprite and can afford one.
+         * The two slowly diverge in absolute heading over a long session, which
+         * nobody can perceive and which is a far smaller cost than a backdrop
+         * that shimmers behind the text forever.
+         */
+        opts.onFrame?.(yaw - driftYaw, pitch);
 
         if (!dragging) {
             // Inertia, then a drift so slow it reads as the sky turning rather
@@ -1296,7 +1713,13 @@ export async function startStarField(
             // This is also closer to honest: the real sky turns at about
             // 7e-5 rad/s, so 0.0045 was sixty times too fast for something
             // meant to read as the Earth turning rather than as an animation.
-            if (opts.animate) yaw += dt * 0.0012;
+            if (opts.animate) {
+                const d = dt * 0.0012;
+                yaw += d;
+                // Tracked separately so the ground can decline it — see the
+                // note where `onFrame` is called.
+                driftYaw += d;
+            }
         }
         buildView();
 
@@ -1307,7 +1730,7 @@ export async function startStarField(
         // blur, and the one thing nobody can see in it is detail.
         const bw = Math.max(1, W >> 2);
         const bh = Math.max(1, H >> 2);
-        const useBloom = bloomOk && quality >= 2;
+        const useBloom = bloomOk && quality >= 2 && dayMix < 0.5;
         if (useBloom) {
             sizeTarget(scene, W, H);
             sizeTarget(bloomA, bw, bh);
@@ -1326,6 +1749,7 @@ export async function startStarField(
         gl.uniformMatrix3fv(uSky.viewInv, false, viewInv);
         gl.uniform1f(uSky.horizon, HORIZON);
         gl.uniform1f(uSky.glow, 1);
+        gl.uniform1f(uSky.day, dayMix);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, milkyWay.tex);
         gl.uniform1i(uSky.mw, 0);
@@ -1338,13 +1762,17 @@ export async function startStarField(
         // up when the sky has been still for a moment and out the instant it
         // is touched, so they are an invitation rather than a permanent grid.
         const figures = Math.min(1, Math.max(0, (idle - 1.4) / 2.2)) * 0.62;
+        figuresNow = figures;
         if (figures > 0.01) {
             gl.useProgram(lineProg);
             bindAttr(lineProg, 'aDir', lineBuf, 3);
+            bindAttr(lineProg, 'aCon', lineConBuf, 1);
             gl.uniformMatrix3fv(uLine.view, false, view);
             gl.uniform1f(uLine.focal, FOCAL);
             gl.uniform2f(uLine.res, W, H);
             gl.uniform1f(uLine.alpha, figures);
+            gl.uniform1f(uLine.hover, hoverCon);
+            gl.uniform1f(uLine.day, dayMix);
             gl.drawArrays(gl.LINES, 0, lineArray.length / 3);
         }
 
@@ -1359,6 +1787,9 @@ export async function startStarField(
         gl.uniform1f(uStar.dpr, dpr);
         gl.uniform1f(uStar.time, t);
         gl.uniform1f(uStar.twinkle, twinkle);
+        // By day the stars fade to a fifth rather than out: the brightest
+        // still show, faintly, on the blue — the sky stays the same sky.
+        gl.uniform1f(uStar.dim, 0.22 + 0.78 * night);
         gl.drawArrays(gl.POINTS, 0, starCount);
 
         // 4 — transits and traffic. Procedural, not orbital: real TLEs need a
@@ -1461,23 +1892,82 @@ export async function startStarField(
             }
         }
 
-        // 5 — the city, over everything, occluding the sky below the horizon.
+        // 5 — the horizon: painted strips when there are any, the shader's own
+        // city when there are not.
+        //
+        // Both turn WITH the drag and both turn SLOWER than the sky — that
+        // differential is the parallax that makes the horizon read as far away
+        // rather than as a backdrop stuck to the stars. Mounting an opaque
+        // photo plate over this pass used to skip it outright, and the drag
+        // lost its answer on the ground.
         gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        gl.useProgram(cityProg);
-        bindAttr(cityProg, 'aPos', quad, 2);
-        gl.uniform2f(uCity.res, W, H);
-        gl.uniform1f(uCity.time, t);
-        gl.uniform1f(uCity.pan, yaw * 0.16);
-        gl.uniform1f(uCity.horizon, HORIZON);
-        gl.uniform1f(uCity.twinkle, twinkle);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-        // 6 — transits and traffic, IN FRONT of the city. Satellites sit above
-        // the horizon so the order never shows on them; the headlights are the
-        // whole reason for it.
+        const drawGround = opts.drawGround !== false;
+
+        if (!drawGround) {
+            // Nothing here. The 3D city owns the lower frame.
+        } else if (panoProg && uPano) {
+            // Horizontal field of view, from the vertical one the whole scene
+            // is built on. A strip's arc is stated in radians of yaw, so this
+            // is what converts it into a scale on screen.
+            const arcX = 2 * Math.atan(Math.tan(32 * DEG) * (W / H));
+
+            gl.useProgram(panoProg);
+            bindAttr(panoProg, 'aPos', quad, 2);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.uniform1i(uPano.tex, 0);
+
+            for (const strip of strips) {
+                if (!strip.tex) continue;
+                const { spec } = strip;
+                const scale = arcX / spec.arc;
+                // One texture width covers `1 / scale` of the screen width, so
+                // an undistorted strip is that times the art's own aspect —
+                // expressed against the screen HEIGHT, which is what uBand is
+                // measured in.
+                const band = (strip.ratio / scale) * (W / H);
+
+                const draw = (tex: WebGLTexture, dim: number): void => {
+                    gl.bindTexture(gl.TEXTURE_2D, tex);
+                    gl.uniform1f(uPano.offset, (yaw * spec.pan) / spec.arc);
+                    gl.uniform1f(uPano.scale, scale);
+                    gl.uniform2f(uPano.band, spec.bottom, band);
+                    gl.uniform1f(uPano.dim, dim);
+                    gl.drawArrays(gl.TRIANGLES, 0, 3);
+                };
+
+                draw(strip.tex, spec.dim ?? 1);
+
+                if (strip.lights) {
+                    // Additive and breathing. The emissive sibling is the only
+                    // thing on the strip that is allowed to change, which is
+                    // why the lit windows are painted THERE and not into the
+                    // plate underneath.
+                    const breath = twinkle ? 0.82 + 0.18 * Math.sin(t * 0.6 + spec.pan * 9) : 1;
+                    gl.blendFunc(gl.ONE, gl.ONE);
+                    draw(strip.lights, breath);
+                    gl.blendFuncSeparate(
+                        gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA,
+                    );
+                }
+            }
+        } else {
+            gl.useProgram(cityProg);
+            bindAttr(cityProg, 'aPos', quad, 2);
+            gl.uniform2f(uCity.res, W, H);
+            gl.uniform1f(uCity.time, t);
+            gl.uniform1f(uCity.pan, yaw * 0.16);
+            gl.uniform1f(uCity.horizon, HORIZON);
+            gl.uniform1f(uCity.twinkle, twinkle);
+            gl.uniform1f(uCity.plate, 0);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+
+        // 6 — transits and traffic.
         if (opts.animate) {
             gl.blendFunc(gl.ONE, gl.ONE);
             gl.useProgram(pointProg);
+            gl.uniform1f(uniLoc(pointProg, 'uDim'), night);
             const upload = (buf: WebGLBuffer, data: Float32Array, name: string, size: number): void => {
                 gl.bindBuffer(gl.ARRAY_BUFFER, buf);
                 gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
@@ -1533,6 +2023,7 @@ export async function startStarField(
             gl.activeTexture(gl.TEXTURE0);
         }
 
+        stats?.end(performance.now() - t0f);
         raf = requestAnimationFrame(frame);
     };
 
@@ -1558,6 +2049,9 @@ export async function startStarField(
     raf = requestAnimationFrame(frame);
 
     return {
+        setDay(day: boolean): void {
+            dayTarget = day ? 1 : 0;
+        },
         destroy(): void {
             running = false;
             cancelAnimationFrame(raf);
@@ -1567,6 +2061,8 @@ export async function startStarField(
             surface.removeEventListener('pointermove', onMove);
             surface.removeEventListener('pointerup', onUp);
             surface.removeEventListener('pointercancel', onUp);
+            surface.removeEventListener('pointermove', onHoverMove);
+            surface.removeEventListener('pointerleave', onHoverLeave);
             surface.style.cursor = '';
             document.body.style.userSelect = '';
             gl.getExtension('WEBGL_lose_context')?.loseContext();
