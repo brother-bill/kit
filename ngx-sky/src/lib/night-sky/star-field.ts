@@ -44,6 +44,18 @@ export interface StarFieldHandle {
 /** Frame cap: 60Hz. See the note above `lastRender` in startStarField. */
 const DEFAULT_MAX_FPS = 60;
 
+/** Where a drag may start, unless the consumer names something else. */
+const DEFAULT_DRAG_SELECTOR = '[data-sky-drag]';
+
+/**
+ * Things with their own click behaviour, which keep it.
+ *
+ * Generic HTML only. App chrome that should also be undraggable arrives
+ * through `StarFieldOptions.nonDraggable` — this renderer does not know the
+ * names of its consumer's components.
+ */
+const INTERACTIVE_SELECTOR = 'a, button, input, select, textarea, summary, [role="button"]';
+
 export interface SkyHover {
     /** Three-letter IAU abbreviation, e.g. 'Ori'. */
     abbr: string;
@@ -70,6 +82,26 @@ export interface StarFieldOptions {
      * go on an ancestor of both, and skip targets that have their own job.
      */
     surface?: HTMLElement | null;
+    /**
+     * What marks the region a drag may START in, as a CSS selector matched with
+     * `closest` against the event target.
+     *
+     * The surface above is deliberately huge — an ancestor of every content
+     * band — so something narrower has to say where turning the sky is the
+     * gesture someone meant. Defaults to `[data-sky-drag]`; a consumer that
+     * wants the whole surface draggable can pass its own marker.
+     */
+    dragSelector?: string;
+    /**
+     * Extra selectors whose subtrees never start a drag, on top of the built-in
+     * list of things with their own click behaviour (links, buttons, form
+     * controls, `[role="button"]`).
+     *
+     * This is where an app names its own chrome — a site header pinned over the
+     * hero, say. Those names are the consumer's, not this renderer's, which is
+     * why they arrive as an option rather than being hard-coded.
+     */
+    nonDraggable?: readonly string[];
     /** Ambient drift and twinkle. Off under reduced motion; drag still works. */
     animate: boolean;
     /** Expose GPU/CPU frame time on window.__skyStats. Measurement only. */
@@ -937,6 +969,10 @@ function link(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram 
     const f = compile(gl, gl.FRAGMENT_SHADER, fs);
     if (!v || !f) return null;
     const p = gl.createProgram();
+    // `createProgram(): WebGLProgram` in the DOM typings — non-nullable, so
+    // the rule calls this dead. It is not: every WebGL `create*` returns null
+    // on a lost context, and this renderer loses its context deliberately.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     if (!p) return null;
     gl.attachShader(p, v);
     gl.attachShader(p, f);
@@ -1243,6 +1279,9 @@ export async function startStarField(
             img.decoding = 'async';
             img.onload = () => {
                 const tex = gl.createTexture();
+                // Same DOM-typing divergence as `createProgram` above: declared
+                // non-nullable, null in practice once the context is gone.
+                // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
                 if (!tex) {
                     resolve(null);
                     return;
@@ -1370,10 +1409,13 @@ export async function startStarField(
         viewInv[6] = m[6]; viewInv[7] = m[7]; viewInv[8] = m[8];
     }
 
+    /** Where a drag may start on this mount. */
+    const dragZone = opts.dragSelector ?? DEFAULT_DRAG_SELECTOR;
+    /** The generic list plus whatever chrome the consumer named. */
+    const noDragZone = [INTERACTIVE_SELECTOR, ...(opts.nonDraggable ?? [])].join(', ');
+
     /** Anything with its own click behaviour keeps it. */
-    const isInteractive = (t: EventTarget | null): boolean =>
-        t instanceof Element &&
-        !!t.closest('a, button, input, select, textarea, summary, [role="button"], app-site-header, app-site-footer');
+    const isInteractive = (t: EventTarget | null): boolean => t instanceof Element && !!t.closest(noDragZone);
 
     /* ---- hover: which figure is under the pointer ---- */
     /** The hovered constellation (index into conAbbrs), or -1. Read by the draw. */
@@ -1433,7 +1475,7 @@ export async function startStarField(
         if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
         // Same zone as the drag, for the same reason: over the copy further
         // down the page the sky is not what the pointer is on.
-        const inZone = e.target instanceof Element && !!e.target.closest('[data-sky-drag]') && !isInteractive(e.target);
+        const inZone = e.target instanceof Element && !!e.target.closest(dragZone) && !isInteractive(e.target);
         if (dragging || !inZone || figuresNow < 0.25) {
             if (hoverCon >= 0) setHover(-1, 0, 0);
             return;
@@ -1483,7 +1525,7 @@ export async function startStarField(
         // the scroll-offset guard this replaces let it turn the sky for the
         // first screen of every section. The hero marks itself with
         // `data-sky-drag`; nothing else does, so nothing else drags.
-        if (!(e.target instanceof Element) || !e.target.closest('[data-sky-drag]')) return;
+        if (!(e.target instanceof Element) || !e.target.closest(dragZone)) return;
 
         // Stops the browser starting a selection from this point; `user-select`
         // below stops one that a fast drag beats us to.

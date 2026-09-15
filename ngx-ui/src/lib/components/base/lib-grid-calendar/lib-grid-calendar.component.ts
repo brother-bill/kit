@@ -56,9 +56,28 @@ const DEFAULT_WEEK_ROW_HEIGHT = 165;
 
 /** Default month header height in pixels */
 const DEFAULT_MONTH_HEADER_HEIGHT = 56;
-/** Fit-mode row heights under which a day shows one amount line, or none. */
-const FIT_COMPACT_ROW_PX = 78;
-const FIT_TINY_ROW_PX = 36;
+
+/**
+ * Fit-mode row thresholds, in rem so they follow the root font size the same
+ * way the amounts' CSS floor does. Measured at the desktop readable floor
+ * (`--ui-label-large-size`, 0.875rem, line-height 1.25 → 1.09375rem per
+ * amount line), with the fit-mode cell chrome: 7px vertical button padding,
+ * 2px day-data padding, 1px gap, and a day number that caps at 1.5rem.
+ *
+ * - Two amount lines: 1.5 + 2 × 1.09375 + 10px chrome ≈ 4.3125rem. Below
+ *   4.5rem the cell collapses to the one-line ± net.
+ * - One net line: a ~0.82rem day number + 1.09375 + chrome ≈ 2.5rem. Below
+ *   2.75rem even the net goes; the day keeps its number and a net-direction
+ *   dot, with the figures in the tooltip and aria-label.
+ */
+const FIT_COMPACT_ROW_REM = 4.5;
+const FIT_TINY_ROW_REM = 2.75;
+
+/**
+ * Viewport width from which the readable floor is enforced (the CSS floor in
+ * the stylesheet uses the same `64rem` media query — keep them aligned).
+ */
+const READABLE_FLOOR_MIN_WIDTH = '(min-width: 64rem)';
 
 /**
  * Accessible, infinitely scrollable calendar grid component.
@@ -187,8 +206,17 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
      */
     readonly fitMonth = input<boolean>(false);
 
-    /** Viewport height in fit mode; every month block is pinned to it. */
+    /**
+     * Month block height in fit mode. Normally the viewport height; on
+     * viewports at or above the 64rem readable-floor rung it never goes
+     * below what six rows need at `FIT_TINY_ROW_REM` — when the height
+     * budget squeezes harder than that, the month overflows the viewport
+     * and scrolls a little instead of shrinking the amounts further.
+     */
     protected readonly fitBlockHeight = signal(0);
+
+    /** Root font size in px, so the rem thresholds track a fluid root. */
+    private readonly rootFontPx = signal(16);
 
     /** Row height for one month in fit mode: the space under the header, split by its weeks. */
     protected fitRowHeight(month: CalendarMonthBlock): number {
@@ -200,19 +228,23 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
 
     /**
      * Fit mode, and the rows are too short for the day number AND two lines
-     * of amounts. Below this a day shows ONE line: the inflow or the outflow
-     * if there is only one, or a ± net when there are both, with the breakdown
-     * in a tooltip. Above it, the two lines as usual. Two lines need about
-     * 78px (24px number, 2 x 21px amounts, padding); a month of six weeks in a
-     * 420px block gets 62px rows, which is how the amounts came to be clipped.
+     * of amounts at the readable floor. Below this a day shows ONE line: the
+     * inflow or the outflow if there is only one, or a ± net when there are
+     * both, with the breakdown in a tooltip. Above it, the two lines as
+     * usual. The thresholds' arithmetic is documented at their declarations.
      */
     protected fitCompact(month: CalendarMonthBlock): boolean {
-        return this.fitMonth() && this.fitRowHeight(month) < FIT_COMPACT_ROW_PX;
+        return this.fitMonth() && this.fitRowHeight(month) < FIT_COMPACT_ROW_REM * this.rootFontPx();
     }
 
-    /** Fit mode with rows too short for any amount at all: the number only. */
+    /**
+     * Fit mode with rows too short for even the net at the readable floor:
+     * the number and a net-direction dot, amounts in tooltip + aria-label.
+     * On ≥64rem viewports the row floor in `calculateHeightsFromWidth`
+     * prevents this rung entirely; it exists for narrow viewports.
+     */
     protected fitTiny(month: CalendarMonthBlock): boolean {
-        return this.fitMonth() && this.fitRowHeight(month) < FIT_TINY_ROW_PX;
+        return this.fitMonth() && this.fitRowHeight(month) < FIT_TINY_ROW_REM * this.rootFontPx();
     }
 
     private readonly locale = inject(LOCALE_ID);
@@ -227,6 +259,19 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         if (data.outflow) parts.push(`Out −${money(data.outflow)}`);
         if (data.inflow && data.outflow) parts.push(`Net ${data.inflow >= data.outflow ? '+' : '−'}${money(Math.abs(data.inflow - data.outflow))}`);
         return parts.join(' · ');
+    }
+
+    /**
+     * The day button's accessible name: the date, plus the amount breakdown
+     * when the day has data. The visible amounts sit inside the button but an
+     * aria-label overrides inner text — and in the compact/tiny fit rungs
+     * part or all of the figures leave the cell entirely, so the label is the
+     * only channel that always carries them.
+     */
+    protected cellAriaLabel(cell: CalendarDayCell): string {
+        const data = this.getDayData(cell);
+        if (!data || data.count === 0) return cell.ariaLabel;
+        return `${cell.ariaLabel}, ${this.dayBreakdown(data)}`;
     }
 
     /**
@@ -329,12 +374,23 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         if (!viewport || !directive || !block || !this.isReady()) return;
         const offset = viewport.measureScrollOffset();
         const blocks = this.monthBlocks();
-        const index = Math.max(0, Math.min(blocks.length - 1, Math.round(offset / block)));
+        const viewportSize = viewport.getViewportSize();
+        // The month under the middle of the viewport. Equal to
+        // round(offset / block) while blocks fit the viewport exactly, and
+        // still correct when the readable floor makes them taller than it.
+        const index = Math.max(
+            0,
+            Math.min(blocks.length - 1, Math.floor((offset + viewportSize / 2) / block)),
+        );
         // The label follows the block under the viewport once the scrolling
         // has settled. The strategy skips scroll events within 10px of the
         // last one it processed, so the final event of a smooth scroll can
         // go unreported and leave the label on a month the grid has left.
         if (blocks[index]) this.currentVisibleMonth.set(blocks[index].date);
+        // Readable floor engaged: blocks are taller than the viewport, so a
+        // month scrolls internally — snapping to its top edge would yank the
+        // bottom rows back out of reach.
+        if (block > viewportSize + 2) return;
         if (Math.abs(offset - index * block) < 2) return;
         directive.scrollToIndex(index, 'smooth');
     }
@@ -1038,13 +1094,25 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         this.subscriptions.add(
             viewport.scrolledIndexChange.subscribe(emitted => {
                 const blocks = this.monthBlocks();
-                // Fit mode: every block is one viewport, so the month on
-                // screen is a division, not the strategy's hysteresis — which
-                // is tuned for free scrolling and, at the exact edges the snap
-                // lands on, could hold the label one month behind the grid.
+                // Fit mode: every block is one viewport (or a floored bit
+                // more), so the month on screen is a division, not the
+                // strategy's hysteresis — which is tuned for free scrolling
+                // and, at the exact edges the snap lands on, could hold the
+                // label one month behind the grid. Midpoint form so it stays
+                // right when the readable floor makes blocks outgrow the
+                // viewport.
                 const block = this.fitMonth() ? this.fitBlockHeight() : 0;
                 const index = block
-                    ? Math.max(0, Math.min(blocks.length - 1, Math.round(viewport.measureScrollOffset() / block)))
+                    ? Math.max(
+                          0,
+                          Math.min(
+                              blocks.length - 1,
+                              Math.floor(
+                                  (viewport.measureScrollOffset() + viewport.getViewportSize() / 2) /
+                                      block,
+                              ),
+                          ),
+                      )
                     : emitted;
                 if (index >= 0 && index < blocks.length) {
                     const visibleMonth = blocks[index];
@@ -1364,7 +1432,27 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
             // Fit mode: the block is the viewport, rows are whatever is left
             // under the header. The strategy gets a fixed block height so its
             // estimates are exact, and a nominal row height for the record.
-            const blockHeight = Math.max(0, Math.floor(element.clientHeight));
+            const viewportHeight = Math.max(0, Math.floor(element.clientHeight));
+
+            // The readable floor. On viewports from 64rem up, rows never drop
+            // below what one net line needs at the label-large amount floor
+            // (FIT_TINY_ROW_REM, worst case six weeks). If the surrounding
+            // height budget squeezes harder than that, the month block keeps
+            // the floor and overflows the viewport — the calendar scrolls a
+            // little rather than shrinking the money into illegibility, and
+            // snapToMonth stands down for the same reason. Narrow viewports
+            // keep the exact fit and degrade via the compact/tiny rungs.
+            const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+            this.rootFontPx.set(rootPx);
+            let blockHeight = viewportHeight;
+            if (viewportHeight > 0 && window.matchMedia(READABLE_FLOOR_MIN_WIDTH).matches) {
+                // Inverse of fitRowHeight: header + slack + 6 rows at the floor.
+                const minBlock = Math.ceil(
+                    this.monthHeaderHeight() + 6 + 6 * FIT_TINY_ROW_REM * rootPx,
+                );
+                blockHeight = Math.max(viewportHeight, minBlock);
+            }
+
             this.fitBlockHeight.set(blockHeight);
             directive.updateConfig({
                 fixedMonthHeight: blockHeight || undefined,

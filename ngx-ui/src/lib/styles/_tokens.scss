@@ -121,17 +121,19 @@
         --dialog-max-width: 600px;
         --dialog-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
 
-        // Toolbar
-        --toolbar-height: 64px;
+        // Toolbar. Rem (64px at the default root) so shell chrome keeps pace
+        // with a fluid or user-enlarged root font — a px bar clips the very
+        // text a larger rem was meant to help.
+        --toolbar-height: 4rem;
 
         // Sidenav
-        --sidenav-width: 256px;
-        --sidenav-item-height: 48px;
+        --sidenav-width: 16rem;
+        --sidenav-item-height: 3rem;
         --sidenav-item-radius: var(--radius-sm);
         --sidenav-item-padding-x: var(--spacing-md);
         // Collapsed "rail" width, consumed by lib-sidenav.component.scss
-        // (.lib-sidenav--rail). Themeable; the component falls back to 88px.
-        --lib-sidenav-rail-width: 88px;
+        // (.lib-sidenav--rail). Themeable; the component falls back to 5.5rem.
+        --lib-sidenav-rail-width: 5.5rem;
 
         // Content frame (Google Drive-style layout)
         --content-border-radius: var(--radius-2xl);

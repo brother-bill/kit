@@ -1,5 +1,21 @@
 {
-  "_comment": "Names whose classic Material Icons SVG lives under a non-default style folder, or which don't exist in the classic set and need an approved substitute. Keyed by the name used in templates; value picks the source file + style folder from @material-design-icons/svg.",
-  "info_outline": { "style": "outlined", "file": "info" },
-  "account_balance_off": { "style": "filled", "file": "account_balance" }
+  "_comment": "Names whose Material Symbols Rounded source is spelled differently (the Symbols set renamed some classic Material Icons names), or which want the -fill variant (small status glyphs that must stay solid to read at size). Keyed by the name used in templates; `file` picks the source file inside @material-symbols/svg-400, `style` picks the folder (default: rounded).",
+  "account_balance_off": { "file": "account_balance" },
+  "add_circle_outline": { "file": "add_circle" },
+  "auto_awesome": { "file": "star_shine" },
+  "chat_bubble_outline": { "file": "chat_bubble" },
+  "check_circle": { "file": "check_circle-fill" },
+  "circle": { "file": "circle-fill" },
+  "email": { "file": "mail" },
+  "error": { "file": "error-fill" },
+  "error_outline": { "file": "error" },
+  "expand_less": { "file": "keyboard_arrow_up" },
+  "expand_more": { "file": "keyboard_arrow_down" },
+  "info": { "file": "info-fill" },
+  "info_outline": { "file": "info" },
+  "people": { "file": "group" },
+  "remove_circle_outline": { "file": "do_not_disturb_on" },
+  "restore": { "file": "settings_backup_restore" },
+  "star": { "file": "star-fill" },
+  "warning": { "file": "warning-fill" }
 }

@@ -2,10 +2,10 @@
 /**
  * Pack the real sky into two small binaries.
  *
- *   node apps/tt-marketing/scripts/build-sky-data.mjs
+ *   node libs/ngx-sky/scripts/build-sky-data.mjs
  *
  * Downloads the HYG star database and d3-celestial's constellation figures,
- * filters to the naked-eye sky, and writes `public/sky/{stars,constellations}.bin`.
+ * filters to the naked-eye sky, and writes `assets/sky/{stars,constellations}.bin`.
  * The output is committed; this script exists to regenerate it, not to run at
  * build time.
  *
@@ -25,7 +25,7 @@
  *   HYG database — astronexus/HYG-Database, CC BY-SA 4.0. Compiled from
  *     Hipparcos, Yale Bright Star and Gliese.
  *   Constellation figures — ofrohn/d3-celestial, BSD-3-Clause.
- * Both are attributed in `public/sky/ATTRIBUTION.md`, which ships with the
+ * Both are attributed in `assets/sky/ATTRIBUTION.md`, which ships with the
  * data rather than living only here.
  */
 
@@ -38,7 +38,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT_DIR = join(HERE, '..', 'public', 'sky');
+const OUT_DIR = join(HERE, '..', 'assets', 'sky');
 const TMP = join(HERE, '..', '.sky-tmp');
 
 const HYG_URL =

@@ -63,6 +63,7 @@ import { LibHintComponent, LibErrorComponent, LibLabelComponent } from './lib-fo
         class: 'lib-form-field',
         '[class.lib-form-field--no-subscript]': '!reserveSubscript()',
         '[class.lib-form-field--no-label]': '!label()',
+        '[class.lib-form-field--textarea]': 'isTextarea()',
         '[class.lib-form-field--floating]': 'shouldFloat()',
         '[class.lib-form-field--focused]': 'control()?.focused() || adoptedFocused()',
         '[class.lib-form-field--invalid]': 'control()?.errorState()',
@@ -91,6 +92,17 @@ export class LibFormFieldComponent {
     private readonly hints = contentChildren(LibHintComponent);
     private readonly errors = contentChildren(LibErrorComponent);
 
+    /**
+     * Multi-line fields need their own box/label geometry — a top-aligned box
+     * and a label that floats out of the FIRST line rather than up from the
+     * box's centre. Derived from the control's `controlType` so a consumer
+     * never has to remember a modifier class; see the textarea section of the
+     * stylesheet for what the class drives.
+     */
+    protected readonly isTextarea = computed(
+        () => this.control()?.controlType === 'textarea' || this.adoptedTextarea(),
+    );
+
     protected readonly shouldFloat = computed(() => {
         const c = this.control();
         if (c) return c.focused() || !c.empty();
@@ -116,6 +128,7 @@ export class LibFormFieldComponent {
     // protected, not private: the host binding reads it from the template context.
     protected readonly adoptedFocused = signal(false);
     protected readonly adoptedFilled = signal(false);
+    protected readonly adoptedTextarea = signal(false);
 
     constructor() {
         afterNextRender(() => this.adoptNativeControl());
@@ -152,6 +165,9 @@ export class LibFormFieldComponent {
         // The class the existing stylesheet keys off, so the resting-state
         // placeholder rule and the input typography both apply.
         native.classList.add('lib-input');
+        // Same reason: the multi-line geometry keys off the control's type,
+        // which an adopted control never reports through the token.
+        this.adoptedTextarea.set(native instanceof HTMLTextAreaElement);
 
         const sync = (): void =>
             this.adoptedFilled.set(native instanceof HTMLSelectElement || native.value !== '');

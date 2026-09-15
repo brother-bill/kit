@@ -47,6 +47,11 @@ export const Default: Story = {};
  * Bar-above-content variant: `panelPosition="below"` drops the panel down and
  * `[autoExpand]="false"` keeps it closed on focus (typing must not cover the
  * content being filtered) — only an explicit `open()` expands it.
+ *
+ * `(inputFocus)` still fires in this mode. That is the hook for a host that
+ * owns a SECOND surface under the bar — tt-budget's transactions search opens
+ * its filter panel on focus while the bar's own panel keeps the AI chat, which
+ * must not appear until asked.
  */
 export const PanelBelowExplicitOpen: Story = {
     // Interaction story: it ends with the panel open, and that end state races

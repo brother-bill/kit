@@ -12,7 +12,9 @@ import { LibCommandBarComponent } from './lib-command-bar.component';
             [(value)]="query"
             placeholder="Search… or ask AI"
             panelLabel="Assistant"
-            (submitted)="submitted.push($event)">
+            [autoExpand]="autoExpand()"
+            (submitted)="submitted.push($event)"
+            (inputFocus)="focuses = focuses + 1">
             <div libCommandBarPanel>
                 <button type="button" class="prompt">Top categories</button>
             </div>
@@ -21,7 +23,9 @@ import { LibCommandBarComponent } from './lib-command-bar.component';
 })
 class HostComponent {
     query = signal('');
+    autoExpand = signal(true);
     submitted: string[] = [];
+    focuses = 0;
 }
 
 describe('LibCommandBarComponent', () => {
@@ -47,6 +51,21 @@ describe('LibCommandBarComponent', () => {
         expect(input.getAttribute('aria-controls')).toBe(panel().id);
         expect(panel().getAttribute('role')).toBe('region');
         expect(panel().getAttribute('aria-label')).toBe('Assistant');
+    });
+
+    it('emits inputFocus even when autoExpand is off', () => {
+        const { fixture, input, panel } = make();
+        const host = fixture.componentInstance as HostComponent;
+        host.autoExpand.set(false);
+        fixture.detectChanges();
+
+        input.dispatchEvent(new Event('focus'));
+        fixture.detectChanges();
+
+        // The host learns about the focus; the bar's own panel stays shut —
+        // that is what lets a host own a second, focus-opened surface.
+        expect(host.focuses).toBe(1);
+        expect(panel().hidden).toBe(true);
     });
 
     it('Escape collapses the panel and is consumed', () => {

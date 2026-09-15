@@ -203,16 +203,20 @@ import type {
                 }
             }
 
-            /* Section title styling */
+            /* Section title styling — a quiet group label: label-large size
+               (the readable floor for informational text), muted colour, wide
+               tracking. Quiet comes from colour and tracking, never from
+               dropping below the floor. */
             .lib-sidenav-nav-section-title {
-                font-size: 0.875rem;
-                font-weight: 500;
+                font-size: var(--ui-label-large-size);
+                font-weight: var(--ui-label-large-weight);
                 text-transform: uppercase;
+                letter-spacing: 0.06em;
                 /* opacity 0.6 dropped contrast to 4.37:1 (below WCAG AA);
                    on-surface-variant gives the muted heading look at 8.5:1. */
                 color: var(--ui-on-surface-variant);
-                /* 8px left to align with icon start */
-                padding: 0.75rem 0 0.5rem 8px;
+                /* 0.5rem left to align with icon start */
+                padding: 0.75rem 0 0.5rem 0.5rem;
                 line-height: 1.5;
                 margin: 0;
             }
@@ -229,38 +233,39 @@ import type {
 
             /* Already more specific than .lib-expansion-panel__header. */
             .lib-sidenav-nav-expansion-header .lib-expansion-panel__header {
-                /* 12px right padding centers the 24px chevron on the same
-                   vertical axis as the item rows' 32px secondary-action
-                   button (inset 8px): both centers land 24px from the edge.
-                   With the chevron's 8px left margin, the section's trailing
-                   content then ends 44px from the edge — the item rows'
-                   trailing column. */
-                padding: 0 12px 0 0;
-                height: 48px;
-                min-height: 48px;
+                /* 0.75rem right padding centers the 1.5rem chevron on the same
+                   vertical axis as the item rows' 2rem secondary-action
+                   button (inset 0.5rem): both centers land 1.5rem from the
+                   edge. With the chevron's left margin, the section's trailing
+                   content then ends 2.75rem from the edge — the item rows'
+                   trailing column. All rem so the geometry scales as one. */
+                padding: 0 0.75rem 0 0;
+                height: 3rem;
+                min-height: 3rem;
                 border-radius: 8px;
             }
 
-            /* Hover effect for expansion panel header */
+            /* Hover effect for expansion panel header. color-mix on the
+               on-surface role adapts to light and dark from one declaration. */
             .lib-sidenav-nav-expansion-header .lib-expansion-panel__header:hover {
-                background-color: rgba(0, 0, 0, 0.04);
+                background-color: color-mix(in srgb, var(--ui-on-surface) 6%, transparent);
             }
 
             .lib-sidenav-nav-expansion-title {
                 display: flex;
                 align-items: center;
-                font-size: 1rem;
-                font-weight: 500;
+                font-size: var(--ui-title-medium-size);
+                font-weight: var(--ui-title-medium-weight);
                 width: 100%;
             }
 
             .lib-sidenav-nav-expansion-title lib-icon {
-                /* Match list item icon styling: 8px from edge, 16px gap to text */
-                font-size: 24px;
-                width: 24px;
-                height: 24px;
-                margin-left: 8px;
-                margin-right: 16px;
+                /* Match list item icon styling: 0.5rem from edge, 1rem gap to text */
+                font-size: 1.5rem;
+                width: 1.5rem;
+                height: 1.5rem;
+                margin-left: 0.5rem;
+                margin-right: 1rem;
                 flex-shrink: 0;
             }
 
@@ -269,7 +274,7 @@ import type {
                colors come from the template. */
             .lib-sidenav-nav-section-trailing {
                 margin-left: auto;
-                font-size: 1rem;
+                font-size: var(--ui-body-large-size);
                 font-weight: 600;
                 padding-left: 0.5rem;
             }
@@ -283,10 +288,11 @@ import type {
 
             /* Subheader styling within expansion panels */
             .lib-sidenav-nav-subheader {
-                font-size: 0.75rem;
-                font-weight: 500;
+                font-size: var(--ui-label-large-size);
+                font-weight: var(--ui-label-large-weight);
                 text-transform: uppercase;
-                opacity: 0.7;
+                letter-spacing: 0.06em;
+                color: var(--ui-on-surface-variant);
                 padding: 0.5rem 1rem 0.25rem 1rem;
                 line-height: 1.5;
             }
@@ -297,10 +303,11 @@ import type {
                 cursor: pointer;
             }
 
-            /* Hover effects for list items */
+            /* Hover effects for list items — one on-surface state layer that
+               adapts to light and dark. */
             .lib-sidenav-nav a[libListItem]:hover:not(.disabled),
             .lib-sidenav-nav button[libListItem]:hover:not(:disabled) {
-                background-color: rgba(0, 0, 0, 0.04);
+                background-color: color-mix(in srgb, var(--ui-on-surface) 6%, transparent);
             }
 
             /* Active state for navigation links */
@@ -315,12 +322,12 @@ import type {
 
             /* Consistent icon styling for all nav list items */
             .lib-sidenav-nav .lib-list-item lib-icon[libListItemIcon] {
-                font-size: 24px;
-                width: 24px;
-                height: 24px;
-                /* 8px from button edge, 16px gap to text */
-                margin-left: 8px;
-                margin-right: 16px;
+                font-size: 1.5rem;
+                width: 1.5rem;
+                height: 1.5rem;
+                /* 0.5rem from button edge, 1rem gap to text */
+                margin-left: 0.5rem;
+                margin-right: 1rem;
                 flex-shrink: 0;
             }
 
@@ -328,13 +335,13 @@ import type {
                Same specificity as the rule above but declared later, so the
                dot margins win for section-item icons via source order. */
             .lib-sidenav-nav-section-items .lib-list-item lib-icon[libListItemIcon] {
-                font-size: 8px;
-                width: 8px;
-                height: 8px;
-                /* Center the 8px dot in same visual space as 24px icon */
-                /* 8px + 24px + 16px = 48px, so dot: 16px + 8px + 24px = 48px */
-                margin-left: 16px;
-                margin-right: 24px;
+                font-size: 0.5rem;
+                width: 0.5rem;
+                height: 0.5rem;
+                /* Center the 0.5rem dot in the same 3rem visual column as a
+                   full-size icon: 0.5 + 1.5 + 1 = 1 + 0.5 + 1.5 = 3rem */
+                margin-left: 1rem;
+                margin-right: 1.5rem;
             }
 
             /* Stacked text column (label + sublabel) */
@@ -358,15 +365,17 @@ import type {
             /* Trailing slot on an item row (consumer-supplied template). The
                lib owns the layout; content and colors come from the template. */
             .lib-sidenav-nav-item-trailing {
-                font-size: 1rem;
+                font-size: var(--ui-body-large-size);
                 font-weight: 500;
                 flex-shrink: 0;
                 text-align: right;
             }
 
-            /* Secondary line under the item label */
+            /* Secondary line under the item label. label-large, not smaller:
+               captions are informational text and hold the readable floor. */
             .lib-sidenav-nav-item-sublabel {
-                font-size: 0.7rem;
+                font-size: var(--ui-label-large-size);
+                line-height: var(--ui-label-large-line-height);
                 color: var(--ui-on-surface-variant);
                 font-variant-numeric: tabular-nums;
             }
@@ -374,7 +383,7 @@ import type {
             /* List item adjustments */
             .lib-sidenav-nav .lib-list-item {
                 height: auto;
-                min-height: 48px;
+                min-height: 3rem;
             }
 
             .lib-sidenav-nav lib-divider {
@@ -385,13 +394,6 @@ import type {
                .lib-expansion-panel__body). */
             .lib-sidenav-nav-expansion .lib-expansion-panel__body {
                 padding: 0;
-            }
-
-            /* Dark mode hover effects */
-            html.dark .lib-sidenav-nav-expansion-header .lib-expansion-panel__header:hover,
-            html.dark .lib-sidenav-nav a[libListItem]:hover:not(.disabled),
-            html.dark .lib-sidenav-nav button[libListItem]:hover:not(:disabled) {
-                background-color: rgba(255, 255, 255, 0.08);
             }
 
             /* Secondary action container */
@@ -407,11 +409,11 @@ import type {
 
             .lib-sidenav-nav-secondary-action {
                 position: absolute;
-                right: 8px;
+                right: 0.5rem;
                 top: 50%;
                 transform: translateY(-50%);
-                width: 32px;
-                height: 32px;
+                width: 2rem;
+                height: 2rem;
                 border: none;
                 background: transparent;
                 border-radius: 50%;
@@ -420,13 +422,13 @@ import type {
                 align-items: center;
                 justify-content: center;
                 opacity: 0;
-                transition: opacity 0.15s ease;
+                transition: opacity var(--ui-motion-duration-quick) var(--ui-motion-ease-standard);
             }
 
             .lib-sidenav-nav-secondary-action lib-icon {
-                font-size: 18px;
-                width: 18px;
-                height: 18px;
+                font-size: 1.125rem;
+                width: 1.125rem;
+                height: 1.125rem;
                 color: var(--ui-on-surface-variant);
             }
 
@@ -436,21 +438,18 @@ import type {
             }
 
             .lib-sidenav-nav-secondary-action:hover {
-                background-color: rgba(0, 0, 0, 0.08);
-            }
-
-            html.dark .lib-sidenav-nav-secondary-action:hover {
-                background-color: rgba(255, 255, 255, 0.12);
+                background-color: color-mix(in srgb, var(--ui-on-surface) 10%, transparent);
             }
 
             /* One shared right column for ALL item rows — with or without a
                secondary action — so trailing content stays vertically aligned:
-               8px action inset + 32px action button + 4px gap = 44px. Rows
-               without an action reserve the same footprint on purpose; the
-               section header lines its trailing slot up on the same 44px edge
-               (see the header padding + chevron rules above). */
+               0.5rem action inset + 2rem action button + 0.25rem gap =
+               2.75rem. Rows without an action reserve the same footprint on
+               purpose; the section header lines its trailing slot up on the
+               same 2.75rem edge (see the header padding + chevron rules
+               above). */
             .lib-sidenav-nav-item-container button[libListItem] {
-                padding-right: 44px;
+                padding-right: 2.75rem;
             }
         `,
     ],

@@ -3,17 +3,18 @@ import {
     Component,
     DestroyRef,
     computed,
-    ElementRef,
     Injector,
     afterNextRender,
     effect,
     inject,
     input,
+    output,
     Renderer2,
     signal,
     untracked,
     viewChild,
 } from '@angular/core';
+import type { ElementRef } from '@angular/core';
 import { LibMotionService } from '@singularity/ngx-ui';
 import { ThemeMode, ThemeService } from '@singularity/ngx-utils';
 import {
@@ -63,9 +64,18 @@ import { isTouchOnly } from './render-budget';
  * Motion is gated on `LibMotionService.enabled()`, not a hand-written media
  * query — ticket #57 collapsed 63 of those onto the service, and the service
  * also carries the app-level motion switch that a media query would miss.
+ *
+ * MOUNTING IT. Once, in the app shell above the router outlet — not inside a
+ * page. A route change would otherwise destroy it, refetch the star catalogue,
+ * rebuild the renderer and replay the loader; here the route only decides
+ * whether the city is on. Everything a consumer has to supply — where the
+ * data is served from, what may be dragged, what may not — is an input, and
+ * the defaults are the ones ttbudget.com uses. See the package README,
+ * especially the asset glob and the attribution requirement that comes with
+ * the data.
  */
 @Component({
-    selector: 'app-night-sky',
+    selector: 'ngx-sky',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './night-sky.component.html',
@@ -80,6 +90,84 @@ import { isTouchOnly } from './render-budget';
 export class NightSkyComponent {
     /** The 3D city over the stars. Off on the pages that are for reading. */
     readonly city = input(true);
+
+    /**
+     * Where `stars.bin`, `constellations.bin`, `city.bin` and
+     * `city-ground.bin` are served from.
+     *
+     * The data ships with this package under `assets/sky/`; a consumer copies
+     * it into its own output with an `angular.json` assets glob and tells the
+     * component where it landed. `/sky` is what that glob produces by default,
+     * so most apps never set this — see the README.
+     */
+    readonly assetBase = input('/sky');
+
+    /**
+     * What the drag listener is attached to — NOT the canvas.
+     *
+     * The canvas is the backdrop and every content band sits above it, so a
+     * pointerdown lands on a `<section>` and never reaches us. The listener
+     * has to sit on a common ancestor of both. `document.body` always is one,
+     * which is why it is the default.
+     *
+     * A string is resolved as a selector: `closest()` from inside this
+     * component first (an ancestor), then `document.querySelector` (anything
+     * else on the page), then `document.body`. Passing an element skips all
+     * of that.
+     */
+    readonly surface = input<HTMLElement | string | null>(null);
+
+    /**
+     * The region a drag may START in, as a selector matched with `closest`.
+     *
+     * The surface above is deliberately huge; this says where turning the sky
+     * is the gesture someone meant. A drag that starts over body copy is
+     * someone selecting a sentence.
+     */
+    readonly dragSelector = input('[data-sky-drag]');
+
+    /**
+     * Extra selectors that never start a drag, on top of the built-in list of
+     * things with their own click behaviour (links, buttons, form controls,
+     * `[role="button"]`).
+     *
+     * This is where an app names its own chrome — `app-site-header`,
+     * `app-site-footer`. Those names belong to the consumer, so the library
+     * takes them as an input rather than knowing them.
+     */
+    readonly nonDraggable = input<readonly string[]>([]);
+
+    /**
+     * Whether dragging exists at all. Which GESTURES drag is still decided per
+     * event inside the renderer: mouse and pen do, touch never does.
+     */
+    readonly interactive = input(true);
+
+    /**
+     * Frame cap. Unset means 60, or 30 on a device that cannot drag — where
+     * nothing but the twinkle moves, and the saved frames pay for drawing at
+     * the screen's own resolution instead of two-thirds of it.
+     */
+    readonly maxFps = input<number | undefined>(undefined);
+
+    /** Device pixels per frame either canvas may fill — see render-budget.ts. */
+    readonly pixelBudget = input<number | undefined>(undefined);
+
+    /** Expose GPU/CPU frame time on `window.__skyStats`. Measurement only. */
+    readonly stats = input(false);
+
+    /**
+     * Both canvases are up and the loader has gone. Fires once per boot; a
+     * teardown (theme crossfade, destroy) and re-boot fires it again.
+     */
+    readonly ready = output<void>();
+
+    /**
+     * The constellation under the pointer, or null when it leaves one. The
+     * component already draws its own tooltip from this; the output is for
+     * consumers that want to do something else with it too.
+     */
+    readonly hover = output<SkyHover | null>();
 
     protected readonly motion = inject(LibMotionService);
     private readonly theme = inject(ThemeService);
@@ -146,6 +234,7 @@ export class NightSkyComponent {
     private readonly tipEl = viewChild<ElementRef<HTMLElement>>('tip');
 
     private onSkyHover(h: SkyHover | null): void {
+        this.hover.emit(h);
         if (!h) {
             this.tip.set(null);
             return;
@@ -180,7 +269,26 @@ export class NightSkyComponent {
 
     /** The first reveal waits for the sky and, if the first route has one, the city. */
     private reveal(): void {
-        if (this.skyUp && this.cityDone) this.fieldUp.set(true);
+        if (!this.skyUp || !this.cityDone) return;
+        // `reveal()` is called from several places and most calls are no-ops;
+        // only the transition is worth telling a consumer about.
+        if (untracked(this.fieldUp)) return;
+        this.fieldUp.set(true);
+        this.ready.emit();
+    }
+
+    /**
+     * The drag listener's host. See the `surface` input for why a string is
+     * resolved against an ancestor first.
+     */
+    private resolveSurface(from: Element): HTMLElement {
+        const s = this.surface();
+        if (s instanceof HTMLElement) return s;
+        if (typeof s === 'string' && s) {
+            const found = from.closest<HTMLElement>(s) ?? document.querySelector<HTMLElement>(s);
+            if (found) return found;
+        }
+        return document.body;
     }
 
     constructor() {
@@ -191,10 +299,20 @@ export class NightSkyComponent {
         // created and destroyed as the route turns it on and off.
         afterNextRender(() => {
             const flag = new URLSearchParams(location.search).get('city') ?? '';
-            const stats = flag.includes('stats');
+            // `?city=stats` turns the frame counter on without a rebuild; the
+            // input turns it on for a consumer that always wants it.
+            const stats = flag.includes('stats') || untracked(this.stats);
             // No hover and a coarse pointer: a phone or tablet. The sky cannot
             // be dragged there, so half the frames buys the full resolution.
-            const maxFps = isTouchOnly() ? 30 : 60;
+            const maxFps = untracked(this.maxFps) ?? (isTouchOnly() ? 30 : 60);
+            const pixelBudget = untracked(this.pixelBudget);
+            // Read once, not tracked: these configure a boot, and re-reading
+            // them reactively would tear a live renderer down and rebuild it
+            // — which is exactly what the `fieldHost` note below warns about.
+            const base = untracked(this.assetBase);
+            const interactive = untracked(this.interactive);
+            const dragSelector = untracked(this.dragSelector);
+            const nonDraggable = untracked(this.nonDraggable);
 
             // ---- the sky, once ----
             effect(
@@ -217,19 +335,23 @@ export class NightSkyComponent {
                     void import('./star-field')
                         .then(({ startStarField }) =>
                             startStarField(el, {
-                                // Always armed. Which gestures actually drag is
-                                // decided per event from `pointerType` inside
-                                // the renderer: mouse and pen do, touch never
-                                // does.
-                                interactive: true,
+                                // Armed by default. Which gestures actually
+                                // drag is decided per event from `pointerType`
+                                // inside the renderer: mouse and pen do, touch
+                                // never does.
+                                interactive,
                                 animate: untracked(() => this.motion.enabled()),
                                 stats,
                                 maxFps,
+                                pixelBudget,
                                 day: untracked(() => this.day()),
-                                // The app shell, not a page: the sky outlives
-                                // pages now, and content sections let the
-                                // gesture bubble up to it.
-                                surface: el.closest<HTMLElement>('.marketing-app') ?? document.body,
+                                base,
+                                // An ancestor of the canvas AND of the content
+                                // bands above it: the sky outlives pages, and
+                                // content sections let the gesture bubble up.
+                                surface: untracked(() => this.resolveSurface(el)),
+                                dragSelector,
+                                nonDraggable,
                                 drawGround: false,
                                 onFrame: (yaw, pitch) => this.cityHandle?.setView(yaw, pitch),
                                 onHover: h => this.onSkyHover(h),
@@ -310,7 +432,9 @@ export class NightSkyComponent {
                             startCity(cityEl, {
                                 animate: untracked(() => this.motion.enabled()),
                                 maxFps,
+                                pixelBudget,
                                 day: untracked(() => this.day()),
+                                base,
                             }),
                         )
                         .then(c => {

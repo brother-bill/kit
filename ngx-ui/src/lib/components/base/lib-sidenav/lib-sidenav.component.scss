@@ -31,7 +31,7 @@
     box-sizing: border-box;
     overflow: hidden;
     background-color: var(--ui-surface-container-low);
-    width: var(--lib-sidenav-width, 280px);
+    width: var(--lib-sidenav-width, 17.5rem);
 }
 
 // Rail width no longer needs !important: LibResizableDirective clears its
@@ -39,7 +39,7 @@
 // inline flex-basis anymore. Same specificity as `.lib-sidenav` but declared
 // later, so it wins by source order.
 .lib-sidenav--rail {
-    width: var(--lib-sidenav-rail-width, 88px);
+    width: var(--lib-sidenav-rail-width, 5.5rem);
 }
 
 .lib-sidenav-main-content {
@@ -58,8 +58,11 @@
 
 // ===== Side (docked) mode =====
 // Drawer is an in-flow flex column; closing collapses its width.
+// Motion rides the shared tokens (see _motion.scss), so the drawer, the rail
+// collapse and the overlay all ease consistently and switch off together
+// under prefers-reduced-motion / .ui-motion-reduced.
 .lib-sidenav-container.is-side .lib-sidenav {
-    transition: width 0.25s ease;
+    transition: width var(--ui-motion-move);
 }
 .lib-sidenav-container.is-side .lib-sidenav:not(.is-open) {
     width: 0;
@@ -80,8 +83,8 @@
     left: 0;
     z-index: 20;
     transform: translateX(-100%);
-    transition: transform 0.3s ease;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    transition: transform var(--ui-motion-duration-slow) var(--ui-motion-ease-standard);
+    box-shadow: var(--ui-level3);
 
     &.is-end {
         left: auto;
@@ -151,7 +154,7 @@
     justify-content: center;
     align-items: center;
     height: auto;
-    min-height: 64px;
+    min-height: 4rem;
     padding: 6px 4px;
     gap: 4px;
 }
@@ -164,13 +167,17 @@
     width: 100%;
     align-items: center;
 }
+// Rail captions are still navigation text, so they hold the readable-label
+// floor (label-large, rem) rather than a fixed 11px that ignores the root
+// font-size. Long labels wrap instead of clipping.
 .lib-sidenav--rail .lib-list-item__title,
 .lib-sidenav--rail .lib-sidenav-nav-item-label {
-    font-size: 11px;
+    font-size: var(--ui-label-large-size);
     line-height: 1.2;
-    letter-spacing: 0.5px;
-    font-weight: 500;
+    letter-spacing: var(--ui-label-large-tracking);
+    font-weight: var(--ui-label-large-weight);
     white-space: normal;
+    overflow-wrap: anywhere;
     text-overflow: clip;
     text-align: center;
 }
@@ -179,7 +186,7 @@
 .lib-sidenav--rail .lib-sidenav-nav-expansion-header .lib-expansion-panel__header {
     padding: 6px 4px;
     height: auto;
-    min-height: 64px;
+    min-height: 4rem;
 }
 .lib-sidenav--rail .lib-sidenav-nav-expansion-title {
     flex-direction: column;
@@ -193,10 +200,11 @@
     margin: 0;
 }
 .lib-sidenav--rail .lib-sidenav-nav-expansion-title > span {
-    font-size: 11px;
+    font-size: var(--ui-label-large-size);
     line-height: 1.2;
-    letter-spacing: 0.5px;
-    font-weight: 500;
+    letter-spacing: var(--ui-label-large-tracking);
+    font-weight: var(--ui-label-large-weight);
+    overflow-wrap: anywhere;
     text-align: center;
 }
 

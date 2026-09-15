@@ -76,14 +76,20 @@ export class LibBtnLoadingDirective implements OnDestroy {
     private spinnerRef?: ComponentRef<LibSpinnerComponent>;
     private originalDisabled?: boolean;
     private originalAriaLabel: string | null = null;
+    private wasLoading = false;
 
     constructor() {
-        // Watch for loading changes
+        // Watch for loading changes. hideLoading() only runs after a real
+        // loading phase: the effect's first run (loading=false) must not
+        // "restore" state it never saved — removeAttribute('disabled') there
+        // clobbers a [disabled] binding that was true at first render.
         effect(() => {
             const isLoading = this.loading();
             if (isLoading) {
+                this.wasLoading = true;
                 this.showLoading();
-            } else {
+            } else if (this.wasLoading) {
+                this.wasLoading = false;
                 this.hideLoading();
             }
         });
