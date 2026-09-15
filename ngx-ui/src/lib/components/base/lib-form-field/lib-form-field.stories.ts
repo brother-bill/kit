@@ -56,7 +56,31 @@ const meta: Meta<LibFormFieldComponent> = {
 export default meta;
 type Story = StoryObj<LibFormFieldComponent>;
 
-export const Default: Story = {};
+/**
+ * Reads the effective `::placeholder` colour off a control. Returns the
+ * computed string so a caller can assert on transparency either way.
+ */
+async function placeholderColor(el: Element): Promise<string> {
+    return getComputedStyle(el, '::placeholder').color;
+}
+
+const TRANSPARENT = /transparent|rgba\([^)]*,\s*0\)/;
+
+export const Default: Story = {
+    /**
+     * The other half of the NoLabelPlaceholderOnly guard below: a LABELLED
+     * single-line field must keep hiding its placeholder at rest, because the
+     * resting label sits in the same place. Only the label-less case was
+     * guarded, so nothing would have caught the policy being inverted.
+     */
+    play: async ({ canvasElement }) => {
+        const { expect, waitFor } = await import('storybook/test');
+        const input = canvasElement.querySelector<HTMLInputElement>('input.lib-input');
+        await waitFor(async () => {
+            await expect(await placeholderColor(input!)).toMatch(TRANSPARENT);
+        });
+    },
+};
 
 export const WithPrefixAndSuffix: Story = {
     render: (args) => ({
@@ -105,9 +129,107 @@ export const NoLabelPlaceholderOnly: Story = {
         const { expect, waitFor } = await import('storybook/test');
         const input = canvasElement.querySelector<HTMLInputElement>('input.lib-input');
         await waitFor(async () => {
-            const color = getComputedStyle(input!, '::placeholder').color;
             // Must not be transparent while resting with no label to float.
-            await expect(color).not.toMatch(/transparent|rgba\(0,\s*0,\s*0,\s*0\)/);
+            await expect(await placeholderColor(input!)).not.toMatch(TRANSPARENT);
         });
     },
+};
+
+/**
+ * Multi-line usage. A textarea gets its own box/label geometry: the box
+ * top-aligns, the resting label sits on the first line of text, and floating
+ * lifts it onto the outline instead of a flat 24px from the box's centre —
+ * which on a 3-row control landed it in the middle of the body, on top of the
+ * placeholder it had just revealed.
+ *
+ * Also the resize-grip case: the control is inset from the outline so the
+ * native grip in its bottom-right corner is not sitting on the border or
+ * inside the 8px corner radius.
+ */
+export const Textarea: Story = {
+    render: (args) => ({
+        props: args,
+        template: `
+            <lib-form-field [reserveSubscript]="reserveSubscript" style="width: 360px;">
+                <lib-label>Task</lib-label>
+                <textarea
+                    libInput
+                    rows="3"
+                    placeholder="Give the whole task up front — nobody is there to answer questions mid-run."></textarea>
+                <lib-hint>Handed to the agent verbatim.</lib-hint>
+            </lib-form-field>
+        `,
+    }),
+    play: async ({ canvasElement }) => {
+        const { expect, waitFor } = await import('storybook/test');
+        const field = canvasElement.querySelector<HTMLElement>('lib-form-field');
+        const textarea = canvasElement.querySelector<HTMLTextAreaElement>('textarea.lib-input');
+        await waitFor(async () => {
+            // The variant has to be detected from the control's type, with no
+            // modifier class asked of the consumer.
+            await expect(field!.classList.contains('lib-form-field--textarea')).toBe(true);
+            // Resting: the label is ON the first line, so the placeholder
+            // stays hidden exactly as it does for a single-line field.
+            await expect(await placeholderColor(textarea!)).toMatch(TRANSPARENT);
+        });
+    },
+};
+
+/**
+ * The state the bug report was about: focused, empty, so the label floats and
+ * the placeholder is revealed. The two must not occupy the same line.
+ */
+export const TextareaFocused: Story = {
+    ...Textarea,
+    play: async ({ canvasElement }) => {
+        const { expect, waitFor } = await import('storybook/test');
+        const field = canvasElement.querySelector<HTMLElement>('lib-form-field');
+        const label = canvasElement.querySelector<HTMLElement>('.lib-form-field__label');
+        const box = canvasElement.querySelector<HTMLElement>('.lib-form-field__box');
+        const textarea = canvasElement.querySelector<HTMLTextAreaElement>('textarea.lib-input');
+        textarea!.focus();
+        await waitFor(async () => {
+            await expect(field!.classList.contains('lib-form-field--floating')).toBe(true);
+            // Revealed, and readable rather than transparent.
+            await expect(await placeholderColor(textarea!)).not.toMatch(TRANSPARENT);
+            // Notched onto the box's TOP outline. The flat 24px-from-centre
+            // lift put this ~45px lower — mid-body, over the placeholder's
+            // first line — on a 3-row control.
+            const labelBox = label!.getBoundingClientRect();
+            const boxBox = box!.getBoundingClientRect();
+            const labelCentre = labelBox.top + labelBox.height / 2;
+            await expect(Math.abs(labelCentre - boxBox.top)).toBeLessThan(4);
+        });
+    },
+};
+
+/**
+ * Hint rhythm. The subscript strip is always reserved, so a field with no
+ * hint ends with a gap and a field WITH one spends that band on the text —
+ * which made stacked hinted fields read as touching. The gap under a
+ * populated subscript is the library's, not each consumer's grid's.
+ */
+export const StackedWithHints: Story = {
+    render: (args) => ({
+        props: args,
+        template: `
+            <div style="display: grid; gap: 4px; width: 360px;">
+                <lib-form-field [reserveSubscript]="reserveSubscript">
+                    <lib-label>Branch</lib-label>
+                    <input libInput placeholder="fleet/pmd-boss-rework" />
+                    <lib-hint>The agent is told to work on it.</lib-hint>
+                </lib-form-field>
+                <lib-form-field [reserveSubscript]="reserveSubscript">
+                    <lib-label>Turn cap</lib-label>
+                    <input libInput type="number" placeholder="no cap" />
+                    <lib-hint>Cost grows with the square of run length.</lib-hint>
+                </lib-form-field>
+                <lib-form-field [reserveSubscript]="reserveSubscript">
+                    <lib-label>Leases</lib-label>
+                    <textarea libInput rows="2" placeholder="repo:singularity:apps/pmd-online/**"></textarea>
+                    <lib-hint>One per line.</lib-hint>
+                </lib-form-field>
+            </div>
+        `,
+    }),
 };
