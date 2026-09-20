@@ -50,6 +50,10 @@ const meta: Meta<LibGridTableComponent<Person>> = {
     component: LibGridTableComponent,
     tags: ['autodocs'],
     decorators: [moduleMetadata({ imports: [LibGridTableComponent] })],
+    // Play-function assertions in this file are a real gate: a failed
+    // interaction fails the suite. See `playGate` in .storybook/test-runner.ts
+    // — without it every `await expect(...)` below is decorative.
+    parameters: { playGate: true },
     argTypes: {
         selectionMode: {
             control: 'inline-radio',
@@ -215,6 +219,7 @@ type TwoStageStory = StoryObj<StoryTwoStageGridComponent>;
  * stop only while its row is selected.
  */
 export const TwoStageActivation: TwoStageStory = {
+    parameters: { playGate: true },
     decorators: [moduleMetadata({ imports: [StoryTwoStageGridComponent] })],
     render: () => ({ template: `<lib-story-two-stage-grid />` }),
     play: async ({ canvasElement }) => {
@@ -258,10 +263,14 @@ export const TwoStageActivation: TwoStageStory = {
 };
 
 /**
- * The default `immediate` mode, unchanged: one click both selects the row and
- * opens the picker. Every consumer that has not opted in still gets this.
+ * The default `immediate` mode, unchanged. A click on a cell's control goes
+ * straight to that control — no selection stage in front of it — and,
+ * as before two-stage existed, does not select the row either (the grid leaves
+ * clicks on buttons/inputs/links to the widget). Selection comes from clicking
+ * the row itself. Every consumer that has not opted in still gets exactly this.
  */
 export const ImmediateActivation: TwoStageStory = {
+    parameters: { playGate: true },
     decorators: [moduleMetadata({ imports: [StoryTwoStageGridComponent] })],
     render: () => ({
         template: `<lib-story-two-stage-grid rowActivation="immediate" />`,
@@ -279,8 +288,19 @@ export const ImmediateActivation: TwoStageStory = {
 
         await waitFor(() => expect(row(2)).toBeTruthy());
 
+        // The very first click reaches the control — no selection stage.
         await userEvent.click(row(2).querySelector<HTMLButtonElement>('.date-trigger')!);
         await waitFor(() => expect(count()).toBe(1));
-        await expect(row(2).getAttribute('aria-selected')).toBe('true');
+        await expect(row(2).getAttribute('aria-selected')).toBe('false');
+
+        // Clicking the row itself is what selects in this mode.
+        await userEvent.click(row(2).querySelectorAll<HTMLElement>('td')[2]);
+        await waitFor(() => expect(row(2).getAttribute('aria-selected')).toBe('true'));
+        await expect(count()).toBe(1);
+
+        // And every control stays reachable by keyboard, selected or not.
+        await expect(
+            row(1).querySelector<HTMLButtonElement>('.date-trigger')!.getAttribute('tabindex'),
+        ).toBe(null);
     },
 };
