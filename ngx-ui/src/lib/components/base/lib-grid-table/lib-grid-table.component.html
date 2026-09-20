@@ -94,6 +94,7 @@
             role="grid"
             class="lib-grid-table body-table"
             [class.has-selection]="selectionMode() !== 'none'"
+            [class.two-stage-rows]="rowActivation() === 'two-stage'"
             [attr.aria-label]="ariaLabel()"
             [attr.aria-labelledby]="ariaLabelledby()"
             [attr.aria-colcount]="totalColumnCount()">

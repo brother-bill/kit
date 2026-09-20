@@ -102,6 +102,13 @@
                 }
             }
 
+            // Two-stage activation: an unselected row's first click is a
+            // selection, so the whole row reads as one target rather than a
+            // strip of independent controls.
+            &.two-stage-rows tbody tr.data-row:not(.selected) {
+                cursor: pointer;
+            }
+
             // Cell styling
             tbody tr td {
                 padding: 8px 12px;
