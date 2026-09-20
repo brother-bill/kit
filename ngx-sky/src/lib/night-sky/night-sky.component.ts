@@ -467,6 +467,19 @@ export class NightSkyComponent {
                 { injector: this.injector },
             );
 
+            // The motion preference, live — not just at boot. `motion.enabled()`
+            // already tracks the OS media query; this is what lets a site-wide
+            // toggle reach a renderer that is already running instead of only
+            // the next one that boots.
+            effect(
+                () => {
+                    const animate = this.motion.enabled();
+                    this.sky?.setAnimate(animate);
+                    this.cityHandle?.setAnimate(animate);
+                },
+                { injector: this.injector },
+            );
+
             // The tooltip lives in the browser's top layer (`popover`), because
             // this host is a fixed, z-index 0 stacking context under every
             // content band and nothing inside it could otherwise show above
