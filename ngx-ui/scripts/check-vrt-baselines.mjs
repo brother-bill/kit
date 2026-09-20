@@ -24,6 +24,18 @@
  * It deliberately claims nothing about the pixels. A baseline that exists but
  * has gone stale is drift, and drift is `vrt.yml`'s job.
  *
+ * DO NOT VALIDATE THIS AGAINST JEST'S `Snapshots:` LINE. It undercounts, badly
+ * and silently, and it is not even stable: two full runs over the same 193
+ * passing tests and 177 eligible stories reported 169 and 166. lib-timeline
+ * alone reports 2 for 5 — and deleting those five baselines writes all five
+ * straight back, so the assertions do happen and the summary is simply
+ * miscounting. jest-image-snapshot hand-increments `snapshotState`, and doing
+ * that from an async `postVisit` under `jest.retryTimes(2)` drops increments.
+ * Measured 2026-09-20; it cost half an hour to not be a bug.
+ * The two trustworthy oracles are the ones this file was checked against:
+ * `storybook-static/index.json` for the story set (193 ids, exact match), and
+ * which files reappear after deletion for the screenshot set.
+ *
  * THE ID ALGORITHM IS STORYBOOK'S, NOT OURS. A story id is
  * `toId(title, storyNameFromExport(exportName))`. Reimplementing that is how
  * this check would silently start looking for filenames Storybook never
