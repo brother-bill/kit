@@ -483,8 +483,78 @@ async function sweepTextSpacing(page: Page, storyId: string): Promise<void> {
     }
 }
 
+/**
+ * Play-function failures did not fail this suite, and that made every
+ * `await expect(...)` written in a play function across this library
+ * decorative. Measured on this tree: an unconditional `throw` added to a
+ * grid-table story left the run green. Two things had to line up for that.
+ *
+ * 1. `@storybook/test-runner` 0.24 does not surface a Storybook 10 play
+ *    failure. The preview still emits `playFunctionThrewException`, but the
+ *    `storyFinished` that follows reports `status: "success"`, and that is
+ *    what the runner reads. So we listen for the exception ourselves.
+ * 2. `jest.retryTimes(2)` (jest-retry-setup.js) then hid what we raised. On a
+ *    retry the runner asks for the story that is *already* current, the
+ *    preview answers `storyUnchanged`, and the play function does not re-run —
+ *    so attempt two reports no failure and the suite goes green. A broken
+ *    interaction cannot be flushed out by asking again, so a play failure is
+ *    remembered per story id for the life of the worker and re-raised on every
+ *    later attempt. Infrastructure flakes ("__test is not defined",
+ *    mid-evaluation navigations) never emit this event and still get retried.
+ *
+ * OPT-IN, and that is a deliberate half-measure with a deadline on it.
+ * Switching the gate on for every story turned the suite red immediately, on
+ * five components this change does not touch:
+ *
+ *   base-command-bar--panel-below-explicit-open   panel top 58 < bar bottom 63
+ *   base-disclosure--keyboard-operation           expected false to be true
+ *   base-grid-calendar--fit-month-at-768          \
+ *   base-object-cell--*                            > load-sensitive; these
+ *   base-capacity-meter--*                        /  three did not reproduce
+ *                                                    on a second full run
+ *
+ * Those assertions have never actually run as gates, so nobody knows whether
+ * they describe broken components or stale expectations, and answering that
+ * for five components is its own piece of work. Turning the gate on globally
+ * here would have landed a red — and partly flaky — suite. So stories opt in
+ * with `parameters: { playGate: true }`, and the list above is the backlog:
+ * fix each story (or the component behind it), opt it in, delete its line.
+ * When the list is empty, make the gate the default and delete the parameter.
+ */
+const playFailuresByStory = new Map<string, string>();
+
+function installPlayFailureListener(): void {
+    const w = window as unknown as {
+        __ngxUiPlayHookInstalled?: boolean;
+        __ngxUiPlayFailure?: string | null;
+        __STORYBOOK_ADDONS_CHANNEL__?: {
+            on: (event: string, cb: (payload: unknown) => void) => void;
+        };
+    };
+    w.__ngxUiPlayFailure = null;
+    if (w.__ngxUiPlayHookInstalled) return;
+
+    const channel = w.__STORYBOOK_ADDONS_CHANNEL__;
+    if (!channel) return;
+    w.__ngxUiPlayHookInstalled = true;
+
+    const describe = (value: unknown): string => {
+        if (value === null || value === undefined) return 'unknown error';
+        if (typeof value === 'string') return value;
+        const err = value as { message?: string; stack?: string };
+        return err.stack ?? err.message ?? JSON.stringify(value);
+    };
+
+    for (const event of ['playFunctionThrewException', 'storyThrewException']) {
+        channel.on(event, (error: unknown) => {
+            w.__ngxUiPlayFailure = describe(error);
+        });
+    }
+}
+
 const config: TestRunnerConfig = {
     async preVisit(page) {
+        await page.evaluate(installPlayFailureListener);
         await page.evaluate(
             ([lookValue, modeValue, contrastValue]) => {
                 const channel = (
@@ -536,6 +606,23 @@ const config: TestRunnerConfig = {
         //
         // So: read the context in the document `__test` just ran in.
         const storyContext = await getStoryContext(page, context);
+
+        // Re-raise a play-function failure before any of the checks below: a
+        // story whose interactions did not hold has nothing worth
+        // screenshotting, and the error naming the assertion is the useful
+        // output. See installPlayFailureListener for why this is needed.
+        if (storyContext.parameters?.['playGate'] === true) {
+            const playFailure = await page.evaluate(
+                () =>
+                    (window as unknown as { __ngxUiPlayFailure?: string | null })
+                        .__ngxUiPlayFailure,
+            );
+            if (playFailure) playFailuresByStory.set(context.id, playFailure);
+            const remembered = playFailuresByStory.get(context.id);
+            if (remembered) {
+                throw new Error(`Play function failed in ${context.id}:\n${remembered}`);
+            }
+        }
 
         // NOW wait, and note what this wait is for: it is for the SCREENSHOT.
         // Fonts still swapping when the shutter opens is drift nobody caused.
