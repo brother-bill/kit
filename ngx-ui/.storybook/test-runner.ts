@@ -23,6 +23,24 @@ type Page = Parameters<NonNullable<TestRunnerConfig['postVisit']>>[0];
  * against WCAG AA using the actually-painted colors. Stories can opt out via
  * `parameters: { hoverContrast: { disable: true } }`.
  *
+ * Contrast holding is not the same claim as "hover did something" — a
+ * treatment that no-ops (background swaps to a token that happens to equal
+ * whatever is already painted) passes the contrast check trivially, because
+ * nothing visible changed. Stories that need the stronger claim opt in with
+ * `parameters: { hoverContrast: { requireChange: true } }`, which additionally
+ * diffs each hovered element's own background plus its `::before`/`::after`
+ * background+opacity before vs after a real (Playwright, not `userEvent`)
+ * hover and fails if they're identical.
+ *
+ * Neither of the above catches a hover treatment that changes color but
+ * happens to change it *to* whatever the surrounding surface already is (the
+ * `lib-expansion-panel` dialog-blend bug) — the element's own paint is
+ * different from its resting state, so `requireChange` is satisfied, and if
+ * no text sits directly on it `checkHoveredElementContrast` never looks at it.
+ * `parameters: { hoverContrast: { requireDistinctFromAncestor: true } }` adds
+ * that check: composite the hovered element's own background/state-layer and
+ * compare it to its nearest ancestor's resolved background, failing if equal.
+ *
  * Visual regression (opt-in): STORYBOOK_VRT=1 additionally screenshots every
  * story after its checks pass and compares against the committed baseline in
  * `.storybook/__image_snapshots__` (per look/mode). Pixel output depends on
@@ -210,7 +228,108 @@ function checkHoveredElementContrast(el: Element): string | null {
     return failures.length > 0 ? failures.join(' | ') : null;
 }
 
-async function sweepHoverContrast(page: Page, storyId: string): Promise<void> {
+/**
+ * Serializes the paint-relevant hover-affecting properties of an element and
+ * its `::before`/`::after` pseudos, so a caller can diff a real, resting-state
+ * capture against a real, hovered-state capture and confirm the interaction
+ * actually painted something — not just that whatever is visible still has
+ * adequate contrast (which a hover treatment that silently no-ops would also
+ * pass, e.g. `lib-expansion-panel`'s header blending into a CDK dialog's
+ * background because its hover token happened to equal the dialog's own).
+ */
+function hoverPaintSignature(el: Element): string {
+    const own = getComputedStyle(el);
+    const before = getComputedStyle(el, '::before');
+    const after = getComputedStyle(el, '::after');
+    return JSON.stringify([
+        own.backgroundColor,
+        own.boxShadow,
+        before.backgroundColor,
+        before.opacity,
+        after.backgroundColor,
+        after.opacity,
+    ]);
+}
+
+/**
+ * Runs inside the browser against the currently-hovered element: computes its
+ * own effective paint color (own background, with any `::before`/`::after`
+ * state-layer overlay composited on top) and compares it against EVERY
+ * ancestor's own resolved background, not just the nearest one — a nearer
+ * ancestor's own (different) background does not shield a match further up:
+ * `lib-expansion-panel`'s own background (`--ui-surface-container`) sits
+ * between the header and a CDK dialog's background
+ * (`--ui-surface-container-high`, `styles/_components.scss`), so the header's
+ * old hover swap to that same `-high` token matched the dialog two levels up,
+ * not its immediate parent — checking only the nearest ancestor missed it
+ * entirely. Equal colors at ANY depth is the reported "dissolves into the
+ * section behind it" bug: the control's boundary vanishes into a surface
+ * behind it on hover instead of standing out. Returns a failure description,
+ * or null.
+ */
+function checkHoverBlendsIntoAncestor(el: Element): string | null {
+    type Rgba = { r: number; g: number; b: number; a: number };
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const parse = (value: string): Rgba | null => {
+        if (!ctx || !value || value === 'transparent') return null;
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = '#000';
+        ctx.fillStyle = value; // invalid values leave the previous fillStyle
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+        return { r, g, b, a: a / 255 };
+    };
+    const composite = (top: Rgba, bottom: Rgba): Rgba => ({
+        r: top.r * top.a + bottom.r * (1 - top.a),
+        g: top.g * top.a + bottom.g * (1 - top.a),
+        b: top.b * top.a + bottom.b * (1 - top.a),
+        a: 1,
+    });
+    const round = (c: Rgba): string =>
+        `${Math.round(c.r)},${Math.round(c.g)},${Math.round(c.b)}`;
+
+    let own: Rgba = { r: 255, g: 255, b: 255, a: 1 };
+    const ownBg = parse(getComputedStyle(el).backgroundColor);
+    if (ownBg) own = composite(ownBg, own);
+    for (const pseudo of ['::before', '::after'] as const) {
+        const cs = getComputedStyle(el, pseudo);
+        if (cs.content === 'none' || cs.display === 'none') continue;
+        const c = parse(cs.backgroundColor);
+        if (!c) continue;
+        const opacity = parseFloat(cs.opacity);
+        if (!opacity) continue;
+        own = composite({ ...c, a: c.a * opacity }, own);
+    }
+
+    // Every ancestor with its own resolved (non-transparent) background, all
+    // the way to the document root — not just the nearest one.
+    let ancestor = el.parentElement;
+    while (ancestor) {
+        const bg = parse(getComputedStyle(ancestor).backgroundColor);
+        if (bg && bg.a > 0) {
+            const ancestorColor = composite(bg, { r: 255, g: 255, b: 255, a: 1 });
+            if (round(own) === round(ancestorColor)) {
+                return (
+                    `Hovered <${el.tagName.toLowerCase()}> paints rgb(${round(own)}), identical ` +
+                    `to ancestor <${ancestor.tagName.toLowerCase()}>'s background — it visually ` +
+                    `dissolves into the surface behind it instead of standing out`
+                );
+            }
+        }
+        ancestor = ancestor.parentElement;
+    }
+    return null;
+}
+
+async function sweepHoverContrast(
+    page: Page,
+    storyId: string,
+    requireChange = false,
+    requireDistinctFromAncestor = false,
+): Promise<void> {
     // Freeze transitions/animations so hover styles are fully applied the
     // moment we read computed values (several components transition
     // background-color for ~150ms).
@@ -237,6 +356,9 @@ async function sweepHoverContrast(page: Page, storyId: string): Promise<void> {
                 )
                 .catch(() => true);
             if (skip || !(await handle.isVisible().catch(() => false))) continue;
+            const restSignature = requireChange
+                ? await handle.evaluate(hoverPaintSignature).catch(() => null)
+                : null;
             try {
                 // force: hover whatever is at the element's position — if it's
                 // covered, the check degrades to a resting-state re-check.
@@ -247,6 +369,24 @@ async function sweepHoverContrast(page: Page, storyId: string): Promise<void> {
             checked++;
             const failure = await handle.evaluate(checkHoveredElementContrast).catch(() => null);
             if (failure) failures.push(failure);
+
+            if (requireDistinctFromAncestor) {
+                const blend = await handle.evaluate(checkHoverBlendsIntoAncestor).catch(() => null);
+                if (blend) failures.push(`${blend} (${storyId}, ${look}/${mode})`);
+            }
+
+            if (restSignature !== null) {
+                const hoverSignature = await handle.evaluate(hoverPaintSignature).catch(() => null);
+                if (hoverSignature !== null && hoverSignature === restSignature) {
+                    const label = await handle
+                        .evaluate(el => el.outerHTML.slice(0, 80))
+                        .catch(() => '<element>');
+                    failures.push(
+                        `No visible hover change for ${label} in ${storyId} (${look}/${mode}) — ` +
+                            `background/state-layer identical before and after a real hover`,
+                    );
+                }
+            }
         }
         if (failures.length > 0) {
             throw new Error(
@@ -423,7 +563,12 @@ const config: TestRunnerConfig = {
         }
 
         if (!storyContext.parameters?.['hoverContrast']?.disable) {
-            await sweepHoverContrast(page, context.id);
+            await sweepHoverContrast(
+                page,
+                context.id,
+                !!storyContext.parameters?.['hoverContrast']?.requireChange,
+                !!storyContext.parameters?.['hoverContrast']?.requireDistinctFromAncestor,
+            );
         }
 
         // Last: it perturbs layout, so nothing may read the DOM after it.

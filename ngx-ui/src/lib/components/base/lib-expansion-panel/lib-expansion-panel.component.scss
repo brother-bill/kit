@@ -12,6 +12,7 @@
 }
 
 .lib-expansion-panel__header {
+    position: relative;
     display: flex;
     align-items: center;
     width: 100%;
@@ -24,8 +25,27 @@
     text-align: left;
     cursor: pointer;
 
-    &:hover {
-        background: var(--ui-surface-container-high);
+    // State layer, not a background swap: `--ui-surface-container-high` is an
+    // absolute token that can equal whatever surface the panel itself sits on
+    // (e.g. a CDK dialog, whose background IS `--ui-surface-container-high` —
+    // `styles/_components.scss`), which made a hovered header blend into the
+    // dialog behind it instead of standing out. A `currentColor` overlay is
+    // relative to the header's own resting background in every context, the
+    // same technique `lib-btn` uses for its hover/active layer.
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: currentColor;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+        pointer-events: none;
+    }
+    &:hover::before {
+        opacity: 0.08;
+    }
+    &:active::before {
+        opacity: 0.12;
     }
     &:focus-visible {
         outline: 2px solid var(--ui-primary);

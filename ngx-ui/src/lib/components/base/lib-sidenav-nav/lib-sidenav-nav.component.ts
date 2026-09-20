@@ -251,6 +251,15 @@ import type {
                 background-color: color-mix(in srgb, var(--ui-on-surface) 6%, transparent);
             }
 
+            /* The panel's own ::before state layer (lib-expansion-panel.
+               component.scss) would otherwise stack on top of the color-mix
+               hover above, doubling the effect. Suppress its hover step only —
+               :active still applies, since this header had no pressed-state
+               feedback of its own before. */
+            .lib-sidenav-nav-expansion-header .lib-expansion-panel__header:hover::before {
+                opacity: 0;
+            }
+
             .lib-sidenav-nav-expansion-title {
                 display: flex;
                 align-items: center;
