@@ -45,6 +45,7 @@ import type {
     GridTableFullWidthRowContext,
     GridTableSelectionChange,
     GridTableSortChange,
+    RowActivationMode,
     SelectionMode,
 } from './lib-grid-table.types';
 
@@ -121,6 +122,13 @@ export class LibGridTableComponent<T> {
 
     /** Two-way bound set of selected row keys */
     readonly selectedKeys = model<Set<string | number>>(new Set());
+
+    /**
+     * How a click / Enter / Space on a row is interpreted. Defaults to
+     * `immediate`, which is what every consumer had before two-stage existed;
+     * see {@link RowActivationMode}.
+     */
+    readonly rowActivation = input<RowActivationMode>('immediate');
 
     // ==================== Display Inputs ====================
 
@@ -275,6 +283,19 @@ export class LibGridTableComponent<T> {
     /** Tracks the desired column index for navigation through full-width rows */
     private desiredColumnIndex = 0;
 
+    /**
+     * True once the `selectedKeys` model has been copied into the service at
+     * least once. Until then the Service → Model effect must not propagate an
+     * empty service selection outward (see the effect for the full story).
+     */
+    private modelSyncedIntoService = false;
+
+    /**
+     * Bumped whenever the virtual scroller swaps the rendered row window, so
+     * the tab-order pass below re-runs for recycled rows.
+     */
+    private readonly renderedRowsTick = signal(0);
+
     // ==================== Drag Selection State ====================
     //
     // Drag selection allows users to click and drag to select multiple rows.
@@ -310,6 +331,69 @@ export class LibGridTableComponent<T> {
         // Add listeners to HOST element so we intercept BEFORE events reach
         // the table where Angular Aria Grid's handlers are attached.
         const hostElement = this.elementRef.nativeElement;
+
+        // TWO-STAGE ACTIVATION (rowActivation="two-stage").
+        //
+        // Both listeners sit on the host in the CAPTURE phase, which is the
+        // whole point: the selection model decides whether an interaction is
+        // stage 1 (select this row, nothing else) before the event has any
+        // chance to reach a cell. Cell templates stay free of
+        // `stopPropagation` — they never learn that two-stage exists.
+        hostElement.addEventListener(
+            'pointerdown',
+            (event: PointerEvent) => {
+                if (event.button !== 0) return;
+                const claim = this.resolveTwoStageTarget(event);
+                if (claim?.claimed) {
+                    // Stop the press from focusing an editor / opening a picker
+                    // in the cell underneath. The click handler below still
+                    // fires and performs the selection.
+                    event.preventDefault();
+                }
+            },
+            { capture: true },
+        );
+
+        hostElement.addEventListener(
+            'click',
+            (event: MouseEvent) => {
+                if (this.rowActivation() !== 'two-stage') return;
+
+                // A drag selection already decided this; swallow its trailing click.
+                if (this.skipNextClick) {
+                    this.skipNextClick = false;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    return;
+                }
+
+                const claim = this.resolveTwoStageTarget(event);
+                if (!claim) return;
+
+                if (claim.claimed) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.selectionService.handleClick(claim.key, event);
+                    this.emitSelectionChange(this.clickAction(event), claim.row);
+                    // pointerdown's preventDefault suppressed the native focus
+                    // move, so place the roving tab stop on the clicked cell
+                    // ourselves — the row has to stay reachable by keyboard.
+                    this.moveRovingFocusTo(claim.cell, claim.rowElement);
+                    return;
+                }
+
+                // Stage 2: the row is already selected, so the cell owns this
+                // click. Row-level expansion still applies for non-interactive
+                // targets (mobile: first tap selects, second tap expands).
+                const target = event.target as HTMLElement;
+                const onWidget =
+                    target.closest('button') ?? target.closest('input') ?? target.closest('a');
+                if (!onWidget && this.expandRowOnClick() && this.expandedRowTemplate()) {
+                    this.toggleRowExpansion(claim.key);
+                }
+            },
+            { capture: true },
+        );
 
         // POINTERDOWN: Record start position for potential drag.
         // We DON'T capture the pointer yet - let the event continue normally
@@ -619,6 +703,138 @@ export class LibGridTableComponent<T> {
             },
             { capture: true },
         );
+    }
+
+    /** The row backing a `<tr data-row-index>`, or undefined if it no longer exists. */
+    private rowDataFromElement(rowElement: HTMLElement): T | undefined {
+        const indexAttr = rowElement.getAttribute('data-row-index');
+        if (indexAttr === null) return undefined;
+        const index = parseInt(indexAttr, 10);
+        const data = this.dataSource();
+        if (index < 0 || index >= data.length) return undefined;
+        return data[index];
+    }
+
+    /**
+     * Resolve a pointer event against the two-stage selection model.
+     *
+     * Returns null when two-stage does not apply to this event at all — wrong
+     * mode, the row checkbox (which always owns its own toggle), a
+     * non-selectable full-width row, or no row under the pointer. Otherwise
+     * `claimed` says whether selection consumes the interaction.
+     */
+    private resolveTwoStageTarget(event: MouseEvent): {
+        claimed: boolean;
+        key: string | number;
+        row: T;
+        rowElement: HTMLElement;
+        cell: HTMLElement | null;
+    } | null {
+        if (this.rowActivation() !== 'two-stage') return null;
+
+        const target = event.target as HTMLElement | null;
+        if (!target) return null;
+
+        // The checkbox toggles just its own row, selected or not, at any stage.
+        if (target.closest('lib-checkbox')) return null;
+
+        const rowElement = target.closest('tr[data-row-index]') as HTMLElement | null;
+        if (!rowElement) return null;
+
+        const row = this.rowDataFromElement(rowElement);
+        if (row === undefined) return null;
+        // Grouping / recurring-header rows keep their own click handlers.
+        if (!this.checkIsRowSelectable(row)) return null;
+
+        const key = this.rowKey()(row);
+        return {
+            claimed: this.selectionService.claimsInteraction(key, event),
+            key,
+            row,
+            rowElement,
+            cell: target.closest('td') as HTMLElement | null,
+        };
+    }
+
+    /** The `selectionChange` action a modified click represents. */
+    private clickAction(event: {
+        shiftKey: boolean;
+        ctrlKey: boolean;
+        metaKey: boolean;
+    }): GridTableSelectionChange<T>['action'] {
+        if (event.shiftKey) return 'range';
+        if (event.ctrlKey || event.metaKey) return 'toggle';
+        return 'select';
+    }
+
+    /** Move the grid's single tab stop onto a cell and focus it. */
+    private moveRovingFocusTo(cell: HTMLElement | null, rowElement: HTMLElement | null): void {
+        if (!cell) return;
+        const hostEl = this.elementRef.nativeElement as HTMLElement;
+        hostEl.querySelectorAll('td[tabindex="0"], th[tabindex="0"]').forEach((el: Element) => {
+            if (el !== cell) el.setAttribute('tabindex', '-1');
+        });
+        cell.setAttribute('tabindex', '0');
+        cell.focus({ preventScroll: true });
+        this.updateLastFocusedDataCell(cell, rowElement);
+    }
+
+    /**
+     * Focusable descendants of a cell. Cells and headers are excluded at the
+     * call site — the grid's own roving tabindex owns those.
+     */
+    private static readonly CELL_WIDGET_SELECTOR =
+        'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]';
+
+    /** Attribute holding a widget's original tabindex while it is parked. */
+    private static readonly PARKED_TABINDEX_ATTR = 'data-lib-grid-parked-tabindex';
+
+    /**
+     * Two-stage's keyboard half: a row's interactive controls are tab stops
+     * only while the row is selected. Without this, Tab walks every control in
+     * every rendered row, which is the tab order a screen-reader user actually
+     * has to sit through — the pointer path alone never shows it.
+     *
+     * Runs after render against the rows the virtual scroller has materialised.
+     */
+    private syncRowTabbability(): void {
+        if (this.rowActivation() !== 'two-stage') return;
+
+        const hostEl = this.elementRef.nativeElement as HTMLElement;
+        // `data-row-key` is a string attribute; row keys may be numbers.
+        const selected = new Set<string>();
+        for (const key of this.selectionService.selectedKeys()) selected.add(String(key));
+
+        const parkedAttr = LibGridTableComponent.PARKED_TABINDEX_ATTR;
+        const rows = hostEl.querySelectorAll<HTMLElement>('tbody tr[data-row-key]');
+
+        rows.forEach(rowElement => {
+            const key = rowElement.getAttribute('data-row-key');
+            const active = key !== null && selected.has(key);
+
+            rowElement
+                .querySelectorAll<HTMLElement>(LibGridTableComponent.CELL_WIDGET_SELECTOR)
+                .forEach(el => {
+                    // The cells themselves carry the roving tab stop.
+                    if (el.tagName === 'TD' || el.tagName === 'TH') return;
+
+                    if (active) {
+                        const original = el.getAttribute(parkedAttr);
+                        if (original === null) return;
+                        el.removeAttribute(parkedAttr);
+                        if (original === '') el.removeAttribute('tabindex');
+                        else el.setAttribute('tabindex', original);
+                        return;
+                    }
+
+                    if (el.hasAttribute(parkedAttr)) return;
+                    // Already out of the tab order by the template's own doing
+                    // (the row checkbox) — leave it exactly as it is.
+                    if (el.getAttribute('tabindex') === '-1') return;
+                    el.setAttribute(parkedAttr, el.getAttribute('tabindex') ?? '');
+                    el.setAttribute('tabindex', '-1');
+                });
+        });
     }
 
     /**
@@ -1080,6 +1296,25 @@ export class LibGridTableComponent<T> {
         const cell = target.closest('td, th') as HTMLElement | null;
         if (!cell) return;
 
+        // Two-stage keyboard parity: Enter/Space on an unselected row selects
+        // it and stops there, exactly as the first click does. The cell's own
+        // control is not reachable yet anyway — syncRowTabbability() parked it.
+        if (this.rowActivation() === 'two-stage' && !target.closest('lib-checkbox')) {
+            const rowElement = cell.closest('tr[data-row-index]') as HTMLElement | null;
+            const rowData = rowElement ? this.rowDataFromElement(rowElement) : undefined;
+            if (
+                rowElement &&
+                rowData !== undefined &&
+                this.checkIsRowSelectable(rowData) &&
+                !this.selectionService.isSelected(this.rowKey()(rowData))
+            ) {
+                event.stopPropagation();
+                event.preventDefault();
+                this.selectRowByElement(rowElement, event);
+                return;
+            }
+        }
+
         // Check for full-width cell with interactive content (role="button" or similar)
         // Full-width cells often contain expandable headers or other interactive elements
         const isFullWidthCell = cell.classList.contains('full-width-cell');
@@ -1216,13 +1451,7 @@ export class LibGridTableComponent<T> {
             metaKey: event.metaKey,
         });
 
-        // Emit selection change
-        const action = event.shiftKey
-            ? 'range'
-            : event.ctrlKey || event.metaKey
-            ? 'toggle'
-            : 'select';
-        this.emitSelectionChange(action, rowData);
+        this.emitSelectionChange(this.clickAction(event), rowData);
     }
 
     /**
@@ -1537,11 +1766,16 @@ export class LibGridTableComponent<T> {
     /** Row count for ARIA */
     protected readonly rowCount = computed(() => this.dataSource().length + 1);
 
-    /** Whether all rows are selected */
-    protected readonly allSelected = computed(() => this.selectionService.isAllSelected());
+    /**
+     * Header checkbox state. Tri-state over **the rows currently displayed**
+     * and selectable — with the windowed transactions query that is the loaded
+     * page, not the whole filtered set (see the selection service's class doc).
+     * `allSelected` drives `checked`, `someSelected` drives `indeterminate`.
+     */
+    protected readonly allSelected = this.selectionService.allSelected;
 
-    /** Whether some but not all rows are selected */
-    protected readonly someSelected = computed(() => this.selectionService.isSomeSelected());
+    /** Whether some but not all selectable displayed rows are selected */
+    protected readonly someSelected = this.selectionService.someSelected;
 
     /** CSS variable for grid columns */
     protected readonly gridColumnsStyle = computed(() => {
@@ -1586,12 +1820,23 @@ export class LibGridTableComponent<T> {
 
         // Sync selection service with inputs
         effect(() => {
-            this.selectionService.configure(this.selectionMode(), this.rowKey(), this.dataSource());
+            this.selectionService.configure(
+                this.selectionMode(),
+                this.rowKey(),
+                this.dataSource(),
+                this.isRowSelectable(),
+            );
         });
 
         // Update data source in selection service when data changes
         effect(() => {
             this.selectionService.updateDataSource(this.dataSource());
+        });
+
+        // Two-stage activation is a property of the selection model, so the
+        // service — not the templates — is where the input lands.
+        effect(() => {
+            this.selectionService.activationMode.set(this.rowActivation());
         });
 
         // Sync selectedKeys model with selection service (bidirectional)
@@ -1602,6 +1847,7 @@ export class LibGridTableComponent<T> {
         effect(() => {
             const modelKeys = this.selectedKeys();
             const serviceKeys = untracked(() => this.selectionService.selectedKeys());
+            this.modelSyncedIntoService = true;
 
             if (!this.setsAreEqual(modelKeys, serviceKeys)) {
                 this.selectionService.selectedKeys.set(new Set(modelKeys));
@@ -1614,15 +1860,21 @@ export class LibGridTableComponent<T> {
             }
         });
 
-        // Service → Model: Update model when selection service changes
-        // Skip if this would clear a non-empty model (prevents init race condition)
+        // Service → Model: Update model when selection service changes.
+        //
+        // The guard here is ONLY about the init race: before the effect above
+        // has run once, the service is empty while the parent's binding may
+        // already hold keys, and copying that emptiness outward would wipe an
+        // initial selection. It must not survive past that first sync — when it
+        // did, `deselectAll()` was swallowed on the way back to the parent, so
+        // the header checkbox selected every row and then could never clear
+        // them. Select-all and deselect-all are symmetric, and this is where
+        // that symmetry was being lost.
         effect(() => {
             const serviceKeys = this.selectionService.selectedKeys();
             const modelKeys = untracked(() => this.selectedKeys());
 
-            // Don't let empty service keys overwrite non-empty model keys
-            // This prevents the race condition on component init
-            if (serviceKeys.size === 0 && modelKeys.size > 0) {
+            if (!this.modelSyncedIntoService && serviceKeys.size === 0 && modelKeys.size > 0) {
                 return;
             }
 
@@ -1650,9 +1902,48 @@ export class LibGridTableComponent<T> {
                 this.setupEventInterceptors();
                 this.setupScrollbarWidth();
                 this.setupHorizontalScrollSync();
+                this.setupRenderedRowTracking();
                 interceptorSetup = true;
             }
         });
+
+        // Keep the per-row tab order in step with selection and with whatever
+        // rows the virtual scroller currently has materialised.
+        afterRenderEffect(() => {
+            this.renderedRowsTick();
+            this.selectionService.selectedKeys();
+            this.rowActivation();
+            this.syncRowTabbability();
+        });
+    }
+
+    /**
+     * Bump {@link renderedRowsTick} whenever the virtual scroller materialises
+     * or recycles a row, so the tab-order pass re-runs against the DOM that is
+     * actually there.
+     *
+     * `renderedRangeStream` is not enough on its own: it is a plain Subject and
+     * the viewport's first `setRenderedRange` happens while it attaches, before
+     * anything here can subscribe — the first screenful of rows would arrive
+     * unobserved. Recycling is the mirror problem: cdkVirtualFor reuses a view
+     * and only rewrites its bindings, so no child list changes at all. Watching
+     * both childList and `data-row-key` catches each case.
+     */
+    private setupRenderedRowTracking(): void {
+        const hostEl = this.elementRef.nativeElement as HTMLElement;
+        const tbody = hostEl.querySelector('tbody');
+        if (!tbody) return;
+
+        const observer = new MutationObserver(() =>
+            this.renderedRowsTick.update(tick => tick + 1),
+        );
+        observer.observe(tbody, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['data-row-key'],
+        });
+        this.destroyRef.onDestroy(() => observer.disconnect());
     }
 
     /**
@@ -1914,15 +2205,13 @@ export class LibGridTableComponent<T> {
 
     /**
      * Handle select-all checkbox change.
+     *
+     * none → all, all → none, partial → all — see
+     * `LibGridTableSelectionService.setAllSelected`. "All" is the loaded page:
+     * only the displayed rows the host marks selectable.
      */
     protected onSelectAllChange(checked: boolean): void {
-        if (checked) {
-            this.selectionService.selectAll();
-            this.emitSelectionChange('all');
-        } else {
-            this.selectionService.deselectAll();
-            this.emitSelectionChange('none');
-        }
+        this.emitSelectionChange(this.selectionService.setAllSelected(checked));
     }
 
     /**
@@ -1943,6 +2232,13 @@ export class LibGridTableComponent<T> {
      * Handle row click for selection.
      */
     protected onRowClick(row: T, event: MouseEvent): void {
+        // In two-stage mode every selectable row's clicks are decided by the
+        // capture-phase handler in setupEventInterceptors — a stage-1 click
+        // never reaches here, and a stage-2 click must leave selection alone.
+        if (this.rowActivation() === 'two-stage' && this.checkIsRowSelectable(row)) {
+            return;
+        }
+
         // Skip if this click follows a drag selection (selection was already handled)
         if (this.skipNextClick) {
             this.skipNextClick = false;
@@ -1975,12 +2271,7 @@ export class LibGridTableComponent<T> {
         const key = this.rowKey()(row);
         this.selectionService.handleClick(key, event);
 
-        const action = event.shiftKey
-            ? 'range'
-            : event.ctrlKey || event.metaKey
-            ? 'toggle'
-            : 'select';
-        this.emitSelectionChange(action, row);
+        this.emitSelectionChange(this.clickAction(event), row);
 
         // Toggle row expansion if enabled
         if (this.expandRowOnClick() && this.expandedRowTemplate()) {

@@ -126,6 +126,16 @@ export class LibCheckboxComponent implements ControlValueAccessor {
     }
 
     protected toggle(event: Event): void {
+        // The native `change` must not escape this component. Angular binds
+        // `(change)` on `<lib-checkbox>` to BOTH the output below and a DOM
+        // listener on the host, so a bubbling native event delivers the
+        // handler a second time — with an `Event` where a boolean is declared.
+        // A host writing `(change)="setThing($event)"` then ran its handler
+        // twice per click, once with `false` and once with a truthy Event:
+        // the grid's select-all cleared the selection and immediately
+        // re-selected everything, which is exactly "unchecking does not
+        // uncheck". One event in, one emission out.
+        event.stopPropagation();
         const value = (event.target as HTMLInputElement).checked;
         this.checkedState.set(value);
         this.onChange(value);

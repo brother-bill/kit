@@ -6,6 +6,22 @@ import type { TemplateRef } from '@angular/core';
 export type SelectionMode = 'none' | 'single' | 'multi';
 
 /**
+ * How a click (or Enter/Space) on a row is interpreted.
+ *
+ * - `immediate` — the click selects the row *and* reaches the cell underneath,
+ *   so a date cell opens its picker on the same click that selects the row.
+ *   This is the default and the behaviour every existing consumer has.
+ * - `two-stage` — the first click on an unselected row does nothing but select
+ *   it (deselecting every other row); the cell under the pointer never sees
+ *   that click. Once the row is selected, clicks on its cells do what the cell
+ *   says. The row checkbox is exempt at every stage: it always toggles just
+ *   that row. Interactive controls inside a row are also kept out of the tab
+ *   order until the row is selected, so Tab does not walk every control in
+ *   every row.
+ */
+export type RowActivationMode = 'immediate' | 'two-stage';
+
+/**
  * Sort direction for columns
  */
 export type ColumnSortDirection = 'asc' | 'desc' | null;

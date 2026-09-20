@@ -38,6 +38,8 @@ import { PANORAMA, type PanoramaStrip } from './panorama';
 export interface StarFieldHandle {
     /** Day or night. Crossfades over about a second; safe to call any time. */
     setDay(day: boolean): void;
+    /** Live toggle for the motion preference. Drag keeps working either way. */
+    setAnimate(animate: boolean): void;
     destroy(): void;
 }
 
@@ -2093,6 +2095,11 @@ export async function startStarField(
     return {
         setDay(day: boolean): void {
             dayTarget = day ? 1 : 0;
+        },
+        setAnimate(animate: boolean): void {
+            // Read fresh every frame (`opts.animate`, not a captured local),
+            // so mutating the option object here is all a live toggle needs.
+            opts.animate = animate;
         },
         destroy(): void {
             running = false;

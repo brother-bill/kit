@@ -43,6 +43,12 @@
     --calendar-inflow-color: var(--ui-success, #2e7d32);
     --calendar-outflow-color: var(--ui-error, #f44336);
     --calendar-border-color: var(--ui-outline-variant);
+
+    // Projected (recurring / predicted) occurrences. The default is the
+    // tertiary role, which the theme pairs with the surface for AA; an app
+    // wanting its own accent — tt-budget's gold — overrides this one token
+    // rather than restyling the cell.
+    --calendar-projected-color: var(--ui-tertiary);
 }
 
 // ============================================
@@ -404,6 +410,89 @@
     }
 }
 
+// ============================================
+// Projected (recurring / predicted) occurrences
+// ============================================
+// Three channels, never colour alone (WCAG 1.4.1):
+//   1. the recurrence glyph, present on every projected day;
+//   2. a ring around a day that is ENTIRELY projection;
+//   3. the word itself, in the button's aria-label and its tooltip.
+// The gold is the fourth, and the only one that can fail a theme — which is
+// why the ink falls back to the cell's own foreground on the filled today
+// and selected cells, where an accent colour has no contrast guarantee.
+.day-projected-mark {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-top: 2px;
+    color: var(--calendar-projected-color);
+    font-size: var(--ui-label-large-size, 0.875rem);
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.day-projected-icon {
+    font-size: 1em;
+}
+
+.day-all-projected .day-button {
+    // The ring is the shape half of the signal: a day made only of
+    // predictions is drawn, not filled in.
+    box-shadow: inset 0 0 0 1px
+        color-mix(in srgb, var(--calendar-projected-color) 55%, transparent);
+
+    .day-number,
+    .day-inflow,
+    .day-outflow,
+    .day-net,
+    .day-net--up,
+    .day-net--down {
+        color: var(--calendar-projected-color);
+    }
+}
+
+// Filled cells: today is painted with the primary and a selected day with the
+// secondary container, and an accent has no contrast guarantee against
+// either. The glyph and the outline still carry the meaning; only the ink
+// gives way, to the foreground those fills are paired with.
+//
+// Written at the same specificity as the rules above and placed after them,
+// so the fallback is what lands.
+.day-today .day-button {
+    .day-projected-mark,
+    .day-number,
+    .day-inflow,
+    .day-outflow,
+    .day-net,
+    .day-net--up,
+    .day-net--down {
+        color: var(--calendar-today-color);
+    }
+}
+
+.day-selected:not(.day-today) .day-button {
+    .day-projected-mark,
+    .day-number {
+        color: var(--calendar-selected-color);
+    }
+}
+
+// A fully projected day that is also filled: the ring comes from the ink the
+// fill is paired with, so the edge signal survives without the accent.
+.day-all-projected.day-today .day-button,
+.day-all-projected.day-selected .day-button {
+    box-shadow: inset 0 0 0 1px currentcolor;
+
+    .day-inflow,
+    .day-outflow,
+    .day-net,
+    .day-net--up,
+    .day-net--down {
+        color: currentcolor;
+    }
+}
+
 // Tiny fit rows: no room for any amount line, so the day keeps its number
 // and a net-direction dot; the figures live in the tooltip and the button's
 // aria-label. Colour is not the only channel for that reason (WCAG 1.4.1).
@@ -573,6 +662,19 @@
             var(--ui-body-large-size, 1rem)
         );
         line-height: 1.25;
+    }
+
+    // The projected glyph follows the row the same way the figures do, and
+    // stops at the same readable floor. A row too short for even that clips
+    // it — the word is still in the tooltip and the aria-label, which is the
+    // rung where the dot lives too.
+    .day-projected-mark {
+        margin-top: 1px;
+        font-size: clamp(
+            var(--calendar-amount-floor),
+            calc(var(--calendar-fit-row-height) * 0.18),
+            var(--ui-label-large-size, 0.875rem)
+        );
     }
 
     .day-checkbox {

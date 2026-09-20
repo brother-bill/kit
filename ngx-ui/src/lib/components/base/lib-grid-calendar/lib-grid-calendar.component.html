@@ -92,6 +92,8 @@
                             'day-today': cell.isToday,
                             'day-selected': isSelectedDay(cell) || isDaySelected(cell),
                             'day-has-data': hasData(cell),
+                            'day-has-projected': hasProjected(cell),
+                            'day-all-projected': isFullyProjected(cell),
                             'day-previous-month': cell.isPreviousMonth,
                             'day-next-month': cell.isNextMonth,
                             'day-multi-select': selectionMode() === 'multi',
@@ -131,6 +133,20 @@
                             }
 
                             <span class="day-number">{{ cell.day }}</span>
+
+                            <!-- Projected occurrences: a recurrence glyph, and
+                                 the count beside it when there is more than
+                                 one. The gold is the second channel, never the
+                                 only one — the glyph is the first and the
+                                 button's aria-label the third (WCAG 1.4.1). -->
+                            @if (hasProjected(cell)) {
+                            <span class="day-projected-mark" aria-hidden="true">
+                                <lib-icon class="day-projected-icon" name="autorenew" />
+                                @if (projectedCount(cell) > 1) {
+                                <span class="day-projected-count">{{ projectedCount(cell) }}</span>
+                                }
+                            </span>
+                            }
 
                             <!-- Tiny fit rows: the amounts leave the cell; a
                                  net-direction dot marks the day as active,

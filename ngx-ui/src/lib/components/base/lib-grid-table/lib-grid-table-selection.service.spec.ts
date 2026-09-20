@@ -67,6 +67,55 @@ describe('LibGridTableSelectionService', () => {
             expect(svc.isAllSelected()).toBe(true);
         });
 
+        it('setAllSelected is symmetric: on selects every row, off clears them', () => {
+            expect(svc.setAllSelected(true)).toBe('all');
+            expect(svc.isAllSelected()).toBe(true);
+            expect(svc.selectedKeys().size).toBe(data.length);
+
+            expect(svc.setAllSelected(false)).toBe('none');
+            expect(svc.isAllSelected()).toBe(false);
+            expect(svc.selectedKeys().size).toBe(0);
+        });
+
+        it('setAllSelected is idempotent in both directions', () => {
+            svc.setAllSelected(true);
+            svc.setAllSelected(true);
+            expect(svc.selectedKeys().size).toBe(data.length);
+
+            svc.setAllSelected(false);
+            svc.setAllSelected(false);
+            expect(svc.selectedKeys().size).toBe(0);
+        });
+
+        it('fills a partial selection rather than clearing it', () => {
+            svc.select(2);
+            expect(svc.isSomeSelected()).toBe(true);
+
+            // What a native indeterminate checkbox reports on its next click.
+            expect(svc.setAllSelected(true)).toBe('all');
+            expect(svc.isAllSelected()).toBe(true);
+            expect(svc.isSomeSelected()).toBe(false);
+        });
+
+        it('deselectAll clears keys that are no longer backed by a row', () => {
+            svc.selectAll();
+            // A key from a page that has since scrolled out of the window.
+            svc.selectedKeys.update(keys => new Set([...keys, 99]));
+
+            svc.deselectAll();
+            expect(svc.selectedKeys().size).toBe(0);
+        });
+
+        it('the tri-state tracks the displayed rows, not a stale snapshot', () => {
+            svc.selectAll();
+            expect(svc.allSelected()).toBe(true);
+
+            // A new window arrives holding one row nobody has selected.
+            svc.updateDataSource([...data, { id: 6, name: 'f' }]);
+            expect(svc.allSelected()).toBe(false);
+            expect(svc.someSelected()).toBe(true);
+        });
+
         it('isSomeSelected detects partial selection', () => {
             svc.select(1);
             svc.select(2);
@@ -104,6 +153,62 @@ describe('LibGridTableSelectionService', () => {
             svc.select(5);
             svc.updateDataSource([{ id: 1, name: 'a' }]);
             expect(Array.from(svc.selectedKeys())).toEqual([1]);
+        });
+    });
+
+    describe('non-selectable rows', () => {
+        // Grouping / recurring-header rows live in the same array as the
+        // transactions. The header checkbox must not claim them.
+        const selectable = (r: Row) => r.id !== 3;
+
+        beforeEach(() => svc.configure('multi', rowKey, data, selectable));
+
+        it('selectAll skips rows the host says are not selectable', () => {
+            svc.selectAll();
+            expect(Array.from(svc.selectedKeys()).sort()).toEqual([1, 2, 4, 5]);
+        });
+
+        it('"all selected" is reachable without the non-selectable rows', () => {
+            svc.selectAll();
+            expect(svc.isAllSelected()).toBe(true);
+            expect(svc.isSomeSelected()).toBe(false);
+            expect(svc.setAllSelected(false)).toBe('none');
+            expect(svc.selectedKeys().size).toBe(0);
+        });
+
+        it('range selection steps over non-selectable rows', () => {
+            svc.select(2);
+            svc.selectRangeExclusive(4);
+            expect(Array.from(svc.selectedKeys()).sort()).toEqual([2, 4]);
+        });
+    });
+
+    describe('two-stage activation', () => {
+        const noModifiers = { shiftKey: false, ctrlKey: false, metaKey: false };
+
+        beforeEach(() => svc.configure('multi', rowKey, data));
+
+        it('claims nothing in the default immediate mode', () => {
+            expect(svc.claimsInteraction(1, noModifiers)).toBe(false);
+        });
+
+        it('claims the first interaction on an unselected row, then releases it', () => {
+            svc.activationMode.set('two-stage');
+
+            expect(svc.claimsInteraction(1, noModifiers)).toBe(true);
+            svc.handleClick(1, noModifiers);
+            expect(Array.from(svc.selectedKeys())).toEqual([1]);
+
+            // Stage 2: the cell owns its own clicks from here.
+            expect(svc.claimsInteraction(1, noModifiers)).toBe(false);
+        });
+
+        it('keeps modifier gestures as selection at every stage', () => {
+            svc.activationMode.set('two-stage');
+            svc.handleClick(1, noModifiers);
+
+            expect(svc.claimsInteraction(1, { ...noModifiers, ctrlKey: true })).toBe(true);
+            expect(svc.claimsInteraction(3, { ...noModifiers, shiftKey: true })).toBe(true);
         });
     });
 

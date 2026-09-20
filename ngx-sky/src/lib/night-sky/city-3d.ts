@@ -109,6 +109,8 @@ export interface CityHandle {
     resume(): void;
     /** Day or night. Crossfades over about a second. */
     setDay(day: boolean): void;
+    /** Live toggle for the motion preference. Dragging keeps working either way. */
+    setAnimate(animate: boolean): void;
     destroy(): void;
 }
 
@@ -2627,6 +2629,7 @@ export async function startCity(
     });
     const viewport = new Vector2(1, 1);
     const time = { value: 0 };
+    const blinkU = { value: opts.animate ? 1 : 0 };
     // The LED glass and the bulbs animate on the walls too.
     material.uniforms['uTime'] = time;
     groundMat.uniforms['uTime'] = time;
@@ -2783,7 +2786,7 @@ export async function startCity(
         blending: AdditiveBlending,
         uniforms: {
             uTime: time,
-            uBlink: { value: opts.animate ? 1 : 0 },
+            uBlink: blinkU,
             uFogDensity: { value: look.fogDensity },
             uDay: dayU,
         },
@@ -3064,7 +3067,7 @@ export async function startCity(
      * So the first reading becomes the origin. The city's home view is the
      * sky's home view, and from then on the two turn together.
      */
-    const animate = opts.animate;
+    let animate = opts.animate;
     const t0 = performance.now();
     let lastFrame = t0;
 
@@ -3148,6 +3151,10 @@ export async function startCity(
         resize,
         setDay(day: boolean): void {
             dayTarget = day ? 1 : 0;
+        },
+        setAnimate(a: boolean): void {
+            animate = a;
+            blinkU.value = a ? 1 : 0;
         },
         pause(): void {
             if (paused || !running) return;
