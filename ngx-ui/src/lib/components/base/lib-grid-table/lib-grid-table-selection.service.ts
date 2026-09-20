@@ -212,17 +212,24 @@ export class LibGridTableSelectionService<T = unknown> {
     }
 
     /**
-     * The header checkbox's whole behaviour, in one place: none → all,
-     * all → none, partial → all. Returns the action performed so the grid can
-     * report it on `selectionChange`.
+     * The header checkbox's whole behaviour, in one place.
+     *
+     * Driven by the checkbox's own new state rather than by a toggle of the
+     * current one, which is what makes the tri-state land: a native
+     * indeterminate checkbox reports `checked === true` on its next click, so
+     * none → all, partial → all and all → none all fall out of this. It is
+     * also idempotent, so a duplicated event can never flip the result.
+     *
+     * Returns the action performed so the grid can report it on
+     * `selectionChange`.
      */
-    toggleAll(): 'all' | 'none' {
-        if (this.allSelected()) {
-            this.deselectAll();
-            return 'none';
+    setAllSelected(selected: boolean): 'all' | 'none' {
+        if (selected) {
+            this.selectAll();
+            return 'all';
         }
-        this.selectAll();
-        return 'all';
+        this.deselectAll();
+        return 'none';
     }
 
     /** Keys of the rows between two keys inclusive, skipping non-selectable rows. */

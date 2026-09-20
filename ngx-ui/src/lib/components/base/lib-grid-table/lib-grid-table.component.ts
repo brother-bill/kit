@@ -1918,15 +1918,32 @@ export class LibGridTableComponent<T> {
     }
 
     /**
-     * Bump {@link renderedRowsTick} whenever the virtual scroller swaps rows in
-     * or out, so recycled DOM gets its tab order re-applied.
+     * Bump {@link renderedRowsTick} whenever the virtual scroller materialises
+     * or recycles a row, so the tab-order pass re-runs against the DOM that is
+     * actually there.
+     *
+     * `renderedRangeStream` is not enough on its own: it is a plain Subject and
+     * the viewport's first `setRenderedRange` happens while it attaches, before
+     * anything here can subscribe — the first screenful of rows would arrive
+     * unobserved. Recycling is the mirror problem: cdkVirtualFor reuses a view
+     * and only rewrites its bindings, so no child list changes at all. Watching
+     * both childList and `data-row-key` catches each case.
      */
     private setupRenderedRowTracking(): void {
-        const viewport = this.viewport();
-        if (!viewport) return;
-        viewport.renderedRangeStream
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => this.renderedRowsTick.update(tick => tick + 1));
+        const hostEl = this.elementRef.nativeElement as HTMLElement;
+        const tbody = hostEl.querySelector('tbody');
+        if (!tbody) return;
+
+        const observer = new MutationObserver(() =>
+            this.renderedRowsTick.update(tick => tick + 1),
+        );
+        observer.observe(tbody, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['data-row-key'],
+        });
+        this.destroyRef.onDestroy(() => observer.disconnect());
     }
 
     /**
@@ -2189,14 +2206,12 @@ export class LibGridTableComponent<T> {
     /**
      * Handle select-all checkbox change.
      *
-     * The decision comes from the current tri-state, not from the checkbox's
-     * own `checked` payload: none → all, all → none, partial → all. A native
-     * indeterminate checkbox reports `checked === true` on its next click, so
-     * asking the model rather than the event is what makes "partial → all"
-     * and "all → none" both land.
+     * none → all, all → none, partial → all — see
+     * `LibGridTableSelectionService.setAllSelected`. "All" is the loaded page:
+     * only the displayed rows the host marks selectable.
      */
-    protected onSelectAllChange(_checked: boolean): void {
-        this.emitSelectionChange(this.selectionService.toggleAll());
+    protected onSelectAllChange(checked: boolean): void {
+        this.emitSelectionChange(this.selectionService.setAllSelected(checked));
     }
 
     /**
