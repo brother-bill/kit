@@ -37,6 +37,17 @@ export interface CalendarDayData {
     inflow: number;
     /** Total transaction count for the day */
     count: number;
+    /**
+     * How many of `count` are PROJECTED rather than settled — a recurring
+     * stream's predicted occurrence, not a transaction that happened. Cells
+     * mark these distinctly (see `--calendar-projected-color` and the
+     * `.day-projected-mark` glyph); colour is never the only channel.
+     */
+    projectedCount?: number;
+    /** The part of `inflow` that is projected rather than settled. */
+    projectedInflow?: number;
+    /** The part of `outflow` that is projected rather than settled. */
+    projectedOutflow?: number;
 }
 
 /**

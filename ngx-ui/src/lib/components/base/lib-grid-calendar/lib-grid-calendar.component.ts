@@ -193,6 +193,14 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     readonly ariaLabel = input<string>('Transaction calendar');
 
     /**
+     * The word for a projected (predicted, not yet settled) occurrence. It
+     * names the gold marker in the tooltip and in each day's accessible
+     * label, so the distinction survives without colour — the consumer owns
+     * the translation, as it does for `ariaLabel`.
+     */
+    readonly projectedLabel = input<string>('Projected');
+
+    /**
      * Height of each week row in pixels (for virtual scroll calculations).
      */
     readonly weekRowHeight = input<number>(DEFAULT_WEEK_ROW_HEIGHT);
@@ -258,6 +266,10 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         if (data.inflow) parts.push(`In +${money(data.inflow)}`);
         if (data.outflow) parts.push(`Out −${money(data.outflow)}`);
         if (data.inflow && data.outflow) parts.push(`Net ${data.inflow >= data.outflow ? '+' : '−'}${money(Math.abs(data.inflow - data.outflow))}`);
+        // The projected share, named rather than merely tinted: the gold is a
+        // second channel, not the only one (WCAG 1.4.1).
+        if (data.projectedInflow) parts.push(`${this.projectedLabel()} +${money(data.projectedInflow)}`);
+        if (data.projectedOutflow) parts.push(`${this.projectedLabel()} −${money(data.projectedOutflow)}`);
         return parts.join(' · ');
     }
 
@@ -271,7 +283,11 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     protected cellAriaLabel(cell: CalendarDayCell): string {
         const data = this.getDayData(cell);
         if (!data || data.count === 0) return cell.ariaLabel;
-        return `${cell.ariaLabel}, ${this.dayBreakdown(data)}`;
+        const parts = [cell.ariaLabel, this.dayBreakdown(data)].filter(Boolean);
+        // Said in words, not only in gold: a projected day announces itself
+        // even when the figures behind it are zero.
+        if (data.projectedCount) parts.push(`${this.projectedLabel()}: ${data.projectedCount}`);
+        return parts.join(', ');
     }
 
     /**
@@ -545,6 +561,21 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
                 this.rebuildMonthsForDateRange();
             }
         });
+
+        // Report the month the grid has settled on. `currentVisibleMonth` is
+        // the one month the component tracks — in fit mode that is literally
+        // the whole viewport, and in scrolling mode it is the block the
+        // header names — so both ends of the event describe it. Consumers
+        // summarising "the visible month" need this; without it the output
+        // was declared and never fired.
+        let lastEmitted: string | null = null;
+        effect(() => {
+            const month = this.currentVisibleMonth();
+            const key = this.getMonthKey(month);
+            if (key === lastEmitted) return;
+            lastEmitted = key;
+            this.visibleRangeChange.emit({ startMonth: month, endMonth: month });
+        });
     }
 
     ngAfterViewInit(): void {
@@ -669,6 +700,28 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     hasData(cell: CalendarDayCell): boolean {
         const data = this.getDayData(cell);
         return data !== undefined && data.count > 0;
+    }
+
+    /** The day holds at least one projected occurrence. */
+    hasProjected(cell: CalendarDayCell): boolean {
+        return (this.getDayData(cell)?.projectedCount ?? 0) > 0;
+    }
+
+    /**
+     * Nothing on this day has settled — every occurrence is a projection, so
+     * the whole cell may carry the projected treatment. A mixed day keeps its
+     * settled ink and wears only the marker, because tinting a real amount
+     * gold would be a lie about money that has already moved.
+     */
+    isFullyProjected(cell: CalendarDayCell): boolean {
+        const data = this.getDayData(cell);
+        if (!data || data.count === 0) return false;
+        return (data.projectedCount ?? 0) >= data.count;
+    }
+
+    /** How many projected occurrences the day holds (0 when none). */
+    projectedCount(cell: CalendarDayCell): number {
+        return this.getDayData(cell)?.projectedCount ?? 0;
     }
 
     /**
