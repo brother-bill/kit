@@ -124,6 +124,31 @@ export class LibOverlayController {
     private overlayRef: OverlayRef | null = null;
     private focusTrap: FocusTrap | null = null;
     private trigger: HTMLElement | null = null;
+    /**
+     * Animation frames this controller has asked for and not yet seen.
+     *
+     * Both of the deferrals below touch the overlay one frame after they are
+     * scheduled, and an overlay can close inside that frame — the trigger is
+     * clicked twice, a route changes, or a test destroys its fixture. The work
+     * would then run against an `OverlayRef` that `dispose()` has already torn
+     * down, and `updatePosition()` on one of those throws.
+     *
+     * A throw inside a `requestAnimationFrame` callback is worse than it looks.
+     * In a browser it is one red console line. Under jsdom it kills the whole
+     * animation-frame loop for the rest of the process: `requestAnimationFrame`
+     * keeps accepting callbacks and returning ids, and never invokes any of
+     * them again. Because `@angular/build:unit-test` runs vitest with
+     * `isolate: false`, that is one worker shared by many spec files, so a
+     * single disposed overlay silently switched off rAF for everything that ran
+     * after it — which is how three klippy tests in tt-budget timed out at
+     * exactly 5000ms on CI while passing on a many-core dev box (2026-09-20).
+     * Which files share a worker depends on the host's core count, so the
+     * damage moved around and never reproduced where anyone was looking.
+     *
+     * So the frames are tracked and cancelled on dispose, and the callback is
+     * not run at all once the overlay is gone.
+     */
+    private readonly pendingFrames = new Set<number>();
 
     private readonly _isOpen = signal(false);
     /** Whether the overlay is currently open. */
@@ -194,7 +219,7 @@ export class LibOverlayController {
         // Panels typically become visible via a class bound to their open
         // signal, so the pane can be measured before content has its final
         // size — re-run positioning once the first frame has rendered.
-        requestAnimationFrame(() => this.overlayRef?.updatePosition());
+        this.onNextFrame(() => this.overlayRef?.updatePosition());
 
         if (this.config.trapFocus ?? true) {
             this.focusTrap = this.focusTrapFactory.create(overlayRef.overlayElement);
@@ -313,8 +338,7 @@ export class LibOverlayController {
         if (initial === 'none') return;
         // Defer one frame so the portaled content has rendered its bindings
         // (roving tabindex, [attr.tabindex] etc.) before we query it.
-        requestAnimationFrame(() => {
-            if (!this.overlayRef) return;
+        this.onNextFrame(() => {
             if (typeof initial === 'function') {
                 const el = initial();
                 if (el) {
@@ -331,7 +355,22 @@ export class LibOverlayController {
         });
     }
 
+    /**
+     * Run `work` on the next animation frame, but only if this overlay is
+     * still open by the time it arrives — see `pendingFrames`.
+     */
+    private onNextFrame(work: () => void): void {
+        const id = requestAnimationFrame(() => {
+            this.pendingFrames.delete(id);
+            if (!this.overlayRef) return;
+            work();
+        });
+        this.pendingFrames.add(id);
+    }
+
     private dispose(): void {
+        for (const id of this.pendingFrames) cancelAnimationFrame(id);
+        this.pendingFrames.clear();
         this.focusTrap?.destroy();
         this.focusTrap = null;
         // dispose() detaches the DomPortal, which returns the panel element
