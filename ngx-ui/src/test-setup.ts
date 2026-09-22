@@ -69,6 +69,36 @@ const elProto =
         ? (Element.prototype as Partial<{ scrollIntoView: unknown; scrollTo: unknown }>)
         : undefined;
 
+// jsdom's requestAnimationFrame is a frame loop, and a frame loop can stop.
+//
+// A throw inside ANY rAF callback tears it down for the rest of the process:
+// rAF keeps accepting callbacks and returning ids and never invokes one again.
+// With `isolate: false` one worker is shared by many spec files, so a single
+// bad frame silently disables rAF for every spec after it — measured in
+// tt-budget on 2026-09-20, where it timed out three klippy tests on CI while
+// passing on a many-core dev box, because which files share a worker depends
+// on the host's core count.
+//
+// This library is where those frames are scheduled (`LibOverlayController`
+// defers both its reposition and its initial focus by one), so it is the last
+// place that should be able to lose them. Backing rAF with a timer leaves no
+// loop to lose: a throw now fails the spec that caused it instead of the next
+// twenty.
+{
+    const raf = (callback: FrameRequestCallback): number =>
+        setTimeout(() => callback(performance.now()), 0) as unknown as number;
+    Object.defineProperty(globalThis, 'requestAnimationFrame', {
+        writable: true,
+        configurable: true,
+        value: raf,
+    });
+    Object.defineProperty(globalThis, 'cancelAnimationFrame', {
+        writable: true,
+        configurable: true,
+        value: (handle: number): void => clearTimeout(handle as never),
+    });
+}
+
 if (elProto && !elProto.scrollIntoView) {
     Element.prototype.scrollIntoView = vi.fn();
 }
