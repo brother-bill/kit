@@ -132,8 +132,9 @@
         --sidenav-item-radius: var(--radius-sm);
         --sidenav-item-padding-x: var(--spacing-md);
         // Collapsed "rail" width, consumed by lib-sidenav.component.scss
-        // (.lib-sidenav--rail). Themeable; the component falls back to 5.5rem.
-        --lib-sidenav-rail-width: 5.5rem;
+        // (.lib-sidenav--rail). This is only the floor: lib-sidenav measures
+        // its rail labels and overrides it on the host (6.5rem–9rem).
+        --lib-sidenav-rail-width: 6.5rem;
 
         // Content frame (Google Drive-style layout)
         --content-border-radius: var(--radius-2xl);

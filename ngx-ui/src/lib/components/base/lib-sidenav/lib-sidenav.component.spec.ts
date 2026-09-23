@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { Component, signal, type WritableSignal } from '@angular/core';
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { LibSidenavComponent } from './lib-sidenav.component';
+import type { LibSidenavNavSection } from '../lib-sidenav-nav/lib-sidenav-nav.types';
 
 @Component({
     standalone: true,
@@ -11,6 +12,16 @@ import { LibSidenavComponent } from './lib-sidenav.component';
 class HostComponent {
     opened: WritableSignal<boolean> = signal(false);
     changes: boolean[] = [];
+}
+
+@Component({
+    standalone: true,
+    imports: [LibSidenavComponent],
+    template: `<lib-sidenav mode="side" [opened]="true" [rail]="rail()" [sections]="sections()" />`,
+})
+class RailHostComponent {
+    rail: WritableSignal<boolean> = signal(true);
+    sections: WritableSignal<LibSidenavNavSection[]> = signal<LibSidenavNavSection[]>([]);
 }
 
 describe('LibSidenavComponent', () => {
@@ -65,4 +76,117 @@ describe('LibSidenavComponent', () => {
     });
 
     void signal;
+
+    describe('rail width from the rendered labels', () => {
+        // jsdom does no layout, so scrollWidth is mocked per label text (px at
+        // a 16px root). A `--has-rail` full label is display:none in rail
+        // mode in a browser, which measures 0 — the mock mirrors that.
+        let widths: Record<string, number>;
+
+        beforeEach(() => {
+            widths = {};
+            vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (
+                this: Element,
+            ) {
+                if (this.classList.contains('lib-sidenav-nav-label--has-rail')) return 0;
+                return widths[this.textContent.trim()] ?? 0;
+            });
+        });
+        afterEach(() => vi.restoreAllMocks());
+
+        const render = (sections: LibSidenavNavSection[], rail = true) => {
+            TestBed.configureTestingModule({ imports: [RailHostComponent] });
+            const fixture = TestBed.createComponent(RailHostComponent);
+            fixture.componentInstance.rail.set(rail);
+            fixture.componentInstance.sections.set(sections);
+            fixture.detectChanges();
+            TestBed.tick();
+            const host = fixture.nativeElement.querySelector('lib-sidenav') as HTMLElement;
+            const railWidth = () => host.style.getPropertyValue('--lib-sidenav-rail-width');
+            return { fixture, railWidth };
+        };
+
+        const items = (...labels: string[]): LibSidenavNavSection[] => [
+            { items: labels.map(label => ({ label, icon: 'home' })) },
+        ];
+
+        it('is the longest label plus 2rem of chrome', () => {
+            widths = { Overview: 64, Transactions: 96 };
+            const { railWidth } = render(items('Overview', 'Transactions'));
+            // 96px = 6rem, + 2rem chrome.
+            expect(railWidth()).toBe('8rem');
+        });
+
+        it('never drops below the 6.5rem floor', () => {
+            widths = { Home: 16 };
+            const { railWidth } = render(items('Home'));
+            expect(railWidth()).toBe('6.5rem');
+        });
+
+        it('caps at the 9rem ceiling and names the overlong label once', () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            widths = { 'Administrar Conexiones': 160, Home: 16 };
+            const { fixture, railWidth } = render(items('Administrar Conexiones', 'Home'));
+            expect(railWidth()).toBe('9rem');
+            expect(warn).toHaveBeenCalledTimes(1);
+            expect(String(warn.mock.calls[0][0])).toContain('"Administrar Conexiones"');
+
+            // A re-measure (new sections) does not repeat the warning.
+            fixture.componentInstance.sections.set(items('Administrar Conexiones', 'Home', 'Away'));
+            fixture.detectChanges();
+            TestBed.tick();
+            expect(warn).toHaveBeenCalledTimes(1);
+        });
+
+        it('measures the short railLabel, not the hidden full label', () => {
+            widths = { 'Manage Connections': 140, Connections: 80 };
+            const { railWidth } = render([
+                {
+                    items: [
+                        { label: 'Manage Connections', railLabel: 'Connections', icon: 'cable' },
+                    ],
+                },
+            ]);
+            // 80px = 5rem, + 2rem.
+            expect(railWidth()).toBe('7rem');
+        });
+
+        it('counts collapsible section titles, which stay visible in the rail', () => {
+            widths = { Home: 16, Investments: 88 };
+            const { railWidth } = render([
+                ...items('Home'),
+                { title: 'Investments', icon: 'trending_up', isCollapsible: true, items: [] },
+            ]);
+            expect(railWidth()).toBe('7.5rem');
+        });
+
+        it('re-measures when the sections change', () => {
+            widths = { Home: 16, 'Account settings': 112 };
+            const { fixture, railWidth } = render(items('Home'));
+            expect(railWidth()).toBe('6.5rem');
+            fixture.componentInstance.sections.set(items('Home', 'Account settings'));
+            fixture.detectChanges();
+            TestBed.tick();
+            expect(railWidth()).toBe('9rem');
+        });
+
+        it('does not measure the full drawer, and measures once the rail opens', () => {
+            widths = { Transactions: 96 };
+            const { fixture, railWidth } = render(items('Transactions'), false);
+            expect(railWidth()).toBe('');
+            fixture.componentInstance.rail.set(true);
+            fixture.detectChanges();
+            TestBed.tick();
+            expect(railWidth()).toBe('8rem');
+        });
+
+        it('renders rail labels on one line under the icon (no sr-only, no wrap class)', () => {
+            const { fixture } = render(items('Overview'));
+            const aside = fixture.nativeElement.querySelector('aside') as HTMLElement;
+            expect(aside.classList.contains('lib-sidenav--rail')).toBe(true);
+            const label = aside.querySelector('.lib-sidenav-nav-item-label') as HTMLElement;
+            expect(label.textContent.trim()).toBe('Overview');
+            expect(label.classList.contains('sr-only')).toBe(false);
+        });
+    });
 });

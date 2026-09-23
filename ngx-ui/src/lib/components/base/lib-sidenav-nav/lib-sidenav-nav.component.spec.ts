@@ -112,6 +112,46 @@ describe('LibSidenavNavComponent', () => {
         expect((links[0] as HTMLAnchorElement).getAttribute('href')).toBe('/home');
     });
 
+    it('renders a railLabel as a second, rail-only label beside the full one', () => {
+        setup();
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.componentInstance.sections.set([
+            {
+                items: [
+                    { label: 'Manage Connections', railLabel: 'Connections', icon: 'cable' },
+                    { label: 'Settings', icon: 'settings' },
+                ],
+            },
+            {
+                title: 'Closed Accounts',
+                railTitle: 'Closed',
+                icon: 'archive',
+                isCollapsible: true,
+                items: [],
+            },
+        ]);
+        fixture.detectChanges();
+
+        const [withRail, plain] = Array.from(
+            fixture.nativeElement.querySelectorAll('button[libListItem]') as NodeListOf<HTMLElement>,
+        );
+        const full = withRail.querySelector('.lib-sidenav-nav-label--has-rail');
+        const short = withRail.querySelector('.lib-sidenav-nav-label--rail');
+        expect(full?.textContent.trim()).toBe('Manage Connections');
+        expect(short?.textContent.trim()).toBe('Connections');
+        // Items without a short form render a single, unmarked label.
+        expect(plain.querySelectorAll('.lib-sidenav-nav-item-label').length).toBe(1);
+        expect(plain.querySelector('.lib-sidenav-nav-label--has-rail')).toBeNull();
+
+        const title = fixture.nativeElement.querySelector('.lib-sidenav-nav-expansion-title');
+        expect(
+            title.querySelector('.lib-sidenav-nav-label--has-rail')?.textContent?.trim(),
+        ).toBe('Closed Accounts');
+        expect(title.querySelector('.lib-sidenav-nav-label--rail')?.textContent?.trim()).toBe(
+            'Closed',
+        );
+    });
+
     it('emits itemClick with the item & data when an action button is clicked', () => {
         setup();
         const fixture = TestBed.createComponent(HostComponent);

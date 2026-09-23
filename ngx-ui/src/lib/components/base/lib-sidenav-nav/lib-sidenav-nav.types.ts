@@ -2,6 +2,13 @@ export interface LibSidenavNavSection {
     /** Section title */
     title?: string;
 
+    /**
+     * Shorter title shown instead of `title` on a collapsible section's
+     * header while the sidenav is a rail (translation key). See
+     * `LibSidenavNavItem.railLabel`.
+     */
+    railTitle?: string;
+
     /** Optional icon for the section */
     icon?: string;
 
@@ -24,6 +31,16 @@ export interface LibSidenavNavSection {
 export interface LibSidenavNavItem {
     /** Label for the nav item */
     label: string;
+
+    /**
+     * Shorter label shown instead of `label` while the sidenav is a rail
+     * (translation key, like `label`). The rail never wraps or truncates a
+     * label and grows to fit the longest one up to a ceiling, so an item
+     * whose full label would overrun it carries a short form here. Only one
+     * of the two is rendered at a time, so the accessible name is always the
+     * visible text. Applies to items in non-collapsible sections.
+     */
+    railLabel?: string;
 
     /**
      * Optional secondary line shown beneath the label. Treated as a

@@ -2,9 +2,14 @@ import type { TemplateRef } from '@angular/core';
 import {
     ChangeDetectionStrategy,
     Component,
+    DOCUMENT,
+    ElementRef,
     ViewEncapsulation,
+    afterRenderEffect,
     booleanAttribute,
+    inject,
     input,
+    isDevMode,
     linkedSignal,
     numberAttribute,
     output,
@@ -19,6 +24,25 @@ import type {
     LibSidenavNavItemTrailingContext,
     LibSidenavNavSectionTrailingContext,
 } from '../lib-sidenav-nav/lib-sidenav-nav.types';
+
+/**
+ * Rail width bounds, in rem. The rail is as wide as its longest label needs
+ * (see `measureRail`), never narrower than the floor and never wider than the
+ * ceiling. A label that needs more than the ceiling is a copy problem — give
+ * the item a shorter `railLabel` — not a reason for the rail to grow further.
+ */
+const RAIL_MIN_REM = 6.5;
+const RAIL_MAX_REM = 9;
+/**
+ * Horizontal chrome around a rail label, in rem: the nav wrapper's 0.5rem
+ * inset and the item's 0.25rem padding on each side (lib-sidenav.component.
+ * scss), plus 0.25rem of air per side so a label never touches the edge of
+ * its hover/active pill.
+ */
+const RAIL_CHROME_REM = 2;
+/** The labels the rail shows: item labels and collapsible-section titles. */
+const RAIL_LABEL_SELECTOR = '.lib-sidenav-nav-item-label, .lib-sidenav-nav-expansion-label';
+const RAIL_WIDTH_VAR = '--lib-sidenav-rail-width';
 
 /**
  * App-shell sidenav. `side` mode docks the drawer as an in-flow flex column
@@ -124,7 +148,11 @@ export class LibSidenavComponent {
     resizeMaxWidth = input(480, { transform: numberAttribute });
     resizeStorageKey = input<string>('');
 
-    /** Narrow icon+label rail variant (desktop). */
+    /**
+     * Narrow rail variant (desktop): each item is its icon above a one-line
+     * label. The rail's width is measured from the rendered labels and set as
+     * `--lib-sidenav-rail-width` on the host, so every locale fits unwrapped.
+     */
     rail = input(false, { transform: booleanAttribute });
 
     // ===== Outputs =====
@@ -136,6 +164,79 @@ export class LibSidenavComponent {
 
     /** Local open state, seeded from `[opened]`; mutated by open/close/toggle. */
     protected readonly isOpen = linkedSignal(() => this.opened());
+
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly document = inject(DOCUMENT);
+    /** Labels already reported as over the ceiling, so each warns once. */
+    private readonly overlongLabels = new Set<string>();
+
+    constructor() {
+        // Size the rail to its labels whenever it is shown or its sections
+        // change, then keep watching the labels: a locale switch or a root
+        // font-size change resizes them (they are laid out at max-content in
+        // rail mode) without any input changing.
+        afterRenderEffect(onCleanup => {
+            if (!this.rail()) return;
+            this.sections();
+            this.measureRail();
+            if (typeof ResizeObserver === 'undefined') return;
+            const observer = new ResizeObserver(() => this.measureRail());
+            for (const label of this.railLabels()) observer.observe(label);
+            onCleanup(() => observer.disconnect());
+        });
+    }
+
+    /**
+     * Set `--lib-sidenav-rail-width` to the longest visible rail label plus
+     * the rail's chrome, clamped to [RAIL_MIN_REM, RAIL_MAX_REM]. Labels hidden
+     * with `display: none` (collapsed section items, the non-rail form of a
+     * `railLabel` pair) measure 0 and drop out on their own.
+     */
+    private measureRail(): void {
+        let longest = 0;
+        let longestText = '';
+        for (const label of this.railLabels()) {
+            if (label.scrollWidth > longest) {
+                longest = label.scrollWidth;
+                longestText = label.textContent.trim();
+            }
+        }
+
+        const style = this.host.nativeElement.style;
+        if (longest === 0) {
+            style.removeProperty(RAIL_WIDTH_VAR);
+            return;
+        }
+
+        const rootPx = parseFloat(getComputedStyle(this.document.documentElement).fontSize) || 16;
+        // A reserved scrollbar gutter (classic scrollbars) narrows the column.
+        const wrapper = this.host.nativeElement.querySelector<HTMLElement>(
+            '.lib-sidenav-nav-wrapper',
+        );
+        const gutter = wrapper ? wrapper.offsetWidth - wrapper.clientWidth : 0;
+        const needed = (longest + gutter) / rootPx + RAIL_CHROME_REM;
+
+        if (needed > RAIL_MAX_REM && isDevMode() && !this.overlongLabels.has(longestText)) {
+            this.overlongLabels.add(longestText);
+            console.warn(
+                `[lib-sidenav] Rail label "${longestText}" needs ${needed.toFixed(2)}rem, ` +
+                    `over the ${RAIL_MAX_REM}rem rail ceiling. Shorten it or give the item a ` +
+                    `railLabel; the rail clips it rather than wrapping.`,
+            );
+        }
+
+        const width = Math.ceil(Math.min(RAIL_MAX_REM, Math.max(RAIL_MIN_REM, needed)) * 100) / 100;
+        const value = `${width}rem`;
+        if (style.getPropertyValue(RAIL_WIDTH_VAR) !== value) {
+            style.setProperty(RAIL_WIDTH_VAR, value);
+        }
+    }
+
+    private railLabels(): HTMLElement[] {
+        return Array.from(
+            this.host.nativeElement.querySelectorAll<HTMLElement>(RAIL_LABEL_SELECTOR),
+        );
+    }
 
     protected showBackdrop(): boolean {
         return this.hasBackdrop() ?? this.mode() === 'over';
