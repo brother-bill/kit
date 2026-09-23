@@ -20,7 +20,7 @@
     padding: 0.75rem 1rem;
     cursor: pointer;
     position: relative;
-    transition: color 0.15s ease;
+    transition: color var(--ui-motion-state);
 
     &:hover:not(.is-active) {
         color: var(--ui-on-surface);
@@ -46,12 +46,30 @@
     }
 }
 
+.lib-tabs__panels {
+    // `min-height` is set inline from the tallest panel measured so far when
+    // the group has a stable height (see LibTabsComponent). Never animated —
+    // a height transition is exactly the shift this exists to prevent.
+    display: block;
+}
+
 .lib-tabs__panel {
     padding-top: 1rem;
+    // Opacity only: a rise/translate here adds scrollable overflow to a
+    // scrolling parent (a dialog body) and flashes its scrollbar. Replays on
+    // every switch, kept-alive panels included — leaving `display: none`
+    // restarts a CSS animation.
+    animation: lib-tabs-fade var(--ui-motion-enter) both;
 
     // Aria's TabPanel marks inactive panels `inert` (interaction/AT hiding
     // only) — the visual hiding is ours.
     &[inert] {
         display: none;
+    }
+}
+
+@keyframes lib-tabs-fade {
+    from {
+        opacity: 0;
     }
 }
