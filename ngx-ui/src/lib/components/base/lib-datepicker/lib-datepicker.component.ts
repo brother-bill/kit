@@ -104,6 +104,13 @@ export class LibDatepickerComponent {
      * (wire projected footer buttons to those methods).
      */
     readonly withActions = input(false, { transform: booleanAttribute });
+    /**
+     * Whether the popup has a (transparent) backdrop that closes it and eats
+     * the press. Turn it off only when the host closes the popup on outside
+     * presses itself — `lib-date-cell` does, through `LibCellEditPanelRegistry`,
+     * so a press on another table row both closes the popup and selects the row.
+     */
+    readonly hasBackdrop = input(true, { transform: booleanAttribute });
 
     readonly opened = output<void>();
     readonly closed = output<void>();
@@ -155,7 +162,7 @@ export class LibDatepickerComponent {
             // In a form field, at least as wide as its box so both edges sit
             // flush; a field narrower than the calendar gets the calendar's width.
             minWidth: box?.getBoundingClientRect().width,
-            hasBackdrop: true,
+            hasBackdrop: this.hasBackdrop(),
             backdropClass: 'cdk-overlay-transparent-backdrop',
         });
 
@@ -195,7 +202,17 @@ export class LibDatepickerComponent {
         });
     }
 
-    close(): void {
+    /** The open popup's pane, or null while closed. */
+    overlayElement(): HTMLElement | null {
+        return this.overlayRef?.overlayElement ?? null;
+    }
+
+    /**
+     * Close the popup. Focus goes back to the input unless `restoreFocus` is
+     * false — for a close caused by a press elsewhere, which has already put
+     * focus where the user wanted it.
+     */
+    close(restoreFocus = true): void {
         if (!this.isOpen()) return;
         this.focusTrap?.destroy();
         this.focusTrap = null;
@@ -203,7 +220,7 @@ export class LibDatepickerComponent {
         this.overlayRef = undefined;
         this.isOpen.set(false);
         this.closed.emit();
-        this.input2?.focus();
+        if (restoreFocus) this.input2?.focus();
     }
 
     protected onSelected(date: Date): void {

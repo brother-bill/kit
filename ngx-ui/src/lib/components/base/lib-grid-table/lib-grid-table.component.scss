@@ -138,6 +138,27 @@
                 &:has(.lib-object-cell-host) {
                     padding: 0;
                     overflow: visible;
+                    // The cell is the anchor for what the editor positions
+                    // against it (lib-date-cell's picker origin).
+                    position: relative;
+
+                    // One cell, one outline. The editable cell's button fills
+                    // the td and carries every ring the cell shows: arrow keys
+                    // focus the button (its :focus-visible ring), editing keeps
+                    // it (.is-editing), and a first click, which focuses the
+                    // td itself, draws the same ring on the same button rather
+                    // than a second, differently sized one on the td.
+                    &:focus {
+                        outline: none;
+
+                        .lib-currency-cell,
+                        .lib-text-cell,
+                        .lib-date-cell,
+                        .lib-object-cell {
+                            outline: 2px solid var(--ui-primary);
+                            outline-offset: -2px;
+                        }
+                    }
                 }
 
                 // Icon cells (actions, expand, etc.) - square sizing
@@ -422,7 +443,8 @@ th.checkbox-cell {
         border-bottom: 2px solid;
     }
 
-    td:focus {
+    td:focus,
+    td:focus :is(.lib-currency-cell, .lib-text-cell, .lib-date-cell, .lib-object-cell) {
         outline-width: 3px;
     }
 }

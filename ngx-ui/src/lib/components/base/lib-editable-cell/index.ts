@@ -2,6 +2,7 @@
 export * from './lib-editable-cell.types';
 
 // Components
+export * from './lib-cell-edit-panel-registry.service';
 export * from './lib-cell-edit-panel.component';
 export * from './lib-override-indicator.component';
 export * from './lib-currency-cell.component';

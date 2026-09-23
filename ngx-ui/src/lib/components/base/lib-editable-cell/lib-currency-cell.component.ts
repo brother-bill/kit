@@ -16,12 +16,17 @@ import {
 import { FormsModule } from '@angular/forms';
 import { LibCellEditPanelComponent } from './lib-cell-edit-panel.component';
 import { LibOverrideIndicatorComponent } from './lib-override-indicator.component';
+import { focusIsUnclaimed } from './lib-cell-edit-panel-registry.service';
 import type { CellEditSaveEvent } from './lib-editable-cell.types';
 
 /**
  * Currency editable cell component with inline editing.
  * The entire cell is the click target. When editing, the cell becomes an input.
  * The panel only contains footer action buttons (Cancel/Undo + Ok).
+ *
+ * Secondary content (a running balance) is projected INSIDE the button with
+ * `libCellTrailing` and wraps onto its own line, so the cell stays one focus
+ * target. Name it through `labelSuffix`; the aria-label hides button content.
  */
 @Component({
     selector: 'lib-currency-cell',
@@ -44,7 +49,7 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
             [class.is-readonly]="readonly()"
             [class.is-negative]="displayValue() < 0"
             [class.is-positive]="displayValue() > 0"
-            [disabled]="disabled()"
+            [attr.aria-disabled]="disabled() || null"
             [attr.aria-label]="ariaLabel()"
             (click)="onCellClick($event)"
             (keydown)="onCellKeydown($event)">
@@ -65,6 +70,7 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                 {{ displayValue() | currency : currencyCode() : 'symbol' : '1.2-2' }}
             </span>
             }
+            <ng-content select="[libCellTrailing]" />
         </button>
 
         <lib-cell-edit-panel
@@ -119,7 +125,7 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                     cursor: default;
                 }
 
-                &:hover:not(:disabled):not(.is-editing):not(.is-readonly) {
+                &:hover:not(.is-disabled):not(.is-editing):not(.is-readonly) {
                     background-color: color-mix(
                         in srgb,
                         var(--ui-primary, #6750a4) 8%,
@@ -142,9 +148,31 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                     outline-offset: -2px;
                 }
 
-                &:disabled {
+                /* aria-disabled, not native disabled: a disabled button
+                   swallows clicks, and this button is the whole cell — a
+                   click on it must still reach the row to select it. */
+                &.is-disabled {
                     cursor: default;
-                    opacity: 0.6;
+
+                    > :not([libCellTrailing]) {
+                        opacity: 0.6;
+                    }
+                }
+
+                /* Trailing content (e.g. a running balance) takes its own
+                   line under the amount, inside the button, so the cell is
+                   one focus target with one outline. */
+                &:has(> [libCellTrailing]) {
+                    flex-wrap: wrap;
+                    align-content: center;
+
+                    > [libCellTrailing] {
+                        flex-basis: 100%;
+                    }
+
+                    .cell-input {
+                        height: auto;
+                    }
                 }
 
                 &.is-negative .cell-value {
@@ -207,6 +235,9 @@ export class LibCurrencyCellComponent {
 
     /** Currency code (default: USD) */
     currencyCode = input<string>('USD');
+
+    /** Appended to the accessible name — what projected trailing content says. */
+    labelSuffix = input<string>('');
 
     /** Whether the cell is disabled (e.g., for upcoming transactions) */
     disabled = input<boolean>(false);
@@ -280,8 +311,9 @@ export class LibCurrencyCellComponent {
             style: 'currency',
             currency: code,
         }).format(Math.abs(val));
-        const base = `Amount: ${formatted}${this.hasOverride() ? ' (modified)' : ''}`;
-        return this.readonly() ? base : `${base}. Click to edit.`;
+        const suffix = this.labelSuffix() ? `, ${this.labelSuffix()}` : '';
+        const base = `Amount: ${formatted}${suffix}${this.hasOverride() ? ' (modified)' : ''}`;
+        return this.readonly() || this.disabled() ? base : `${base}. Click to edit.`;
     });
 
     /** Whether the current value can be saved */
@@ -315,12 +347,12 @@ export class LibCurrencyCellComponent {
         // Without modifiers, emit rowClick to select just this row, then open panel
         this.rowClick.emit();
 
-        // Readonly: never open the editor; let the click bubble so host
-        // tables can handle native row selection.
-        if (this.readonly()) return;
+        // Readonly and disabled: never open the editor; let the click bubble
+        // so host tables can handle native row selection.
+        if (this.readonly() || this.disabled()) return;
 
         event.stopPropagation();
-        if (!this.disabled() && !this.isEditing()) {
+        if (!this.isEditing()) {
             this.startEdit();
         }
     }
@@ -407,10 +439,18 @@ export class LibCurrencyCellComponent {
         this.refocusCell();
     }
 
-    /** Refocus the cell button for keyboard navigation */
+    /**
+     * Refocus the cell button for keyboard navigation — unless focus has
+     * already gone somewhere else (a press on another row closed this
+     * editor), which must not be pulled back.
+     */
     private refocusCell(): void {
         setTimeout(() => {
-            this.cellTriggerRef()?.elementRef.nativeElement.focus();
+            const trigger = this.cellTriggerRef()?.elementRef.nativeElement as
+                | HTMLElement
+                | undefined;
+            if (!trigger || !focusIsUnclaimed(trigger)) return;
+            trigger.focus();
         }, 0);
     }
 
