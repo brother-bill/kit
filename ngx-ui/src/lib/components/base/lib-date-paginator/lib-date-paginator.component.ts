@@ -7,6 +7,7 @@ import {
     DestroyRef,
     type ElementRef,
     inject,
+    input,
     LOCALE_ID,
     model,
     signal,
@@ -26,6 +27,7 @@ import type {
  */
 export type DatePaginatorDisplayMode =
     | 'month' // Single month: "Dec 2025"
+    | 'week' // One whole week: "Sep 21 – Sep 27, 2026"
     | 'preset' // Preset label: "Last 30 days"
     | 'range' // Custom range: "Dec 1 - Dec 15, 2025"
     | 'allTime'; // No filter: "All Time"
@@ -34,8 +36,10 @@ export type DatePaginatorDisplayMode =
  * Date paginator component with YNAB-style navigation.
  *
  * Features:
- * - Left/right arrows to navigate between months
- * - Clickable month/year label that opens a calendar panel
+ * - Left/right arrows to navigate between months — or between weeks, when the
+ *   value is one whole week (seven days starting on `weekStartsOn`)
+ * - Clickable month/year label that opens a calendar panel; in week mode the
+ *   panel shows days, and picking one selects the week containing it
  * - Syncs with DateRangeValue for integration with date pill filter
  * - Supports presets (Last 30 days, etc.) and custom ranges
  *
@@ -58,13 +62,16 @@ export type DatePaginatorDisplayMode =
     ],
     template: `
         <div class="lib-date-paginator">
-            <!-- Previous month button -->
+            <!-- Previous month/week button -->
             <button
                 type="button"
                 class="paginator-nav-btn"
                 [disabled]="!canNavigateArrows()"
-                [attr.aria-label]="'a11y.previous_month' | translate"
-                (click)="previousMonth()">
+                [attr.aria-label]="
+                    (displayMode() === 'week' ? 'a11y.previous_week' : 'a11y.previous_month')
+                        | translate
+                "
+                (click)="previous()">
                 <lib-icon name="chevron_left" />
             </button>
 
@@ -77,20 +84,22 @@ export type DatePaginatorDisplayMode =
                 [class.is-open]="isOpen()"
                 [attr.aria-expanded]="isOpen()"
                 aria-haspopup="dialog"
-                [attr.aria-label]="'a11y.select_month' | translate"
+                [attr.aria-label]="(selectLabelKey() | translate) + ', ' + displayLabel()"
                 (click)="togglePanel()"
                 (keydown)="onTriggerKeydown($event)">
                 <span class="label-text">{{ displayLabel() }}</span>
                 <lib-icon class="dropdown-icon" name="expand_more" />
             </button>
 
-            <!-- Next month button -->
+            <!-- Next month/week button -->
             <button
                 type="button"
                 class="paginator-nav-btn"
                 [disabled]="!canNavigateArrows()"
-                [attr.aria-label]="'a11y.next_month' | translate"
-                (click)="nextMonth()">
+                [attr.aria-label]="
+                    (displayMode() === 'week' ? 'a11y.next_week' : 'a11y.next_month') | translate
+                "
+                (click)="next()">
                 <lib-icon name="chevron_right" />
             </button>
         </div>
@@ -110,14 +119,25 @@ export type DatePaginatorDisplayMode =
                 #panelElement
                 class="date-paginator-panel"
                 role="dialog"
-                [attr.aria-label]="'a11y.select_month' | translate"
+                [attr.aria-label]="selectLabelKey() | translate"
                 (keydown)="onPanelKeydown($event)">
-                <lib-calendar
-                    [startAt]="calendarStartDate()"
-                    [selected]="calendarSelectedDate()"
-                    startView="year"
-                    (monthSelected)="onMonthSelected($event)"
-                    (yearSelected)="onYearSelected($event)" />
+                @if (displayMode() === 'week') {
+                    <!-- Week mode: pick any day, get the week it falls in.
+                         The current week is drawn as a range. -->
+                    <lib-calendar
+                        [startAt]="calendarStartDate()"
+                        [rangeStart]="value()?.start ?? null"
+                        [rangeEnd]="value()?.end ?? null"
+                        startView="month"
+                        (selectedChange)="onDaySelected($event)" />
+                } @else {
+                    <lib-calendar
+                        [startAt]="calendarStartDate()"
+                        [selected]="calendarSelectedDate()"
+                        startView="year"
+                        (monthSelected)="onMonthSelected($event)"
+                        (yearSelected)="onYearSelected($event)" />
+                }
             </div>
         </ng-template>
     `,
@@ -236,6 +256,18 @@ export class LibDatePaginatorComponent {
     /** Current date range value (syncs with date pill filter) */
     value = model<DateRangeValue | null>(null);
 
+    /**
+     * First day of a week page (0 = Sunday … 6 = Saturday). A seven-day value
+     * starting on this day reads — and pages — as a week. Monday by default.
+     */
+    weekStartsOn = input<number>(1);
+
+    /**
+     * Label shown when there is no date filter. Consumers with i18n pass their
+     * own translated text; the default keeps apps without i18n readable.
+     */
+    allTimeLabel = input<string>('All Time');
+
     // Note: valueChange is automatically created by the `value = model<...>()` declaration.
     // Do NOT declare a separate `valueChange = output<...>()` — it would shadow the model's
     // built-in output, breaking two-way `[(value)]` binding for consumers.
@@ -300,6 +332,11 @@ export class LibDatePaginatorComponent {
             }
         }
 
+        // One whole week, starting on the configured first day
+        if (val.start && val.end && this.isWeekRange(val.start, val.end)) {
+            return 'week';
+        }
+
         // Check for presets that aren't month-based
         if (val.preset) {
             const monthPresets: DateRangePresetType[] = ['thisMonth', 'lastMonth'];
@@ -313,12 +350,16 @@ export class LibDatePaginatorComponent {
         return 'range';
     });
 
-    /** Whether arrow navigation buttons are enabled (month mode only) */
+    /** Whether arrow navigation buttons are enabled (month and week modes) */
     canNavigateArrows = computed(() => {
         const mode = this.displayMode();
-        // Can navigate with arrows in month mode only
-        return mode === 'month';
+        return mode === 'month' || mode === 'week';
     });
+
+    /** i18n key naming what the trigger and panel select. */
+    selectLabelKey = computed(() =>
+        this.displayMode() === 'week' ? 'a11y.select_week' : 'a11y.select_month',
+    );
 
     /** Calendar panel is always expandable */
     canOpenPanel = computed(() => true);
@@ -330,7 +371,10 @@ export class LibDatePaginatorComponent {
 
         switch (mode) {
             case 'allTime':
-                return 'All Time';
+                return this.allTimeLabel();
+
+            case 'week':
+                return val?.start && val.end ? this.formatWeekRange(val.start, val.end) : '';
 
             case 'month': {
                 // Show abbreviated month + year
@@ -390,6 +434,18 @@ export class LibDatePaginatorComponent {
         this.destroyRef.onDestroy(() => {
             this.cleanupEventHandlers();
         });
+    }
+
+    /** Step back one page: a week in week mode, otherwise a month. */
+    previous(): void {
+        if (this.displayMode() === 'week') this.shiftWeek(-1);
+        else this.previousMonth();
+    }
+
+    /** Step forward one page: a week in week mode, otherwise a month. */
+    next(): void {
+        if (this.displayMode() === 'week') this.shiftWeek(1);
+        else this.nextMonth();
     }
 
     /** Navigate to previous month */
@@ -458,6 +514,12 @@ export class LibDatePaginatorComponent {
         this.closePanel();
     }
 
+    /** Handle a day picked in week mode: select the week containing it. */
+    onDaySelected(date: Date): void {
+        this.selectWeek(date);
+        this.closePanel();
+    }
+
     /** Handle year selection (navigate to year view showing months) */
     onYearSelected(_date: Date): void {
         // When year is selected, calendar switches to month view for that year
@@ -491,6 +553,51 @@ export class LibDatePaginatorComponent {
         const newValue: DateRangeValue = { preset, start, end };
         this.value.set(newValue);
         // valueChange is automatically emitted by the model signal
+    }
+
+    /** Move the current week page by `weeks` whole weeks. */
+    private shiftWeek(weeks: number): void {
+        const val = this.value();
+        if (!val?.start) return;
+        const anchor = new Date(val.start);
+        anchor.setDate(anchor.getDate() + weeks * 7);
+        this.selectWeek(anchor);
+    }
+
+    /** Select the week containing `date` and emit the value. */
+    private selectWeek(date: Date): void {
+        const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        start.setDate(start.getDate() - ((start.getDay() - this.weekStartsOn() + 7) % 7));
+        const end = new Date(start);
+        end.setDate(end.getDate() + 6);
+        this.value.set({ preset: null, start, end });
+    }
+
+    /** Whether the range is exactly one week starting on `weekStartsOn`. */
+    private isWeekRange(start: Date, end: Date): boolean {
+        if (start.getDay() !== this.weekStartsOn()) return false;
+        const lastDay = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+        return (
+            end.getFullYear() === lastDay.getFullYear() &&
+            end.getMonth() === lastDay.getMonth() &&
+            end.getDate() === lastDay.getDate()
+        );
+    }
+
+    /** Week label with both ends named: "Sep 21 – Sep 27, 2026". */
+    private formatWeekRange(start: Date, end: Date): string {
+        const day: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+        if (start.getFullYear() === end.getFullYear()) {
+            return `${start.toLocaleDateString(this.locale, day)} – ${end.toLocaleDateString(
+                this.locale,
+                day,
+            )}, ${end.getFullYear()}`;
+        }
+        const withYear: Intl.DateTimeFormatOptions = { ...day, year: 'numeric' };
+        return `${start.toLocaleDateString(this.locale, withYear)} – ${end.toLocaleDateString(
+            this.locale,
+            withYear,
+        )}`;
     }
 
     /** Check if a date range represents a full month */
