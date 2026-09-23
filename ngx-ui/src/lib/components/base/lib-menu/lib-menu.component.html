@@ -14,7 +14,8 @@
         [class]="'lib-menu-item ' + (item.class ?? '')"
         (click)="onItemClick($event, item)"
         (keydown.enter)="onItemKeydown($event, item)"
-        (keydown.space)="onItemKeydown($event, item)">
+        (keydown.space)="onItemKeydown($event, item)"
+        (keydown)="onContextKeydown($event)">
         @if (item.icon) {
         <lib-icon class="lib-menu-item-icon" [name]="item.icon" />
         }

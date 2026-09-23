@@ -116,7 +116,9 @@
                             (keydown.space)="
                                 !month.isBuffer && onDayCellInteraction(cell, $event);
                                 $event.preventDefault()
-                            ">
+                            "
+                            (keydown)="!month.isBuffer && onDayKeydown(cell, $event)"
+                            (contextmenu)="!month.isBuffer && onDayContextMenu(cell, $event)">
                             <!-- Checkbox for multi-select mode -->
                             @if (selectionMode() === 'multi') {
                             <!-- Visual duplicate of the grid cell's selection

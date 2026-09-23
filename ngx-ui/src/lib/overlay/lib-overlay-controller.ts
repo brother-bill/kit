@@ -84,10 +84,12 @@ export interface LibOverlayOpenOptions {
     /**
      * Position and size the pane against this element instead of `trigger`
      * — e.g. a form field's outlined box around an inset control (see
-     * {@link LIB_OVERLAY_ORIGIN}). Focus restore and the outside-pointer
-     * check still use `trigger`.
+     * {@link LIB_OVERLAY_ORIGIN}). A viewport point works too, for a context
+     * menu opened where the pointer was (nothing to match a width to, so
+     * `matchTriggerWidth` is ignored for one). Focus restore and the
+     * outside-pointer check still use `trigger`.
      */
-    origin?: HTMLElement | null;
+    origin?: HTMLElement | { x: number; y: number } | null;
     /**
      * The DOM element to lift into the overlay pane (a `DomPortal`): it is
      * moved on open and returned to its original DOM position on close, so
@@ -187,7 +189,8 @@ export class LibOverlayController {
             .withViewportMargin(8);
 
         const match = this.config.matchTriggerWidth;
-        const originWidth = match ? origin.getBoundingClientRect().width : undefined;
+        const originWidth =
+            match && origin instanceof Element ? origin.getBoundingClientRect().width : undefined;
         const overlayRef = this.overlay.create({
             positionStrategy,
             scrollStrategy: this.overlay.scrollStrategies.reposition(),
