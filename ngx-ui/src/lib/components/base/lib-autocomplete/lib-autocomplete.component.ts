@@ -23,6 +23,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Combobox } from '@angular/aria/combobox';
 import { Listbox, Option } from '@angular/aria/listbox';
 import { createLibOverlay } from '../../../overlay/lib-overlay-controller';
+import { LIB_OVERLAY_ORIGIN, type LibOverlayOrigin } from '../../../overlay/lib-overlay-origin';
 
 /** Option-selected event payload. */
 export interface LibAutocompleteSelectedEvent<T = unknown> {
@@ -118,6 +119,13 @@ export class LibAutocompleteComponent {
 
     /** The trigger input, registered by {@link LibAutocompleteTriggerDirective}. */
     readonly triggerElement = signal<HTMLElement | null>(null);
+    /**
+     * The trigger's containing form field, registered by
+     * {@link LibAutocompleteTriggerDirective}: the panel is positioned against
+     * and sized from its outlined box. Null when used bare (anchors to the
+     * trigger itself).
+     */
+    readonly triggerOrigin = signal<LibOverlayOrigin | null>(null);
 
     protected readonly isOpen = computed(() => this.combobox()?.expanded() ?? false);
 
@@ -144,7 +152,11 @@ export class LibAutocompleteComponent {
                     // no-ops on an already-selected value, which would swallow
                     // the optionSelected event on a repeat pick.
                     this.listbox()?.values.set([]);
-                    this.panelOverlay.open({ trigger: this.triggerElement(), element: panel });
+                    this.panelOverlay.open({
+                        trigger: this.triggerElement(),
+                        origin: this.triggerOrigin()?.overlayOrigin(),
+                        element: panel,
+                    });
                 } else {
                     this.panelOverlay.close({ restoreFocus: false });
                 }
@@ -209,6 +221,7 @@ export class LibAutocompleteComponent {
 })
 export class LibAutocompleteTriggerDirective {
     private readonly elementRef = inject(ElementRef<HTMLInputElement>);
+    private readonly overlayOrigin = inject(LIB_OVERLAY_ORIGIN, { optional: true });
 
     readonly autocomplete = input.required<LibAutocompleteComponent>({ alias: 'libAutocomplete' });
 
@@ -235,6 +248,7 @@ export class LibAutocompleteTriggerDirective {
                     }
                 ).set(this.elementRef.nativeElement);
                 this.autocomplete().triggerElement.set(this.elementRef.nativeElement);
+                this.autocomplete().triggerOrigin.set(this.overlayOrigin);
             });
         });
 

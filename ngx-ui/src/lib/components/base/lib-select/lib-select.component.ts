@@ -26,6 +26,7 @@ import { merge } from 'rxjs';
 import { Combobox, ComboboxInput } from '@angular/aria/combobox';
 import { Listbox, Option } from '@angular/aria/listbox';
 import { createLibOverlay } from '../../../overlay/lib-overlay-controller';
+import { LIB_OVERLAY_ORIGIN } from '../../../overlay/lib-overlay-origin';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibOptionComponent } from './lib-option.component';
 import type { LibOptgroupComponent } from './lib-optgroup.component';
@@ -170,6 +171,8 @@ export class LibSelectComponent implements LibFormFieldControl, ControlValueAcce
     readonly ngControl = inject(NgControl, { optional: true, self: true });
     private readonly destroyRef = inject(DestroyRef);
     private readonly host = inject(ElementRef<HTMLElement>).nativeElement;
+    /** The containing form field's outlined box, when there is one. */
+    private readonly overlayOrigin = inject(LIB_OVERLAY_ORIGIN, { optional: true });
     private readonly panelRef = viewChild<ElementRef<HTMLElement>>('panel');
     private readonly combobox = viewChild(Combobox);
     private readonly optionDirs = viewChildren(Option);
@@ -217,7 +220,11 @@ export class LibSelectComponent implements LibFormFieldControl, ControlValueAcce
             untracked(() => {
                 const panel = this.panelRef()?.nativeElement;
                 if (open && panel) {
-                    this.panelOverlay.open({ trigger: this.host, element: panel });
+                    this.panelOverlay.open({
+                        trigger: this.host,
+                        origin: this.overlayOrigin?.overlayOrigin(),
+                        element: panel,
+                    });
                 } else {
                     this.panelOverlay.close({ restoreFocus: false });
                 }

@@ -7,7 +7,12 @@ import { LibSelectComponent } from './lib-select.component';
 import { LibOptionComponent } from './lib-option.component';
 import { LibOptgroupComponent } from './lib-optgroup.component';
 import { LibFormFieldComponent } from '../lib-form-field/lib-form-field.component';
-import { LibLabelComponent, LibHintComponent } from '../lib-form-field/lib-form-field-parts';
+import {
+    LibLabelComponent,
+    LibHintComponent,
+    LibPrefixDirective,
+} from '../lib-form-field/lib-form-field-parts';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
 
 /**
  * `lib-select` is a combobox/listbox dropdown with content-projected `lib-option`s
@@ -83,6 +88,45 @@ export const Grouped: Story = {
 };
 
 export const Disabled: Story = { args: { disabledInput: true } };
+
+/**
+ * Owner report: panels opened from a form field sat right of its outlined
+ * border (box padding + prefix + gap) and ended short of it. With a prefix
+ * icon in the field — the worst case — the open panel's pane must share the
+ * box's left edge and width (±1px). The pane is portaled outside
+ * `#storybook-root`, so a VRT crop would not show it: the geometry is the
+ * assertion, and `playGate` makes it a real gate.
+ */
+export const FlushWithPrefixedField: Story = {
+    parameters: { playGate: true, vrt: { disable: true } },
+    render: () => ({
+        moduleMetadata: { imports: [LibIconComponent, LibPrefixDirective] },
+        template: `
+            <lib-form-field style="width: 360px;">
+                <lib-icon libPrefix name="attach_money" />
+                <lib-label>Account</lib-label>
+                <lib-select placeholder="Choose an account">
+                    <lib-option value="checking">Checking</lib-option>
+                    <lib-option value="savings">Savings</lib-option>
+                </lib-select>
+            </lib-form-field>
+        `,
+    }),
+    play: async ({ canvasElement }) => {
+        const { expect, userEvent, waitFor } = await import('storybook/test');
+        await userEvent.click(canvasElement.querySelector<HTMLInputElement>('.lib-select__trigger')!);
+        await waitFor(() => expect(document.querySelector('.lib-select__panel--open')).toBeTruthy());
+        // One settled frame: the overlay re-positions after first render.
+        await new Promise(requestAnimationFrame);
+        const box = canvasElement.querySelector('.lib-form-field__box')!.getBoundingClientRect();
+        const pane = document
+            .querySelector('.lib-select__panel')!
+            .closest('.cdk-overlay-pane')!
+            .getBoundingClientRect();
+        await expect(Math.abs(pane.left - box.left)).toBeLessThanOrEqual(1);
+        await expect(Math.abs(pane.width - box.width)).toBeLessThanOrEqual(1);
+    },
+};
 
 /**
  * Escape inside an open select must close only the select, never the

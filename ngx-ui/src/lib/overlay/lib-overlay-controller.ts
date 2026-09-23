@@ -32,8 +32,9 @@ export interface LibOverlayConfig {
     /** Extra class(es) on the overlay pane. */
     panelClass?: string | string[];
     /**
-     * Size the pane from the trigger: `'min'`/`true` sets min-width to the
-     * trigger's width; `'exact'` fixes the pane width to it (select-style).
+     * Size the pane from the origin (the trigger unless `origin` is passed to
+     * `open()`): `'min'`/`true` sets min-width to its width; `'exact'` fixes
+     * the pane width to it (select-style).
      */
     matchTriggerWidth?: boolean | 'min' | 'exact';
     /** Trap Tab focus inside the pane while open. Default `true`. */
@@ -80,6 +81,13 @@ export interface LibOverlayOpenOptions {
      * (useful in tests), but real triggers should always be passed.
      */
     trigger?: HTMLElement | null;
+    /**
+     * Position and size the pane against this element instead of `trigger`
+     * — e.g. a form field's outlined box around an inset control (see
+     * {@link LIB_OVERLAY_ORIGIN}). Focus restore and the outside-pointer
+     * check still use `trigger`.
+     */
+    origin?: HTMLElement | null;
     /**
      * The DOM element to lift into the overlay pane (a `DomPortal`): it is
      * moved on open and returned to its original DOM position on close, so
@@ -164,10 +172,10 @@ export class LibOverlayController {
         destroyRef.onDestroy(() => this.dispose());
     }
 
-    open({ trigger, element }: LibOverlayOpenOptions): void {
+    open({ trigger, origin: anchor, element }: LibOverlayOpenOptions): void {
         if (this.overlayRef) return;
 
-        const origin = trigger ?? element.parentElement ?? element;
+        const origin = anchor ?? trigger ?? element.parentElement ?? element;
         this.trigger = trigger ?? null;
 
         const positionStrategy = this.overlay

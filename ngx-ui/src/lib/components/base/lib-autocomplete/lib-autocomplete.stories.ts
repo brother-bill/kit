@@ -7,7 +7,12 @@ import {
 } from './lib-autocomplete.component';
 import { LibFormFieldComponent } from '../lib-form-field/lib-form-field.component';
 import { LibInputDirective } from '../lib-form-field/lib-input.directive';
-import { LibLabelComponent, LibHintComponent } from '../lib-form-field/lib-form-field-parts';
+import {
+    LibLabelComponent,
+    LibHintComponent,
+    LibPrefixDirective,
+} from '../lib-form-field/lib-form-field-parts';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
 
 /**
  * `lib-autocomplete` is a CDK-overlay listbox of projected `lib-autocomplete-option`s,
@@ -69,4 +74,46 @@ export const WithDisabledOption: Story = {
             </lib-autocomplete>
         `,
     }),
+};
+
+/**
+ * Owner report: panels opened from a form field sat right of its outlined
+ * border (box padding + prefix + gap) and ended short of it. With a prefix
+ * icon in the field — the worst case — the open panel's pane must share the
+ * box's left edge and width (±1px). The pane is portaled outside
+ * `#storybook-root`, so a VRT crop would not show it: the geometry is the
+ * assertion, and `playGate` makes it a real gate.
+ */
+export const FlushWithPrefixedField: Story = {
+    parameters: { playGate: true, vrt: { disable: true } },
+    render: () => ({
+        moduleMetadata: { imports: [LibIconComponent, LibPrefixDirective] },
+        template: `
+            <lib-form-field style="width: 360px;">
+                <lib-icon libPrefix name="search" />
+                <lib-label>Payee</lib-label>
+                <input libInput [libAutocomplete]="auto" placeholder="Start typing…" />
+            </lib-form-field>
+            <lib-autocomplete #auto>
+                <lib-autocomplete-option [value]="'amazon'">Amazon</lib-autocomplete-option>
+                <lib-autocomplete-option [value]="'apple'">Apple</lib-autocomplete-option>
+            </lib-autocomplete>
+        `,
+    }),
+    play: async ({ canvasElement }) => {
+        const { expect, userEvent, waitFor } = await import('storybook/test');
+        await userEvent.click(canvasElement.querySelector<HTMLInputElement>('input')!);
+        await waitFor(() =>
+            expect(document.querySelector('.lib-autocomplete-panel--open')).toBeTruthy(),
+        );
+        // One settled frame: the overlay re-positions after first render.
+        await new Promise(requestAnimationFrame);
+        const box = canvasElement.querySelector('.lib-form-field__box')!.getBoundingClientRect();
+        const pane = document
+            .querySelector('.lib-autocomplete-panel')!
+            .closest('.cdk-overlay-pane')!
+            .getBoundingClientRect();
+        await expect(Math.abs(pane.left - box.left)).toBeLessThanOrEqual(1);
+        await expect(Math.abs(pane.width - box.width)).toBeLessThanOrEqual(1);
+    },
 };
