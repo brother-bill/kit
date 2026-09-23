@@ -16,6 +16,8 @@ import {
 import { FormsModule } from '@angular/forms';
 import { LibCellEditPanelComponent } from './lib-cell-edit-panel.component';
 import { LibOverrideIndicatorComponent } from './lib-override-indicator.component';
+import { LibCellErrorIndicatorComponent } from './lib-cell-error-indicator.component';
+import { LibToolTipDirective } from '../lib-tooltip/lib-tooltip.directive';
 import { focusIsUnclaimed } from './lib-cell-edit-panel-registry.service';
 import type { CellEditSaveEvent } from './lib-editable-cell.types';
 
@@ -36,6 +38,8 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
         FormsModule,
         LibCellEditPanelComponent,
         LibOverrideIndicatorComponent,
+        LibCellErrorIndicatorComponent,
+        LibToolTipDirective,
     ],
     template: `
         <button
@@ -51,9 +55,14 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
             [class.is-positive]="displayValue() > 0"
             [attr.aria-disabled]="disabled() || null"
             [attr.aria-label]="ariaLabel()"
+            [class.lib-cell-has-error]="!!error()"
+            [attr.aria-invalid]="error() ? 'true' : null"
+            [libTooltip]="error() ?? ''"
+            libTooltipPosition="above"
             (click)="onCellClick($event)"
             (keydown)="onCellKeydown($event)">
             <lib-override-indicator [show]="hasOverride()" [tooltip]="'Amount has been modified'" />
+            <lib-cell-error-indicator [show]="!!error()" />
 
             @if (isEditing()) {
             <input
@@ -241,6 +250,15 @@ export class LibCurrencyCellComponent {
 
     /** Whether the cell is disabled (e.g., for upcoming transactions) */
     disabled = input<boolean>(false);
+
+    /**
+     * Why the last save of this cell failed; null when it did not. Marks the
+     * cell invalid (icon, outline, `aria-invalid`) and puts the text in its
+     * tooltip, which shows on hover and focus and is the button's accessible
+     * description. The host owns it: set it when a save fails, clear it on
+     * the next attempt.
+     */
+    error = input<string | null>(null);
 
     /**
      * Display-only mode: full enabled visuals (no dim, no hover edit

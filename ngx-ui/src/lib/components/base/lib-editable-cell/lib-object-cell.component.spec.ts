@@ -22,6 +22,7 @@ import { LibCellEditPanelRegistry } from './lib-cell-edit-panel-registry.service
                     [displayText]="'Payee ' + id"
                     [labelSuffix]="id === 1 ? 'pending' : ''"
                     [disabled]="disabled()"
+                    [error]="id === 2 ? error() : null"
                     [useBackdrop]="false"
                     (rowClick)="rowClicks.push(id)">
                     <span libCellLeading class="logo-slot"><img alt="" /></span>
@@ -39,6 +40,7 @@ import { LibCellEditPanelRegistry } from './lib-cell-edit-panel-registry.service
 class HostComponent {
     readonly ids = [1, 2];
     readonly disabled = signal(false);
+    readonly error = signal<string | null>(null);
     readonly rowClicks: number[] = [];
 }
 
@@ -143,6 +145,64 @@ describe('LibObjectCellComponent', () => {
             expect(fixture.componentInstance.rowClicks).toEqual([1]);
             expect(button(1).classList).not.toContain('is-editing');
             expect(openPanels().length).toBe(0);
+        });
+    });
+    /**
+     * A save that fails after the panel has closed must not fail silently:
+     * the cell says so with a glyph, an outline, `aria-invalid` and the
+     * reason — which a keyboard user reaches by focusing the cell.
+     */
+    describe('a failed save', () => {
+        const message = "Couldn't save payee. You appear to be offline.";
+
+        it('marks nothing while there is no error', () => {
+            expect(button(2).hasAttribute('aria-invalid')).toBe(false);
+            expect(button(2).classList).not.toContain('lib-cell-has-error');
+            expect(button(2).querySelector('.lib-cell-error-indicator')).toBeNull();
+        });
+
+        it('marks the cell invalid, with an icon and the reason as its description', async () => {
+            fixture.componentInstance.error.set(message);
+            await settle();
+
+            const trigger = button(2);
+            expect(trigger.getAttribute('aria-invalid')).toBe('true');
+            expect(trigger.classList).toContain('lib-cell-has-error');
+            expect(trigger.querySelector('.lib-cell-error-indicator')).not.toBeNull();
+            // The reason is the button's description, not only a hover bubble.
+            const describedBy = trigger.getAttribute('aria-describedby') ?? '';
+            const description = describedBy
+                .split(' ')
+                .map(id => document.getElementById(id)?.textContent ?? '')
+                .join(' ');
+            expect(description).toContain(message);
+            // Still a focusable, operable button: the error is not a disable.
+            expect(trigger.disabled).toBe(false);
+            expect(trigger.hasAttribute('aria-disabled')).toBe(false);
+            // Only the failing cell is marked.
+            expect(button(1).hasAttribute('aria-invalid')).toBe(false);
+        });
+
+        it('shows the reason as a tooltip when the cell takes keyboard focus', async () => {
+            fixture.componentInstance.error.set(message);
+            await settle();
+
+            button(2).focus();
+            button(2).dispatchEvent(new FocusEvent('focus'));
+            await settle();
+
+            const bubble = document.querySelector('.cdk-overlay-container');
+            expect(bubble?.textContent).toContain(message);
+        });
+
+        it('clears when the host clears it', async () => {
+            fixture.componentInstance.error.set(message);
+            await settle();
+            fixture.componentInstance.error.set(null);
+            await settle();
+
+            expect(button(2).hasAttribute('aria-invalid')).toBe(false);
+            expect(button(2).querySelector('.lib-cell-error-indicator')).toBeNull();
         });
     });
 });

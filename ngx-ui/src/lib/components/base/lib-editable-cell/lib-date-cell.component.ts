@@ -21,6 +21,8 @@ import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 import { LibBtnDirective } from '../lib-button/lib-btn.directive';
 import { LibOverrideIndicatorComponent } from './lib-override-indicator.component';
+import { LibCellErrorIndicatorComponent } from './lib-cell-error-indicator.component';
+import { LibToolTipDirective } from '../lib-tooltip/lib-tooltip.directive';
 import type { CellEditSaveEvent } from './lib-editable-cell.types';
 import {
     type CellEditPanelHandle,
@@ -58,6 +60,8 @@ import {
         LibTranslatePipe,
         LibBtnDirective,
         LibOverrideIndicatorComponent,
+        LibCellErrorIndicatorComponent,
+        LibToolTipDirective,
     ],
     template: `
         <button
@@ -70,11 +74,16 @@ import {
             [class.is-disabled]="disabled()"
             [attr.aria-disabled]="disabled() || null"
             [attr.aria-label]="ariaLabel()"
+            [class.lib-cell-has-error]="!!error()"
+            [attr.aria-invalid]="error() ? 'true' : null"
+            [libTooltip]="error() ?? ''"
+            libTooltipPosition="above"
             (click)="onCellClick($event)"
             (keydown)="onCellKeydown($event)">
             <lib-override-indicator
                 [show]="hasOverride()"
                 [tooltip]="'lib_date_cell.modified_tooltip' | translate" />
+            <lib-cell-error-indicator [show]="!!error()" />
             <span class="cell-value">
                 {{ displayValue() | date : dateFormat() }}
             </span>
@@ -237,6 +246,15 @@ export class LibDateCellComponent {
 
     /** Whether the cell is disabled (e.g., for upcoming transactions) */
     disabled = input<boolean>(false);
+
+    /**
+     * Why the last save of this cell failed; null when it did not. Marks the
+     * cell invalid (icon, outline, `aria-invalid`) and puts the text in its
+     * tooltip, which shows on hover and focus and is the button's accessible
+     * description. The host owns it: set it when a save fails, clear it on
+     * the next attempt.
+     */
+    error = input<string | null>(null);
 
     /**
      * Display-only mode: full enabled visuals (no dim, no hover edit
