@@ -1,4 +1,4 @@
-import { A11yModule } from '@angular/cdk/a11y';
+import { A11yModule, CdkTrapFocus } from '@angular/cdk/a11y';
 import { CdkConnectedOverlay, type CdkOverlayOrigin } from '@angular/cdk/overlay';
 import {
     afterRenderEffect,
@@ -14,6 +14,11 @@ import {
 } from '@angular/core';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibBtnDirective } from '../lib-button/lib-btn.directive';
+import {
+    type CellEditPanelHandle,
+    focusIsUnclaimed,
+    LibCellEditPanelRegistry,
+} from './lib-cell-edit-panel-registry.service';
 
 /**
  * Base cell edit panel component using CDK overlay.
@@ -67,7 +72,6 @@ import { LibBtnDirective } from '../lib-button/lib-btn.directive';
                 class="lib-cell-edit-panel"
                 role="dialog"
                 cdkTrapFocus
-                [cdkTrapFocusAutoCapture]="autoFocus()"
                 [attr.aria-label]="ariaLabel()"
                 (keydown)="onPanelKeydown($event)">
                 <!-- Body content (projected) -->
@@ -179,7 +183,7 @@ import { LibBtnDirective } from '../lib-button/lib-btn.directive';
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
 })
-export class LibCellEditPanelComponent {
+export class LibCellEditPanelComponent implements CellEditPanelHandle {
     /** The overlay origin element (cell trigger) */
     origin = input.required<CdkOverlayOrigin>();
 
@@ -232,11 +236,17 @@ export class LibCellEditPanelComponent {
     /** Reference to the panel element */
     panelElement = viewChild<ElementRef<HTMLElement>>('panelElement');
 
+    /** The panel's focus trap — present only while the panel is open */
+    private trapFocus = viewChild(CdkTrapFocus);
+
+    /** Where focus was when the panel opened, to hand it back on close */
+    private returnFocusTo: HTMLElement | null = null;
+
     /** Destroy ref for cleanup */
     private destroyRef = inject(DestroyRef);
 
-    /** Cleanup function for event listeners */
-    private cleanupListeners: (() => void) | null = null;
+    /** Tracks the single open cell editor */
+    private registry = inject(LibCellEditPanelRegistry);
 
     /** Overlay position configuration - positions panel directly below/above cell */
     readonly overlayPositions = [
@@ -264,33 +274,68 @@ export class LibCellEditPanelComponent {
     ];
 
     constructor() {
-        // Setup/cleanup event listeners when panel opens/closes
+        // One open panel at a time: the registry closes this one when another
+        // opens, on an outside press, or when the grid's selection moves on.
         afterRenderEffect(() => {
-            const open = this.isOpen();
-            if (open) {
-                this.setupEventHandlers();
+            if (this.isOpen()) {
+                this.registry.opened(this);
             } else {
-                this.cleanupEventHandlers();
+                this.registry.closed(this);
             }
         });
 
-        // Cleanup on destroy
-        this.destroyRef.onDestroy(() => {
-            this.cleanupEventHandlers();
+        // Move focus into the panel when it opens, remembering where it was.
+        // (CDK's autoCapture does this too, but hands focus back
+        // unconditionally on close — pulling it off the row a press on
+        // another row has just focused.)
+        afterRenderEffect(() => {
+            const trap = this.trapFocus();
+            if (!trap || !this.autoFocus()) return;
+            const panel = this.panelElement()?.nativeElement;
+            const active = panel?.ownerDocument.activeElement;
+            if (active instanceof HTMLElement && !panel?.contains(active)) {
+                this.returnFocusTo = active;
+            }
+            void trap.focusTrap.focusInitialElementWhenReady();
         });
+
+        this.destroyRef.onDestroy(() => this.registry.closed(this));
     }
 
     /** Handle backdrop click - close without saving */
     protected onBackdropClick(): void {
-        if (!this.isSaving()) {
-            this.cancel.emit();
-            this.closed.emit();
+        // The press that reached the backdrop normally dismissed the panel
+        // through the registry already; only act if it is still open.
+        if (this.registry.active === this && !this.isSaving()) {
+            this.closeFromPanel();
         }
     }
 
     /** Handle overlay detach */
     protected onOverlayDetach(): void {
-        this.cleanupEventHandlers();
+        this.registry.closed(this);
+        this.returnFocusTo = null;
+    }
+
+    /**
+     * Hand focus back to where it was when the panel opened. Runs while the
+     * panel is still in the DOM, so the grid sees focus arrive from an
+     * overlay and keeps it on the cell. A dismissal from outside skips this:
+     * the press that caused it has already put focus where it belongs.
+     */
+    private restoreFocus(): void {
+        const returnTo = this.returnFocusTo;
+        this.returnFocusTo = null;
+        if (returnTo?.isConnected && focusIsUnclaimed(returnTo)) {
+            returnTo.focus();
+        }
+    }
+
+    /** Close from inside the panel (Escape, Cancel, Tab-out): discard the edit. */
+    private closeFromPanel(): void {
+        this.restoreFocus();
+        this.cancel.emit();
+        this.closed.emit();
     }
 
     /** Handle panel keydown events */
@@ -301,8 +346,7 @@ export class LibCellEditPanelComponent {
         if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
-            this.cancel.emit();
-            this.closed.emit();
+            this.closeFromPanel();
         }
         // Handle Shift+Tab on first focusable element to return focus to origin
         else if (event.key === 'Tab' && event.shiftKey) {
@@ -318,8 +362,7 @@ export class LibCellEditPanelComponent {
         else if (event.key === 'Tab' && this.closeOnTab()) {
             event.preventDefault();
             event.stopPropagation();
-            this.cancel.emit();
-            this.closed.emit();
+            this.closeFromPanel();
         }
         // Arrow keys only close if closeOnArrowKeys is true (inline editing cells)
         else if (
@@ -331,8 +374,7 @@ export class LibCellEditPanelComponent {
         ) {
             event.preventDefault();
             event.stopPropagation();
-            this.cancel.emit();
-            this.closed.emit();
+            this.closeFromPanel();
         }
     }
 
@@ -348,6 +390,7 @@ export class LibCellEditPanelComponent {
     protected onSaveClick(): void {
         // Guard against disabledInteractive allowing clicks on disabled buttons
         if (this.isSaving() || !this.canSave()) return;
+        this.restoreFocus();
         this.save.emit();
         this.closed.emit();
     }
@@ -356,8 +399,7 @@ export class LibCellEditPanelComponent {
     protected onCancelClick(): void {
         // Guard against disabledInteractive allowing clicks on disabled buttons
         if (this.isSaving()) return;
-        this.cancel.emit();
-        this.closed.emit();
+        this.closeFromPanel();
     }
 
     /** Handle undo button click (reset override) */
@@ -367,85 +409,53 @@ export class LibCellEditPanelComponent {
         this.undo.emit();
     }
 
-    /** Setup global event handlers */
-    private setupEventHandlers(): void {
-        // Handle clicks outside panel - use mousedown to close before focus changes
-        // This prevents focus from going to the grid's focus recovery logic
-        const mousedownHandler = (event: MouseEvent) => {
-            const panel = this.panelElement()?.nativeElement;
-            const origin = this.origin().elementRef.nativeElement;
-            const target = event.target as HTMLElement;
+    // ==================== CellEditPanelHandle ====================
 
-            if (panel && !panel.contains(target) && !origin.contains(target)) {
-                if (!this.isSaving()) {
-                    // Check if the click target is a cell or interactive element in a cell
-                    // If so, let the click naturally focus that element
-                    const clickedCell = target.closest('td, th');
-                    const clickedInteractive = target.closest(
-                        'button, input, select, textarea, [tabindex]',
-                    );
-
-                    // Close the panel immediately on mousedown, before focus changes
-                    this.cancel.emit();
-                    this.closed.emit();
-
-                    // If the click was on a non-interactive element (like TBODY, TABLE, or empty space),
-                    // return focus to the origin cell to prevent jarring scroll jumps
-                    if (!clickedCell && !clickedInteractive) {
-                        // Use requestAnimationFrame to run after the panel closes but before
-                        // the browser's default focus handling
-                        requestAnimationFrame(() => {
-                            const originEl = origin as HTMLElement;
-                            // Find the focusable element in the origin (button, input, etc.)
-                            const focusable = originEl.querySelector(
-                                'button, input, [tabindex="0"]',
-                            ) as HTMLElement | null;
-                            (focusable ?? originEl).focus();
-                        });
-                    }
-                }
-            }
-        };
-
-        // Handle focus moving outside panel and origin (e.g., arrow key navigation)
-        const focusHandler = (_event: FocusEvent) => {
-            // Skip if we're not using a backdrop - clicks handle closing instead
-            // This prevents interference with grid's focus management
-            if (!this.useBackdrop()) {
-                return;
-            }
-
-            // Use setTimeout to let the focus settle on the new element
-            setTimeout(() => {
-                const panel = this.panelElement()?.nativeElement;
-                const origin = this.origin().elementRef.nativeElement;
-                const activeElement = document.activeElement;
-
-                // If focus moved outside both panel and origin, close the panel
-                if (panel && activeElement) {
-                    const focusInPanel = panel.contains(activeElement);
-                    const focusInOrigin = origin.contains(activeElement);
-
-                    if (!focusInPanel && !focusInOrigin && !this.isSaving()) {
-                        this.cancel.emit();
-                        this.closed.emit();
-                    }
-                }
-            }, 0);
-        };
-
-        document.addEventListener('mousedown', mousedownHandler, { capture: true });
-        document.addEventListener('focusin', focusHandler, { capture: true });
-
-        this.cleanupListeners = () => {
-            document.removeEventListener('mousedown', mousedownHandler, { capture: true });
-            document.removeEventListener('focusin', focusHandler, { capture: true });
-        };
+    /** @internal The cell this panel is anchored to. */
+    originElement(): HTMLElement | null {
+        return this.origin().elementRef.nativeElement as HTMLElement;
     }
 
-    /** Cleanup event handlers */
-    private cleanupEventHandlers(): void {
-        this.cleanupListeners?.();
-        this.cleanupListeners = null;
+    /** @internal Whether a node is inside the panel or its cell. */
+    contains(node: Node): boolean {
+        const panel = this.panelElement()?.nativeElement;
+        return !!panel?.contains(node) || !!this.originElement()?.contains(node);
+    }
+
+    /** Close the panel and discard the unsaved edit — Escape's outcome. */
+    dismiss(): void {
+        this.cancel.emit();
+        this.closed.emit();
+    }
+
+    /** @internal A save in flight holds the panel open. */
+    isBusy(): boolean {
+        return this.isSaving();
+    }
+
+    /**
+     * @internal Backdrop panels also close when focus leaves them (arrow-key
+     * navigation). Backdrop-less panels close on outside presses only, so a
+     * focus change inside the grid cannot race the grid's own focus handling.
+     */
+    closeOnFocusOut(): boolean {
+        return this.useBackdrop();
+    }
+
+    /**
+     * @internal A press on empty space (the table body, the page) would leave
+     * focus nowhere and the grid would scroll to recover it; hand it back to
+     * the cell instead. Presses on another cell or control keep their focus.
+     */
+    afterOutsidePress(target: HTMLElement): void {
+        if (target.closest('td, th, button, input, select, textarea, [tabindex]')) return;
+        const origin = this.originElement();
+        if (!origin) return;
+        requestAnimationFrame(() => {
+            const focusable = origin.matches('button, input, [tabindex="0"]')
+                ? origin
+                : origin.querySelector<HTMLElement>('button, input, [tabindex="0"]');
+            (focusable ?? origin).focus();
+        });
     }
 }

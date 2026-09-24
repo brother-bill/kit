@@ -11,7 +11,9 @@ import {
     inject,
     input,
     signal,
+    viewChild,
 } from '@angular/core';
+import { LIB_OVERLAY_ORIGIN, type LibOverlayOrigin } from '../../../overlay/lib-overlay-origin';
 import { LIB_FORM_FIELD_CONTROL } from './lib-form-field-control';
 import { LibHintComponent, LibErrorComponent, LibLabelComponent } from './lib-form-field-parts';
 
@@ -36,8 +38,9 @@ import { LibHintComponent, LibErrorComponent, LibLabelComponent } from './lib-fo
     exportAs: 'libFormField',
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    providers: [{ provide: LIB_OVERLAY_ORIGIN, useExisting: LibFormFieldComponent }],
     template: `
-        <div class="lib-form-field__box" (click)="focusControl()">
+        <div #box class="lib-form-field__box" (click)="focusControl()">
             <ng-content select="[libPrefix]" />
             <div class="lib-form-field__infix">
                 <label class="lib-form-field__label" [attr.for]="control()?.controlId">
@@ -70,7 +73,7 @@ import { LibHintComponent, LibErrorComponent, LibLabelComponent } from './lib-fo
         '[class.lib-form-field--disabled]': 'control()?.disabled()',
     },
 })
-export class LibFormFieldComponent {
+export class LibFormFieldComponent implements LibOverlayOrigin {
     /**
      * Reserve subscript space even when empty (prevents layout shift when an
      * error appears). Set `false` on fields that can never show a hint or
@@ -80,6 +83,7 @@ export class LibFormFieldComponent {
     readonly reserveSubscript = input(true);
 
     private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
 
     protected readonly control = contentChild(LIB_FORM_FIELD_CONTROL);
     /**
@@ -181,6 +185,16 @@ export class LibFormFieldComponent {
         // Programmatic values (ngModel writing an initial value) land before
         // any event fires, so read once now rather than waiting for a keystroke.
         sync();
+    }
+
+    /**
+     * The outlined box. Panels opened by a projected control (lib-select,
+     * lib-autocomplete, lib-datepicker) anchor here via
+     * {@link LIB_OVERLAY_ORIGIN}, so they sit flush with the visible border
+     * instead of inset by the box padding and any prefix.
+     */
+    overlayOrigin(): HTMLElement {
+        return this.box().nativeElement;
     }
 
     protected focusControl(): void {

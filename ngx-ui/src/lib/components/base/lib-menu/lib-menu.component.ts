@@ -72,6 +72,39 @@ export class LibMenuComponent {
         },
     });
 
+    /**
+     * The same menu opened WITHOUT a trigger button — a context menu, via
+     * {@link openAt}. A second controller because the contract differs:
+     * there is no Aria trigger to restore focus, so this one restores it to
+     * the anchor itself (Escape, Tab, choosing an item); an outside click still
+     * leaves focus where the user put it. Aria's standalone-menu mode (a
+     * `ngMenu` with no parent is always "visible") supplies the roving focus,
+     * arrow keys, Home/End and typeahead.
+     */
+    private readonly contextOverlay = createLibOverlay({
+        panelClass: 'lib-menu-overlay',
+        // A menu is left with Tab, not trapped in: see onContextKeydown.
+        trapFocus: false,
+        initialFocus: () =>
+            this.menuElementRef().nativeElement.querySelector<HTMLElement>(
+                '.lib-menu-item[tabindex="0"], .lib-menu-item:not([aria-disabled="true"])',
+            ),
+        onClosed: () => {
+            this.menuElementRef().nativeElement.classList.remove('lib-menu-portaled');
+        },
+    });
+
+    /**
+     * Set once this instance has been opened with {@link openAt}. Aria then
+     * reports every selection a second time through `itemSelected` (after the
+     * click / Enter handlers below have already acted and closed the menu),
+     * and a context menu item usually opens a dialog — twice would be two.
+     */
+    private usedAsContextMenu = false;
+
+    /** Whether the context menu opened by {@link openAt} is showing. */
+    readonly contextMenuOpen = this.contextOverlay.isOpen;
+
     // Expose the Menu directive reference for ngMenuTrigger binding
     get menu(): Menu<LibMenuItem> {
         return this.menuRef();
@@ -117,10 +150,55 @@ export class LibMenuComponent {
     }
 
     /**
+     * Open as a context menu: no trigger button, anchored to `anchor` — or to
+     * `point` (viewport coordinates) when the pointer asked, so it opens where
+     * the right-click was. Focus moves to the first item; Escape, Tab and
+     * choosing an item close it and put focus back on `anchor`.
+     *
+     * One instance should be used either this way or through
+     * `ngMenuTrigger`, not both.
+     */
+    openAt(anchor: HTMLElement, point?: { x: number; y: number } | null): void {
+        this.usedAsContextMenu = true;
+        // A second request while open (right-click on another day) re-anchors
+        // rather than stacking; focus is about to move into the new one.
+        if (this.contextOverlay.isOpen()) this.contextOverlay.close({ restoreFocus: false });
+        const menuEl = this.menuElementRef().nativeElement;
+        this.contextOverlay.open({ trigger: anchor, origin: point ?? anchor, element: menuEl });
+        menuEl.classList.add('lib-menu-portaled');
+    }
+
+    /** Close a context menu opened by {@link openAt}, returning focus to its anchor. */
+    closeContextMenu(options?: { restoreFocus?: boolean }): void {
+        this.contextOverlay.close(options);
+    }
+
+    /**
+     * Escape and Tab close a context menu and land back on the anchor, the
+     * way a native menu does — it has no place in the page's tab order.
+     *
+     * Bound on the items (focus is always on one — roving tabindex), and
+     * Escape is handled HERE, not by the overlay's own Escape handling:
+     * Aria's menu keyboard manager on the menu element stops the event's
+     * propagation, so it never reaches the overlay's body-level dispatcher.
+     * The event stops at the item for the same reason as a selection does
+     * (see selectFromContextMenu): Aria's Escape would re-focus the item.
+     */
+    protected onContextKeydown(event: KeyboardEvent): void {
+        if (!this.contextOverlay.isOpen()) return;
+        if (event.key !== 'Tab' && event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.contextOverlay.close();
+    }
+
+    /**
      * Handle menu item selection.
      * Called by Angular Aria's (itemSelected) event.
      */
     onItemSelect(item: LibMenuItem): void {
+        // A context menu has already acted on this selection (click/keydown).
+        if (this.usedAsContextMenu) return;
         // Selection is now handled by onItemClick to work with portaling
         // This is kept for non-portaled scenarios or keyboard selection
         if (!item.disabled) {
@@ -137,6 +215,10 @@ export class LibMenuComponent {
      * Essential for portaled menus where the menu element is moved to document.body.
      */
     onItemClick(event: MouseEvent, item: LibMenuItem): void {
+        if (this.contextOverlay.isOpen()) {
+            this.selectFromContextMenu(event, item);
+            return;
+        }
         if (!item.disabled) {
             this.itemClick.emit({
                 item,
@@ -152,6 +234,11 @@ export class LibMenuComponent {
      * so we handle it directly to ensure consistent behavior with click.
      */
     onItemKeydown(event: Event, item: LibMenuItem): void {
+        if (this.contextOverlay.isOpen()) {
+            event.preventDefault();
+            this.selectFromContextMenu(event, item);
+            return;
+        }
         if (!item.disabled) {
             this.itemClick.emit({
                 item,
@@ -162,6 +249,21 @@ export class LibMenuComponent {
         }
     }
 
+    /**
+     * Close FIRST, then emit: closing puts focus back on the anchor, so a
+     * dialog the consumer opens in response records the anchor as the place
+     * to return focus to — not a menu item that no longer exists.
+     *
+     * The event stops at the item: Aria's own click/Enter handling on the
+     * menu would otherwise run next and move focus back onto the item it
+     * just "selected", out from under the anchor.
+     */
+    private selectFromContextMenu(event: Event, item: LibMenuItem): void {
+        event.stopPropagation();
+        if (item.disabled) return;
+        this.contextOverlay.close();
+        this.itemClick.emit({ item, data: item.data });
+    }
 }
 
 /**

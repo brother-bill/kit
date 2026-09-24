@@ -4,7 +4,9 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
     type ElementRef,
+    inject,
     input,
     model,
     output,
@@ -19,7 +21,13 @@ import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 import { LibBtnDirective } from '../lib-button/lib-btn.directive';
 import { LibOverrideIndicatorComponent } from './lib-override-indicator.component';
+import { LibCellErrorIndicatorComponent } from './lib-cell-error-indicator.component';
+import { LibToolTipDirective } from '../lib-tooltip/lib-tooltip.directive';
 import type { CellEditSaveEvent } from './lib-editable-cell.types';
+import {
+    type CellEditPanelHandle,
+    LibCellEditPanelRegistry,
+} from './lib-cell-edit-panel-registry.service';
 
 /**
  * Date editable cell component using lib-datepicker (actions mode).
@@ -52,21 +60,30 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
         LibTranslatePipe,
         LibBtnDirective,
         LibOverrideIndicatorComponent,
+        LibCellErrorIndicatorComponent,
+        LibToolTipDirective,
     ],
     template: `
         <button
+            #cellButton
             type="button"
             class="lib-date-cell"
             [class.is-editing]="isEditing()"
             [class.has-override]="hasOverride()"
             [class.is-readonly]="readonly()"
-            [disabled]="disabled()"
+            [class.is-disabled]="disabled()"
+            [attr.aria-disabled]="disabled() || null"
             [attr.aria-label]="ariaLabel()"
+            [class.lib-cell-has-error]="!!error()"
+            [attr.aria-invalid]="error() ? 'true' : null"
+            [libTooltip]="error() ?? ''"
+            libTooltipPosition="above"
             (click)="onCellClick($event)"
             (keydown)="onCellKeydown($event)">
             <lib-override-indicator
                 [show]="hasOverride()"
                 [tooltip]="'lib_date_cell.modified_tooltip' | translate" />
+            <lib-cell-error-indicator [show]="!!error()" />
             <span class="cell-value">
                 {{ displayValue() | date : dateFormat() }}
             </span>
@@ -86,6 +103,7 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                 <lib-datepicker
                     #picker
                     withActions
+                    [hasBackdrop]="false"
                     (opened)="onPickerOpened()"
                     (closed)="onPickerClosed()">
                     @if (hasOverride()) {
@@ -138,7 +156,7 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                     cursor: default;
                 }
 
-                &:hover:not(:disabled):not(.is-readonly) {
+                &:hover:not(.is-disabled):not(.is-readonly) {
                     background-color: color-mix(
                         in srgb,
                         var(--ui-primary, #6750a4) 8%,
@@ -161,7 +179,10 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                     outline-offset: -2px;
                 }
 
-                &:disabled {
+                /* aria-disabled, not native disabled: a disabled button
+                   swallows clicks, and this button is the whole cell — a
+                   click on it must still reach the row to select it. */
+                &.is-disabled {
                     cursor: default;
                     opacity: 0.6;
                 }
@@ -227,6 +248,15 @@ export class LibDateCellComponent {
     disabled = input<boolean>(false);
 
     /**
+     * Why the last save of this cell failed; null when it did not. Marks the
+     * cell invalid (icon, outline, `aria-invalid`) and puts the text in its
+     * tooltip, which shows on hover and focus and is the button's accessible
+     * description. The host owns it: set it when a save fails, clear it on
+     * the next attempt.
+     */
+    error = input<string | null>(null);
+
+    /**
      * Display-only mode: full enabled visuals (no dim, no hover edit
      * affordance), never opens the picker, still emits `rowClick` on click.
      */
@@ -249,6 +279,26 @@ export class LibDateCellComponent {
 
     /** Reference to the datepicker */
     picker = viewChild<LibDatepickerComponent>('picker');
+
+    /** The cell's button — the picker's anchor cell */
+    private cellButton = viewChild<ElementRef<HTMLButtonElement>>('cellButton');
+
+    /** Tracks the single open cell editor across the table */
+    private registry = inject(LibCellEditPanelRegistry);
+
+    /**
+     * The open picker, as the registry sees it: opening another cell's editor,
+     * a press outside the cell and its popup, or the grid selecting another
+     * row closes it — discarding the pending date, as Cancel does.
+     */
+    private readonly editorHandle: CellEditPanelHandle = {
+        originElement: () => this.cellButton()?.nativeElement ?? null,
+        contains: node =>
+            !!this.cellButton()?.nativeElement.contains(node) ||
+            !!this.inputElement()?.nativeElement.contains(node) ||
+            !!this.picker()?.overlayElement()?.contains(node),
+        dismiss: () => this.picker()?.close(false),
+    };
 
     /** Whether the cell is in edit mode */
     isEditing = signal(false);
@@ -286,10 +336,12 @@ export class LibDateCellComponent {
               }).format(date)
             : 'No date';
         const base = `Date: ${formatted}${this.hasOverride() ? ' (modified)' : ''}`;
-        return this.readonly() ? base : `${base}. Click to edit.`;
+        return this.readonly() || this.disabled() ? base : `${base}. Click to edit.`;
     });
 
     constructor() {
+        inject(DestroyRef).onDestroy(() => this.registry.closed(this.editorHandle));
+
         // Update edited date when value changes
         afterRenderEffect(() => {
             const val = this.value();
@@ -307,14 +359,12 @@ export class LibDateCellComponent {
         // Without modifiers, emit rowClick to select just this row, then open picker
         this.rowClick.emit();
 
-        // Readonly: never open the picker; let the click bubble so host
-        // tables can handle native row selection.
-        if (this.readonly()) return;
+        // Readonly and disabled: never open the picker; let the click bubble
+        // so host tables can handle native row selection.
+        if (this.readonly() || this.disabled()) return;
 
         event.stopPropagation();
-        if (!this.disabled()) {
-            this.openPicker();
-        }
+        this.openPicker();
     }
 
     /** Handle cell keydown */
@@ -361,11 +411,13 @@ export class LibDateCellComponent {
     /** Handle picker opened */
     protected onPickerOpened(): void {
         this.pickerOpenedProgrammatically = false;
+        this.registry.opened(this.editorHandle);
     }
 
     /** Handle picker closed */
     protected onPickerClosed(): void {
         this.isEditing.set(false);
+        this.registry.closed(this.editorHandle);
     }
 
     /** Handle undo */

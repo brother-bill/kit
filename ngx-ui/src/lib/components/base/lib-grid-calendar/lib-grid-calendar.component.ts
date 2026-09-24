@@ -22,18 +22,26 @@ import { CurrencyPipe, NgClass, formatCurrency, getCurrencySymbol } from '@angul
 import { LOCALE_ID } from '@angular/core';
 import { LibToolTipDirective } from '../lib-tooltip/lib-tooltip.directive';
 import { CdkVirtualScrollViewport, CdkVirtualForOf } from '@angular/cdk/scrolling';
-import { Subscription } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
+import { outputFromObservable } from '@angular/core/rxjs-interop';
 import type {
     CalendarDayCell,
     CalendarDayData,
     CalendarMonthBlock,
     CalendarDayActivateEvent,
+    CalendarDayContextMenuEvent,
     CalendarVisibleRangeEvent,
     CalendarWeekday,
 } from './lib-grid-calendar.types';
 import { LibCalendarVirtualScrollDirective } from './lib-grid-calendar-scroll-strategy';
 
 const DAYS_PER_WEEK = 7;
+
+/**
+ * How long after a keyboard-opened context menu a `contextmenu` event is
+ * taken to be the same key press echoing, not a new request.
+ */
+const KEYBOARD_CONTEXT_MENU_ECHO_MS = 500;
 
 /**
  * Number of months to generate on each side of the center date initially.
@@ -328,6 +336,21 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     readonly dayActivate = output<CalendarDayActivateEvent>();
 
     /**
+     * Backs `dayContextMenu`. A Subject rather than `output()` for one
+     * reason: `observed` says whether a template is listening, and the
+     * browser's menu is only worth taking away when someone will replace it.
+     */
+    private readonly dayContextMenuRequests = new Subject<CalendarDayContextMenuEvent>();
+
+    /**
+     * Emitted when a day asks for its context menu — right-click, Shift+F10,
+     * or the ContextMenu key. The browser's own menu is suppressed only when
+     * something is listening, so a calendar without a consumer menu keeps the
+     * native one.
+     */
+    readonly dayContextMenu = outputFromObservable(this.dayContextMenuRequests);
+
+    /**
      * Emitted when the visible month range changes during scrolling.
      */
     readonly visibleRangeChange = output<CalendarVisibleRangeEvent>();
@@ -600,6 +623,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         this.virtualViewport()?.elementRef.nativeElement.removeEventListener('scroll', this.onViewportScroll);
         this.subscriptions.unsubscribe();
         this.resizeObserver?.disconnect();
+        this.dayContextMenuRequests.complete();
     }
 
     // ==================== Public Methods ====================
@@ -768,6 +792,55 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         });
 
         this.selectedDateChange.emit(cell.date);
+    }
+
+    /**
+     * When the keyboard last opened a day's context menu. Shift+F10 and the
+     * ContextMenu key are handled on keydown, and most browsers then ALSO
+     * fire a `contextmenu` event for the same press (on keyup, on Windows) —
+     * which would open the menu a second time on top of the first.
+     */
+    private lastKeyboardContextMenuAt = 0;
+
+    /** Right-click on a day: the menu belongs at the pointer. */
+    onDayContextMenu(cell: CalendarDayCell, event: MouseEvent): void {
+        if (cell.isEmpty || !this.hasContextMenuListener()) return;
+        event.preventDefault();
+        if (Date.now() - this.lastKeyboardContextMenuAt < KEYBOARD_CONTEXT_MENU_ECHO_MS) return;
+        // A keyboard-generated `contextmenu` (a browser that fires it without
+        // the keydown reaching us first) has no pointer position worth using.
+        const fromPointer = event.button === 2 || event.clientX !== 0 || event.clientY !== 0;
+        this.emitContextMenu(cell, event, fromPointer ? { x: event.clientX, y: event.clientY } : null);
+    }
+
+    /** Shift+F10 or the ContextMenu key on a focused day. */
+    onDayKeydown(cell: CalendarDayCell, event: KeyboardEvent): void {
+        if (cell.isEmpty) return;
+        const asksForMenu = event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
+        if (!asksForMenu || !this.hasContextMenuListener()) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.lastKeyboardContextMenuAt = Date.now();
+        this.emitContextMenu(cell, event, null);
+    }
+
+    private emitContextMenu(
+        cell: CalendarDayCell,
+        event: MouseEvent | KeyboardEvent,
+        point: { x: number; y: number } | null,
+    ): void {
+        const element = (event.target as HTMLElement).closest('button') as HTMLElement;
+        this.dayContextMenuRequests.next({
+            date: cell.date,
+            dateKey: cell.dateKey,
+            element,
+            point,
+            event,
+        });
+    }
+
+    private hasContextMenuListener(): boolean {
+        return this.dayContextMenuRequests.observed;
     }
 
     /**

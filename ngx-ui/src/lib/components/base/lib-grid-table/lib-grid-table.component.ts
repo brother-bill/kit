@@ -34,6 +34,7 @@ import {
     type RowHeightEstimator,
 } from './lib-grid-table-scroll-strategy';
 import { LibGridTableSelectionService } from './lib-grid-table-selection.service';
+import { LibCellEditPanelRegistry } from '../lib-editable-cell/lib-cell-edit-panel-registry.service';
 import type {
     ColumnSortDirection,
     GridTableBulkAction,
@@ -252,6 +253,8 @@ export class LibGridTableComponent<T> {
     private readonly idGenerator = inject(_IdGenerator);
     private readonly elementRef = inject(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
+    /** The single open cell editor (lib-object-cell, lib-currency-cell, lib-date-cell…) */
+    private readonly cellEditors = inject(LibCellEditPanelRegistry);
 
     // ==================== Internal State ====================
 
@@ -373,6 +376,8 @@ export class LibGridTableComponent<T> {
                 if (claim.claimed) {
                     event.preventDefault();
                     event.stopPropagation();
+                    // Stage 1 on another row: whatever editor was open closes.
+                    this.cellEditors.dismiss();
                     this.selectionService.handleClick(claim.key, event);
                     this.emitSelectionChange(this.clickAction(event), claim.row);
                     // pointerdown's preventDefault suppressed the native focus
@@ -690,6 +695,8 @@ export class LibGridTableComponent<T> {
                         return; // Let the text input handle arrow keys
                     }
                     event.stopPropagation();
+                    // Moving to another cell leaves the open editor behind: close it.
+                    this.cellEditors.dismissIf(origin => hostElement.contains(origin));
                     this.isNavigating = true;
                     this.performFastNavigation(event);
                     this.isNavigating = false;
@@ -703,6 +710,18 @@ export class LibGridTableComponent<T> {
             },
             { capture: true },
         );
+    }
+
+    /**
+     * The key of the row an element inside this grid's body belongs to, or
+     * undefined when the element is not in one of this grid's rows.
+     */
+    private rowKeyForCellElement(element: HTMLElement): string | number | undefined {
+        const host = this.elementRef.nativeElement as HTMLElement;
+        if (!host.contains(element)) return undefined;
+        const rowElement = element.closest('tr[data-row-index]') as HTMLElement | null;
+        const row = rowElement ? this.rowDataFromElement(rowElement) : undefined;
+        return row === undefined ? undefined : this.rowKey()(row);
     }
 
     /** The row backing a `<tr data-row-index>`, or undefined if it no longer exists. */
@@ -1831,6 +1850,19 @@ export class LibGridTableComponent<T> {
         // Update data source in selection service when data changes
         effect(() => {
             this.selectionService.updateDataSource(this.dataSource());
+        });
+
+        // A cell editor belongs to its row. When the selection moves off that
+        // row — a click, Shift/Ctrl+click, a keyboard selection, the model
+        // changing from outside — the editor closes, discarding its edit.
+        effect(() => {
+            const selected = this.selectionService.selectedKeys();
+            untracked(() =>
+                this.cellEditors.dismissIf(origin => {
+                    const key = this.rowKeyForCellElement(origin);
+                    return key !== undefined && !selected.has(key);
+                }),
+            );
         });
 
         // Two-stage activation is a property of the selection model, so the

@@ -111,4 +111,83 @@ describe('LibMenuComponent', () => {
         // Just assert the getter returns *something* — concrete type comes from @angular/aria.
         expect(inst.menu).toBeDefined();
     });
+
+    /**
+     * `openAt()`: the same menu with no trigger button — a context menu.
+     * Focus has to come back to the anchor on every close that the user
+     * made from inside the menu, and each choice has to be reported once.
+     */
+    describe('as a context menu (openAt)', () => {
+        const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+
+        async function openContext() {
+            setup();
+            const fixture = TestBed.createComponent(HostComponent);
+            fixture.detectChanges();
+            const menu = fixture.debugElement.query(({ name }) => name === 'lib-menu')
+                .componentInstance as LibMenuComponent;
+            const anchor = document.createElement('button');
+            document.body.appendChild(anchor);
+            anchor.focus();
+
+            menu.openAt(anchor, { x: 40, y: 60 });
+            fixture.detectChanges();
+            await nextFrame();
+            const panel = document.querySelector<HTMLElement>('.lib-menu-panel')!;
+            return { fixture, menu, anchor, panel };
+        }
+
+        it('lifts into the overlay and moves focus to the first item', async () => {
+            const { menu, panel, anchor } = await openContext();
+
+            expect(menu.contextMenuOpen()).toBe(true);
+            expect(panel.classList).toContain('lib-menu-portaled');
+            expect(panel.closest('.cdk-overlay-container')).not.toBeNull();
+            expect(document.activeElement).toBe(panel.querySelector('.lib-menu-item'));
+
+            menu.closeContextMenu();
+            anchor.remove();
+        });
+
+        it.each(['Escape', 'Tab'])('%s closes it and returns focus to the anchor', async key => {
+            const { menu, panel, anchor } = await openContext();
+
+            (document.activeElement as HTMLElement).dispatchEvent(
+                new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+            );
+
+            expect(menu.contextMenuOpen()).toBe(false);
+            expect(panel.classList).not.toContain('lib-menu-portaled');
+            expect(document.activeElement).toBe(anchor);
+            anchor.remove();
+        });
+
+        it('choosing an item reports it exactly once, after focus is back on the anchor', async () => {
+            const { fixture, menu, panel, anchor } = await openContext();
+            let focusedAtEmit: Element | null = null;
+            menu.itemClick.subscribe(() => (focusedAtEmit = document.activeElement));
+
+            panel.querySelectorAll<HTMLElement>('.lib-menu-item')[1].click();
+            fixture.detectChanges();
+
+            expect(fixture.componentInstance.events.map(e => e.item.label)).toEqual(['Delete']);
+            expect(focusedAtEmit).toBe(anchor);
+            expect(menu.contextMenuOpen()).toBe(false);
+            anchor.remove();
+        });
+
+        it('Enter on the focused item chooses it once', async () => {
+            const { fixture, menu, anchor } = await openContext();
+
+            (document.activeElement as HTMLElement).dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+            );
+            fixture.detectChanges();
+
+            expect(fixture.componentInstance.events.map(e => e.item.label)).toEqual(['Edit']);
+            expect(menu.contextMenuOpen()).toBe(false);
+            expect(document.activeElement).toBe(anchor);
+            anchor.remove();
+        });
+    });
 });

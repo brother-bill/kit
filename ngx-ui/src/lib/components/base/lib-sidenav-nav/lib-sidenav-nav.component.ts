@@ -59,7 +59,15 @@ import type {
                         @if (section.icon) {
                         <lib-icon [name]="section.icon" />
                         } @if (section.title) {
-                        <span>{{ section.title | translate }}</span>
+                        <span
+                            class="lib-sidenav-nav-expansion-label"
+                            [class.lib-sidenav-nav-label--has-rail]="!!section.railTitle"
+                            >{{ section.title | translate }}</span
+                        >
+                        } @if (section.title && section.railTitle) {
+                        <span class="lib-sidenav-nav-expansion-label lib-sidenav-nav-label--rail">{{
+                            section.railTitle | translate
+                        }}</span>
                         } @if (sectionTrailingTemplate(); as sectionTrailing) {
                         <span class="lib-sidenav-nav-section-trailing">
                             <ng-container
@@ -147,7 +155,16 @@ import type {
                     @if (item.icon) {
                     <lib-icon libListItemIcon [name]="item.icon" />
                     }
-                    <span class="lib-sidenav-nav-item-label">{{ item.label | translate }}</span>
+                    <span
+                        class="lib-sidenav-nav-item-label"
+                        [class.lib-sidenav-nav-label--has-rail]="!!item.railLabel"
+                        >{{ item.label | translate }}</span
+                    >
+                    @if (item.railLabel) {
+                    <span class="lib-sidenav-nav-item-label lib-sidenav-nav-label--rail">{{
+                        item.railLabel | translate
+                    }}</span>
+                    }
                 </a>
                 }
             </lib-list>
@@ -164,7 +181,16 @@ import type {
                     @if (item.icon) {
                     <lib-icon libListItemIcon [name]="item.icon" />
                     }
-                    <span class="lib-sidenav-nav-item-label">{{ item.label | translate }}</span>
+                    <span
+                        class="lib-sidenav-nav-item-label"
+                        [class.lib-sidenav-nav-label--has-rail]="!!item.railLabel"
+                        >{{ item.label | translate }}</span
+                    >
+                    @if (item.railLabel) {
+                    <span class="lib-sidenav-nav-item-label lib-sidenav-nav-label--rail">{{
+                        item.railLabel | translate
+                    }}</span>
+                    }
                 </button>
                 }
             </lib-list>
@@ -369,6 +395,13 @@ import type {
                 text-overflow: ellipsis;
                 white-space: nowrap;
                 text-align: left;
+            }
+
+            /* The short rail form of a label (item.railLabel,
+               section.railTitle) only shows while the enclosing lib-sidenav
+               is a rail; lib-sidenav swaps the pair. */
+            .lib-sidenav-nav-label--rail {
+                display: none;
             }
 
             /* Trailing slot on an item row (consumer-supplied template). The

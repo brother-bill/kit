@@ -1,22 +1,36 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
+    ElementRef,
     TemplateRef,
     ViewEncapsulation,
+    afterNextRender,
+    booleanAttribute,
     computed,
     contentChildren,
+    effect,
+    inject,
     input,
     linkedSignal,
     numberAttribute,
     output,
+    signal,
     viewChild,
+    viewChildren,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Tab, TabContent, TabList, TabPanel, Tabs } from '@angular/aria/tabs';
+import { LibDialogRef } from '../../../services/responsive-dialog/lib-dialog-ref';
+
+/** `undefined` means "not set — use the context default"; anything else is a boolean attribute. */
+const optionalBoolean = (value: unknown): boolean | undefined =>
+    value === undefined || value === null ? undefined : booleanAttribute(value);
 
 /**
- * One tab. Projects its content into a deferred `<ng-template>` so only the active
- * panel is rendered.
+ * One tab. Projects its content into a deferred `<ng-template>`: it is created
+ * the first time the tab is shown and, unless kept alive, torn down when
+ * another tab is selected.
  */
 @Component({
     selector: 'lib-tab',
@@ -27,6 +41,14 @@ import { Tab, TabContent, TabList, TabPanel, Tabs } from '@angular/aria/tabs';
 export class LibTabComponent {
     /** Tab header label. */
     readonly label = input<string>('');
+    /**
+     * Keep this panel's content in the DOM (hidden and inert) after the user
+     * leaves it, so coming back is instant and keeps its state. Unset follows
+     * the group's `stableHeight` — on inside dialogs, off elsewhere.
+     */
+    readonly keepAlive = input<boolean | undefined, unknown>(undefined, {
+        transform: optionalBoolean,
+    });
     /** The lazily-rendered body template. */
     readonly content = viewChild.required(TemplateRef);
 }
@@ -37,6 +59,13 @@ export class LibTabComponent {
  * wrap + Home/End), and tab↔panel ARIA wiring all come from Aria. The
  * consumer API is unchanged: two-way `[(selectedIndex)]` with projected
  * `<lib-tab label>` children.
+ *
+ * **Stable height.** With `stableHeight` on (the default inside a dialog), the
+ * panel area never shrinks while mounted: it holds the tallest panel measured
+ * so far, so switching tabs does not collapse and regrow the dialog (the new
+ * panel's content is created a render after the switch) or flash its
+ * scrollbar. Panels also default to `keepAlive`, so a revisited tab is
+ * already rendered. The switch itself only fades — height never animates.
  *
  * @example
  * ```html
@@ -72,26 +101,52 @@ export class LibTabComponent {
                     </button>
                 }
             </div>
-            @for (tab of tabs(); track $index; let i = $index) {
-                <!-- preserveContent=false keeps the old contract: only the
-                     active panel's content exists in the DOM. -->
-                <div
-                    class="lib-tabs__panel"
-                    ngTabPanel
-                    [value]="'' + i"
-                    [preserveContent]="false">
-                    <ng-template ngTabContent>
-                        <ng-container [ngTemplateOutlet]="tab.content()" />
-                    </ng-template>
-                </div>
-            }
+            <div
+                class="lib-tabs__panels"
+                [style.min-height.px]="stable() ? minPanelHeight() : null">
+                @for (tab of tabs(); track $index; let i = $index) {
+                    <!-- Without keepAlive only the active panel's content
+                         exists in the DOM (the original contract). -->
+                    <div
+                        #panel
+                        class="lib-tabs__panel"
+                        ngTabPanel
+                        [value]="'' + i"
+                        [preserveContent]="tab.keepAlive() ?? stable()">
+                        <ng-template ngTabContent>
+                            <ng-container [ngTemplateOutlet]="tab.content()" />
+                        </ng-template>
+                    </div>
+                }
+            </div>
         </div>
     `,
     styleUrl: './lib-tabs.component.scss',
-    host: { class: 'lib-tabs' },
+    host: { class: 'lib-tabs', '[class.lib-tabs--stable]': 'stable()' },
 })
 export class LibTabsComponent {
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
     protected readonly tabs = contentChildren(LibTabComponent);
+    private readonly panels = viewChildren<ElementRef<HTMLElement>>('panel');
+
+    /**
+     * Reserve the tallest panel's height so switching tabs never shrinks the
+     * group (see the class note). Unset means on inside a dialog, off
+     * elsewhere; an explicit value always wins.
+     */
+    readonly stableHeight = input<boolean | undefined, unknown>(undefined, {
+        transform: optionalBoolean,
+    });
+
+    /** Opened through ResponsiveDialogService, or projected into a dialog body. */
+    private readonly inDialog = signal(inject(LibDialogRef, { optional: true }) !== null);
+    protected readonly stable = computed(() => this.stableHeight() ?? this.inDialog());
+
+    /** Tallest visible panel (border box, px) seen during this mount. */
+    protected readonly minPanelHeight = signal<number | null>(null);
+    /** Width the max was measured at — a reflow to a new width starts over. */
+    private measuredWidth = 0;
 
     // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly selectedIndexInput = input(0, { transform: numberAttribute, alias: 'selectedIndex' });
@@ -100,6 +155,46 @@ export class LibTabsComponent {
     protected readonly selectedIndex = linkedSignal(() => this.selectedIndexInput());
     /** Aria selects by value; we use the stringified index. */
     protected readonly selectedValue = computed(() => '' + this.selectedIndex());
+
+    constructor() {
+        afterNextRender(() => {
+            if (!this.inDialog() && this.host.nativeElement.closest('.lib-dialog__content')) {
+                this.inDialog.set(true);
+            }
+        });
+
+        if (typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(entries => this.onPanelsResized(entries));
+        inject(DestroyRef).onDestroy(() => observer.disconnect());
+        effect(() => {
+            observer.disconnect();
+            if (!this.stable()) {
+                this.minPanelHeight.set(null);
+                return;
+            }
+            for (const panel of this.panels()) observer.observe(panel.nativeElement);
+        });
+    }
+
+    private onPanelsResized(entries: readonly ResizeObserverEntry[]): void {
+        for (const entry of entries) {
+            // Inactive panels are `display: none` (0×0) — nothing to learn.
+            if (entry.target.hasAttribute('inert')) continue;
+            // Border box: the panel's own padding is part of what must be reserved.
+            const box = entry.borderBoxSize[0] as ResizeObserverSize | undefined;
+            if (!box || box.inlineSize <= 0) continue;
+            const { blockSize: height, inlineSize: width } = box;
+
+            const current = this.minPanelHeight();
+            if (width !== this.measuredWidth) {
+                // A new width reflows every panel; the old max no longer applies.
+                this.measuredWidth = width;
+                this.minPanelHeight.set(height);
+            } else if (current === null || height > current) {
+                this.minPanelHeight.set(height);
+            }
+        }
+    }
 
     protected onSelectedValueChange(value: unknown): void {
         const index = Number(value);

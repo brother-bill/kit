@@ -22,7 +22,8 @@ import type { LibDatepickerInputDirective } from './lib-datepicker-input.directi
 
 /**
  * Calendar popup. Hosts a {@link LibCalendarComponent} in a CDK Overlay
- * anchored to its registered input ({@link LibDatepickerInputDirective}).
+ * anchored to its registered input ({@link LibDatepickerInputDirective}) — or,
+ * inside a `lib-form-field`, to the field's outlined box, flush on both edges.
  * Native `Date`, no external date adapter.
  *
  * @example
@@ -67,6 +68,12 @@ import type { LibDatepickerInputDirective } from './lib-datepicker-input.directi
                     0 6px 30px 5px rgba(0, 0, 0, 0.12);
                 overflow: hidden;
             }
+            /* Fill the pane (min-width = the form field's width) instead of
+               the calendar's fixed width, without shrinking below it. */
+            .lib-datepicker-panel .lib-calendar {
+                width: auto;
+                min-width: 18.5rem;
+            }
             .lib-datepicker-actions {
                 display: flex;
                 align-items: center;
@@ -97,6 +104,13 @@ export class LibDatepickerComponent {
      * (wire projected footer buttons to those methods).
      */
     readonly withActions = input(false, { transform: booleanAttribute });
+    /**
+     * Whether the popup has a (transparent) backdrop that closes it and eats
+     * the press. Turn it off only when the host closes the popup on outside
+     * presses itself — `lib-date-cell` does, through `LibCellEditPanelRegistry`,
+     * so a press on another table row both closes the popup and selects the row.
+     */
+    readonly hasBackdrop = input(true, { transform: booleanAttribute });
 
     readonly opened = output<void>();
     readonly closed = output<void>();
@@ -133,10 +147,11 @@ export class LibDatepickerComponent {
         this.selected.set(current);
         this.pending.set(current);
 
+        const box = this.input2.formFieldBox();
         this.overlayRef = this.overlay.create({
             positionStrategy: this.overlay
                 .position()
-                .flexibleConnectedTo(this.input2.elementRef)
+                .flexibleConnectedTo(box ?? this.input2.elementRef)
                 .withPositions([
                     { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
                     { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 },
@@ -144,7 +159,10 @@ export class LibDatepickerComponent {
                 .withViewportMargin(8)
                 .withPush(true),
             scrollStrategy: this.overlay.scrollStrategies.reposition(),
-            hasBackdrop: true,
+            // In a form field, at least as wide as its box so both edges sit
+            // flush; a field narrower than the calendar gets the calendar's width.
+            minWidth: box?.getBoundingClientRect().width,
+            hasBackdrop: this.hasBackdrop(),
             backdropClass: 'cdk-overlay-transparent-backdrop',
         });
 
@@ -184,7 +202,17 @@ export class LibDatepickerComponent {
         });
     }
 
-    close(): void {
+    /** The open popup's pane, or null while closed. */
+    overlayElement(): HTMLElement | null {
+        return this.overlayRef?.overlayElement ?? null;
+    }
+
+    /**
+     * Close the popup. Focus goes back to the input unless `restoreFocus` is
+     * false — for a close caused by a press elsewhere, which has already put
+     * focus where the user wanted it.
+     */
+    close(restoreFocus = true): void {
         if (!this.isOpen()) return;
         this.focusTrap?.destroy();
         this.focusTrap = null;
@@ -192,7 +220,7 @@ export class LibDatepickerComponent {
         this.overlayRef = undefined;
         this.isOpen.set(false);
         this.closed.emit();
-        this.input2?.focus();
+        if (restoreFocus) this.input2?.focus();
     }
 
     protected onSelected(date: Date): void {

@@ -1,5 +1,6 @@
 import { Directive, ElementRef, effect, inject, input } from '@angular/core';
 import { NG_VALUE_ACCESSOR, type ControlValueAccessor } from '@angular/forms';
+import { LIB_OVERLAY_ORIGIN } from '../../../overlay/lib-overlay-origin';
 import type { LibDatepickerComponent } from './lib-datepicker.component';
 import { formatDate, parseDate } from './date-format';
 
@@ -33,6 +34,7 @@ import { formatDate, parseDate } from './date-format';
 export class LibDatepickerInputDirective implements ControlValueAccessor {
     /** Public so the popup can anchor its overlay to the input element. */
     readonly elementRef = inject(ElementRef<HTMLInputElement>);
+    private readonly formFieldOrigin = inject(LIB_OVERLAY_ORIGIN, { optional: true });
 
     /** The popup this input drives (from `[libDatepicker]="picker"`). */
     readonly datepicker = input<LibDatepickerComponent | null>(null, { alias: 'libDatepicker' });
@@ -50,6 +52,15 @@ export class LibDatepickerInputDirective implements ControlValueAccessor {
         // Register with the popup once its reference resolves (declarative
         // signal alternative to an @Input setter side effect).
         effect(() => this.datepicker()?.registerInput(this));
+    }
+
+    /**
+     * The containing form field's outlined box, which the popup anchors to
+     * instead of the inset input so the calendar lines up with the visible
+     * border. Null when the input is used bare.
+     */
+    formFieldBox(): HTMLElement | null {
+        return this.formFieldOrigin?.overlayOrigin() ?? null;
     }
 
     /** Current model value, read by the popup to seed the calendar. */

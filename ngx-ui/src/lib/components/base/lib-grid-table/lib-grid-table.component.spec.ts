@@ -9,6 +9,8 @@ import {
 } from '@angular/core';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { LibGridTableComponent } from './lib-grid-table.component';
+import { LibObjectCellComponent } from '../lib-editable-cell/lib-object-cell.component';
+import { LibCellEditPanelRegistry } from '../lib-editable-cell/lib-cell-edit-panel-registry.service';
 import type {
     GridTableCellContext,
     GridTableColumnDef,
@@ -230,5 +232,150 @@ describe('LibGridTableComponent selection', () => {
             // One click, both things: the row selects AND the picker opens.
             expect(host.pickerOpens).toEqual([2]);
         });
+    });
+});
+
+/**
+ * The owner's report: open the payee panel, click another row — the new row
+ * selects and the old panel stays open. The grid's two-stage `pointerdown`
+ * cancels the compatibility `mousedown` the panel listened for; the cell
+ * editor registry listens for `pointerdown` instead and the grid closes the
+ * editor whenever its selection leaves the editor's row.
+ */
+@Component({
+    standalone: true,
+    imports: [LibGridTableComponent, LibObjectCellComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        <lib-grid-table
+            [dataSource]="rows"
+            [columns]="columns()"
+            [rowKey]="rowKey"
+            selectionMode="multi"
+            rowActivation="two-stage"
+            [isRowSelectable]="isRowSelectable"
+            [(selectedKeys)]="selected"
+            viewportHeight="400px"
+            ariaLabel="Rows" />
+
+        <ng-template #payeeCell let-row>
+            <lib-object-cell
+                label="Payee"
+                [displayText]="row.payee"
+                [useBackdrop]="false"
+                (rowClick)="selected.set(select(row.id))">
+                <span libCellLeading class="logo-slot"></span>
+                <ng-template #editorTemplate>
+                    <button type="button" class="editor-option">Pick</button>
+                </ng-template>
+            </lib-object-cell>
+        </ng-template>
+    `,
+})
+class EditorHostComponent {
+    readonly rows = ROWS;
+    readonly rowKey = (row: Row): number => row.id;
+    readonly isRowSelectable = (row: Row): boolean => !row.isGroupHeader;
+    readonly selected = signal<Set<string | number>>(new Set());
+    readonly select = (id: number) => new Set<string | number>([id]);
+
+    private readonly payeeCell = viewChild<TemplateRef<GridTableCellContext<Row>>>('payeeCell');
+    readonly columns = computed<GridTableColumnDef<Row>[]>(() => [
+        { id: 'date', header: 'Date', valueAccessor: row => row.date },
+        { id: 'payee', header: 'Payee', cellTemplate: this.payeeCell() },
+    ]);
+}
+
+describe('LibGridTableComponent cell editors', () => {
+    let fixture: ComponentFixture<EditorHostComponent>;
+    let host: EditorHostComponent;
+    let el: HTMLElement;
+
+    const settle = async () => {
+        for (let i = 0; i < 3; i++) {
+            fixture.detectChanges();
+            await fixture.whenStable();
+        }
+        fixture.detectChanges();
+    };
+
+    const rowFor = (id: number): HTMLElement =>
+        el.querySelector<HTMLElement>(`tbody tr.data-row[data-row-key="${id}"]`)!;
+    const payeeButton = (id: number) =>
+        rowFor(id).querySelector<HTMLButtonElement>('button.lib-object-cell')!;
+    const dateCell = (id: number) => rowFor(id).querySelector<HTMLElement>('td:not(.checkbox-cell)')!;
+
+    /** A real click: the press, then the click — both through the grid's capture listeners. */
+    const clickLikeAUser = (target: HTMLElement) => {
+        target.dispatchEvent(
+            new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }),
+        );
+        target.click();
+    };
+
+    beforeEach(async () => {
+        TestBed.configureTestingModule({ imports: [EditorHostComponent] });
+        fixture = TestBed.createComponent(EditorHostComponent);
+        host = fixture.componentInstance;
+        el = fixture.nativeElement as HTMLElement;
+        host.selected.set(new Set([2]));
+        await settle();
+    });
+
+    const openEditorOnRow2 = async () => {
+        clickLikeAUser(payeeButton(2));
+        await settle();
+        expect(payeeButton(2).classList).toContain('is-editing');
+        expect(document.querySelectorAll('.lib-cell-edit-panel').length).toBe(1);
+    };
+
+    it('clicking another row closes the open panel and selects that row in one click', async () => {
+        await openEditorOnRow2();
+
+        clickLikeAUser(payeeButton(3));
+        await settle();
+
+        expect(Array.from(host.selected())).toEqual([3]);
+        expect(payeeButton(2).classList).not.toContain('is-editing');
+        // Stage 1 on row 3 only selected it; nothing opened there either.
+        expect(payeeButton(3).classList).not.toContain('is-editing');
+        expect(document.querySelectorAll('.lib-cell-edit-panel').length).toBe(0);
+    });
+
+    it("a press on another row's non-editable cell closes it too", async () => {
+        await openEditorOnRow2();
+
+        clickLikeAUser(dateCell(1));
+        await settle();
+
+        expect(Array.from(host.selected())).toEqual([1]);
+        expect(document.querySelectorAll('.lib-cell-edit-panel').length).toBe(0);
+    });
+
+    it('closes the editor when the selection leaves its row from outside the grid', async () => {
+        await openEditorOnRow2();
+
+        const registry = TestBed.inject(LibCellEditPanelRegistry);
+        expect(registry.active).not.toBeNull();
+
+        host.selected.set(new Set([1]));
+        await settle();
+
+        expect(registry.active).toBeNull();
+        expect(payeeButton(2).classList).not.toContain('is-editing');
+    });
+
+    it('keeps the editor open when the selection still includes its row', async () => {
+        await openEditorOnRow2();
+
+        host.selected.set(new Set([2, 3]));
+        await settle();
+
+        expect(payeeButton(2).classList).toContain('is-editing');
+    });
+
+    it('the logo slot is inside the cell button, so the cell has one focus target', () => {
+        const button = payeeButton(2);
+        expect(button.contains(rowFor(2).querySelector('.logo-slot'))).toBe(true);
     });
 });

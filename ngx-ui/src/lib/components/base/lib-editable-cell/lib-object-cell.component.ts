@@ -15,6 +15,8 @@ import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { NgTemplateOutlet } from '@angular/common';
 import { LibCellEditPanelComponent } from './lib-cell-edit-panel.component';
 import { LibOverrideIndicatorComponent } from './lib-override-indicator.component';
+import { LibCellErrorIndicatorComponent } from './lib-cell-error-indicator.component';
+import { LibToolTipDirective } from '../lib-tooltip/lib-tooltip.directive';
 import type { CellEditSaveEvent } from './lib-editable-cell.types';
 
 /**
@@ -51,6 +53,12 @@ export interface ObjectCellEditorContext<T> {
  * - Shows override indicator when value differs from original
  * - Single-select mode for tree/list selectors
  *
+ * Leading and trailing content (a logo, a status pill) is projected INSIDE
+ * the cell's button with `libCellLeading` / `libCellTrailing`, so the whole
+ * cell is one focus target with one outline, and the editor panel opens flush
+ * with the cell's left edge. Name what the projected content says through
+ * `labelSuffix` — the button's aria-label replaces its content for AT.
+ *
  * Usage:
  * ```html
  * <lib-object-cell
@@ -60,6 +68,8 @@ export interface ObjectCellEditorContext<T> {
  *   [disabled]="isUpcoming"
  *   (save)="onSaveCategory($event)"
  *   (undo)="onUndoCategory()">
+ *   <img libCellLeading [src]="logo" alt="" />
+ *   <lib-info-pill libCellTrailing>pending</lib-info-pill>
  *
  *   <!-- Custom editor content -->
  *   <ng-template #editorTemplate let-ctx>
@@ -80,6 +90,8 @@ export interface ObjectCellEditorContext<T> {
         LibIconComponent,
         LibCellEditPanelComponent,
         LibOverrideIndicatorComponent,
+        LibCellErrorIndicatorComponent,
+        LibToolTipDirective,
     ],
     template: `
         <button
@@ -91,11 +103,18 @@ export interface ObjectCellEditorContext<T> {
             [class.has-override]="hasOverride()"
             [class.is-placeholder]="!displayText()"
             [class.is-readonly]="readonly()"
-            [disabled]="disabled()"
+            [class.is-disabled]="disabled()"
+            [attr.aria-disabled]="disabled() || null"
             [attr.aria-label]="ariaLabel()"
+            [class.lib-cell-has-error]="!!error()"
+            [attr.aria-invalid]="error() ? 'true' : null"
+            [libTooltip]="error() ?? ''"
+            libTooltipPosition="above"
             (click)="onCellClick($event)"
             (keydown)="onCellKeydown($event)">
             <lib-override-indicator [show]="hasOverride()" [tooltip]="overrideTooltip()" />
+            <lib-cell-error-indicator [show]="!!error()" />
+            <ng-content select="[libCellLeading]" />
 
             @if (displayTemplate(); as template) {
             <ng-container
@@ -108,6 +127,7 @@ export interface ObjectCellEditorContext<T> {
                 {{ displayText() || placeholder() }}
             </span>
             }
+            <ng-content select="[libCellTrailing]" />
         </button>
 
         <lib-cell-edit-panel
@@ -162,7 +182,7 @@ export interface ObjectCellEditorContext<T> {
                     cursor: default;
                 }
 
-                &:hover:not(:disabled):not(.is-readonly) {
+                &:hover:not(.is-disabled):not(.is-readonly) {
                     background-color: color-mix(
                         in srgb,
                         var(--ui-primary, #6750a4) 8%,
@@ -185,9 +205,17 @@ export interface ObjectCellEditorContext<T> {
                     outline-offset: -2px;
                 }
 
-                &:disabled {
+                /* aria-disabled, not native disabled: a disabled button
+                   swallows clicks, and this button is the whole cell — a
+                   click on it must still reach the row to select it. Only
+                   the value dims; projected logos and pills keep full
+                   contrast. */
+                &.is-disabled {
                     cursor: default;
-                    opacity: 0.6;
+
+                    > :not([libCellLeading]):not([libCellTrailing]) {
+                        opacity: 0.6;
+                    }
                 }
 
                 &.is-placeholder .cell-value {
@@ -212,6 +240,19 @@ export interface ObjectCellEditorContext<T> {
                     overflow: hidden;
                     text-overflow: ellipsis;
                     flex: 1;
+                }
+
+                /* Projected slots sit inside the button, so the button — its
+                   hover wash, its focus ring, the panel's anchor — is the
+                   whole cell. Leading content (a logo) keeps its size; trailing
+                   content (a status pill) is pushed to the end edge. */
+                > [libCellLeading] {
+                    flex-shrink: 0;
+                }
+
+                > [libCellTrailing] {
+                    flex-shrink: 0;
+                    margin-inline-start: auto;
                 }
             }
         `,
@@ -238,6 +279,13 @@ export class LibObjectCellComponent<T = unknown> {
     /** Label for the field */
     label = input<string>('Value');
 
+    /**
+     * Appended to the accessible name — for what projected leading/trailing
+     * content says (e.g. "pending"), which the button's aria-label would
+     * otherwise hide from assistive technology.
+     */
+    labelSuffix = input<string>('');
+
     /** Placeholder text when value is empty */
     placeholder = input<string>('—');
 
@@ -246,6 +294,15 @@ export class LibObjectCellComponent<T = unknown> {
 
     /** Whether the cell is disabled */
     disabled = input<boolean>(false);
+
+    /**
+     * Why the last save of this cell failed; null when it did not. Marks the
+     * cell invalid (icon, outline, `aria-invalid`) and puts the text in its
+     * tooltip, which shows on hover and focus and is the button's accessible
+     * description. The host owns it: set it when a save fails, clear it on
+     * the next attempt.
+     */
+    error = input<string | null>(null);
 
     /**
      * Display-only mode: full enabled visuals (no dim, no hover edit
@@ -296,8 +353,9 @@ export class LibObjectCellComponent<T = unknown> {
     /** ARIA label for the cell */
     ariaLabel = computed(() => {
         const text = this.displayText() || this.placeholder();
-        const base = `${this.label()}: ${text}${this.hasOverride() ? ' (modified)' : ''}`;
-        return this.readonly() ? base : `${base}. Click to edit.`;
+        const suffix = this.labelSuffix() ? `, ${this.labelSuffix()}` : '';
+        const base = `${this.label()}: ${text}${suffix}${this.hasOverride() ? ' (modified)' : ''}`;
+        return this.readonly() || this.disabled() ? base : `${base}. Click to edit.`;
     });
 
     /** Whether the current value can be saved */
@@ -333,14 +391,12 @@ export class LibObjectCellComponent<T = unknown> {
         // Without modifiers, emit rowClick to select just this row, then open panel
         this.rowClick.emit();
 
-        // Readonly: never open the editor; let the click bubble so host
-        // tables can handle native row selection.
-        if (this.readonly()) return;
+        // Readonly and disabled: never open the editor; let the click bubble
+        // so host tables can handle native row selection.
+        if (this.readonly() || this.disabled()) return;
 
         event.stopPropagation();
-        if (!this.disabled()) {
-            this.startEdit();
-        }
+        this.startEdit();
     }
 
     /** Handle cell keydown */

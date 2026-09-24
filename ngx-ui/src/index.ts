@@ -116,6 +116,7 @@ export * from './lib/components/base/lib-form';
 // Overlay primitive (floating panels: positioning, focus trap, dismissal)
 // ========================================
 export * from './lib/overlay/lib-overlay-controller';
+export * from './lib/overlay/lib-overlay-origin';
 
 // ========================================
 // Accessibility

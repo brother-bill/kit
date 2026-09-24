@@ -87,6 +87,29 @@ export interface CalendarDayActivateEvent {
 }
 
 /**
+ * Event emitted when a day cell asks for its context menu: a right-click,
+ * Shift+F10, or the ContextMenu key on the focused day.
+ *
+ * The calendar only reports the request — what the menu offers is the
+ * consumer's business. It has already cancelled the browser's own menu.
+ */
+export interface CalendarDayContextMenuEvent {
+    /** The date the menu is for */
+    date: Date;
+    /** The date key (YYYY-MM-DD format) */
+    dateKey: string;
+    /** The day button — anchor the menu to it, and return focus to it on close */
+    element: HTMLElement;
+    /**
+     * Where the pointer was, in viewport coordinates, for a right-click.
+     * Null when the keyboard asked: a keyboard menu belongs at the cell.
+     */
+    point: { x: number; y: number } | null;
+    /** The original DOM event */
+    event: MouseEvent | KeyboardEvent;
+}
+
+/**
  * Event emitted when the visible month range changes.
  */
 export interface CalendarVisibleRangeEvent {

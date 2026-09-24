@@ -157,6 +157,19 @@
         // visually aligned with the title and actions.
         padding-inline: 4px;
         margin-inline: -4px;
+
+        // A body whose content changes height in place (stable-height tabs)
+        // can cross its max height and grow a scrollbar; reserve the gutter so
+        // that never reflows the content sideways. Scoped, not on every
+        // dialog: with classic (non-overlay) scrollbars — Chromium and Firefox
+        // on Windows/Linux — `stable` keeps the gutter even when nothing
+        // scrolls, and most dialogs never do. Overlay scrollbars (macOS,
+        // phones) take no gutter either way. `stable`, not `both-edges`: a
+        // second, empty gutter on the start edge would only misalign the body
+        // with the title and actions.
+        &:has(.lib-tabs--stable) {
+            scrollbar-gutter: stable;
+        }
     }
 
     .lib-dialog__actions {
