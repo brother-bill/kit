@@ -9,10 +9,13 @@ export type FlagsStatus = 'idle' | 'loading' | 'ready' | 'error';
 /**
  * Runtime feature flags for the signed-in user, as signals.
  *
- * Loads `GET /flags` once — every flag, already evaluated by api-time for
- * this caller — and answers every read from that snapshot. The server did the
- * targeting (user, plan, percentage…), so the values here are exactly what
- * the API itself will act on; nothing is re-evaluated in the browser.
+ * Loads `GET /flags` once — every flag marked `exposure: client`, already
+ * evaluated by api-time for this caller — and answers every read from that
+ * snapshot. The server did the targeting (user, plan, percentage…), so the
+ * values here are exactly what the API itself will act on; nothing is
+ * re-evaluated in the browser. A flag left `server` (the default) is never
+ * sent, so reading one here always answers the fallback: mark it `client` on
+ * /admin/flags first.
  *
  * ```ts
  * private readonly flags = inject(FlagsService);
