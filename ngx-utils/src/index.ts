@@ -4,6 +4,7 @@ export * from './lib/utils/generate-id/id-generator';
 export * from './lib/services/translation';
 export * from './lib/services/theme/theme.service';
 export * from './lib/services/posthog/posthog.service';
+export * from './lib/services/flags/flags.service';
 export * from './lib/services/sse-connection/sse-manager.service';
 export * from './lib/services/sse-connection/sse-connection.service';
 export * from './lib/services/stores/signal-store-features';

@@ -57,6 +57,7 @@
         *cdkVirtualFor="let month of monthBlocks(); trackBy: trackMonth; templateCacheSize: 12"
         class="month-block"
         [class.month-buffer]="month.isBuffer"
+        [class.month-block--roomy]="fitRoomy(month)"
         [style.--calendar-fit-row-height.px]="fitMonth() ? fitRowHeight(month) : null"
         [attr.data-month-key]="month.monthKey"
         [attr.aria-label]="month.label">
@@ -162,17 +163,19 @@
                             } }
 
                             @if (hasData(cell) && !fitTiny(month)) { @if (getDayData(cell); as data) {
-                            <div class="day-data">
+                            <div class="day-data" [class.day-data--single]="fitCompact(month)">
                                 @if (fitCompact(month)) {
                                 <!-- One line. Both kinds present: a ± net, coloured by
-                                     its sign, the breakdown in the tooltip. One kind:
-                                     that one, with its own sign. -->
+                                     its sign and pointed by its arrow, the breakdown in
+                                     the tooltip. One kind: that one, with its own sign. -->
                                 @if (showInflow() && showOutflow() && data.inflow !== 0 && data.outflow !== 0) {
                                 <span
                                     class="day-net"
                                     [class.day-net--up]="data.inflow >= data.outflow"
                                     [class.day-net--down]="data.inflow < data.outflow">
-                                    ±{{
+                                    <lib-icon
+                                        class="day-net-arrow"
+                                        [name]="data.inflow >= data.outflow ? 'arrow_upward' : 'arrow_downward'" />±{{
                                         (data.inflow > data.outflow ? data.inflow - data.outflow : data.outflow - data.inflow)
                                             | currency : currencyCode() : 'symbol' : '1.0-0'
                                     }}
