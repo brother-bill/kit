@@ -1,4 +1,4 @@
-import { DestroyRef, inject, signal } from '@angular/core';
+import { DestroyRef, inject, NgZone, signal } from '@angular/core';
 import {
     Overlay,
     type ConnectedPosition,
@@ -66,8 +66,21 @@ export interface LibOverlayConfig {
     initialFocus?: 'first-tabbable' | 'none' | (() => HTMLElement | null | undefined);
     /** Close on Escape. Default `true`. The event is always consumed. */
     closeOnEscape?: boolean;
-    /** Close on pointerdown outside the pane and trigger. Default `true`. */
-    closeOnOutsidePointer?: boolean;
+    /**
+     * Close when the user points outside the pane and the trigger. Default
+     * `true`, which means `'click'`.
+     * - `'click'` — CDK `outsidePointerEvents()`: the target is captured at
+     *   pointerdown but the close happens on the `click` / `auxclick` /
+     *   `contextmenu` that follows, i.e. after the button or finger lifts.
+     * - `'pointerdown'` — close the moment the button goes down or the finger
+     *   touches (a tap fires `pointerdown` too). The event is not prevented,
+     *   so the click it becomes still reaches its target: pointing at another
+     *   trigger closes this pane and opens that one in the same gesture.
+     *   Pointerdowns inside an overlay stacked above this one (a select
+     *   opened from the pane) are not outside.
+     * - `false` — never.
+     */
+    closeOnOutsidePointer?: boolean | 'click' | 'pointerdown';
     /** Override the connected positions. */
     positions?: ConnectedPosition[];
     /** Called after the overlay closes, however it closed. */
@@ -117,8 +130,11 @@ export interface LibOverlayOpenOptions {
  *   underneath it.
  * - **Focus** — trapped in the pane while open (panels are mini-dialogs),
  *   moved in on open, restored to the trigger on close.
- * - **Dismissal** — `outsidePointerEvents()` (evaluated at pointerdown, so
- *   panel-internal re-renders can't be misread as outside clicks).
+ * - **Dismissal** — by default CDK `outsidePointerEvents()`, which closes on
+ *   the `click` after the pointer is released. The target it tests is the
+ *   one captured at pointerdown, so panel-internal re-renders between down
+ *   and up can't be misread as outside clicks. `closeOnOutsidePointer:
+ *   'pointerdown'` closes at pointerdown instead.
  */
 export function createLibOverlay(config: LibOverlayConfig = {}): LibOverlayController {
     return new LibOverlayController(
@@ -126,6 +142,7 @@ export function createLibOverlay(config: LibOverlayConfig = {}): LibOverlayContr
         inject(FocusTrapFactory),
         inject(InteractivityChecker),
         inject(DestroyRef),
+        inject(NgZone),
         config,
     );
 }
@@ -134,6 +151,8 @@ export class LibOverlayController {
     private overlayRef: OverlayRef | null = null;
     private focusTrap: FocusTrap | null = null;
     private trigger: HTMLElement | null = null;
+    /** Removes the `'pointerdown'` outside-dismissal listener, when one is on. */
+    private removePointerDownListener: (() => void) | null = null;
     /**
      * Animation frames this controller has asked for and not yet seen.
      *
@@ -169,6 +188,7 @@ export class LibOverlayController {
         private readonly focusTrapFactory: FocusTrapFactory,
         private readonly interactivity: InteractivityChecker,
         destroyRef: DestroyRef,
+        private readonly zone: NgZone,
         private readonly config: LibOverlayConfig,
     ) {
         destroyRef.onDestroy(() => this.dispose());
@@ -215,7 +235,10 @@ export class LibOverlayController {
             if (this.config.closeOnEscape ?? true) this.close();
         });
 
-        if (this.config.closeOnOutsidePointer ?? true) {
+        const outside = this.config.closeOnOutsidePointer ?? true;
+        if (outside === 'pointerdown') {
+            this.listenForOutsidePointerDown(overlayRef);
+        } else if (outside) {
             overlayRef.outsidePointerEvents().subscribe(event => {
                 const target = event.target as Node | null;
                 if (target && this.trigger?.contains(target)) return;
@@ -344,6 +367,48 @@ export class LibOverlayController {
         return index >= 0 ? (all[index + 1] ?? null) : null;
     }
 
+    /**
+     * `closeOnOutsidePointer: 'pointerdown'`. Capture phase on the document,
+     * registered outside Angular like CDK's own dispatcher, so every
+     * pointerdown in the app doesn't schedule change detection — only one
+     * that actually closes re-enters the zone.
+     */
+    private listenForOutsidePointerDown(overlayRef: OverlayRef): void {
+        const listener = (event: PointerEvent): void => {
+            const target = event.composedPath()[0] ?? event.target;
+            if (!(target instanceof Node) || this.isInsideOrAbove(overlayRef, target)) return;
+            // No preventDefault: the click this pointerdown turns into must
+            // still land, so pointing at another trigger opens it at once.
+            this.zone.run(() => this.close({ restoreFocus: false }));
+        };
+        this.zone.runOutsideAngular(() =>
+            document.addEventListener('pointerdown', listener, { capture: true }),
+        );
+        this.removePointerDownListener = () =>
+            document.removeEventListener('pointerdown', listener, { capture: true });
+    }
+
+    /**
+     * Whether a pointer target is part of this overlay for dismissal: inside
+     * the pane, on the trigger, or inside a pane stacked above this one (CDK
+     * appends each newly attached overlay's host after the others, so
+     * document order is stacking order — the same rule CDK's click
+     * dispatcher applies by walking its overlays topmost-first).
+     */
+    private isInsideOrAbove(overlayRef: OverlayRef, target: Node): boolean {
+        if (overlayRef.overlayElement.contains(target)) return true;
+        if (this.trigger?.contains(target)) return true;
+        const otherHost = (target instanceof Element ? target : target.parentElement)?.closest(
+            '.cdk-overlay-container > *',
+        );
+        return (
+            otherHost != null &&
+            (overlayRef.hostElement.compareDocumentPosition(otherHost) &
+                Node.DOCUMENT_POSITION_FOLLOWING) !==
+                0
+        );
+    }
+
     private applyInitialFocus(pane: HTMLElement): void {
         const initial = this.config.initialFocus ?? 'first-tabbable';
         if (initial === 'none') return;
@@ -382,6 +447,8 @@ export class LibOverlayController {
     private dispose(): void {
         for (const id of this.pendingFrames) cancelAnimationFrame(id);
         this.pendingFrames.clear();
+        this.removePointerDownListener?.();
+        this.removePointerDownListener = null;
         this.focusTrap?.destroy();
         this.focusTrap = null;
         // dispose() detaches the DomPortal, which returns the panel element

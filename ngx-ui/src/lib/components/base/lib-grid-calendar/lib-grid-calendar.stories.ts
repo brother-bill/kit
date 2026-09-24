@@ -124,12 +124,22 @@ function buildDenseDayData(): Map<string, CalendarDayData> {
 }
 
 /**
- * Shared play assertion for the readable floor: waits for the fitted
- * calendar to finish its initial scroll, then requires every rendered
- * `.day-data` amount to compute to at least `minFontPx`. The floor media
- * query is `(min-width: 64rem)` = 1024px, which the test-runner's 1280px
- * page satisfies — these stories assert the desktop floor, not the narrow
- * (label-small) one.
+ * Two selected days in the current month — a both-kinds day and an
+ * outflow-only one — so the stories show the selected cells' container
+ * chips (the finance inks fail on the selected fill in high contrast).
+ */
+function buildSelectedKeys(): Set<string> {
+    const now = new Date();
+    const prefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    return new Set([`${prefix}-08`, `${prefix}-11`]);
+}
+
+/**
+ * Shared play assertion for the amount sizes: waits for the fitted calendar
+ * to finish its initial scroll, then requires every rendered `.day-data`
+ * amount to compute to at least `minFontPx`. The floor is label-large
+ * (14px at the test-runner's 16px root) at every viewport width; each story
+ * passes the size its rows actually earn on the ladder.
  */
 async function expectAmountsAtLeast(canvasElement: HTMLElement, minFontPx: number): Promise<void> {
     const { expect, waitFor } = await import('storybook/test');
@@ -153,8 +163,9 @@ async function expectAmountsAtLeast(canvasElement: HTMLElement, minFontPx: numbe
  * fitMonth on a 2560×1440 monitor: the calendar's realistic share of the
  * viewport once browser chrome (~110px) and the transactions page's bands
  * and fixed chrome (~30.5rem, see tt-budget's band-budget.ts) are spent —
- * about 840px. Six-week months get ~129px rows, so the amounts sit at their
- * 1rem cap; the play function holds them to the 0.875rem floor regardless.
+ * about 840px. Six-week months get ~129px rows: past the 6rem roomy rung,
+ * so two lines at the title-large ceiling (22px), which the play function
+ * holds them to.
  */
 export const FitMonthAt1440p: Story = {
     args: { selectionMode: 'multi', bufferMonths: 1, fitMonth: true },
@@ -172,26 +183,28 @@ export const FitMonthAt1440p: Story = {
         `,
     }),
     play: async ({ canvasElement }) => {
-        await expectAmountsAtLeast(canvasElement, 14);
+        await expectAmountsAtLeast(canvasElement, 22);
     },
 };
 
 /**
  * fitMonth at 1920×1080: the same arithmetic leaves the calendar ~480px,
- * which is ~69px rows for a six-week month — under the two-line threshold,
- * so cells collapse to the one-line ± net, and 69px × 0.2 is under the
- * floor, so this story is the one where the clamp's floor actually engages.
- * The play function asserts nothing renders below 14px.
+ * which is ~69px rows for a six-week month — under the 5rem two-line
+ * threshold, so cells show ONE line (the ± net with its arrow) and that line
+ * takes 0.3 of the row, reaching its title-medium ceiling (16px). A
+ * five-week month clears the threshold and shows two lines at title-medium.
+ * Days 8 and 11 are selected, so their amounts render as container chips.
  */
 export const FitMonthAt1080p: Story = {
     args: { selectionMode: 'multi', bufferMonths: 1, fitMonth: true },
     render: (args) => ({
-        props: { ...args, dayData: buildDenseDayData() },
+        props: { ...args, dayData: buildDenseDayData(), selectedKeys: buildSelectedKeys() },
         template: `
             <div style="width: 1100px; height: 480px;">
                 <lib-grid-calendar
                     [dayData]="dayData"
                     [selectionMode]="selectionMode"
+                    [selectedKeys]="selectedKeys"
                     [bufferMonths]="bufferMonths"
                     [fitMonth]="fitMonth"
                     style="display: block; height: 100%;" />
@@ -199,15 +212,16 @@ export const FitMonthAt1080p: Story = {
         `,
     }),
     play: async ({ canvasElement }) => {
-        await expectAmountsAtLeast(canvasElement, 14);
+        await expectAmountsAtLeast(canvasElement, 16);
     },
 };
 
 /**
  * fitMonth at 1366×768: the height budget leaves the calendar ~260px, under
- * what six rows need at the readable floor — the scroll-over-shrink case.
- * The block keeps its floored row height, outgrows the viewport, and the
- * month scrolls a little; the amounts still never drop below the floor.
+ * what six rows need for one line at the readable floor (6 × 3rem) — the
+ * scroll-over-shrink case. The block keeps its floored row height, outgrows
+ * the viewport, and the month scrolls a little; every day shows one line at
+ * label-large or bigger (16px once a five-week month's rows reach 3.34rem).
  */
 export const FitMonthAt768: Story = {
     args: { selectionMode: 'multi', bufferMonths: 1, fitMonth: true },

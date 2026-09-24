@@ -67,19 +67,25 @@ const DEFAULT_MONTH_HEADER_HEIGHT = 56;
 
 /**
  * Fit-mode row thresholds, in rem so they follow the root font size the same
- * way the amounts' CSS floor does. Measured at the desktop readable floor
- * (`--ui-label-large-size`, 0.875rem, line-height 1.25 → 1.09375rem per
- * amount line), with the fit-mode cell chrome: 7px vertical button padding,
- * 2px day-data padding, 1px gap, and a day number that caps at 1.5rem.
+ * way the amounts' CSS sizes do (the ladder is drawn in the stylesheet's fit
+ * section). The fit-mode cell chrome is 0.6875rem: 0.4375rem of vertical
+ * button padding, 0.125rem of day-data padding, the 0.125rem cell gap. The
+ * day number is 0.3 × the row, capped at 1.5rem; an amount line is 1.25 ×
+ * its size.
  *
- * - Two amount lines: 1.5 + 2 × 1.09375 + 10px chrome ≈ 4.3125rem. Below
- *   4.5rem the cell collapses to the one-line ± net.
- * - One net line: a ~0.82rem day number + 1.09375 + chrome ≈ 2.5rem. Below
- *   2.75rem even the net goes; the day keeps its number and a net-direction
- *   dot, with the figures in the tooltip and aria-label.
+ * - Two amount lines only when both fit at title-medium (1rem), never at the
+ *   floor: 1.5 + 2 × 1.25 + 0.0625 gap + chrome ≈ 4.75rem. Below 5rem the
+ *   cell prefers ONE larger line — the ± net — over two small ones.
+ * - One line at the label-large floor (0.875rem → 1.09375rem): a 0.9rem day
+ *   number + 1.09375 + chrome ≈ 2.7rem. Below 3rem even that goes; the day
+ *   keeps its number and a net-direction dot, with the figures in the
+ *   tooltip and aria-label.
+ * - Title-large (1.375rem) is the two-line ceiling from 6rem, where a fifth
+ *   of the row (the CSS scale) is already past title-medium.
  */
-const FIT_COMPACT_ROW_REM = 4.5;
-const FIT_TINY_ROW_REM = 2.75;
+const FIT_ROOMY_ROW_REM = 6;
+const FIT_COMPACT_ROW_REM = 5;
+const FIT_TINY_ROW_REM = 3;
 
 /**
  * Viewport width from which the readable floor is enforced (the CSS floor in
@@ -243,8 +249,16 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     }
 
     /**
+     * Fit mode with rows tall enough to lift the two-line ceiling from
+     * title-medium to title-large (`.month-block--roomy`).
+     */
+    protected fitRoomy(month: CalendarMonthBlock): boolean {
+        return this.fitMonth() && this.fitRowHeight(month) >= FIT_ROOMY_ROW_REM * this.rootFontPx();
+    }
+
+    /**
      * Fit mode, and the rows are too short for the day number AND two lines
-     * of amounts at the readable floor. Below this a day shows ONE line: the
+     * of amounts at title-medium. Below this a day shows ONE line: the
      * inflow or the outflow if there is only one, or a ± net when there are
      * both, with the breakdown in a tooltip. Above it, the two lines as
      * usual. The thresholds' arithmetic is documented at their declarations.
