@@ -110,6 +110,31 @@ describe('ApiAvailabilityService', () => {
         expect(service.state()).toBe('available');
     });
 
+    it('ignores an aborted old probe without clearing a replacement probe timeout', async () => {
+        vi.useFakeTimers();
+        const rejectors: ((reason: Error) => void)[] = [];
+        const fetchMock = vi.fn(() => new Promise((_resolve, reject) => rejectors.push(reject)));
+        const service = setup(fetchMock);
+
+        service.recordResponse(503);
+        service.recordResponse(200);
+        service.recordResponse(503);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        rejectors[0](new Error('Old request aborted'));
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(service.state()).toBe('checking');
+        expect(vi.getTimerCount()).toBe(1);
+        TestBed.resetTestingModule();
+        rejectors[1](new Error('Destroyed request aborted'));
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
     it('does not probe for unauthorized or individual endpoint failures', () => {
         const fetchMock = vi.fn();
         const service = setup(fetchMock);

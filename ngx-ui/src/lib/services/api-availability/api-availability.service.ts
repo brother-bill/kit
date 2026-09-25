@@ -47,6 +47,7 @@ export function classifyApiFailure(status: number, online: boolean): ApiFailureK
 @Injectable({ providedIn: 'root' })
 export class ApiAvailabilityService {
     private readonly config = inject(API_AVAILABILITY_CONFIG);
+    private readonly destroyRef = inject(DestroyRef);
     private readonly platformId = inject(PLATFORM_ID);
     private readonly current = signal<ApiAvailabilityState>('available');
     private started = false;
@@ -60,7 +61,7 @@ export class ApiAvailabilityService {
     readonly state: Signal<ApiAvailabilityState> = this.current.asReadonly();
 
     constructor() {
-        inject(DestroyRef).onDestroy(() => this.stop());
+        this.destroyRef.onDestroy(() => this.stop());
     }
 
     start(): void {
@@ -77,6 +78,7 @@ export class ApiAvailabilityService {
 
     /** Records one API response. Original requests are observed, never retried. */
     recordResponse(status: number): void {
+        if (this.destroyRef.destroyed) return;
         const kind = classifyApiFailure(status, this.online());
         if (kind === 'offline') {
             this.setOffline();
@@ -154,7 +156,7 @@ export class ApiAvailabilityService {
             signal: controller.signal,
         })
             .then(response => {
-                if (controller.signal.aborted) return;
+                if (this.probeAbort !== controller || controller.signal.aborted) return;
                 if (response.status >= 500) {
                     this.setOutage();
                 } else {
@@ -163,11 +165,12 @@ export class ApiAvailabilityService {
                 }
             })
             .catch(() => {
-                if (controller.signal.aborted && this.current() === 'available') return;
+                if (this.probeAbort !== controller) return;
                 if (!this.online()) this.setOffline();
                 else this.setOutage();
             })
             .finally(() => {
+                if (this.probeAbort !== controller) return;
                 if (this.probeTimeout) clearTimeout(this.probeTimeout);
                 this.probeTimeout = undefined;
                 if (this.probeAbort === controller) this.probeAbort = undefined;
@@ -206,6 +209,7 @@ export class ApiAvailabilityService {
     }
 
     private stop(): void {
+        this.clearRetry();
         if (!this.started) return;
         window.removeEventListener('offline', this.onOffline);
         window.removeEventListener('online', this.onOnline);
