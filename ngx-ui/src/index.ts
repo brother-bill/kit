@@ -86,7 +86,10 @@ export * from './lib/components/base/lib-datepicker';
 export * from './lib/components/base/lib-form-field';
 export * from './lib/components/base/lib-select';
 export * from './lib/components/base/lib-icon/lib-icon.component';
-export { LIB_ICON_NAMES, type LibIconName } from './lib/components/base/lib-icon/icon-sprite.generated';
+export {
+    LIB_ICON_NAMES,
+    type LibIconName,
+} from './lib/components/base/lib-icon/icon-sprite.generated';
 export * from './lib/components/base/lib-card/lib-card.component';
 export * from './lib/components/base/lib-editable-cell';
 export * from './lib/components/base/lib-grid-calendar';
@@ -106,6 +109,8 @@ export * from './lib/services/responsive-dialog/lib-dialog.directives';
 export * from './lib/services/snackbar/lib-snackbar.service';
 export * from './lib/services/bottom-sheet/lib-bottom-sheet.service';
 export * from './lib/services/virtual-scroll';
+export * from './lib/services/api-availability/api-availability.service';
+export * from './lib/services/api-availability/api-availability-banner.component';
 
 // ========================================
 // Form Components and Directives
