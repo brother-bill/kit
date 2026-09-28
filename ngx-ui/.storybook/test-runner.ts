@@ -552,59 +552,81 @@ function installPlayFailureListener(): void {
     }
 }
 
+/**
+ * Applies the theme-matrix globals ONCE per preview document, before its first
+ * story, and never again. Emitting them before every story was the cause of
+ * `globalThis.__getContext is not a function` (VRT red on develop, 2026-09-28).
+ *
+ * The preview answers `updateGlobals` by re-rendering every live story —
+ * unconditionally, even when the values are unchanged
+ * (`storyRenders.map(r => r.rerender())`). Before every story but a file's
+ * first, the live story is the PREVIOUS one, so each visit started a full
+ * re-render of it — Angular render plus the addon-a11y axe pass — and did not
+ * wait for it. The test-runner's `setCurrentStory` followed at once, and
+ * Storybook's `StoryRender.teardown()` gives an outgoing render three
+ * `setTimeout(0)` ticks to settle; if it is still pending after that it calls
+ * `window.location.reload()`. On a loaded runner (a 2-vCPU GitHub runner, or
+ * this container pinned with `taskset -c 0,1`) axe is still running, so the
+ * preview reloaded itself between `__test` and `postVisit`. The reload drops
+ * the test-runner's injected globals, and nothing re-injects them — so the
+ * story and every later one in the same file fail, retries included.
+ * Captured over CDP: a `reload` navigation initiated from `teardown` in
+ * `sb-preview/runtime.js`.
+ *
+ * The same stray re-render is why a story's a11y report could describe the
+ * previous story's DOM: its `storyFinished` can reach `__test`'s listener
+ * first.
+ *
+ * Globals live in the preview's store and survive story switches, so once per
+ * document is enough. The first emission lands while no story has rendered
+ * (setup loads a bare `iframe.html`), so there is nothing to re-render. The
+ * flag lives on `window` rather than in this worker so that a document the
+ * runner replaces (its navigation recovery) gets the globals again.
+ */
+function applyGlobalsOnce([lookValue, modeValue, contrastValue]: readonly [
+    string,
+    string,
+    string,
+]): void {
+    const w = window as unknown as {
+        __ngxUiGlobalsApplied?: boolean;
+        __STORYBOOK_ADDONS_CHANNEL__?: {
+            emit: (event: string, payload: unknown) => void;
+        };
+    };
+    if (w.__ngxUiGlobalsApplied) return;
+    const channel = w.__STORYBOOK_ADDONS_CHANNEL__;
+    if (!channel) return;
+    w.__ngxUiGlobalsApplied = true;
+    channel.emit('updateGlobals', {
+        globals: { look: lookValue, mode: modeValue, contrast: contrastValue },
+    });
+}
+
 const config: TestRunnerConfig = {
     async preVisit(page) {
         await page.evaluate(installPlayFailureListener);
-        await page.evaluate(
-            ([lookValue, modeValue, contrastValue]) => {
-                const channel = (
-                    window as unknown as {
-                        __STORYBOOK_ADDONS_CHANNEL__?: {
-                            emit: (event: string, payload: unknown) => void;
-                        };
-                    }
-                ).__STORYBOOK_ADDONS_CHANNEL__;
-                channel?.emit('updateGlobals', {
-                    globals: { look: lookValue, mode: modeValue, contrast: contrastValue },
-                });
-            },
-            [look, mode, contrast] as const,
-        );
+        await page.evaluate(applyGlobalsOnce, [look, mode, contrast] as const);
     },
 
     async postVisit(page, context) {
-        // CONTEXT FIRST, then the page wait. The ordering is the whole fix, and
-        // it is the exact opposite of what this did before.
-        //
+        // `__test` already failed (a11y violation, story error, or a missing
+        // `__test` in a reloaded document). The runner rethrows that error
+        // after this hook returns, so there is nothing to do here — and
+        // anything that throws here REPLACES it. Calling `getStoryContext`
+        // on a reloaded document is exactly how a stranded page used to be
+        // reported as `globalThis.__getContext is not a function`, naming
+        // the symptom instead of the failure.
+        if (context.hasFailure) return;
+
         // `getStoryContext` is not a local lookup: it evaluates
-        // `globalThis.__getContext` INSIDE the page. That global arrives via
-        // `page.addScriptTag` in the test-runner's own `setupPage`, which runs
-        // ONCE per test file against whatever document `iframe.html` was at
-        // that moment. A script tag belongs to its document — so if the
-        // document is ever replaced, the global goes with it and every later
-        // call fails with `TypeError: globalThis.__getContext is not a
-        // function`, an error that names the symptom and hides the cause.
-        //
-        // The test-runner does recover from a replaced document, but only when
-        // it happens DURING an evaluate: it string-matches 'Execution context
-        // was destroyed', resets the page and re-runs setup. A document
-        // replaced BETWEEN two evaluates throws nothing at all and is not
-        // recovered — and that is the gap we were sitting in.
-        //
-        // The previous fix put `waitForPageReady` ahead of this call, reading
-        // the error as "the page is still coming up". It cannot be: `__test(id)`
-        // has already rendered the story and run its play function in this same
-        // document, so the global was there moments earlier. What the wait
-        // actually bought was `networkidle` — time enough for an in-flight
-        // reload to land before we asked. It shipped at 1cfe809 and VRT went
-        // red again at 45241b2 (155/155 snapshots passed; one story died here).
-        //
-        // Both failures hit the FASTEST stories — one-liners with no play
-        // function — which is the tell. They are the ones whose postVisit
-        // overlaps the preview's own settling, so they are the ones a wait
-        // hands over to a replacement document.
-        //
-        // So: read the context in the document `__test` just ran in.
+        // `globalThis.__getContext` INSIDE the page, and that global arrives
+        // via `page.addScriptTag` in the test-runner's `setupPage`, once per
+        // test file. A script tag belongs to its document, so a reload takes
+        // it away and nothing puts it back. The one thing that reloaded the
+        // preview was the per-story `updateGlobals` — see applyGlobalsOnce.
+        // Read the context before the page wait below, in the document
+        // `__test` just ran in.
         const storyContext = await getStoryContext(page, context);
 
         // Re-raise a play-function failure before any of the checks below: a
