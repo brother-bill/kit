@@ -13,6 +13,7 @@ import { LibCommandBarComponent } from './lib-command-bar.component';
             placeholder="Search… or ask AI"
             panelLabel="Assistant"
             [autoExpand]="autoExpand()"
+            [withPanel]="withPanel()"
             (submitted)="submitted.push($event)"
             (inputFocus)="focuses = focuses + 1">
             <div libCommandBarPanel>
@@ -24,6 +25,7 @@ import { LibCommandBarComponent } from './lib-command-bar.component';
 class HostComponent {
     query = signal('');
     autoExpand = signal(true);
+    withPanel = signal(true);
     submitted: string[] = [];
     focuses = 0;
 }
@@ -51,6 +53,24 @@ describe('LibCommandBarComponent', () => {
         expect(input.getAttribute('aria-controls')).toBe(panel().id);
         expect(panel().getAttribute('role')).toBe('region');
         expect(panel().getAttribute('aria-label')).toBe('Assistant');
+    });
+
+    it('without a panel it is a plain input: no region, no disclosure attributes, open() does nothing', () => {
+        const { fixture, input, panel } = make();
+        const host = fixture.componentInstance as HostComponent;
+        host.withPanel.set(false);
+        fixture.detectChanges();
+        expect(panel()).toBeNull();
+        expect(input.hasAttribute('aria-expanded')).toBe(false);
+        expect(input.hasAttribute('aria-controls')).toBe(false);
+        input.dispatchEvent(new Event('focus'));
+        fixture.detectChanges();
+        expect(host.focuses).toBe(1);
+        const bar = fixture.debugElement.children
+            .map(child => child.componentInstance as unknown)
+            .find((c): c is LibCommandBarComponent => c instanceof LibCommandBarComponent)!;
+        bar.open();
+        expect(bar.expanded()).toBe(false);
     });
 
     it('emits inputFocus even when autoExpand is off', () => {

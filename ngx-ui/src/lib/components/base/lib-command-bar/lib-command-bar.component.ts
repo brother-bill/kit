@@ -26,6 +26,10 @@ import { _IdGenerator } from '@angular/cdk/a11y';
  * - `autoExpand` — set `false` when the panel would cover the content the
  *   input filters (e.g. live search above a table): the panel then opens
  *   only via `open()` (an explicit action button), never on focus/click.
+ * - `withPanel` — set `false` for a bar with no panel of its own (a plain
+ *   search field): no region is rendered, the input carries no
+ *   `aria-expanded`/`aria-controls` (it would announce a popup that never
+ *   opens), and `open()` does nothing.
  *
  * - Escape collapses the panel and is consumed (a containing dialog/page
  *   handler never sees it) — mirrors the library-wide Escape-LIFO contract.
@@ -57,6 +61,7 @@ import { _IdGenerator } from '@angular/cdk/a11y';
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
+        @if (withPanel()) {
         <div
             class="lib-command-bar__panel"
             role="region"
@@ -65,6 +70,7 @@ import { _IdGenerator } from '@angular/cdk/a11y';
             [hidden]="!expanded()">
             <ng-content select="[libCommandBarPanel]" />
         </div>
+        }
         <div class="lib-command-bar__bar">
             <ng-content select="[libCommandBarPrefix]" />
             <input
@@ -74,8 +80,8 @@ import { _IdGenerator } from '@angular/cdk/a11y';
                 [placeholder]="placeholder()"
                 [disabled]="disabled()"
                 [attr.aria-label]="inputLabel() || null"
-                [attr.aria-expanded]="expanded()"
-                [attr.aria-controls]="panelId"
+                [attr.aria-expanded]="withPanel() ? expanded() : null"
+                [attr.aria-controls]="withPanel() ? panelId : null"
                 [value]="value()"
                 (input)="onInput($event)"
                 (focus)="onInputFocus()"
@@ -110,6 +116,8 @@ export class LibCommandBarComponent {
     readonly panelPosition = input<'above' | 'below'>('above');
     /** Expand automatically on input focus / inside pointerdown. */
     readonly autoExpand = input(true, { transform: booleanAttribute });
+    /** Whether the bar has a panel at all; `false` makes it a plain input bar. */
+    readonly withPanel = input(true, { transform: booleanAttribute });
 
     /** Enter pressed in the input (current value). */
     readonly submitted = output<string>();
@@ -134,7 +142,7 @@ export class LibCommandBarComponent {
 
     /** Expand the panel (focus stays wherever it is). */
     open(): void {
-        if (this._expanded() || this.disabled()) return;
+        if (this._expanded() || this.disabled() || !this.withPanel()) return;
         this._expanded.set(true);
         this.expandedChange.emit(true);
     }
