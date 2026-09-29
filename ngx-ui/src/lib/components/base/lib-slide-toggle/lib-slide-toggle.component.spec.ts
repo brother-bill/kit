@@ -42,6 +42,14 @@ describe('LibSlideToggleComponent', () => {
         expect(fixture.componentInstance.changes).toEqual([true]);
     });
 
+    it('a real (bubbling) change reaches a host (change) binding once, as a boolean', () => {
+        const { fixture, input } = make();
+        input.checked = true;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        fixture.detectChanges();
+        expect(fixture.componentInstance.changes).toEqual([true]);
+    });
+
     it('renders role=switch for assistive tech', () => {
         const { input } = make();
         expect(input.getAttribute('role')).toBe('switch');
