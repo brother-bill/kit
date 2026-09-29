@@ -14,7 +14,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { LIB_OVERLAY_ORIGIN, type LibOverlayOrigin } from '../../../overlay/lib-overlay-origin';
-import { LIB_FORM_FIELD_CONTROL } from './lib-form-field-control';
+import { LIB_FORM_FIELD_CONTROL, NATIVE_ALWAYS_FILLED_INPUT_TYPES } from './lib-form-field-control';
 import { LibHintComponent, LibErrorComponent, LibLabelComponent } from './lib-form-field-parts';
 
 /**
@@ -109,7 +109,7 @@ export class LibFormFieldComponent implements LibOverlayOrigin {
 
     protected readonly shouldFloat = computed(() => {
         const c = this.control();
-        if (c) return c.focused() || !c.empty();
+        if (c) return c.focused() || !c.empty() || !!c.alwaysFloats?.();
         // Adopted bare control — see adoptNativeControl below.
         return this.adoptedFocused() || this.adoptedFilled();
     });
@@ -173,8 +173,15 @@ export class LibFormFieldComponent implements LibOverlayOrigin {
         // which an adopted control never reports through the token.
         this.adoptedTextarea.set(native instanceof HTMLTextAreaElement);
 
+        // A select always shows an option, and a date-like input always shows
+        // the browser's own mm/dd/yyyy — neither is ever visually empty.
         const sync = (): void =>
-            this.adoptedFilled.set(native instanceof HTMLSelectElement || native.value !== '');
+            this.adoptedFilled.set(
+                native instanceof HTMLSelectElement ||
+                    (native instanceof HTMLInputElement &&
+                        NATIVE_ALWAYS_FILLED_INPUT_TYPES.has(native.type)) ||
+                    native.value !== '',
+            );
         native.addEventListener('focus', () => this.adoptedFocused.set(true));
         native.addEventListener('blur', () => {
             this.adoptedFocused.set(false);

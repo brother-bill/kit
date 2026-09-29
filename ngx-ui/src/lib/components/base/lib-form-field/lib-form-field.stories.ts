@@ -233,3 +233,38 @@ export const StackedWithHints: Story = {
         `,
     }),
 };
+
+/**
+ * Date-like inputs at rest. An empty `type="date"` is not blank — the browser
+ * draws `mm/dd/yyyy` in the text box — so a resting label sat on top of it
+ * until focus (the optional Target date in tt-budget's New goal dialog). The
+ * label floats from the start for date, datetime-local, month, time and week;
+ * the text types above still rest.
+ */
+export const EmptyDate: Story = {
+    render: (args) => ({
+        props: args,
+        template: `
+            <div style="display: grid; gap: 8px; width: 320px;">
+                <lib-form-field [reserveSubscript]="reserveSubscript">
+                    <lib-label>Target date</lib-label>
+                    <input libInput type="date" />
+                    <lib-hint>Optional</lib-hint>
+                </lib-form-field>
+                <lib-form-field [reserveSubscript]="reserveSubscript">
+                    <lib-label>Reminder time</lib-label>
+                    <input libInput type="time" />
+                </lib-form-field>
+            </div>
+        `,
+    }),
+    play: async ({ canvasElement }) => {
+        const { expect, waitFor } = await import('storybook/test');
+        const fields = canvasElement.querySelectorAll<HTMLElement>('lib-form-field');
+        await waitFor(async () => {
+            for (const field of Array.from(fields)) {
+                await expect(field.classList.contains('lib-form-field--floating')).toBe(true);
+            }
+        });
+    },
+};

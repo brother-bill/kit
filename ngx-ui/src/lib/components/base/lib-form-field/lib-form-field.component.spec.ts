@@ -165,3 +165,87 @@ describe('LibFormFieldComponent — textarea variant', () => {
         expect(field.classList.contains('lib-form-field--textarea')).toBe(true);
     });
 });
+
+/**
+ * Date-like inputs are never visually empty: the browser draws `mm/dd/yyyy`
+ * (or `--:-- --`, `-------- ----`) in the text box and ignores `placeholder`.
+ * A resting label lands on that text, so these float from the start — through
+ * libInput and for an adopted bare control alike — while every other type
+ * keeps floating on focus/value only.
+ */
+describe('LibFormFieldComponent — date-like inputs', () => {
+    @Component({
+        standalone: true,
+        imports: [ReactiveFormsModule, LibFormFieldComponent, LibInputDirective, LibLabelComponent],
+        template: `
+            <lib-form-field>
+                <lib-label>Target date</lib-label>
+                <input libInput [type]="type" [formControl]="value" />
+            </lib-form-field>
+        `,
+    })
+    class DateHostComponent {
+        type = 'date';
+        value = new FormControl('', { nonNullable: true });
+    }
+
+    const setup = async (type: string) => {
+        TestBed.configureTestingModule({ imports: [DateHostComponent] });
+        const fixture = TestBed.createComponent(DateHostComponent);
+        fixture.componentInstance.type = type;
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        return {
+            field: fixture.nativeElement.querySelector('lib-form-field') as HTMLElement,
+            input: fixture.nativeElement.querySelector('input') as HTMLInputElement,
+        };
+    };
+
+    it.each(['date', 'datetime-local', 'month', 'time', 'week'])(
+        'floats the label of an empty, unfocused %s input',
+        async type => {
+            const { field, input } = await setup(type);
+            expect(input.value).toBe('');
+            expect(document.activeElement).not.toBe(input);
+            expect(field.classList.contains('lib-form-field--floating')).toBe(true);
+        },
+    );
+
+    it('keeps the label as the date input’s accessible name', async () => {
+        const { field, input } = await setup('date');
+        const label = field.querySelector('label') as HTMLLabelElement;
+        expect(label.getAttribute('for')).toBe(input.id);
+        expect(label.textContent.trim()).toBe('Target date');
+    });
+
+    it.each(['text', 'email', 'number', 'search'])(
+        'leaves an empty %s input resting',
+        async type => {
+            const { field } = await setup(type);
+            expect(field.classList.contains('lib-form-field--floating')).toBe(false);
+        },
+    );
+
+    @Component({
+        standalone: true,
+        imports: [LibFormFieldComponent, LibLabelComponent],
+        template: `
+            <lib-form-field>
+                <lib-label>Target date</lib-label>
+                <input type="date" />
+            </lib-form-field>
+        `,
+    })
+    class AdoptedDateHostComponent {}
+
+    it('floats the label of an adopted bare date input', async () => {
+        TestBed.configureTestingModule({ imports: [AdoptedDateHostComponent] });
+        const fixture = TestBed.createComponent(AdoptedDateHostComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const field = fixture.nativeElement.querySelector('lib-form-field') as HTMLElement;
+        expect(field.classList.contains('lib-form-field--floating')).toBe(true);
+    });
+});

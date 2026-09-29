@@ -2,6 +2,7 @@ import type { OnInit } from '@angular/core';
 import {
     DestroyRef,
     Directive,
+    afterNextRender,
     ElementRef,
     computed,
     inject,
@@ -12,7 +13,11 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgControl, Validators } from '@angular/forms';
 import { merge } from 'rxjs';
-import { LIB_FORM_FIELD_CONTROL, type LibFormFieldControl } from './lib-form-field-control';
+import {
+    LIB_FORM_FIELD_CONTROL,
+    NATIVE_ALWAYS_FILLED_INPUT_TYPES,
+    type LibFormFieldControl,
+} from './lib-form-field-control';
 
 let nextId = 0;
 
@@ -86,6 +91,18 @@ export class LibInputDirective implements LibFormFieldControl, OnInit {
         return v == null || v === '';
     });
 
+    /**
+     * Date-like inputs show `mm/dd/yyyy` (or its time/month/week equivalent)
+     * even when empty, so the label floats clear of it at rest. Read off the
+     * element rather than an input so a `[type]` binding is honoured; the tick
+     * re-reads it after first render, when that binding has landed.
+     */
+    readonly alwaysFloats = computed(() => {
+        this.tick();
+        const el = this.element.nativeElement;
+        return el instanceof HTMLInputElement && NATIVE_ALWAYS_FILLED_INPUT_TYPES.has(el.type);
+    });
+
     readonly disabled = computed(() => {
         this.tick();
         return this.ngControl ? !!this.ngControl.disabled : this.disabledInput();
@@ -102,6 +119,10 @@ export class LibInputDirective implements LibFormFieldControl, OnInit {
         const c = this.ngControl?.control;
         return !!c && c.invalid && (c.touched || c.dirty);
     });
+
+    constructor() {
+        afterNextRender(() => this.refresh());
+    }
 
     ngOnInit(): void {
         // Subscribe here, not in the constructor: a FormControlName's underlying
