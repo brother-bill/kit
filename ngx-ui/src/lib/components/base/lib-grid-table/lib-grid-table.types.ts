@@ -80,6 +80,46 @@ export interface GridTableColumnDef<T = unknown> {
 
     /** Accessor function to get cell value from row data */
     valueAccessor?: (row: T) => unknown;
+
+    /**
+     * Make the whole header cell a button that opens a popup (a filter
+     * panel, a menu…). The grid renders a real `<button>` filling the `th`
+     * with `aria-haspopup` / `aria-expanded`, and emits `headerAction` on
+     * click, Enter and Space; opening the popup is the host's job. It takes
+     * the header's primary action, so it replaces click-to-sort — leave it
+     * off a column that sorts. A `headerTemplate`, if set, is rendered
+     * inside the button and must not contain interactive content.
+     */
+    headerAction?: GridTableHeaderAction;
+}
+
+/** The kind of popup a header action opens (`aria-haspopup`). */
+export type GridTableHeaderPopup = 'dialog' | 'listbox' | 'tree' | 'menu';
+
+/** Options for a header cell that opens a popup — see `GridTableColumnDef.headerAction`. */
+export interface GridTableHeaderAction {
+    /** Rendered as `aria-haspopup` on the header button. */
+    hasPopup: GridTableHeaderPopup;
+
+    /**
+     * Accessible name for the header button. Defaults to the visible header
+     * text; pass one when the popup needs describing ("Category, filter").
+     */
+    ariaLabel?: string;
+}
+
+/**
+ * Event emitted when a header action is activated (click, Enter or Space).
+ */
+export interface GridTableHeaderActionEvent<T = unknown> {
+    /** The column whose header was activated */
+    column: GridTableColumnDef<T>;
+
+    /**
+     * The header button. Anchor the popup to it and return focus to it on
+     * close — e.g. `pillTreePanel.openPopup({ trigger: event.anchor })`.
+     */
+    anchor: HTMLElement;
 }
 
 /**

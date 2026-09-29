@@ -44,6 +44,7 @@ import type {
     GridTableEditState,
     GridTableFocusChange,
     GridTableFullWidthRowContext,
+    GridTableHeaderActionEvent,
     GridTableSelectionChange,
     GridTableSortChange,
     RowActivationMode,
@@ -212,6 +213,15 @@ export class LibGridTableComponent<T> {
     /** Whether clicking a row toggles its expansion */
     readonly expandRowOnClick = input<boolean>(false);
 
+    // ==================== Header Actions ====================
+
+    /**
+     * Id of the column whose header popup is open, or null. Drives the
+     * header button's `aria-expanded` (see `GridTableColumnDef.headerAction`);
+     * the host owns the popup, so the host says when it is open.
+     */
+    readonly expandedHeaderId = input<string | null>(null);
+
     // ==================== Outputs ====================
 
     /** Emitted when selection changes */
@@ -225,6 +235,12 @@ export class LibGridTableComponent<T> {
 
     /** Emitted when a row gains focus (for details panel) */
     readonly rowFocus = output<T>();
+
+    /**
+     * Emitted when a header with a `headerAction` is activated — click,
+     * Enter or Space. Open the popup against `anchor`.
+     */
+    readonly headerAction = output<GridTableHeaderActionEvent<T>>();
 
     // ==================== View Children ====================
 
@@ -260,6 +276,12 @@ export class LibGridTableComponent<T> {
 
     /** Unique ID for the grid */
     protected readonly gridId = this.idGenerator.getId('lib-grid-table-');
+
+    /** The header row, claimed by the grid through aria-owns (it is in another table). */
+    protected readonly headerRowId = this.idGenerator.getId('lib-grid-table-header-row-');
+
+    /** The body rowgroup, listed after the header row in aria-owns to keep it second. */
+    protected readonly bodyRowGroupId = this.idGenerator.getId('lib-grid-table-body-');
 
     // ==================== Performance Optimizations ====================
     //
@@ -589,6 +611,21 @@ export class LibGridTableComponent<T> {
                 if (!target.matches('td, th')) {
                     const containingCell = target.closest('td, th') as HTMLElement | null;
 
+                    // A header popup trigger is never a native tab stop (the th
+                    // holds it), so focus arriving on it is always deliberate:
+                    // grid navigation, or its popup handing focus back on close.
+                    // relatedTarget is then null or an element outside the grid,
+                    // and must not read as "Tab from outside" and be redirected
+                    // to the first header. Its th becomes the header's tab stop.
+                    if (
+                        containingCell?.tagName === 'TH' &&
+                        hostElement.contains(containingCell) &&
+                        LibGridTableComponent.isPopupTrigger(target)
+                    ) {
+                        this.takeHeaderTabStop(containingCell);
+                        return;
+                    }
+
                     // Check if focus came from a portaled menu (menu items have role="menuitem")
                     // Menus use lib-menu which portals to document.body, so relatedTarget won't be
                     // inside the grid even though the menu was triggered from within the grid.
@@ -657,14 +694,11 @@ export class LibGridTableComponent<T> {
                 const target = event.target as HTMLElement;
                 const activeEl = document.activeElement as HTMLElement;
 
-                const isMenuOpen = (el: HTMLElement | null) => {
-                    if (!el) return false;
-                    const hasPopup = el.getAttribute('aria-haspopup');
-                    return (
-                        el.getAttribute('aria-expanded') === 'true' &&
-                        (hasPopup === 'true' || hasPopup === 'menu')
-                    );
-                };
+                // Any popup kind — menu, dialog, listbox, tree — not only menus.
+                const isMenuOpen = (el: HTMLElement | null) =>
+                    el !== null &&
+                    el.getAttribute('aria-expanded') === 'true' &&
+                    LibGridTableComponent.isPopupTrigger(el);
 
                 if (isMenuOpen(target) || isMenuOpen(activeEl)) {
                     return; // Let Angular Aria Menu handle the key
@@ -804,6 +838,18 @@ export class LibGridTableComponent<T> {
      */
     private static readonly CELL_WIDGET_SELECTOR =
         'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]';
+
+    /**
+     * Popup triggers of every kind: `aria-haspopup` is `true`, `menu`,
+     * `listbox`, `tree`, `grid` or `dialog`. Only "false" (or no attribute)
+     * means no popup.
+     */
+    private static readonly POPUP_TRIGGER_SELECTOR =
+        '[ngmenutrigger], [aria-haspopup]:not([aria-haspopup="false"])';
+
+    private static isPopupTrigger(el: Element): boolean {
+        return el.matches(LibGridTableComponent.POPUP_TRIGGER_SELECTOR);
+    }
 
     /** Attribute holding a widget's original tabindex while it is parked. */
     private static readonly PARKED_TABINDEX_ATTR = 'data-lib-grid-parked-tabindex';
@@ -964,8 +1010,9 @@ export class LibGridTableComponent<T> {
                 // Data cell from inside grid - use widget focus
                 this.focusCellOrWidget(targetCell);
             } else {
-                // Header cell - focus normally
-                targetCell.focus();
+                // Header cell - its single widget (a popup button, the
+                // select-all checkbox) when it has one, as arrow keys do
+                this.focusCellOrWidget(targetCell);
             }
         }
     }
@@ -1062,7 +1109,7 @@ export class LibGridTableComponent<T> {
                     if (targetHeaderCell) {
                         currentCell.setAttribute('tabindex', '-1');
                         targetHeaderCell.setAttribute('tabindex', '0');
-                        targetHeaderCell.focus();
+                        this.focusCellOrWidget(targetHeaderCell);
                     }
                     return;
                 }
@@ -1200,7 +1247,7 @@ export class LibGridTableComponent<T> {
         }
 
         const button = cell.querySelector(
-            'button[tabindex="-1"], [ngmenutrigger], [aria-haspopup="menu"]',
+            `button[tabindex="-1"], ${LibGridTableComponent.POPUP_TRIGGER_SELECTOR}`,
         ) as HTMLElement | null;
         if (button) {
             button.focus(options);
@@ -1354,7 +1401,7 @@ export class LibGridTableComponent<T> {
             'lib-checkbox input[type="checkbox"]',
         ) as HTMLInputElement | null;
         const menuTrigger = cell.querySelector(
-            '[ngmenutrigger], [aria-haspopup="menu"], [aria-haspopup="true"]',
+            LibGridTableComponent.POPUP_TRIGGER_SELECTOR,
         ) as HTMLElement | null;
         const button = cell.querySelector('button:not([ngmenutrigger])') as HTMLElement | null;
         const link = cell.querySelector('a') as HTMLElement | null;
@@ -1375,6 +1422,19 @@ export class LibGridTableComponent<T> {
             menuTrigger.focus();
             menuTrigger.click();
             return;
+        }
+
+        // Enter/Space on a sortable header - sort. The header's own key
+        // handlers sit on lib-grid-table-header, BELOW the th that grid
+        // navigation focuses, so the key never reaches them.
+        if (cell.tagName === 'TH') {
+            const sortHeader = cell.querySelector<HTMLElement>('.lib-grid-table-header.sortable');
+            if (sortHeader) {
+                event.stopPropagation();
+                event.preventDefault();
+                sortHeader.click();
+                return;
+            }
         }
 
         // Enter on button - click it
@@ -1401,6 +1461,16 @@ export class LibGridTableComponent<T> {
             event.preventDefault();
             this.selectRowByElement(row, event);
         }
+    }
+
+    /** Make a header cell the header's roving tab stop (focus is already on or in it). */
+    private takeHeaderTabStop(headerCell: HTMLElement): void {
+        const hostEl = this.elementRef.nativeElement as HTMLElement;
+        hostEl.querySelectorAll('thead th[tabindex="0"]').forEach((el: Element) => {
+            if (el !== headerCell) el.setAttribute('tabindex', '-1');
+        });
+        headerCell.setAttribute('tabindex', '0');
+        this.lastFocusedHeaderCell = headerCell;
     }
 
     /**
@@ -2082,6 +2152,18 @@ export class LibGridTableComponent<T> {
     }
 
     /**
+     * `aria-sort` for a header cell: only on columns that sort by clicking the
+     * header (a header action takes that click instead).
+     */
+    protected getAriaSort(
+        column: GridTableColumnDef<T>,
+    ): 'ascending' | 'descending' | 'none' | null {
+        if (!column.sortable || column.headerAction) return null;
+        const direction = this.getSortDirection(column.id);
+        return direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : 'none';
+    }
+
+    /**
      * Check if a cell is being edited.
      */
     protected isEditing(row: T, column: GridTableColumnDef<T>): boolean {
@@ -2385,6 +2467,14 @@ export class LibGridTableComponent<T> {
             active: column.id,
             direction,
         });
+    }
+
+    /**
+     * Header action button — click, and Enter/Space (which the grid turns
+     * into a click, see handleCellActivation).
+     */
+    protected onHeaderActionClick(column: GridTableColumnDef<T>, event: MouseEvent): void {
+        this.headerAction.emit({ column, anchor: event.currentTarget as HTMLElement });
     }
 
     /**

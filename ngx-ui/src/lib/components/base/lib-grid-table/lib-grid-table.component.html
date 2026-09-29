@@ -18,22 +18,58 @@
 
     <!-- Fixed Header Table (wrapped for synchronized horizontal scroll) -->
     <div class="header-scroll-wrapper" #headerScrollWrapper>
-        <!-- Note: No aria-hidden to allow focus on header cells for keyboard navigation -->
+        <!-- Note: No aria-hidden to allow focus on header cells for keyboard navigation.
+             The header row lives in its own table so the body can scroll under
+             it; the grid below claims it with aria-owns, which is what makes it
+             row 1 of the grid (the data rows start at aria-rowindex 2) and
+             gives aria-sort a columnheader to sit on. -->
         <table class="lib-grid-table header-table" role="presentation">
             <ng-container [ngTemplateOutlet]="colgroup" />
             <thead>
-                <tr class="header-row">
+                <tr class="header-row" role="row" aria-rowindex="1" [id]="headerRowId">
                     @if (selectionMode() === 'multi') {
-                    <th tabindex="-1" class="checkbox-cell header-cell">
+                    <th tabindex="-1" role="columnheader" class="checkbox-cell header-cell">
                         <lib-checkbox
                             [checked]="allSelected()"
                             [indeterminate]="someSelected()"
                             (change)="onSelectAllChange($event)"
                             [aria-label]="a11yLabel('a11y.select_all_rows', 'Select all rows')" />
                     </th>
-                    } @for (col of visibleColumns(); track col.id) {
-                    <th tabindex="-1" class="header-cell" [class]="col.headerClass ?? ''">
-                        @if (col.headerTemplate) {
+                    } @for (col of visibleColumns(); track col.id; let colIdx = $index) {
+                    <th
+                        tabindex="-1"
+                        role="columnheader"
+                        class="header-cell"
+                        [class]="col.headerClass ?? ''"
+                        [class.header-action-cell]="!!col.headerAction"
+                        [attr.aria-colindex]="getAriaColIndex(colIdx)"
+                        [attr.aria-sort]="getAriaSort(col)">
+                        @if (col.headerAction; as action) {
+                        <!-- The whole cell is the button. tabindex -1: the th
+                             carries the grid's roving tab stop and hands focus
+                             to this single widget (focusCellOrWidget). -->
+                        <button
+                            type="button"
+                            tabindex="-1"
+                            class="header-action-button"
+                            [attr.aria-haspopup]="action.hasPopup"
+                            [attr.aria-expanded]="expandedHeaderId() === col.id"
+                            [attr.aria-label]="action.ariaLabel ?? null"
+                            (click)="onHeaderActionClick(col, $event)">
+                            @if (col.headerTemplate) {
+                            <ng-container
+                                [ngTemplateOutlet]="col.headerTemplate"
+                                [ngTemplateOutletContext]="{
+                                    column: $any(col),
+                                    sortDirection: getSortDirection(col.id),
+                                    isFiltered: false,
+                                }" />
+                            } @else {
+                            <span class="header-action-text">{{ col.header }}</span>
+                            <lib-icon class="header-action-icon" name="arrow_drop_down" />
+                            }
+                        </button>
+                        } @else if (col.headerTemplate) {
                         <ng-container
                             [ngTemplateOutlet]="col.headerTemplate"
                             [ngTemplateOutletContext]="{
@@ -50,7 +86,7 @@
                         }
                     </th>
                     } @if (selectionMode() === 'multi' && bulkActions().length > 0) {
-                    <th tabindex="-1" class="bulk-actions-cell header-cell">
+                    <th tabindex="-1" role="columnheader" class="bulk-actions-cell header-cell">
                         @if (selectedKeys().size > 0) {
                         <button
                             type="button"
@@ -97,9 +133,10 @@
             [class.two-stage-rows]="rowActivation() === 'two-stage'"
             [attr.aria-label]="ariaLabel()"
             [attr.aria-labelledby]="ariaLabelledby()"
-            [attr.aria-colcount]="totalColumnCount()">
+            [attr.aria-colcount]="totalColumnCount()"
+            [attr.aria-owns]="headerRowId + ' ' + bodyRowGroupId">
             <ng-container [ngTemplateOutlet]="colgroup" />
-            <tbody>
+            <tbody [id]="bodyRowGroupId">
                 <ng-container
                     *cdkVirtualFor="
                         let row of dataSource();

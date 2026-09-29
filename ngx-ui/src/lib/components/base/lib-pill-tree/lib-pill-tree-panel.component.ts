@@ -409,12 +409,19 @@ export class LibPillTreePanelComponent {
         }
     }
 
-    /** Open the popup */
-    openPopup(): void {
+    /**
+     * Open the popup.
+     *
+     * `trigger` opens it at another element than `triggerElement` — a grid
+     * header cell, say — for this opening only: the popup is anchored to it,
+     * outside-pointer dismissal treats it as the trigger, and focus returns
+     * to it on close.
+     */
+    openPopup(options?: { trigger?: HTMLElement }): void {
         if (this.disabled() || this.isOpen()) return;
         this.isOpen.set(true);
         this.overlay.open({
-            trigger: this.triggerElement() ?? null,
+            trigger: options?.trigger ?? this.triggerElement() ?? null,
             element: this.popupEl().nativeElement,
         });
     }

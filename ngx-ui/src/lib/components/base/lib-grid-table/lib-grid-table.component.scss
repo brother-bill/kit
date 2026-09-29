@@ -1,4 +1,31 @@
 
+// The row checkbox and the select-all checkbox, centred in their cell.
+//
+// The cell draws no ring of its own: the grid hands focus straight to the
+// checkbox input (focusCellOrWidget) and the td carries no tabindex, so the
+// ARIA grid pattern's cell-with-one-widget rule applies — the widget is the
+// focus target and lib-checkbox's own ring on the box is the indicator. A
+// ring on this wrapper as well drew a second, cell-sized outline around it.
+//
+// Centred on the box, not on the label: lib-checkbox's label is an
+// inline-flex with a gap before its text slot, and that slot is empty here —
+// the gap alone pushed the box 4px left of centre.
+@mixin grid-checkbox {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+
+    .lib-checkbox__label {
+        gap: 0;
+    }
+
+    .lib-checkbox__text {
+        display: none;
+    }
+}
+
 .lib-grid-table-host {
     display: block;
     width: 100%;
@@ -195,23 +222,7 @@
 
                 // Compact checkbox sizing to fit in 52px row
                 lib-checkbox {
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    width: 100%;
-                    height: 100%;
-
-                    // Match cell focus outline when checkbox input is focused
-                    &:focus-within {
-                        outline: 2px solid var(--ui-outline, #79747e);
-                        outline-offset: -2px;
-                        border-radius: 4px;
-                    }
-
-                    // Hide the default input focus ring
-                    input:focus {
-                        outline: none;
-                    }
+                    @include grid-checkbox;
                 }
             }
 
@@ -304,20 +315,55 @@ th.checkbox-cell {
     max-width: 40px;
 
     > lib-checkbox {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 100%;
+        @include grid-checkbox;
+    }
+}
 
-        &:focus-within {
-            outline: 2px solid var(--ui-outline, #79747e);
-            outline-offset: -2px;
-            border-radius: 4px;
-        }
+// A header cell that opens a popup (GridTableColumnDef.headerAction): the
+// button IS the cell, so it fills it and draws the cell's focus ring itself.
+.header-action-button {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    width: 100%;
+    min-height: 40px;
+    padding: 0.5rem 0.75rem;
+    box-sizing: border-box;
+    border: none;
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
 
-        input:focus {
-            outline: none;
-        }
+    &:hover,
+    &[aria-expanded='true'] {
+        background: var(--ui-surface-container-highest, rgba(0, 0, 0, 0.08));
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ui-outline, #79747e);
+        outline-offset: -2px;
+    }
+
+    // Wraps rather than truncates, like lib-grid-table-header (WCAG 1.4.4 / 1.4.12).
+    .header-action-text {
+        flex: 1;
+        min-width: 0;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+    }
+
+    .header-action-icon {
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
     }
 }
 
