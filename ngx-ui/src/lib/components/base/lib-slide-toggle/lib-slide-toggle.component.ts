@@ -94,6 +94,11 @@ export class LibSlideToggleComponent implements ControlValueAccessor {
     }
 
     protected toggle(event: Event): void {
+        // The native `change` bubbles to the host element, where a
+        // `(change)` binding would hear it as well as this component's
+        // boolean output: the admin flags switch then PATCHed the DOM Event
+        // as `enabled` and got a 400 (2026-09-29). Only the boolean leaves.
+        event.stopPropagation();
         const value = (event.target as HTMLInputElement).checked;
         this.checkedState.set(value);
         this.onChange(value);
