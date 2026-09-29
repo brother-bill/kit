@@ -5,8 +5,11 @@ import {
     addDaysToDateOnly,
     fromDateOnly,
     isWholeMonth,
+    monthOf,
+    monthWindow,
     mondayWeekOf,
     parseDateOnly,
+    parseExactDateOnly,
     toDateOnly,
     wholeMonthsBetween,
 } from './date-only';
@@ -24,6 +27,12 @@ describe('toDateOnly', () => {
     it('reads the local calendar date, zero-padded', () => {
         expect(toDateOnly(d(2026, 9, 3))).toBe('2026-09-03');
         expect(toDateOnly(d(2026, 12, 31))).toBe('2026-12-31');
+    });
+
+    it('keys a date in local time, not UTC', () => {
+        // 23:30 local on the 14th is the 15th in UTC anywhere east of it,
+        // and `toISOString().split("T")[0]` would say so.
+        expect(toDateOnly(new Date(2026, 8, 14, 23, 30))).toBe('2026-09-14');
     });
 
     it('keeps the local day late in the evening, where UTC may already be tomorrow', () => {
@@ -63,8 +72,48 @@ describe('parseDateOnly', () => {
     });
 
     it('does not round-trip check: an overflowing day the parser accepts still reads', () => {
-        // The transactions view's stricter check would refuse this; the period store never did.
+        // parseExactDateOnly refuses this; the period store never did.
         expect(parseDateOnly('2026-02-30')).not.toBeNull();
+    });
+});
+
+describe('parseExactDateOnly', () => {
+    it('reads a day that exists as local midnight', () => {
+        expect(parseExactDateOnly('2026-09-23')?.getTime()).toBe(d(2026, 9, 23).getTime());
+        expect(parseExactDateOnly('2024-02-29')?.getTime()).toBe(d(2024, 2, 29).getTime());
+    });
+
+    it('is null for a day that does not exist, where parseDateOnly rolls it over', () => {
+        expect(parseExactDateOnly('2026-02-30')).toBeNull();
+        expect(parseExactDateOnly('2026-02-29')).toBeNull();
+        expect(parseExactDateOnly('2026-04-31')).toBeNull();
+    });
+
+    it('is null for anything parseDateOnly refuses', () => {
+        for (const value of [null, undefined, 42, '', '2026-9-23', '2026-09-23T00:00:00', '2026-13-45']) {
+            expect(parseExactDateOnly(value)).toBeNull();
+        }
+    });
+});
+
+describe('monthOf / monthWindow', () => {
+    it('bounds a month inclusively, as local midnights and as date keys', () => {
+        const { start, end } = monthOf(d(2026, 2, 9));
+        expect(start.getTime()).toBe(d(2026, 2, 1).getTime());
+        expect(end.getTime()).toBe(d(2026, 2, 28).getTime());
+        expect(monthWindow(d(2026, 2, 9))).toEqual({ start: '2026-02-01', end: '2026-02-28' });
+    });
+
+    it('knows leap years and 31-day months', () => {
+        expect(monthWindow(d(2024, 2, 29))).toEqual({ start: '2024-02-01', end: '2024-02-29' });
+        expect(monthWindow(d(2026, 12, 31))).toEqual({ start: '2026-12-01', end: '2026-12-31' });
+    });
+
+    it('reads the month the local date is in, however late in the day', () => {
+        expect(monthWindow(new Date(2026, 8, 30, 23, 30))).toEqual({
+            start: '2026-09-01',
+            end: '2026-09-30',
+        });
     });
 });
 

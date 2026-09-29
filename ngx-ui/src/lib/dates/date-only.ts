@@ -42,6 +42,30 @@ export function parseDateOnly(value: unknown): Date | null {
     return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+/**
+ * {@link parseDateOnly}, and the date must exist: null for `2026-02-30`,
+ * which the Date parser rolls over into March. For a date someone typed or
+ * asked for, where a day that does not exist is a mistake, not a nearby day.
+ */
+export function parseExactDateOnly(value: unknown): Date | null {
+    const parsed = parseDateOnly(value);
+    return parsed && toDateOnly(parsed) === value ? parsed : null;
+}
+
+/** The first and last day (local midnights) of the month `date` falls in. */
+export function monthOf(date: Date): { start: Date; end: Date } {
+    return {
+        start: new Date(date.getFullYear(), date.getMonth(), 1),
+        end: new Date(date.getFullYear(), date.getMonth() + 1, 0),
+    };
+}
+
+/** {@link monthOf} as `YYYY-MM-DD` bounds. */
+export function monthWindow(date: Date): { start: string; end: string } {
+    const { start, end } = monthOf(date);
+    return { start: toDateOnly(start), end: toDateOnly(end) };
+}
+
 /** Local midnight `days` calendar days after `value` (before, when negative). */
 export function addDays(value: Date, days: number): Date {
     return new Date(value.getFullYear(), value.getMonth(), value.getDate() + days);
