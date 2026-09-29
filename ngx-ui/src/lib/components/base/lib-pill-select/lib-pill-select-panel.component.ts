@@ -123,11 +123,6 @@ import type { PillSelectOption } from './lib-pill-select.types';
                         );
                     }
 
-                    &[data-active='true'] {
-                        outline-offset: -2px;
-                        outline: 2px solid var(--ui-primary);
-                    }
-
                     &[aria-selected='true'] {
                         color: var(--ui-primary);
                         background-color: color-mix(
@@ -140,6 +135,19 @@ import type { PillSelectOption } from './lib-pill-select.types';
                     &:not([aria-selected='true']) .option-check {
                         display: none;
                     }
+                }
+
+                /*
+                 * Active option ring (Angular Aria's data-active), only while
+                 * the listbox holds focus — the same rule as the pill-tree's,
+                 * so no filter panel ever shows a ring on an option focus has
+                 * not reached. This panel opens with focus on the active
+                 * option, so the ring shows from the start. Inset so the
+                 * panel's overflow never clips it (WCAG 2.4.11).
+                 */
+                [ngListbox]:focus-within [ngOption][data-active='true'] {
+                    outline-offset: -2px;
+                    outline: 2px solid var(--ui-primary);
                 }
 
                 .option-icon {

@@ -306,12 +306,6 @@
             background-color: color-mix(in srgb, var(--ui-on-surface) 8%, transparent);
         }
 
-        // Active state (keyboard focus) - indicated by Angular Aria's data-active
-        &[data-active='true'] {
-            outline: 2px solid var(--ui-primary);
-            outline-offset: -2px;
-        }
-
         // Disabled state
         &[aria-disabled='true'] {
             opacity: 0.5;
@@ -333,6 +327,17 @@
     // Child items - indented under parents
     .tree-group .tree-item {
         padding-left: 2rem;
+    }
+
+    // Active item ring (keyboard focus), indicated by Angular Aria's data-active.
+    // Only while the tree holds focus: roving focus keeps an active item even
+    // while focus sits in the search box, and an unscoped ring there showed two
+    // focus indicators at once. `:focus-within` rather than the item's own
+    // `:focus` because ArrowDown/Enter from the search focuses the tree list,
+    // not the item. Inset so the panel's overflow never clips it (WCAG 2.4.11).
+    .tree-list:focus-within .tree-item[data-active='true'] {
+        outline: 2px solid var(--ui-primary);
+        outline-offset: -2px;
     }
 }
 

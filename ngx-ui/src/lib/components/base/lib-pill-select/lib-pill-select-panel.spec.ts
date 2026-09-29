@@ -95,4 +95,34 @@ describe('LibPillSelectPanelComponent', () => {
         const panelInst = panelDe.componentInstance as LibPillSelectPanelComponent;
         expect(panelInst.displayValue()).toBe('B');
     });
+
+    it('opens with focus on the active option, which carries the ring (non-searchable panel, #1155)', async () => {
+        // The ring is scoped to a focused listbox so a filter panel never rings an
+        // option focus has not reached. This panel has no search box: focus starts
+        // on the list, so the ring must be there from the moment it opens.
+        TestBed.configureTestingModule({ imports: [HostComponent] });
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.componentInstance.value.set('b');
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        const panelDe = fixture.debugElement.query(({ name }) => name === 'lib-pill-select-panel');
+        const panelInst = panelDe.componentInstance as LibPillSelectPanelComponent;
+        panelInst.open();
+        fixture.detectChanges();
+        // The overlay defers initial focus one frame (rAF is a timer in test-setup).
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
+        fixture.detectChanges();
+
+        const popup = document.querySelector('.lib-pill-select-popup.is-open') as HTMLElement;
+        const active = popup.querySelector('[ngOption][data-active="true"]');
+        expect(active).not.toBeNull();
+        expect(document.activeElement).toBe(active);
+        const ringed = popup.querySelectorAll(
+            '[ngListbox]:focus-within [ngOption][data-active="true"]',
+        );
+        expect(Array.from(ringed)).toEqual([active]);
+
+        panelInst.close(false);
+    });
 });

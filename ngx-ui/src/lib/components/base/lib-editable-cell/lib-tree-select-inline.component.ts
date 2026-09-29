@@ -276,11 +276,6 @@ interface InternalTreeNode extends PillTreeNode {
                         background-color: color-mix(in srgb, var(--ui-on-surface) 8%, transparent);
                     }
 
-                    &[data-active='true'] {
-                        outline: 2px solid var(--ui-primary);
-                        outline-offset: -2px;
-                    }
-
                     &.is-selected,
                     &[aria-selected='true'] {
                         background-color: color-mix(in srgb, var(--ui-primary) 8%, transparent);
@@ -314,6 +309,18 @@ interface InternalTreeNode extends PillTreeNode {
                 /* Child items indentation */
                 .tree-group .tree-item {
                     padding-left: 2rem;
+                }
+
+                /*
+                 * Active item ring (Angular Aria's data-active), only while the
+                 * tree holds focus. Roving focus keeps an active item while
+                 * focus sits in the search box; unscoped, the ring there was a
+                 * second focus indicator beside the search field's. Inset so
+                 * the panel's overflow never clips it (WCAG 2.4.11).
+                 */
+                .tree-list:focus-within .tree-item[data-active='true'] {
+                    outline: 2px solid var(--ui-primary);
+                    outline-offset: -2px;
                 }
 
                 .chevron {
@@ -550,11 +557,18 @@ export class LibTreeSelectInlineComponent {
         return this.value() === value;
     }
 
-    /** Handle search keydown */
+    /**
+     * Handle search keydown: Up/Down hand focus to the tree's active item.
+     * Roving tabindex marks it as the tree's one tabbable element; focusing
+     * it (not the tree list, which is tabindex -1) is what lets a screen
+     * reader announce the item and draws its ring.
+     */
     protected onSearchKeydown(event: KeyboardEvent): void {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
-            this.treeRef()?.element.focus();
+            const treeEl = this.treeRef()?.element;
+            const activeItem = treeEl?.querySelector<HTMLElement>('.tree-item[tabindex="0"]');
+            (activeItem ?? treeEl)?.focus();
         }
     }
 

@@ -57,6 +57,36 @@ class HostComponent {
     label = signal('Categories');
 }
 
+/** The owner's case (#1155): a searchable single-select panel with a payee already chosen. */
+@Component({
+    standalone: true,
+    imports: [LibPillTreePanelComponent],
+    template: `
+        <button #t>Payee</button>
+        <lib-pill-tree-panel
+            [options]="payees"
+            [multi]="false"
+            [(singleValue)]="payee"
+            label="Payee"
+            searchPlaceholder="Search payees..."
+            [triggerElement]="t" />
+    `,
+})
+class SearchableSingleHostComponent {
+    payees: PillTreeNode[] = [
+        { value: 'amazon', label: 'Amazon' },
+        { value: 'costco', label: 'Costco' },
+        { value: 'target', label: 'Target' },
+    ];
+    payee = signal<string | null>('costco');
+}
+
+/** The ring rule, scoped to a tree that holds focus. */
+const RING = '.tree-list:focus-within .tree-item[data-active="true"]';
+
+/** Let the overlay's one-frame-deferred initial focus run (rAF is a timer in test-setup). */
+const nextFrame = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+
 describe('LibPillTreePanelComponent', () => {
     it('two-way binding via [(value)] reflects programmatic changes (regression: model-shadow bug)', () => {
         // The panel must NOT redeclare a manual `valueChange = output<>()`; doing so silently
@@ -167,5 +197,104 @@ describe('LibPillTreePanelComponent', () => {
         const panelDe = fixture.debugElement.query(({ name }) => name === 'lib-pill-tree-panel');
         const panelInst = panelDe.componentInstance as LibPillTreePanelComponent;
         expect(panelInst.displayValue()).toBe('Categories: 2 selected');
+    });
+
+    describe('focus indicator: search box OR list, never both (#1155)', () => {
+        const openSearchablePanel = async () => {
+            TestBed.configureTestingModule({
+                imports: [
+                    SearchableSingleHostComponent,
+                    TranslateModule.forRoot({
+                        loader: { provide: TranslateLoader, useClass: FakeLoader },
+                    }),
+                ],
+            });
+            const fixture = TestBed.createComponent(SearchableSingleHostComponent);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            const panel = fixture.debugElement.query(({ name }) => name === 'lib-pill-tree-panel')
+                .componentInstance as LibPillTreePanelComponent;
+            panel.openPopup();
+            fixture.detectChanges();
+            await nextFrame();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            // Lifted into the overlay container, so query the document.
+            const popup = document.querySelector('.lib-pill-tree-popup.is-open') as HTMLElement;
+            expect(popup).not.toBeNull();
+            return { fixture, panel, popup };
+        };
+
+        it('opens with focus in the search input and no tree item focused or ringed', async () => {
+            const { panel, popup } = await openSearchablePanel();
+
+            const search = popup.querySelector('input[type="search"]') as HTMLInputElement;
+            expect(document.activeElement).toBe(search);
+
+            const treeList = popup.querySelector('.tree-list') as HTMLElement;
+            const items = Array.from(popup.querySelectorAll<HTMLElement>('.tree-item'));
+            expect(items.length).toBe(3);
+            expect(items).not.toContain(document.activeElement);
+            expect(treeList.contains(document.activeElement)).toBe(false);
+
+            // Roving focus still keeps an active item while focus is in the search box —
+            // which is exactly why the ring has to be scoped rather than keyed on data-active.
+            expect(popup.querySelector('.tree-item[data-active="true"]')).not.toBeNull();
+            expect(popup.querySelectorAll(RING).length).toBe(0);
+
+            panel.closePopup(false);
+        });
+
+        it('keeps the pre-selected item visibly selected while focus is in the search input', async () => {
+            const { panel, popup } = await openSearchablePanel();
+
+            const selected = popup.querySelector('[data-value="costco"]') as HTMLElement;
+            expect(selected.classList.contains('is-selected')).toBe(true);
+            expect(selected.getAttribute('aria-selected')).toBe('true');
+            expect(selected.querySelector('.check-icon')).not.toBeNull();
+
+            panel.closePopup(false);
+        });
+
+        it('ArrowDown from the search moves focus into the tree and rings the active item', async () => {
+            const { fixture, panel, popup } = await openSearchablePanel();
+
+            const search = popup.querySelector('input[type="search"]') as HTMLInputElement;
+            search.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+            );
+            fixture.detectChanges();
+
+            const treeList = popup.querySelector('.tree-list') as HTMLElement;
+            expect(treeList.contains(document.activeElement)).toBe(true);
+            expect(document.activeElement).not.toBe(search);
+
+            // Exactly one ring, on the item Aria marks active.
+            const ringed = Array.from(popup.querySelectorAll(RING));
+            expect(ringed.length).toBe(1);
+            expect(ringed[0]).toBe(popup.querySelector('.tree-item[data-active="true"]'));
+
+            panel.closePopup(false);
+        });
+
+        it('ships the ring only under the focus-within scope', async () => {
+            const { panel } = await openSearchablePanel();
+
+            const css = Array.from(document.querySelectorAll('style'))
+                .map(style => style.textContent)
+                .join('\n');
+            expect(css).toMatch(
+                /\.tree-list:focus-within \.tree-item\[data-active=['"]?true['"]?\]\s*\{[^}]*outline:\s*2px solid/,
+            );
+            // No rule draws an outline on a pill-tree item from data-active alone.
+            expect(css).not.toMatch(
+                /\.lib-pill-tree-popup \.tree-item\[data-active=['"]?true['"]?\]\s*\{[^}]*outline:\s*2px/,
+            );
+
+            panel.closePopup(false);
+        });
     });
 });
