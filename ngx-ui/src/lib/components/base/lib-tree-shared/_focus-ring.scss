@@ -1,0 +1,18 @@
+// Active-item ring for Angular Aria's roving focus (tree and listbox panels).
+// --ui-* design tokens
+
+/// Ring the item Aria marks active (`data-active`), only while `$container`
+/// holds focus. Roving focus keeps an active item even while focus sits
+/// elsewhere in the panel (the search box), and an unscoped ring there showed
+/// two focus indicators at once. `:focus-within` rather than the item's own
+/// `:focus` because ArrowDown/Enter from a search box can focus the list, not
+/// the item. Inset so the panel's overflow never clips it (WCAG 2.4.11).
+///
+/// @param {String} $container - the element holding roving focus
+/// @param {String} $item - an item inside it
+@mixin active-item-ring($container, $item) {
+    #{$container}:focus-within #{$item}[data-active='true'] {
+        outline: 2px solid var(--ui-primary);
+        outline-offset: -2px;
+    }
+}

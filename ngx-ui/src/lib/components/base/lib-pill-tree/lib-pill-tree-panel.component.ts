@@ -28,15 +28,23 @@ import { LibCheckboxComponent } from '../lib-checkbox/lib-checkbox.component';
 import { _IdGenerator } from '@angular/cdk/a11y';
 import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 import type { PillTreeNode, PillTreeChangeEvent } from './lib-pill-tree.types';
+import {
+    createInternalNodes,
+    filterTreeNodes,
+    findParentTreeNode,
+    findTreeNode,
+    isParentTreeNode,
+    type ExpandableTreeNode,
+} from '../lib-tree-shared/tree-nodes';
 
 /**
  * Internal node type with per-node expansion state as a writable signal,
  * two-way bound to the Aria TreeItem's `expanded` model.
  */
-interface InternalTreeNode extends Omit<PillTreeNode, 'expanded' | 'children'> {
-    expanded: WritableSignal<boolean>;
-    children?: InternalTreeNode[];
-}
+type InternalTreeNode = ExpandableTreeNode<WritableSignal<boolean>>;
+
+/** Each node's expansion is its own signal. */
+const expandedSignal = (expanded: boolean): WritableSignal<boolean> => signal(expanded);
 
 /**
  * Headless hierarchical tree select component using Angular Aria Tree primitives.
@@ -201,12 +209,9 @@ export class LibPillTreePanelComponent {
     }
 
     /** Filtered tree nodes based on search query */
-    protected filteredNodes = computed(() => {
-        const query = this.searchQuery().toLowerCase().trim();
-        const nodes = this.treeNodes();
-        if (!query) return nodes;
-        return this.filterNodesRecursive(nodes, query);
-    });
+    protected filteredNodes = computed(() =>
+        filterTreeNodes(this.treeNodes(), this.searchQuery(), expandedSignal),
+    );
 
     /** Computed display value showing selection summary (only counts leaf nodes) */
     displayValue = computed(() => {
@@ -276,7 +281,7 @@ export class LibPillTreePanelComponent {
         // Initialize internal nodes from options input
         afterRenderEffect(() => {
             const options = this.options();
-            this.treeNodes.set(this.createInternalNodes(options));
+            this.treeNodes.set(createInternalNodes(options, expandedSignal));
         });
 
         // Initialize treeValues from singleValue in single-select mode
@@ -395,8 +400,7 @@ export class LibPillTreePanelComponent {
 
     /** Check if a value corresponds to a parent node (has children) */
     private isParentNode(value: string): boolean {
-        const node = this.findNodeByValue(value);
-        return !!(node?.children && node.children.length > 0);
+        return isParentTreeNode(this.treeNodes(), value);
     }
 
     /** Handle tree values change - routes to appropriate signal based on mode */
@@ -506,54 +510,9 @@ export class LibPillTreePanelComponent {
         }
     }
 
-    /** Create internal nodes with per-node expansion signals */
-    private createInternalNodes(options: PillTreeNode[]): InternalTreeNode[] {
-        return options.map(opt => ({
-            ...opt,
-            expanded: signal(opt.expanded ?? false),
-            children: opt.children ? this.createInternalNodes(opt.children) : undefined,
-        }));
-    }
-
-    /** Filter nodes recursively */
-    private filterNodesRecursive(nodes: InternalTreeNode[], query: string): InternalTreeNode[] {
-        const filtered: InternalTreeNode[] = [];
-
-        for (const node of nodes) {
-            const matchesQuery = node.label.toLowerCase().includes(query);
-            const filteredChildren = node.children
-                ? this.filterNodesRecursive(node.children, query)
-                : undefined;
-
-            if (matchesQuery || (filteredChildren && filteredChildren.length > 0)) {
-                if (filteredChildren && filteredChildren.length > 0) {
-                    filtered.push({
-                        ...node,
-                        expanded: signal(true),
-                        children: filteredChildren,
-                    });
-                } else {
-                    filtered.push(node);
-                }
-            }
-        }
-
-        return filtered;
-    }
-
     /** Find node by value in the tree */
     private findNodeByValue(value: string): InternalTreeNode | undefined {
-        const find = (nodes: InternalTreeNode[]): InternalTreeNode | undefined => {
-            for (const node of nodes) {
-                if (node.value === value) return node;
-                if (node.children) {
-                    const found = find(node.children);
-                    if (found) return found;
-                }
-            }
-            return undefined;
-        };
-        return find(this.treeNodes());
+        return findTreeNode(this.treeNodes(), value);
     }
 
     /** Check if a parent node is in indeterminate state */
@@ -615,33 +574,11 @@ export class LibPillTreePanelComponent {
 
     /** Find an option by value recursively */
     private findOption(value: string): PillTreeNode | undefined {
-        const find = (options: PillTreeNode[]): PillTreeNode | undefined => {
-            for (const option of options) {
-                if (option.value === value) return option;
-                if (option.children) {
-                    const found = find(option.children);
-                    if (found) return found;
-                }
-            }
-            return undefined;
-        };
-        return find(this.options());
+        return findTreeNode(this.options(), value);
     }
 
     /** Find the parent option of a child value */
     private findParentOption(childValue: string): PillTreeNode | undefined {
-        const find = (options: PillTreeNode[]): PillTreeNode | undefined => {
-            for (const option of options) {
-                if (option.children?.some(child => child.value === childValue)) {
-                    return option;
-                }
-                if (option.children) {
-                    const found = find(option.children);
-                    if (found) return found;
-                }
-            }
-            return undefined;
-        };
-        return find(this.options());
+        return findParentTreeNode(this.options(), childValue);
     }
 }
