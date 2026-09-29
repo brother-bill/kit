@@ -9,6 +9,7 @@ import {
     input,
     LOCALE_ID,
     model,
+    output,
     signal,
     viewChild,
     viewChildren,
@@ -47,6 +48,21 @@ export interface DateRangePreset {
     value: string;
     label: string;
     icon?: string;
+    /**
+     * The range the preset selects. Required on presets passed through the
+     * panel's `presets` input (the built-in list resolves its own); its
+     * `preset` tag, if any, is what the emitted value carries.
+     */
+    range?: DateRangeValue;
+}
+
+/** Options for {@link LibDateRangeSelectPanelComponent.open}. */
+export interface DateRangeSelectOpenOptions {
+    /**
+     * The element to anchor the popup to and to return focus to when it
+     * closes. Defaults to the `triggerElement` input.
+     */
+    trigger?: HTMLElement | null;
 }
 
 /**
@@ -62,6 +78,11 @@ export interface DateRangePreset {
  * </button>
  * <lib-date-range-select-panel #panel [label]="'my.label.key' | translate" [triggerElement]="trigger" />
  * ```
+ *
+ * The same panel can also be opened at any other element — a date
+ * paginator's label, say — with `panel.open({ trigger: element })`: it
+ * anchors there and restores focus there on close. `activeTrigger()` says
+ * which element it is open from.
  */
 @Component({
     selector: 'lib-date-range-select-panel',
@@ -119,6 +140,23 @@ export class LibDateRangeSelectPanelComponent {
      */
     referenceDate = input<Date | null>(null);
 
+    /**
+     * The preset list, replacing the built-in one (This month … Last year).
+     * Pass a consumer's own presets — tt-budget's shared period presets, say —
+     * each with its `range` resolved, so the panel lists and selects exactly
+     * those instead of keeping a second copy. A value whose start and end
+     * match a preset's range shows that preset as selected, and names itself
+     * with its label.
+     */
+    presets = input<readonly DateRangePreset[] | null>(null);
+
+    /**
+     * A preset was picked from the list; carries its `value`. Emitted after
+     * `value` changes to its range, for consumers that record which preset
+     * was chosen rather than reading it back off the range.
+     */
+    readonly presetSelect = output<string>();
+
     // Note: valueChange is automatically created by the `value = model<...>()` declaration.
     // Do NOT declare a separate `valueChange = output<...>()` — it would shadow the model's
     // built-in output, breaking two-way `[(value)]` binding for consumers.
@@ -131,6 +169,16 @@ export class LibDateRangeSelectPanelComponent {
 
     /** Whether the popup is open */
     isOpen = signal(false);
+
+    /** The element the open popup is anchored to; null while closed. */
+    private readonly openedFrom = signal<HTMLElement | null>(null);
+
+    /**
+     * The element the popup is open from (the `trigger` passed to `open()`,
+     * else `triggerElement`); null while closed. Lets each of several
+     * triggers report `aria-expanded` only for its own opening.
+     */
+    readonly activeTrigger = this.openedFrom.asReadonly();
 
     /** Currently selected preset value */
     selectedPreset = signal<string[]>([]);
@@ -155,11 +203,20 @@ export class LibDateRangeSelectPanelComponent {
             const active = refs.find(opt => opt.active()) ?? (refs.length > 0 ? refs[0] : undefined);
             return active?.element;
         },
-        onClosed: () => this.isOpen.set(false),
+        onClosed: () => {
+            this.isOpen.set(false);
+            this.openedFrom.set(null);
+        },
     });
 
-    /** Generate preset options with dynamic labels based on current date */
-    readonly presetOptions = computed<DateRangePreset[]>(() => {
+    /**
+     * The listed presets: the `presets` input when given, otherwise the
+     * built-in ones with labels based on the current date.
+     */
+    readonly presetOptions = computed<readonly DateRangePreset[]>(() => {
+        const custom = this.presets();
+        if (custom) return custom;
+
         const today = this.referenceDate() ?? new Date();
         const currentYear = today.getFullYear();
         const lastYear = currentYear - 1;
@@ -180,14 +237,34 @@ export class LibDateRangeSelectPanelComponent {
         ];
     });
 
+    /**
+     * The listed preset the value is: with a `presets` input, the one whose
+     * range it matches to the day; with the built-in list, its `preset` tag.
+     */
+    readonly activePreset = computed<string | null>(() => {
+        const val = this.value();
+        if (!val) return null;
+        const custom = this.presets();
+        if (!custom) return val.preset ?? null;
+        return (
+            custom.find(
+                p =>
+                    !!p.range &&
+                    sameDay(p.range.start, val.start) &&
+                    sameDay(p.range.end, val.end),
+            )?.value ?? null
+        );
+    });
+
     /** Computed display value */
     displayValue = computed(() => {
         const val = this.value();
         if (!val) return this.label();
 
         // If preset is selected, show its label
-        if (val.preset) {
-            const option = this.presetOptions().find(o => o.value === val.preset);
+        const active = this.activePreset();
+        if (active) {
+            const option = this.presetOptions().find(o => o.value === active);
             return option?.label ?? this.label();
         }
 
@@ -215,8 +292,9 @@ export class LibDateRangeSelectPanelComponent {
         // Sync value to calendar range and preset
         afterRenderEffect(() => {
             const val = this.value();
+            const active = this.activePreset();
             if (val) {
-                this.selectedPreset.set(val.preset ? [val.preset] : []);
+                this.selectedPreset.set(active ? [active] : []);
                 this.calendarRange.set({ start: val.start, end: val.end });
             } else {
                 this.selectedPreset.set([]);
@@ -231,16 +309,25 @@ export class LibDateRangeSelectPanelComponent {
         const presets = this.selectedPreset();
         if (presets.length === 0) return;
 
-        const preset = presets[0] as DateRangeValue['preset'];
-        const { start, end } = this.getDateRangeFromPreset(preset!);
+        const id = presets[0];
+        let newValue: DateRangeValue;
+        if (this.presets()) {
+            const range = this.presetOptions().find(o => o.value === id)?.range;
+            if (!range) return;
+            newValue = { preset: range.preset ?? null, start: range.start, end: range.end };
+        } else {
+            const preset = id as NonNullable<DateRangeValue['preset']>;
+            const { start, end } = this.getDateRangeFromPreset(preset);
+            newValue = { preset, start, end };
+        }
 
         // Update calendar range to show the dates
-        this.calendarRange.set({ start: start, end: end });
+        this.calendarRange.set({ start: newValue.start, end: newValue.end });
 
         // Emit the value
-        const newValue: DateRangeValue = { preset, start, end };
         this.value.set(newValue);
         // valueChange is automatically emitted by the model signal
+        this.presetSelect.emit(id);
 
         // Close after preset selection
         this.close();
@@ -301,14 +388,17 @@ export class LibDateRangeSelectPanelComponent {
         }
     }
 
-    /** Open the popup */
-    open(): void {
+    /**
+     * Open the popup, anchored to `options.trigger` — any element, such as a
+     * date paginator's label — or else to the `triggerElement` input. Focus
+     * returns to that same element when the popup closes.
+     */
+    open(options?: DateRangeSelectOpenOptions): void {
         if (this.disabled() || this.isOpen()) return;
+        const trigger = options?.trigger ?? this.triggerElement() ?? null;
+        this.openedFrom.set(trigger);
         this.isOpen.set(true);
-        this.overlay.open({
-            trigger: this.triggerElement() ?? null,
-            element: this.popupEl().nativeElement,
-        });
+        this.overlay.open({ trigger, element: this.popupEl().nativeElement });
     }
 
     /** Close the popup and optionally return focus to trigger */
@@ -411,12 +501,15 @@ export class LibDateRangeSelectPanelComponent {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
         const target = event.target as HTMLElement;
         if (target.closest('[ngListbox]') === null) return; // calendar handles its own arrows
+        // Only the pill trigger sits in a roving row; opened from anywhere
+        // else (a paginator label), the vertical list keeps the key.
+        const trigger = this.triggerElement();
+        if (!trigger || this.openedFrom() !== trigger) return;
 
         event.preventDefault();
         event.stopPropagation();
-        const trigger = this.triggerElement();
         this.close();
-        trigger?.dispatchEvent(
+        trigger.dispatchEvent(
             new KeyboardEvent('keydown', {
                 key: event.key,
                 code: event.code,
@@ -425,4 +518,15 @@ export class LibDateRangeSelectPanelComponent {
             }),
         );
     }
+}
+
+/** Whether two dates are the same calendar day (both present). */
+function sameDay(a: Date | null | undefined, b: Date | null | undefined): boolean {
+    return (
+        !!a &&
+        !!b &&
+        a.getFullYear() === b.getFullYear() &&
+        a.getMonth() === b.getMonth() &&
+        a.getDate() === b.getDate()
+    );
 }

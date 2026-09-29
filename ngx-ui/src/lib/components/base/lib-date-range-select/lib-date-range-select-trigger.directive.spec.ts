@@ -7,6 +7,7 @@ interface FakePanel {
     isOpen: () => boolean;
     toggle: () => void;
     open: () => void;
+    activeTrigger?: () => HTMLElement | null;
 }
 
 function makePanel(initialOpen = false): {
@@ -92,5 +93,26 @@ describe('LibDateRangeSelectTriggerDirective', () => {
 
         expect(openSpy).toHaveBeenCalledTimes(2);
         expect(toggleSpy).not.toHaveBeenCalled();
+    });
+
+    it('aria-expanded stays false while the panel is open from another element', () => {
+        const { panel, setOpen } = makePanel(false);
+        const from = signal<HTMLElement | null>(null);
+        panel.activeTrigger = () => from();
+        TestBed.configureTestingModule({ imports: [HostComponent] });
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.componentInstance.panel = panel;
+        fixture.detectChanges();
+        const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+
+        // Opened at a paginator label, say.
+        from.set(document.createElement('button'));
+        setOpen(true);
+        fixture.detectChanges();
+        expect(button.getAttribute('aria-expanded')).toBe('false');
+
+        from.set(button);
+        fixture.detectChanges();
+        expect(button.getAttribute('aria-expanded')).toBe('true');
     });
 });

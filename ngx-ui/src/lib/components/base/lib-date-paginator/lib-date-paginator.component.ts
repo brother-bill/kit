@@ -10,6 +10,7 @@ import {
     input,
     LOCALE_ID,
     model,
+    output,
     signal,
     viewChild,
     ViewEncapsulation,
@@ -33,13 +34,40 @@ export type DatePaginatorDisplayMode =
     | 'allTime'; // No filter: "All Time"
 
 /**
+ * Who opens the date panel when the label is activated: the paginator's own
+ * month/week calendar (`'builtin'`), or the consumer (`'external'`), which
+ * receives `labelActivate` and opens a panel of its own anchored to the label.
+ */
+export type DatePaginatorPanelMode = 'builtin' | 'external';
+
+/**
+ * Moves a range one step back (-1) or forward (+1); null leaves it as is.
+ * Lets a consumer that owns its period's stepping rules (tt-budget's
+ * `PeriodStore.stepBy`) keep the arrows in line with them.
+ */
+export type DatePaginatorStepper = (
+    value: DateRangeValue,
+    direction: 1 | -1,
+) => DateRangeValue | null;
+
+/** How far the arrows move the value. */
+type PaginatorStep =
+    | { unit: 'week' }
+    | { unit: 'months'; count: number }
+    | { unit: 'days'; count: number };
+
+/**
  * Date paginator component with YNAB-style navigation.
  *
  * Features:
- * - Left/right arrows to navigate between months — or between weeks, when the
- *   value is one whole week (seven days starting on `weekStartsOn`)
+ * - Left/right arrows step the value by its own length: a month by a month, a
+ *   whole week (seven days starting on `weekStartsOn`) by a week, whole
+ *   calendar months by that many months, and any other range — a preset
+ *   such as "Last 30 days", a custom range — by its day count
  * - Clickable month/year label that opens a calendar panel; in week mode the
  *   panel shows days, and picking one selects the week containing it
+ * - Or, with `panel="external"`, a label that hands itself to the consumer
+ *   (`labelActivate`) so it can open its own date panel there
  * - Syncs with DateRangeValue for integration with date pill filter
  * - Supports presets (Last 30 days, etc.) and custom ranges
  *
@@ -48,6 +76,13 @@ export type DatePaginatorDisplayMode =
  * <lib-date-paginator
  *   [(value)]="dateFilterValue"
  *   (valueChange)="onDateFilterChange($event)" />
+ *
+ * <!-- The label opens the consumer's range panel instead -->
+ * <lib-date-paginator
+ *   panel="external"
+ *   [panelExpanded]="datePanel.activeTrigger() === labelEl"
+ *   (labelActivate)="labelEl = $event; datePanel.open({ trigger: $event })"
+ *   [(value)]="dateFilterValue" />
  * ```
  */
 @Component({
@@ -62,27 +97,26 @@ export type DatePaginatorDisplayMode =
     ],
     template: `
         <div class="lib-date-paginator">
-            <!-- Previous month/week button -->
+            <!-- Previous page button -->
             <button
                 type="button"
                 class="paginator-nav-btn"
                 [disabled]="!canNavigateArrows()"
-                [attr.aria-label]="
-                    (displayMode() === 'week' ? 'a11y.previous_week' : 'a11y.previous_month')
-                        | translate
-                "
+                [attr.aria-label]="'a11y.previous_' + stepLabel() | translate"
                 (click)="previous()">
                 <lib-icon name="chevron_left" />
             </button>
 
-            <!-- Month/Year selector button -->
+            <!-- Month/Year selector button (or, in external mode, the
+                 consumer's panel trigger) -->
             <button
                 #trigger="cdkOverlayOrigin"
+                #labelButton
                 cdkOverlayOrigin
                 type="button"
                 class="paginator-label-btn"
-                [class.is-open]="isOpen()"
-                [attr.aria-expanded]="isOpen()"
+                [class.is-open]="expanded()"
+                [attr.aria-expanded]="expanded()"
                 aria-haspopup="dialog"
                 [attr.aria-label]="(selectLabelKey() | translate) + ', ' + displayLabel()"
                 (click)="togglePanel()"
@@ -91,14 +125,12 @@ export type DatePaginatorDisplayMode =
                 <lib-icon class="dropdown-icon" name="expand_more" />
             </button>
 
-            <!-- Next month/week button -->
+            <!-- Next page button -->
             <button
                 type="button"
                 class="paginator-nav-btn"
                 [disabled]="!canNavigateArrows()"
-                [attr.aria-label]="
-                    (displayMode() === 'week' ? 'a11y.next_week' : 'a11y.next_month') | translate
-                "
+                [attr.aria-label]="'a11y.next_' + stepLabel() | translate"
                 (click)="next()">
                 <lib-icon name="chevron_right" />
             </button>
@@ -268,12 +300,42 @@ export class LibDatePaginatorComponent {
      */
     allTimeLabel = input<string>('All Time');
 
+    /**
+     * Which panel the label opens. `'builtin'` (default): the paginator's own
+     * month/week calendar. `'external'`: none — activating the label emits
+     * `labelActivate` with the label element, for the consumer to open its
+     * own dialog anchored to it, and `panelExpanded` drives `aria-expanded`.
+     */
+    panel = input<DatePaginatorPanelMode>('builtin');
+
+    /**
+     * External mode only: whether the consumer's panel is open from this
+     * label. Drives the label's `aria-expanded` and its open styling.
+     */
+    panelExpanded = input<boolean>(false);
+
+    /**
+     * Replaces the arrows' own stepping (see {@link DatePaginatorStepper}).
+     * Unset, the arrows step by the value's length.
+     */
+    stepper = input<DatePaginatorStepper | null>(null);
+
+    /**
+     * External mode only: the label was activated (click, Enter, Space, or
+     * ArrowDown while collapsed). Carries the label element — anchor the
+     * panel to it and restore focus to it on close.
+     */
+    readonly labelActivate = output<HTMLElement>();
+
     // Note: valueChange is automatically created by the `value = model<...>()` declaration.
     // Do NOT declare a separate `valueChange = output<...>()` — it would shadow the model's
     // built-in output, breaking two-way `[(value)]` binding for consumers.
 
     /** Reference to the panel element */
     panelElement = viewChild<ElementRef<HTMLElement>>('panelElement');
+
+    /** The label button, handed to the consumer in external mode */
+    private readonly labelButton = viewChild.required<ElementRef<HTMLButtonElement>>('labelButton');
 
     /** Destroy ref for cleanup */
     private destroyRef = inject(DestroyRef);
@@ -350,15 +412,49 @@ export class LibDatePaginatorComponent {
         return 'range';
     });
 
-    /** Whether arrow navigation buttons are enabled (month and week modes) */
-    canNavigateArrows = computed(() => {
-        const mode = this.displayMode();
-        return mode === 'month' || mode === 'week';
+    /**
+     * How far the arrows move the value: a week page by a week, a month by a
+     * month, whole calendar months by that many months ("Last 3 months" goes
+     * back a quarter, not 92 days), any other range by its day count. Null —
+     * arrows disabled — for All Time or a range missing an end.
+     */
+    private readonly stepSize = computed<PaginatorStep | null>(() => {
+        const val = this.value();
+        switch (this.displayMode()) {
+            case 'allTime':
+                return null;
+            case 'week':
+                return { unit: 'week' };
+            case 'month':
+                return val?.start ? { unit: 'months', count: 1 } : null;
+        }
+        if (!val?.start || !val.end) return null;
+        const months = wholeMonthsIn(val.start, val.end);
+        if (months !== null) return { unit: 'months', count: months };
+        return { unit: 'days', count: daysIn(val.start, val.end) };
+    });
+
+    /** Whether arrow navigation buttons are enabled (any range with both ends) */
+    canNavigateArrows = computed(() => this.stepSize() !== null);
+
+    /** What one arrow step is, for the arrows' names (`a11y.previous_<step>`). */
+    stepLabel = computed<'week' | 'month' | 'period'>(() => {
+        const step = this.stepSize();
+        if (step?.unit === 'week') return 'week';
+        if (step?.unit === 'months' && step.count === 1) return 'month';
+        // All Time (disabled arrows) keeps the month names it always had.
+        return step ? 'period' : 'month';
     });
 
     /** i18n key naming what the trigger and panel select. */
-    selectLabelKey = computed(() =>
-        this.displayMode() === 'week' ? 'a11y.select_week' : 'a11y.select_month',
+    selectLabelKey = computed(() => {
+        if (this.panel() === 'external') return 'a11y.select_period';
+        return this.displayMode() === 'week' ? 'a11y.select_week' : 'a11y.select_month';
+    });
+
+    /** Whether the label's panel — built-in or the consumer's — is open. */
+    expanded = computed(() =>
+        this.panel() === 'external' ? this.panelExpanded() : this.isOpen(),
     );
 
     /** Calendar panel is always expandable */
@@ -436,16 +532,14 @@ export class LibDatePaginatorComponent {
         });
     }
 
-    /** Step back one page: a week in week mode, otherwise a month. */
+    /** Step back one page — by the value's own length (see `stepSize`). */
     previous(): void {
-        if (this.displayMode() === 'week') this.shiftWeek(-1);
-        else this.previousMonth();
+        this.step(-1);
     }
 
-    /** Step forward one page: a week in week mode, otherwise a month. */
+    /** Step forward one page — by the value's own length (see `stepSize`). */
     next(): void {
-        if (this.displayMode() === 'week') this.shiftWeek(1);
-        else this.nextMonth();
+        this.step(1);
     }
 
     /** Navigate to previous month */
@@ -470,8 +564,15 @@ export class LibDatePaginatorComponent {
         this.selectMonth(nextMonth);
     }
 
-    /** Toggle calendar panel - always allowed */
+    /**
+     * Activate the label: toggle the built-in calendar panel, or in external
+     * mode hand the label to the consumer instead.
+     */
     togglePanel(): void {
+        if (this.panel() === 'external') {
+            this.labelActivate.emit(this.labelButton().nativeElement);
+            return;
+        }
         this.isOpen.update(v => !v);
     }
 
@@ -488,9 +589,10 @@ export class LibDatePaginatorComponent {
         if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
             this.togglePanel();
-        } else if (event.key === 'ArrowDown' && !this.isOpen()) {
+        } else if (event.key === 'ArrowDown' && !this.expanded()) {
             event.preventDefault();
-            this.isOpen.set(true);
+            if (this.panel() === 'external') this.togglePanel();
+            else this.isOpen.set(true);
         }
     }
 
@@ -527,6 +629,51 @@ export class LibDatePaginatorComponent {
         // The calendar handles this automatically
     }
 
+    /** Move the value one step in `direction`, by `stepSize` or the consumer's `stepper`. */
+    private step(direction: 1 | -1): void {
+        const val = this.value();
+        const size = this.stepSize();
+        if (!val || !size) return;
+
+        const stepper = this.stepper();
+        if (stepper) {
+            const stepped = stepper(val, direction);
+            if (stepped) this.value.set(stepped);
+            return;
+        }
+
+        switch (size.unit) {
+            case 'week':
+                this.shiftWeek(direction);
+                return;
+            case 'months': {
+                if (size.count === 1) {
+                    if (direction < 0) this.previousMonth();
+                    else this.nextMonth();
+                    return;
+                }
+                const start = new Date(
+                    val.start!.getFullYear(),
+                    val.start!.getMonth() + size.count * direction,
+                    1,
+                );
+                const end = new Date(start.getFullYear(), start.getMonth() + size.count, 0);
+                this.value.set({ preset: null, start, end });
+                return;
+            }
+            case 'days': {
+                const start = addDays(val.start!, size.count * direction);
+                const end = addDays(val.end!, size.count * direction);
+                // A step that lands on a whole month reads as that month.
+                const preset = this.isFullMonthRange(start, end)
+                    ? this.monthPresetOf(start.getFullYear(), start.getMonth())
+                    : null;
+                this.value.set({ preset, start, end });
+                return;
+            }
+        }
+    }
+
     /** Select a month and emit the value */
     private selectMonth(date: Date): void {
         const year = date.getFullYear();
@@ -535,24 +682,27 @@ export class LibDatePaginatorComponent {
         const start = new Date(year, month, 1);
         const end = new Date(year, month + 1, 0); // Last day of month
 
-        // Determine if this is "this month" or "last month" preset
+        const newValue: DateRangeValue = { preset: this.monthPresetOf(year, month), start, end };
+        this.value.set(newValue);
+        // valueChange is automatically emitted by the model signal
+    }
+
+    /** "This month" or "last month", when the month is one of them. */
+    private monthPresetOf(year: number, month: number): DateRangePresetType | null {
         const today = new Date();
         const currentYear = today.getFullYear();
         const currentMonth = today.getMonth();
 
-        let preset: DateRangePresetType | null = null;
         if (year === currentYear && month === currentMonth) {
-            preset = 'thisMonth';
-        } else if (
+            return 'thisMonth';
+        }
+        if (
             (year === currentYear && month === currentMonth - 1) ||
             (year === currentYear - 1 && currentMonth === 0 && month === 11)
         ) {
-            preset = 'lastMonth';
+            return 'lastMonth';
         }
-
-        const newValue: DateRangeValue = { preset, start, end };
-        this.value.set(newValue);
-        // valueChange is automatically emitted by the model signal
+        return null;
     }
 
     /** Move the current week page by `weeks` whole weeks. */
@@ -699,4 +849,31 @@ export class LibDatePaginatorComponent {
         this.cleanupListeners?.();
         this.cleanupListeners = null;
     }
+}
+
+/** `date` moved by `days` calendar days, at midnight. */
+function addDays(date: Date, days: number): Date {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
+/**
+ * Days in the range, both ends included. Rounded, so a daylight-saving change
+ * inside the range does not lose or gain one.
+ */
+function daysIn(start: Date, end: Date): number {
+    const from = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+    const to = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+    return Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1;
+}
+
+/**
+ * How many whole calendar months the range is — the 1st of one month to the
+ * last day of the same or a later one — or null when it is not that shape.
+ */
+function wholeMonthsIn(start: Date, end: Date): number | null {
+    if (start.getDate() !== 1) return null;
+    if (addDays(end, 1).getDate() !== 1) return null;
+    const months =
+        (end.getFullYear() - start.getFullYear()) * 12 + end.getMonth() - start.getMonth() + 1;
+    return months >= 1 ? months : null;
 }

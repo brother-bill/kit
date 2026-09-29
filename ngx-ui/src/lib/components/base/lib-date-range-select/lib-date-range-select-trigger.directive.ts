@@ -18,7 +18,7 @@ import { Directive, ElementRef, inject, input } from '@angular/core';
     host: {
         class: 'lib-date-range-select-trigger',
         '[attr.aria-haspopup]': '"dialog"',
-        '[attr.aria-expanded]': 'panel()?.isOpen() ?? false',
+        '[attr.aria-expanded]': 'expanded()',
         '(click)': 'onClick($event)',
         '(keydown.arrowDown)': 'onArrowDown($event)',
         '(keydown.arrowUp)': 'onArrowUp($event)',
@@ -30,10 +30,23 @@ export class LibDateRangeSelectTriggerDirective {
         isOpen: () => boolean;
         toggle: () => void;
         open: () => void;
+        /** The element the panel is open from, when it can open from several. */
+        activeTrigger?: () => HTMLElement | null;
     }>();
 
     /** Reference to the host element */
     elementRef = inject(ElementRef<HTMLButtonElement>);
+
+    /**
+     * Open, and open from this button: a panel also opened at another element
+     * (a date paginator's label) does not make this trigger claim it.
+     */
+    expanded(): boolean {
+        const panel = this.panel();
+        if (!panel.isOpen()) return false;
+        const from = panel.activeTrigger?.() ?? null;
+        return from === null || from === this.elementRef.nativeElement;
+    }
 
     onClick(event: Event): void {
         event.preventDefault();

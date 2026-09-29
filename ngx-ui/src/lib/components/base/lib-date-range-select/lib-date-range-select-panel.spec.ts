@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { Component, signal, type WritableSignal } from '@angular/core';
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { OverlayPositionBuilder } from '@angular/cdk/overlay';
 import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import {
     LibDateRangeSelectPanelComponent,
+    type DateRangePreset,
     type DateRangeValue,
 } from './lib-date-range-select-panel.component';
 
@@ -36,11 +38,34 @@ class PinnedClockHostComponent {
     referenceDate = new Date(2026, 5, 15);
 }
 
+/** A pill trigger the panel is wired to, and another element elsewhere (a paginator label). */
+@Component({
+    standalone: true,
+    imports: [LibDateRangeSelectPanelComponent],
+    template: `
+        <button #pill type="button" class="pill">Date</button>
+        <button #elsewhere type="button" class="elsewhere">Apr 2026</button>
+        <lib-date-range-select-panel
+            #panel
+            label="Date"
+            [triggerElement]="pill"
+            [presets]="presets()"
+            [(value)]="value"
+            (presetSelect)="picked.push($event)" />
+    `,
+})
+class TriggersHostComponent {
+    value: WritableSignal<DateRangeValue | null> = signal<DateRangeValue | null>(null);
+    presets = signal<readonly DateRangePreset[] | null>(null);
+    picked: string[] = [];
+}
+
 const setup = () =>
     TestBed.configureTestingModule({
         imports: [
             HostComponent,
             PinnedClockHostComponent,
+            TriggersHostComponent,
             TranslateModule.forRoot({ loader: { provide: TranslateLoader, useClass: FakeLoader } }),
         ],
     });
@@ -168,5 +193,161 @@ describe('LibDateRangeSelectPanelComponent', () => {
         panel.value.set({ preset: 'thisMonth', start: new Date(), end: new Date() });
         fixture.detectChanges();
         expect(panel.hasSelection()).toBe(true);
+    });
+
+    describe('opening at another element', () => {
+        afterEach(() => vi.restoreAllMocks());
+
+        const create = () => {
+            setup();
+            const fixture = TestBed.createComponent(TriggersHostComponent);
+            fixture.detectChanges();
+            const el = fixture.nativeElement as HTMLElement;
+            const pill = el.querySelector<HTMLButtonElement>('button.pill')!;
+            const elsewhere = el.querySelector<HTMLButtonElement>('button.elsewhere')!;
+            const panel = fixture.debugElement.query(
+                ({ name }) => name === 'lib-date-range-select-panel',
+            ).componentInstance as LibDateRangeSelectPanelComponent;
+            return { fixture, pill, elsewhere, panel };
+        };
+
+        it('open({ trigger }) anchors the popup to that element and restores focus to it', () => {
+            const connectedTo = vi.spyOn(OverlayPositionBuilder.prototype, 'flexibleConnectedTo');
+            const { fixture, pill, elsewhere, panel } = create();
+
+            elsewhere.focus();
+            panel.open({ trigger: elsewhere });
+            fixture.detectChanges();
+
+            expect(panel.isOpen()).toBe(true);
+            expect(panel.activeTrigger()).toBe(elsewhere);
+            expect(connectedTo).toHaveBeenCalledWith(elsewhere);
+
+            // Wherever focus is at close, it goes back to where the popup opened.
+            pill.focus();
+            panel.close();
+            fixture.detectChanges();
+            expect(panel.isOpen()).toBe(false);
+            expect(panel.activeTrigger()).toBeNull();
+            expect(document.activeElement).toBe(elsewhere);
+        });
+
+        it('open() with no trigger still anchors to triggerElement', () => {
+            const connectedTo = vi.spyOn(OverlayPositionBuilder.prototype, 'flexibleConnectedTo');
+            const { fixture, pill, panel } = create();
+
+            panel.open();
+            fixture.detectChanges();
+            expect(connectedTo).toHaveBeenCalledWith(pill);
+            expect(panel.activeTrigger()).toBe(pill);
+
+            panel.close();
+            expect(document.activeElement).toBe(pill);
+        });
+
+        it('Left/Right in the list hand off to the pill only when opened from it', () => {
+            const { fixture, pill, elsewhere, panel } = create();
+            const pillKeys: string[] = [];
+            pill.addEventListener('keydown', e => pillKeys.push(e.key));
+
+            panel.open({ trigger: elsewhere });
+            fixture.detectChanges();
+            const option = document.querySelector<HTMLElement>('.preset-option')!;
+            option.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+            expect(panel.isOpen()).toBe(true);
+            expect(pillKeys).toEqual([]);
+            panel.close();
+
+            panel.open();
+            fixture.detectChanges();
+            document
+                .querySelector<HTMLElement>('.preset-option')!
+                .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+            expect(panel.isOpen()).toBe(false);
+            expect(pillKeys).toEqual(['ArrowRight']);
+        });
+    });
+
+    describe('presets input', () => {
+        const presets: DateRangePreset[] = [
+            {
+                value: 'thisMonth',
+                label: 'This month',
+                range: {
+                    preset: 'thisMonth',
+                    start: new Date(2026, 8, 1),
+                    end: new Date(2026, 8, 30),
+                },
+            },
+            {
+                value: 'last12Months',
+                label: 'Last 12 months',
+                range: { preset: null, start: new Date(2025, 9, 1), end: new Date(2026, 8, 30) },
+            },
+        ];
+
+        const create = () => {
+            setup();
+            const fixture = TestBed.createComponent(TriggersHostComponent);
+            fixture.componentInstance.presets.set(presets);
+            fixture.detectChanges();
+            const panel = fixture.debugElement.query(
+                ({ name }) => name === 'lib-date-range-select-panel',
+            ).componentInstance as LibDateRangeSelectPanelComponent;
+            return { fixture, panel };
+        };
+
+        it('replaces the built-in list', () => {
+            const { fixture } = create();
+            const labels = [
+                ...(fixture.nativeElement as HTMLElement).querySelectorAll('.preset-label'),
+            ].map(el => el.textContent.trim());
+            expect(labels).toEqual(['This month', 'Last 12 months']);
+        });
+
+        it('picking one sets its range, carries its tag and emits presetSelect', async () => {
+            const { fixture, panel } = create();
+            await fixture.whenStable();
+            panel.open();
+            fixture.detectChanges();
+
+            // Keyboard path: down to the second preset, Enter to pick it.
+            const list = document.querySelector<HTMLElement>('[ngListbox]')!;
+            list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+            fixture.detectChanges();
+            list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            fixture.detectChanges();
+
+            expect(fixture.componentInstance.value()).toEqual({
+                preset: null,
+                start: new Date(2025, 9, 1),
+                end: new Date(2026, 8, 30),
+            });
+            expect(fixture.componentInstance.picked).toEqual(['last12Months']);
+            expect(panel.isOpen()).toBe(false);
+        });
+
+        it('a value matching a preset range, to the day, selects and names that preset', () => {
+            const { fixture, panel } = create();
+            // No ngx-ui tag on this one: it is matched by its dates.
+            fixture.componentInstance.value.set({
+                preset: null,
+                start: new Date(2025, 9, 1),
+                end: new Date(2026, 8, 30),
+            });
+            fixture.detectChanges();
+            expect(panel.activePreset()).toBe('last12Months');
+            expect(panel.displayValue()).toBe('Last 12 months');
+
+            // A tag the list does not match by range names no preset.
+            fixture.componentInstance.value.set({
+                preset: 'thisMonth',
+                start: new Date(2026, 7, 1),
+                end: new Date(2026, 7, 31),
+            });
+            fixture.detectChanges();
+            expect(panel.activePreset()).toBeNull();
+            expect(panel.displayValue()).toBe('Aug 1, 2026 - Aug 31, 2026');
+        });
     });
 });
