@@ -366,6 +366,17 @@ export class LibPillTreePanelComponent {
                             }
                         }
                     }
+                    // A parent stands for all of its descendants, so losing one
+                    // deselects it too. Left behind, it is a selection the
+                    // trigger does not show (it counts leaves) and the consumer
+                    // still filters by: a connection id sent as an account key,
+                    // a category primary read as "all of it" (#1155).
+                    for (const ancestorValue of this.getAncestorValues(removedValue)) {
+                        if (newValues.has(ancestorValue)) {
+                            newValues.delete(ancestorValue);
+                            changed = true;
+                        }
+                    }
                 }
 
                 if (changed) {
@@ -566,6 +577,21 @@ export class LibPillTreePanelComponent {
             }
         }
         return values;
+    }
+
+    /** Values of every node above `value`, nearest first; empty for a root or an unknown value */
+    private getAncestorValues(value: string): string[] {
+        const path = (nodes: InternalTreeNode[], ancestors: string[]): string[] | undefined => {
+            for (const node of nodes) {
+                if (node.value === value) return ancestors;
+                if (node.children) {
+                    const found = path(node.children, [node.value, ...ancestors]);
+                    if (found) return found;
+                }
+            }
+            return undefined;
+        };
+        return path(this.treeNodes(), []) ?? [];
     }
 
     /** Clear all selections */
