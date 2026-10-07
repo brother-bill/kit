@@ -1,10 +1,356 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { PLATFORM_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter, Router } from '@angular/router';
 import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
+import { ApiAvailabilityService } from '@singularity/ngx-ui';
+import type { ApiAvailabilityState } from '@singularity/ngx-ui';
+import type { Observable } from 'rxjs';
+import { of, Subject } from 'rxjs';
+import { vi } from 'vitest';
 import { AUTH_CONFIG } from './auth-config.token';
 import { AuthService } from './auth.service';
+import { AuthGuard } from './guards/auth.guard';
+import type { AuthSnapshot, CurrentUser } from './auth.service';
+
+const USER: CurrentUser = { id: 7, email: 'user@example.com', name: 'User', created_at: '' };
+
+function harness(
+    platform = 'browser',
+    authentication: Observable<{ accessToken: string; refreshToken: string }> = of({
+        accessToken: 'access',
+        refreshToken: 'refresh',
+    }),
+) {
+    const state = signal<ApiAvailabilityState>('available');
+    const requests: Subject<CurrentUser>[] = [];
+    const getCurrentUser = vi.fn(() => {
+        const request = new Subject<CurrentUser>();
+        requests.push(request);
+        return request;
+    });
+    const authenticateWithGoogleIdToken = vi.fn(() => authentication);
+    TestBed.configureTestingModule({
+        providers: [
+            provideHttpClient(),
+            provideRouter([]),
+            { provide: PLATFORM_ID, useValue: platform },
+            { provide: AUTH_CONFIG, useValue: { apiBaseUrl: '' } },
+            { provide: ApiAvailabilityService, useValue: { state } },
+            {
+                provide: GeneratedAuthService,
+                useValue: {
+                    getCurrentUser,
+                    logout: () => of(undefined),
+                    authenticateWithGoogleIdToken,
+                },
+            },
+        ],
+    });
+    const auth = TestBed.inject(AuthService);
+    const snapshots: AuthSnapshot[] = [];
+    auth.authResolved$.subscribe(snapshot => snapshots.push(snapshot));
+    return { auth, state, requests, snapshots, getCurrentUser, authenticateWithGoogleIdToken };
+}
+const fail = (request: Subject<CurrentUser>, status: number) =>
+    request.error(new HttpErrorResponse({ status }));
+const flush = () => TestBed.tick();
+
+describe('AuthService restoration', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        sessionStorage.clear();
+        localStorage.clear();
+    });
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.useRealTimers();
+    });
+
+    it.each([0, 403, 502, 503, 530])(
+        'keeps status %s unresolved and restores on recovery',
+        async status => {
+            const h = harness();
+            await h.auth.initAuth();
+            flush();
+            h.state.set('outage');
+            flush();
+            fail(h.requests[0], status);
+            expect(h.snapshots).toEqual([]);
+            h.state.set('available');
+            flush();
+            expect(h.requests).toHaveLength(2);
+            h.requests[1].next(USER);
+            expect(h.snapshots.at(-1)).toEqual({ isSignedIn: true, user: USER });
+        },
+    );
+    it('recovery can definitively resolve signed out', async () => {
+        const h = harness();
+        await h.auth.initAuth();
+        flush();
+        h.state.set('offline');
+        flush();
+        fail(h.requests[0], 502);
+        h.state.set('available');
+        flush();
+        fail(h.requests[1], 401);
+        expect(h.snapshots.at(-1)).toEqual({ isSignedIn: false, user: null });
+        vi.advanceTimersByTime(120_000);
+        expect(h.requests).toHaveLength(2);
+    });
+    it('uses capped backoff when health remains available, with no seed retry', async () => {
+        const h = harness();
+        await h.auth.initAuth();
+        fail(h.requests[0], 502);
+        flush();
+        expect(h.requests).toHaveLength(1);
+        for (const delay of [5000, 15000, 30000, 60000, 60000]) {
+            const count = h.requests.length;
+            vi.advanceTimersByTime(delay - 1);
+            expect(h.requests).toHaveLength(count);
+            vi.advanceTimersByTime(1);
+            expect(h.requests).toHaveLength(count + 1);
+            fail(h.requests.at(-1)!, 530);
+        }
+        expect(h.snapshots).toEqual([]);
+    });
+    it('schedules fallback when a failed request sees checking but recovery coalesces', async () => {
+        const h = harness();
+        await h.auth.initAuth();
+        flush();
+        h.state.set('checking');
+        fail(h.requests[0], 502);
+        h.state.set('available');
+        flush();
+        expect(h.requests).toHaveLength(1);
+        vi.advanceTimersByTime(5000);
+        expect(h.requests).toHaveLength(2);
+        h.requests[1].next(USER);
+    });
+
+    it('retries after coalesced health transitions and resets backoff after a definitive result', async () => {
+        const h = harness();
+        await h.auth.initAuth();
+        flush();
+        fail(h.requests[0], 502);
+        // Signals may collapse a successful probe's checking/available transitions.
+        h.state.set('checking');
+        h.state.set('available');
+        flush();
+        expect(h.requests).toHaveLength(1);
+        vi.advanceTimersByTime(5000);
+        fail(h.requests[1], 502);
+        vi.advanceTimersByTime(15000);
+        h.requests[2].next(USER);
+        await h.auth.signInWithIdToken('id');
+        fail(h.requests[3], 502);
+        vi.advanceTimersByTime(4999);
+        expect(h.requests).toHaveLength(4);
+        vi.advanceTimersByTime(1);
+        expect(h.requests).toHaveLength(5);
+        h.requests[4].next(USER);
+    });
+
+    it('accelerates a timer on recovery without overlapping or duplicate requests', async () => {
+        const h = harness();
+        await h.auth.initAuth();
+        flush();
+        fail(h.requests[0], 502);
+        h.state.set('checking');
+        flush();
+        h.state.set('available');
+        flush();
+        expect(h.requests).toHaveLength(2);
+        h.state.set('available');
+        flush();
+        h.state.set('outage');
+        flush();
+        h.state.set('available');
+        flush();
+        vi.advanceTimersByTime(60_000);
+        expect(h.requests).toHaveLength(2);
+        h.requests[1].next(USER);
+    });
+    it.each(['checking', 'offline', 'outage'] as const)('waits while health is %s', async state => {
+        const h = harness();
+        await h.auth.initAuth();
+        flush();
+        fail(h.requests[0], 502);
+        h.state.set(state);
+        flush();
+        vi.advanceTimersByTime(120_000);
+        expect(h.requests).toHaveLength(1);
+    });
+    it('suppresses settled replay during a second failed restore and keeps the known user', async () => {
+        const h = harness();
+        await h.auth.initAuth();
+        h.requests[0].next(USER);
+        await h.auth.signInWithIdToken('id');
+        fail(h.requests[1], 502);
+        const later = vi.fn();
+        h.auth.authResolved$.subscribe(later);
+        expect(h.auth.isInitialized$.value).toBe(true);
+        expect(later).not.toHaveBeenCalled();
+        h.auth.currentUser$.subscribe(user => expect(user).toEqual(USER)).unsubscribe();
+        vi.advanceTimersByTime(5000);
+        h.requests[2].next(USER);
+        expect(later).toHaveBeenCalledWith({ isSignedIn: true, user: USER });
+    });
+    describe('failed ID-token authentication', () => {
+        it.each(['signed in', 'signed out', 'pending'] as const)(
+            'restores a %s session after rejection and waits through transient failures',
+            async initial => {
+                const authentication = new Subject<{ accessToken: string; refreshToken: string }>();
+                const h = harness('browser', authentication);
+                await h.auth.initAuth();
+                flush();
+                if (initial === 'signed in') h.requests[0].next(USER);
+                else if (initial === 'signed out') fail(h.requests[0], 401);
+                else fail(h.requests[0], 502);
+                const previousSnapshots = h.snapshots.length;
+                const attempt = h.auth.signInWithIdToken('invalid');
+                const failure = new HttpErrorResponse({ status: 503 });
+                const rejection = expect(attempt).rejects.toBe(failure);
+                const verdict = vi.fn();
+                TestBed.runInInjectionContext(() => AuthGuard().subscribe(verdict));
+                authentication.error(failure);
+                await rejection;
+                expect(h.requests).toHaveLength(2);
+                expect(verdict).not.toHaveBeenCalled();
+                expect(h.snapshots).toHaveLength(previousSnapshots);
+                expect(localStorage.getItem('accessToken')).toBeNull();
+                h.state.set('outage');
+                flush();
+                fail(h.requests[1], 530);
+                h.auth.currentUser$
+                    .subscribe(user => expect(user).toEqual(initial === 'signed in' ? USER : null))
+                    .unsubscribe();
+                expect(verdict).not.toHaveBeenCalled();
+                h.state.set('available');
+                flush();
+                expect(h.requests).toHaveLength(3);
+                h.requests[2].next(USER);
+                expect(verdict).toHaveBeenCalledExactlyOnceWith(true);
+                expect(h.snapshots.at(-1)).toEqual({ isSignedIn: true, user: USER });
+            },
+        );
+
+        it.each(['signed in', 'signed out', 'pending'] as const)(
+            'can definitively restore signed out after rejection from %s',
+            async initial => {
+                const authentication = new Subject<{ accessToken: string; refreshToken: string }>();
+                const h = harness('browser', authentication);
+                await h.auth.initAuth();
+                if (initial === 'signed in') h.requests[0].next(USER);
+                else if (initial === 'signed out') fail(h.requests[0], 401);
+                const attempt = h.auth.signInWithIdToken('invalid');
+                const failure = new HttpErrorResponse({ status: 401 });
+                const rejection = expect(attempt).rejects.toBe(failure);
+                authentication.error(failure);
+                await rejection;
+                const verdict = vi.fn();
+                TestBed.runInInjectionContext(() => AuthGuard().subscribe(verdict));
+                expect(verdict).not.toHaveBeenCalled();
+                h.requests[0].next(USER); // A cancelled restore cannot settle the session.
+                expect(verdict).not.toHaveBeenCalled();
+                fail(h.requests[1], 401);
+                expect(h.snapshots.at(-1)).toEqual({ isSignedIn: false, user: null });
+                expect(TestBed.inject(Router).serializeUrl(verdict.mock.calls[0][0])).toBe('/');
+            },
+        );
+
+        it.each(['superseded', 'logout', 'destroy'] as const)(
+            'propagates a late rejection without changing state after %s',
+            async action => {
+                const authentication = new Subject<{ accessToken: string; refreshToken: string }>();
+                const h = harness('browser', authentication);
+                await h.auth.initAuth();
+                const attempt = h.auth.signInWithIdToken('old');
+                const failure = new HttpErrorResponse({ status: 502 });
+                const rejection = expect(attempt).rejects.toBe(failure);
+                if (action === 'superseded') {
+                    h.authenticateWithGoogleIdToken.mockReturnValueOnce(
+                        of({ accessToken: 'new-access', refreshToken: 'new-refresh' }),
+                    );
+                    await h.auth.signInWithIdToken('new');
+                    h.requests[1].next({ ...USER, id: 9 });
+                } else if (action === 'logout') h.auth.logout();
+                else h.auth.ngOnDestroy();
+                const previousSnapshots = [...h.snapshots];
+                const requestCount = h.requests.length;
+                authentication.error(failure);
+                await rejection;
+                vi.advanceTimersByTime(120_000);
+                expect(h.requests).toHaveLength(requestCount);
+                expect(h.snapshots).toEqual(previousSnapshots);
+                expect(localStorage.getItem('accessToken')).toBe(
+                    action === 'superseded' ? 'new-access' : null,
+                );
+            },
+        );
+    });
+
+    it('drops a superseded response', async () => {
+        const h = harness();
+        await h.auth.initAuth();
+        await h.auth.signInWithIdToken('id');
+        h.requests[0].next(USER);
+        expect(h.snapshots).toEqual([]);
+        h.requests[1].next({ ...USER, id: 9 });
+        expect(h.snapshots.at(-1)?.user?.id).toBe(9);
+    });
+    it.each(['logout', 'destroy'] as const)('cancels pending work on %s', async action => {
+        const h = harness();
+        await h.auth.initAuth();
+        flush();
+        fail(h.requests[0], 502);
+        if (action === 'logout') h.auth.logout();
+        else h.auth.ngOnDestroy();
+        vi.advanceTimersByTime(120_000);
+        h.state.set('outage');
+        flush();
+        h.state.set('available');
+        flush();
+        expect(h.requests).toHaveLength(1);
+        if (action === 'logout') expect(h.snapshots.at(-1)?.isSignedIn).toBe(false);
+    });
+    it.each(['logout', 'destroy'] as const)(
+        'invalidates an in-flight response on %s',
+        async action => {
+            const h = harness();
+            await h.auth.initAuth();
+            if (action === 'logout') h.auth.logout();
+            else h.auth.ngOnDestroy();
+            h.requests[0].next(USER);
+            expect(h.snapshots.some(s => s.isSignedIn)).toBe(false);
+        },
+    );
+    it('preserves the return URL across failures and consumes it on success', async () => {
+        const h = harness();
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+        sessionStorage.setItem('authReturnUrl', '/admin?ticket=7');
+        await h.auth.initAuth();
+        fail(h.requests[0], 502);
+        expect(sessionStorage.getItem('authReturnUrl')).toBe('/admin?ticket=7');
+        expect(navigate).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(5000);
+        h.requests[1].next(USER);
+        expect(navigate).toHaveBeenCalledWith('/admin?ticket=7');
+        expect(sessionStorage.getItem('authReturnUrl')).toBeNull();
+    });
+    it('initializes on the server without requests, timers or recovery monitoring', async () => {
+        const h = harness('server');
+        await h.auth.initAuth();
+        expect(h.snapshots.at(-1)?.isSignedIn).toBe(false);
+        expect(vi.getTimerCount()).toBe(0);
+        h.state.set('outage');
+        flush();
+        h.state.set('available');
+        flush();
+        expect(h.getCurrentUser).not.toHaveBeenCalled();
+    });
+});
 
 describe('AuthService', () => {
     let service: AuthService;
@@ -35,10 +381,41 @@ describe('AuthService', () => {
         http.expectNone(() => true);
     });
 
+    it('restores through the real generated HTTP client after ID-token authentication fails', async () => {
+        vi.useFakeTimers();
+        await service.initAuth();
+        http.expectOne(request => request.url.endsWith('/auth/current-user')).flush(USER);
+        TestBed.tick();
+        await vi.advanceTimersByTimeAsync(0);
+        const attempt = service.signInWithIdToken('invalid');
+        const rejected = attempt.catch((error: unknown) => error);
+        const verdict = vi.fn();
+        TestBed.runInInjectionContext(() => AuthGuard().subscribe(verdict));
+        http.expectOne(request => request.url.endsWith('/auth/google/id-token')).flush(
+            { message: 'temporarily unavailable' },
+            { status: 502, statusText: 'Bad Gateway' },
+        );
+        expect(await rejected).toMatchObject({ status: 502 });
+        expect(verdict).not.toHaveBeenCalled();
+        http.expectOne(request => request.url.endsWith('/auth/current-user')).flush(null, {
+            status: 503,
+            statusText: 'Service Unavailable',
+        });
+        service.currentUser$.subscribe(user => expect(user).toEqual(USER)).unsubscribe();
+        expect(verdict).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(5000);
+        http.expectOne(request => request.url.endsWith('/auth/current-user')).flush(USER);
+        expect(verdict).toHaveBeenCalledExactlyOnceWith(true);
+    });
+
     it('clears its refresh timer when the injector is destroyed', async () => {
         vi.useFakeTimers();
         await service.initAuth();
         http.expectOne(request => request.url.endsWith('/auth/current-user')).flush(null);
+        // Recovery monitoring schedules Angular effect work; settle that work
+        // before counting the service's long-lived refresh interval.
+        TestBed.tick();
+        await vi.advanceTimersByTimeAsync(0);
         expect(vi.getTimerCount()).toBe(1);
 
         TestBed.resetTestingModule();

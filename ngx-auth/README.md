@@ -9,8 +9,8 @@ pnpm run build:ngx-auth
 ```
 
 Turbo's dependency graph builds contracts (including the Angular SDK) and
-ngx-ui before ngx-auth. ngx-ui is a build prerequisite declared as a development
-dependency; ngx-auth currently imports no ngx-ui symbols.
+ngx-ui before ngx-auth. ngx-ui supplies API availability state for auth recovery
+and is declared as both a workspace peer and a development build prerequisite.
 
 Only library packaging uses `tsconfig.build.json` and emitted dependency
 declarations: `libs/contracts/dist/src/*.d.ts`,

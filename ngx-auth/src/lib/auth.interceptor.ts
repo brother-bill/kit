@@ -1,5 +1,6 @@
 // libs/ngx-auth/src/lib/interceptors/auth.interceptor.ts
-import type { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
+import type { HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
@@ -26,7 +27,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     return next(authReq).pipe(
         catchError((error: HttpErrorResponse) => {
             // If 401 and not a refresh request, try to refresh token
-            if (error.status === 401 && !req.url.includes('/auth/refresh')) {
+            if (
+                error instanceof HttpErrorResponse &&
+                error.status === 401 &&
+                !req.url.includes('/auth/refresh')
+            ) {
                 return authService.refreshToken().pipe(
                     switchMap(() => {
                         // Retry the original request with new token
@@ -41,10 +46,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
                         }
                         return next(retryReq);
                     }),
-                    catchError(() => {
-                        // Refresh failed, redirect to login
-                        void router.navigate(['/']);
-                        return throwError(() => error);
+                    catchError((retryError: unknown) => {
+                        if (retryError instanceof HttpErrorResponse && retryError.status === 401) {
+                            void router.navigate(['/']);
+                        }
+                        return throwError(() => retryError);
                     }),
                 );
             }
