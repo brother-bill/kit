@@ -1,7 +1,9 @@
 {
-    "extends": "./tsconfig.lib.json",
+    "extends": "./tsconfig.build.json",
     "compilerOptions": {
         "declarationMap": false
     },
-    "angularCompilerOptions": {}
+    "angularCompilerOptions": {
+        "compilationMode": "partial"
+    }
 }
