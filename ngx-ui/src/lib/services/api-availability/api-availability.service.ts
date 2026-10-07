@@ -18,7 +18,13 @@ export type ApiFailureKind = 'unauthorized' | 'offline' | 'endpoint' | 'probe';
 
 export interface ApiAvailabilityConfig {
     apiBaseUrl: string;
-    /** A safe read used only to establish whether the API as a whole is reachable. */
+    /**
+     * A safe read, relative to `apiBaseUrl`, used only to establish whether the
+     * API as a whole is reachable. Defaults to `health/live`. It must be a path
+     * the edge forwards to the origin: the Pages Worker and the tunnel route
+     * only `<apiBaseUrl>/*`, so the bare base is answered by the static host
+     * and would report `available` through a 502/530 outage.
+     */
     healthPath?: string;
     /** Opt in for apps whose API clients use native fetch rather than HttpClient. */
     monitorFetch?: boolean;
@@ -27,6 +33,7 @@ export interface ApiAvailabilityConfig {
 }
 
 const DEFAULT_RETRY_DELAYS = [5_000, 15_000, 30_000, 60_000] as const;
+const DEFAULT_HEALTH_PATH = 'health/live';
 
 export const API_AVAILABILITY_CONFIG = new InjectionToken<ApiAvailabilityConfig>(
     'API_AVAILABILITY_CONFIG',
@@ -145,8 +152,8 @@ export class ApiAvailabilityService {
             this.config.probeTimeoutMs ?? 5_000,
         );
         const base = this.config.apiBaseUrl.replace(/\/+$/, '');
-        const path = this.config.healthPath ?? '';
-        const url = path ? `${base}/${path.replace(/^\/+/, '')}` : base;
+        const path = (this.config.healthPath ?? DEFAULT_HEALTH_PATH).replace(/^\/+/, '');
+        const url = path ? `${base}/${path}` : base;
         const probe = this.rawFetch ?? globalThis.fetch;
 
         void probe(url, {

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateLoader, TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ApiAvailabilityConfig } from './api-availability.service';
 import {
     API_AVAILABILITY_CONFIG,
     ApiAvailabilityService,
@@ -42,7 +43,10 @@ describe('ApiAvailabilityService', () => {
         TestBed.resetTestingModule();
     });
 
-    function setup(fetchMock: ReturnType<typeof vi.fn>) {
+    function setup(
+        fetchMock: ReturnType<typeof vi.fn>,
+        overrides: Partial<ApiAvailabilityConfig> = {},
+    ) {
         globalThis.fetch = fetchMock as typeof fetch;
         TestBed.configureTestingModule({
             providers: [
@@ -54,12 +58,36 @@ describe('ApiAvailabilityService', () => {
                         monitorFetch: false,
                         probeTimeoutMs: 1_000,
                         retryDelaysMs: [100, 200],
+                        ...overrides,
                     },
                 },
             ],
         });
         return TestBed.inject(ApiAvailabilityService);
     }
+
+    it('probes a path the edge forwards to the origin, not the bare API base', () => {
+        // The Pages Worker forwards only /api/*: a probe of /api itself is
+        // answered 200 by the static host and would hide a 502/530 outage.
+        const fetchMock = vi.fn(() => new Promise(() => undefined));
+        const service = setup(fetchMock);
+
+        service.recordResponse(502);
+
+        expect(fetchMock).toHaveBeenCalledWith(
+            '/api/health/live',
+            expect.objectContaining({ method: 'HEAD' }),
+        );
+    });
+
+    it('probes a configured health path relative to the API base', () => {
+        const fetchMock = vi.fn(() => new Promise(() => undefined));
+        const service = setup(fetchMock, { apiBaseUrl: '/api/', healthPath: '/health' });
+
+        service.recordResponse(503);
+
+        expect(fetchMock).toHaveBeenCalledWith('/api/health', expect.anything());
+    });
 
     it('requires a health probe before one endpoint failure becomes a global outage', async () => {
         let finishProbe!: (value: { status: number }) => void;
