@@ -11,7 +11,7 @@
                 "build": {
                     "builder": "@angular/build:ng-packagr",
                     "options": {
-                        "tsConfig": "tsconfig.lib.json",
+                        "tsConfig": "tsconfig.build.json",
                         "project": "ng-package.json"
                     },
                     "configurations": {
@@ -19,7 +19,7 @@
                             "tsConfig": "tsconfig.lib.prod.json"
                         },
                         "development": {
-                            "tsConfig": "tsconfig.lib.json"
+                            "tsConfig": "tsconfig.build.json"
                         }
                     },
                     "defaultConfiguration": "production"

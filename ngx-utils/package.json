@@ -3,6 +3,8 @@
     "version": "1.0.0",
     "private": true,
     "scripts": {
+        "build": "ng build ngx-utils",
+        "test:packaging": "node --test scripts/angular-package.test.mjs",
         "lint": "eslint .",
         "test": "ng test --watch=false",
         "test:watch": "ng test --watch"

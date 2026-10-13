@@ -1,7 +1,102 @@
 # ngx-utils
 
-This library was generated with [Nx](https://nx.dev).
+Shared Angular utilities. Public exports and runtime behaviour are unchanged by
+its packaging configuration.
 
-## Running unit tests
+## Build and verify
 
-Run `nx test ngx-utils` to execute the unit tests.
+From the repository root, build existing prerequisites in order (no SDK
+regeneration is required):
+
+```bash
+pnpm --filter @singularity/contracts run build
+pnpm --filter @singularity/ngx-ui run build
+pnpm --filter @singularity/ngx-auth run build
+```
+
+The root target runs those prerequisites through Turbo. Disable cache reads and
+writes to prove all packaging commands execute:
+
+```bash
+pnpm run build:ngx-utils --dry=json
+pnpm run build:ngx-utils --cache=local:,remote:
+```
+
+The graph is contracts + ngx-ui → ngx-auth → ngx-utils; ngx-utils also directly
+depends on contracts. Artifacts live in `dist/libs/ngx-utils` at the workspace
+root. From `libs/ngx-utils`:
+
+```bash
+pnpm run build
+pnpm exec ng build ngx-utils --configuration development
+pnpm exec ng build ngx-utils --configuration production
+pnpm exec eslint .
+pnpm exec tsc --noEmit -p tsconfig.lib.json
+pnpm exec tsc --noEmit -p tsconfig.spec.json
+pnpm exec tsc --noEmit -p tsconfig.build.json
+pnpm exec tsc --noEmit -p tsconfig.lib.prod.json
+pnpm run test
+pnpm run test:packaging
+```
+
+Run production last before `test:packaging`: development intentionally uses full
+Angular compilation, whereas the published production package must retain
+partial declarations for the consumer linker. Packaging tests inspect compiler
+inputs, dependency declaration resolution, all public exports, consumer
+TypeScript diagnostics, external imports and partial Angular output. E2E is
+left to CI for fleet jobs.
+
+## Confirmed failure and configuration boundary
+
+At unchanged revision `954191d4e115699b52abe978569f08c0cad8aa93`, both commands
+below failed before configuration changes:
+
+```bash
+# Working directory: libs/ngx-utils
+pnpm exec ng build ngx-utils --configuration production
+pnpm exec ng build ngx-utils --configuration development
+```
+
+Resolved versions: TypeScript 5.9.3, ng-packagr 21.2.5, Angular compiler-cli
+21.2.15 and Angular CLI 21.2.13. The error was:
+
+```text
+TypeError: Cannot destructure property 'pos' of 'file.referencedFiles[index]' as it is undefined.
+    at getReferencedFileLocation (typescript/lib/typescript.js:126740:10)
+    at fileIncludeReasonToDiagnostics (typescript/lib/typescript.js:133580:31)
+    at processReason (typescript/lib/typescript.js:130143:62)
+    at Array.forEach (<anonymous>)
+    at createDiagnosticExplainingFile (typescript/lib/typescript.js:130095:42)
+    at typescript/lib/typescript.js:130046:11
+    at Array.forEach (<anonymous>)
+    at Object.getCombinedDiagnostics (typescript/lib/typescript.js:130044:70)
+    at getProgramDiagnostics (typescript/lib/typescript.js:127993:57)
+    at getSemanticDiagnosticsForFile (typescript/lib/typescript.js:128024:7)
+```
+
+A Node inspector session paused on the exception without modifying the
+installed toolchain. The underlying diagnostic was **TS6059**, for
+`libs/contracts/generated/angular/index.ngtypecheck.ts` outside ng-packagr's
+`libs/ngx-utils/src` rootDir. The failing reference location was index 0 on
+`libs/contracts/generated/angular/index.ts`, whose `referencedFiles` was empty.
+Angular adds shim references during program construction and restores original
+references; TypeScript crashed while explaining the out-of-root shim inclusion.
+Plain TypeScript with ng-packagr's rootDir exposes TS6059 directly.
+
+The inherited aliases resolved contracts/angular and ngx-auth to their
+`index.ts` sources, pulling contracts, auth and transitively ngx-ui into the
+package compilation. This reproduced on unchanged HEAD and is not evidence
+against the originating implementation. Prerequisites built successfully using
+their existing scripts; missing declaration outputs are a separate prerequisite
+error, not the observed reference-location crash.
+
+`tsconfig.build.json` follows ngx-auth's packaging boundary: dependencies resolve
+to emitted declarations, and both Angular build configurations select it
+(production through `tsconfig.lib.prod.json`, retaining partial compilation).
+Editor, application and unit-test source aliases remain inherited in the normal
+library/spec configurations. The parsed library inputs also included
+`src/test-setup.ts`, which imports Vitest and accesses `window`; packaging
+explicitly excludes it along with specs/tests. ng-packagr narrows its entry
+roots to `src/index.ts`, so this setup file was not the identified crashing
+reference. No strictness relaxation, global alias changes or toolchain patch is
+needed.
