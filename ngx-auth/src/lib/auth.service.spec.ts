@@ -1,15 +1,18 @@
 import { PLATFORM_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import type { HttpRequest } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
 import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
 import { ApiAvailabilityService } from '@singularity/ngx-ui';
 import type { ApiAvailabilityState } from '@singularity/ngx-ui';
+import type { AuthIdentity, PendingLink } from '@singularity/contracts';
 import type { Observable } from 'rxjs';
-import { of, Subject } from 'rxjs';
+import { firstValueFrom, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { AUTH_CONFIG } from './auth-config.token';
+import { AUTH_BROWSER_REDIRECT } from './auth-redirect.token';
 import { AuthService } from './auth.service';
 import { AuthGuard } from './guards/auth.guard';
 import type { AuthSnapshot, CurrentUser } from './auth.service';
@@ -421,5 +424,217 @@ describe('AuthService', () => {
         TestBed.resetTestingModule();
 
         expect(vi.getTimerCount()).toBe(0);
+    });
+});
+
+describe('AuthService identities', () => {
+    let service: AuthService;
+    let http: HttpTestingController;
+    let router: Router;
+    let redirect: ReturnType<typeof vi.fn<(url: string) => void>>;
+
+    const TWITCH: AuthIdentity = {
+        provider: 'twitch',
+        displayName: 'Bro',
+        email: null,
+        emailVerified: false,
+        linkedAt: '2026-10-01T00:00:00.000Z',
+    };
+    const GOOGLE: AuthIdentity = {
+        provider: 'google',
+        displayName: 'User',
+        email: 'user@example.com',
+        emailVerified: true,
+        linkedAt: '2026-09-01T00:00:00.000Z',
+    };
+    const PENDING: PendingLink = {
+        provider: 'twitch',
+        displayName: 'Bro',
+        existingProviders: ['google'],
+        emailHint: 'u•••@example.com',
+        expiresAt: '2026-10-13T00:15:00.000Z',
+    };
+    const url = (path: string) => (request: HttpRequest<unknown>) => request.url.endsWith(path);
+
+    beforeEach(() => {
+        redirect = vi.fn<(url: string) => void>();
+        TestBed.configureTestingModule({
+            providers: [
+                provideHttpClient(),
+                provideHttpClientTesting(),
+                provideRouter([{ path: '**', children: [] }]),
+                { provide: AUTH_CONFIG, useValue: { apiBaseUrl: '/api' } },
+                { provide: AUTH_BROWSER_REDIRECT, useValue: redirect },
+            ],
+        });
+        service = TestBed.inject(AuthService);
+        http = TestBed.inject(HttpTestingController);
+        router = TestBed.inject(Router);
+    });
+
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        http.verify();
+        vi.useRealTimers();
+    });
+
+    async function signIn(user: CurrentUser = { ...USER, identities: [GOOGLE, TWITCH] }) {
+        await service.initAuth();
+        http.expectOne(url('/auth/current-user')).flush(user);
+        TestBed.tick();
+    }
+
+    it.each([
+        ['signInWithTwitch', () => service.signInWithTwitch(), '/api/auth/twitch'],
+        ['signInWithGoogle', () => service.signInWithGoogle(), '/api/auth/google'],
+        ['linkProvider(twitch)', () => service.linkProvider('twitch'), '/api/auth/twitch/link'],
+        ['linkProvider(google)', () => service.linkProvider('google'), '/api/auth/google/link'],
+    ])('%s leaves for the flow with origin and the current route', async (_, start, path) => {
+        await router.navigateByUrl('/settings?tab=sign-in');
+
+        start();
+
+        expect(redirect).toHaveBeenCalledOnce();
+        const target = new URL(redirect.mock.calls[0][0], 'http://placeholder');
+        expect(target.pathname).toBe(path);
+        expect(Object.fromEntries(target.searchParams)).toEqual({
+            origin: window.location.origin,
+            returnUrl: '/settings?tab=sign-in',
+        });
+        http.expectNone(() => true);
+    });
+
+    it('unlinkProvider sends nothing until subscribed, then republishes the user it returns', async () => {
+        await signIn();
+        const unlinked: CurrentUser = { ...USER, identities: [GOOGLE] };
+        const published: (CurrentUser | null)[] = [];
+        service.currentUser$.subscribe(user => published.push(user));
+
+        const unlink = service.unlinkProvider('twitch');
+        http.expectNone(url('/auth/identities/twitch'));
+        let result: CurrentUser | undefined;
+        unlink.subscribe(user => (result = user));
+        const request = http.expectOne(url('/auth/identities/twitch'));
+        expect(request.request.method).toBe('DELETE');
+        request.flush(unlinked);
+
+        expect(result).toEqual(unlinked);
+        expect(published.at(-1)).toEqual(unlinked);
+        expect(published).toHaveLength(2);
+        expect(await firstValueFrom(service.isSignedIn$)).toBe(true);
+    });
+
+    it('unlinkProvider passes a refusal through and keeps the published user', async () => {
+        const user = { ...USER, identities: [TWITCH] };
+        await signIn(user);
+        const error = vi.fn();
+
+        service.unlinkProvider('twitch').subscribe({ error });
+        http.expectOne(url('/auth/identities/twitch')).flush(
+            { code: 'last_identity', message: 'the only way left to sign in' },
+            { status: 409, statusText: 'Conflict' },
+        );
+
+        expect(error).toHaveBeenCalledOnce();
+        expect(error.mock.calls[0][0]).toMatchObject({ status: 409, error: { code: 'last_identity' } });
+        expect(await firstValueFrom(service.currentUser$)).toEqual(user);
+    });
+
+    it('unlinkProvider does not republish over a sign-out that happened meanwhile', async () => {
+        await signIn();
+
+        service.unlinkProvider('twitch').subscribe();
+        const unlink = http.expectOne(url('/auth/identities/twitch'));
+        service.logout();
+        http.expectOne(url('/auth/logout')).flush(null);
+        unlink.flush({ ...USER, identities: [GOOGLE] });
+
+        expect(await firstValueFrom(service.currentUser$)).toBeNull();
+    });
+
+    it('getAuthProviders reads which providers are switched on, lazily', async () => {
+        const providers = service.getAuthProviders();
+        http.expectNone(url('/auth/providers'));
+
+        const result = firstValueFrom(providers);
+        http.expectOne(url('/auth/providers')).flush({ google: true, twitch: false });
+
+        expect(await result).toEqual({ google: true, twitch: false });
+    });
+
+    it('getPendingLink returns the pending link, lazily', async () => {
+        const pending = service.getPendingLink();
+        http.expectNone(url('/auth/link/pending'));
+
+        const result = firstValueFrom(pending);
+        const request = http.expectOne(url('/auth/link/pending'));
+        expect(request.request.method).toBe('GET');
+        request.flush(PENDING);
+
+        expect(await result).toEqual(PENDING);
+    });
+
+    it('getPendingLink answers null when nothing is pending', async () => {
+        const result = firstValueFrom(service.getPendingLink());
+        http.expectOne(url('/auth/link/pending')).flush(
+            { message: 'Nothing is pending' },
+            { status: 404, statusText: 'Not Found' },
+        );
+
+        expect(await result).toBeNull();
+    });
+
+    it('getPendingLink passes other failures through', async () => {
+        const result = firstValueFrom(service.getPendingLink()).catch((error: unknown) => error);
+        http.expectOne(url('/auth/link/pending')).flush(null, {
+            status: 502,
+            statusText: 'Bad Gateway',
+        });
+
+        expect(await result).toMatchObject({ status: 502 });
+    });
+
+    it.each([
+        [204, 'No Content'],
+        [404, 'Not Found'],
+    ])('cancelPendingLink completes on %s, lazily', async (status, statusText) => {
+        const cancel = service.cancelPendingLink();
+        http.expectNone(url('/auth/link/pending'));
+
+        const next = vi.fn();
+        const error = vi.fn();
+        const complete = vi.fn();
+        cancel.subscribe({ next, error, complete });
+        const request = http.expectOne(url('/auth/link/pending'));
+        expect(request.request.method).toBe('DELETE');
+        request.flush(null, { status, statusText });
+
+        expect(next).toHaveBeenCalledExactlyOnceWith(undefined);
+        expect(error).not.toHaveBeenCalled();
+        expect(complete).toHaveBeenCalledOnce();
+    });
+
+    it('cancelPendingLink passes other failures through', async () => {
+        const error = vi.fn();
+        service.cancelPendingLink().subscribe({ error });
+        http.expectOne(url('/auth/link/pending')).flush(null, {
+            status: 500,
+            statusText: 'Internal Server Error',
+        });
+
+        expect(error).toHaveBeenCalledWith(expect.objectContaining({ status: 500 }));
+    });
+
+    it('initAuth makes no request beyond restoring the session', async () => {
+        vi.useFakeTimers();
+        http.expectNone(() => true);
+
+        await service.initAuth();
+        http.expectOne(url('/auth/current-user')).flush({ ...USER, identities: [GOOGLE] });
+        TestBed.tick();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(http.match(() => true)).toEqual([]);
+        expect((await firstValueFrom(service.currentUser$))?.identities).toEqual([GOOGLE]);
     });
 });

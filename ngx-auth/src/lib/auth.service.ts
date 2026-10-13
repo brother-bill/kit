@@ -4,19 +4,32 @@ import { Injectable, inject, Injector, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import type { Observable, Subscription } from 'rxjs';
-import { BehaviorSubject, combineLatest, firstValueFrom, of } from 'rxjs';
-import { filter, map, tap } from 'rxjs/operators';
+import { BehaviorSubject, combineLatest, defer, firstValueFrom, of, throwError } from 'rxjs';
+import { catchError, filter, map, tap } from 'rxjs/operators';
 import { Router } from '@angular/router';
+import type {
+    AuthIdentity,
+    AuthProviderName,
+    AuthProvidersResponse,
+    PendingLink,
+    UserPublic,
+} from '@singularity/contracts';
 import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
+import type { AuthProviderName as GeneratedAuthProviderName } from '@singularity/contracts/angular';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { ApiAvailabilityService } from '@singularity/ngx-ui';
 import { AUTH_CONFIG } from './auth-config.token';
+import { AUTH_BROWSER_REDIRECT } from './auth-redirect.token';
 
 export interface CurrentUser {
     id: number;
     email: string;
     name: string;
     created_at: string;
+    /** Every sign-in identity on the account, oldest first. */
+    identities?: AuthIdentity[];
+    /** Accounts linked besides the ones the user signs in with. */
+    links?: UserPublic['links'];
 }
 
 /**
@@ -278,15 +291,75 @@ export class AuthService implements OnDestroy {
     }
 
     signInWithGoogle(): void {
-        const origin = window.location.origin; // e.g. https://local1.ttbudget.com
-        const returnUrl = this.router.url; // e.g. /dashboard
+        this.startBrowserFlow('/api/auth/google');
+    }
 
-        const params = new URLSearchParams({
-            origin, // NO encodeURIComponent here – URLSearchParams does it
-            returnUrl,
+    signInWithTwitch(): void {
+        this.startBrowserFlow('/api/auth/twitch');
+    }
+
+    /**
+     * Links another sign-in provider to the signed-in user. The flow returns
+     * to the current route with `?auth=` — read it with `readAuthFlowResult`.
+     */
+    linkProvider(provider: AuthProviderName): void {
+        this.startBrowserFlow(`/api/auth/${encodeURIComponent(provider)}/link`);
+    }
+
+    /**
+     * Removes one way of signing in and republishes the current user from the
+     * response. Lazy: nothing is sent until subscribed. A refusal is a 409
+     * whose body is an `UnlinkIdentityConflict`; it is passed through as is.
+     */
+    unlinkProvider(provider: AuthProviderName): Observable<CurrentUser> {
+        return defer(() => {
+            const version = this.restoreVersion;
+            return this.generatedAuthService
+                .unlinkIdentity({ provider: provider as GeneratedAuthProviderName })
+                .pipe(
+                    tap(user => {
+                        // A sign-out or another sign-in since the request
+                        // started owns the published user now.
+                        if (this.destroyed || version !== this.restoreVersion) return;
+                        this.currentUserSubject.next(user);
+                    }),
+                );
         });
+    }
 
-        window.location.href = `/api/auth/google?${params.toString()}`;
+    /** Which sign-in providers this server has switched on. Lazy. */
+    getAuthProviders(): Observable<AuthProvidersResponse> {
+        return this.generatedAuthService.getAuthProviders();
+    }
+
+    /**
+     * The sign-in waiting to be linked after a flow returned with
+     * `auth=link_required`, or null when nothing is pending (the API's 404).
+     * Lazy.
+     */
+    getPendingLink(): Observable<PendingLink | null> {
+        return this.generatedAuthService
+            .getPendingLink()
+            .pipe(catchError((error: unknown) => (isNotFound(error) ? of(null) : throwError(() => error))));
+    }
+
+    /**
+     * Discards the pending link. Nothing pending (the API's 404) already is
+     * the outcome asked for, so it completes normally too. Lazy.
+     */
+    cancelPendingLink(): Observable<void> {
+        return this.generatedAuthService.cancelPendingLink().pipe(
+            map(() => undefined),
+            catchError((error: unknown) => (isNotFound(error) ? of(undefined) : throwError(() => error))),
+        );
+    }
+
+    private startBrowserFlow(path: string): void {
+        const params = new URLSearchParams({
+            origin: window.location.origin, // e.g. https://local1.ttbudget.com
+            returnUrl: this.router.url, // e.g. /dashboard
+        });
+        this.injector.get(AUTH_BROWSER_REDIRECT)(`${path}?${params.toString()}`);
     }
 
     async signInWithIdToken(idToken: string): Promise<void> {
@@ -346,4 +419,8 @@ export class AuthService implements OnDestroy {
             clearInterval(this.tokenRefreshTimer);
         }
     }
+}
+
+function isNotFound(error: unknown): boolean {
+    return error instanceof HttpErrorResponse && error.status === 404;
 }
