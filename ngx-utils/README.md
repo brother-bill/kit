@@ -1,7 +1,43 @@
 # ngx-utils
 
-Shared Angular utilities. Public exports and runtime behaviour are unchanged by
-its packaging configuration.
+Shared Angular utilities, including privacy-safe PostHog analytics.
+
+## Analytics
+
+Provide `UTILS_CONFIG` with `POSTHOG_KEY` and `POSTHOG_HOST`, then run
+`posthogProvider()` through an Angular app initializer. Analytics is a no-op
+in development and on the server; SDK failures never interrupt the app.
+
+`POSTHOG_MODE` defaults to `app`, retaining PostHog's default persistence.
+`marketing` uses memory persistence, respects DNT and opts out for GPC.
+Both modes use `person_profiles: 'identified_only'`, mask all element text
+and attributes, and mask recording inputs and text. Click autocapture remains
+enabled. The send hook strips URL credentials, fragments and query keys outside
+`ATTRIBUTION_PARAMS`, including nested initial URL properties. It removes
+`$el_text`, element text and the entire `$elements_chain` to avoid encoded text leaks.
+
+Use `identify(userId, setOnce?)` after authentication (the shared
+`analyticsDistinctId` matches server identities), `reset()` on sign-out,
+`capture(event, props)` for typed client funnel events, and `distinctId()` for
+an optional current id. Initialize before calling these methods. Keep sensitive
+information out of event values and identify properties.
+
+## Attribution handoff
+
+- `captureAttributionFromUrl(url)` stores allowlisted first-touch params in
+  localStorage for 30 days. A visit without attribution does not reserve a touch.
+- `readAttribution()` returns `{ params, expiresAt, distinctId? }` or `undefined`.
+- `decorateAppUrl(href)` adds stored params and the current anonymous PostHog id
+  as `ph_did` (falling back to a stored handoff id).
+- `consumeHandoffParams(url)` stores attribution and `ph_did`, returning an
+  absolute URL with those params removed. Other params and the fragment remain.
+  Use the returned URL to replace browser history before initializing analytics;
+  pass the stored `distinctId` as `POSTHOG_BOOTSTRAP_DISTINCT_ID` to preserve the
+  anonymous journey across sites. Bootstrap ids are marked unidentified.
+
+Helpers tolerate SSR, malformed URLs and unavailable storage. DNT/GPC prevents
+storage reads/writes and decoration; handoff URLs are still cleaned. First-touch
+expiry is fixed, not extended by subsequent visits or handoffs.
 
 ## Build and verify
 
