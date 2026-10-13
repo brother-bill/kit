@@ -11,6 +11,7 @@
         "@angular/common": "^21.0.0",
         "@angular/core": "^21.0.0",
         "@singularity/contracts": "workspace:*",
+        "@singularity/ngx-auth": "workspace:*",
         "rxjs": "^7.8.0",
         "@ngx-translate/core": "^16.0.0",
         "@ngrx/signals": "^21.0.0",
