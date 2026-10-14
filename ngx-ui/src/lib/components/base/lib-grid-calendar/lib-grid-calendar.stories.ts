@@ -6,11 +6,11 @@ import type { CalendarDayData } from './lib-grid-calendar.types';
 /**
  * Infinitely scrollable accessible calendar grid. The story feeds a small map of
  * aggregated day data (inflow / outflow / count) keyed by `YYYY-MM-DD` and lets
- * the component virtual-scroll around the current month.
+ * the component virtual-scroll through fixed five- and six-week months.
  */
 function buildDayData(): Map<string, CalendarDayData> {
     const map = new Map<string, CalendarDayData>();
-    const now = new Date();
+    const now = new Date(2026, 7, 1);
     const y = now.getFullYear();
     const m = String(now.getMonth() + 1).padStart(2, '0');
     const seed: [string, CalendarDayData][] = [
@@ -32,7 +32,29 @@ const meta: Meta<LibGridCalendarComponent> = {
     // The component derives "today" internally (highlight + scroll anchor), so
     // pixels change every day — no stable baseline is possible without faking
     // the clock. Axe, theme-matrix, and hover-contrast checks still run.
-    parameters: { vrt: { disable: true } },
+    parameters: {
+        vrt: { disable: true },
+        playGate: true,
+        viewport: {
+            options: {
+                desktop1440: {
+                    name: '2560 × 1440',
+                    styles: { width: '2560px', height: '1440px' },
+                    type: 'desktop',
+                },
+                desktop1080: {
+                    name: '1920 × 1080',
+                    styles: { width: '1920px', height: '1080px' },
+                    type: 'desktop',
+                },
+                desktop768: {
+                    name: '1366 × 768',
+                    styles: { width: '1366px', height: '768px' },
+                    type: 'desktop',
+                },
+            },
+        },
+    },
     argTypes: {
         selectionMode: {
             control: 'inline-radio',
@@ -45,18 +67,22 @@ const meta: Meta<LibGridCalendarComponent> = {
     },
     args: {
         dayData: buildDayData(),
+        dateRangeStart: new Date(2026, 7, 1),
+        dateRangeEnd: new Date(2026, 8, 30),
         selectionMode: 'single',
         currencyCode: 'USD',
         ariaLabel: 'Transaction calendar',
         showInflow: true,
         showOutflow: true,
     },
-    render: (args) => ({
+    render: args => ({
         props: args,
         template: `
             <div style="width: 560px; height: 460px;">
                 <lib-grid-calendar
                     [dayData]="dayData"
+                    [dateRangeStart]="dateRangeStart"
+                    [dateRangeEnd]="dateRangeEnd"
                     [selectionMode]="selectionMode"
                     [currencyCode]="currencyCode"
                     [ariaLabel]="ariaLabel"
@@ -71,7 +97,39 @@ export default meta;
 type Story = StoryObj<LibGridCalendarComponent>;
 
 export const Default: Story = {};
-export const MultiSelect: Story = { args: { selectionMode: 'multi' } };
+export const MultiSelect: Story = {
+    args: { selectionMode: 'multi', indeterminateKeys: new Set(['2026-08-12']) },
+    render: args => ({
+        props: { ...args, changes: [] as Set<string>[] },
+        template: `
+            <div style="width: 560px; height: 460px;">
+                <lib-grid-calendar
+                    [dayData]="dayData" [dateRangeStart]="dateRangeStart" [dateRangeEnd]="dateRangeEnd"
+                    [selectionMode]="selectionMode" [indeterminateKeys]="indeterminateKeys"
+                    (selectionChange)="changes.push($event)" />
+                <output data-selection-count>{{ changes.length }}</output>
+            </div>`,
+    }),
+    play: async ({ canvasElement }) => {
+        const { expect, userEvent, waitFor } = await import('storybook/test');
+        await waitFor(() => expect(canvasElement.querySelector('.is-ready')).toBeTruthy());
+        const button = canvasElement.querySelector<HTMLButtonElement>(
+            '[data-date-key="2026-08-12"]',
+        )!;
+        await expect(button).toBeTruthy();
+        await expect(
+            button.querySelector('input, button, select, textarea, [tabindex]'),
+        ).toBeNull();
+        await expect(button.querySelector('.day-checkbox-dash')).toBeTruthy();
+        await userEvent.click(button.querySelector('.day-checkbox')!);
+        await waitFor(() => expect(canvasElement.querySelector('output')).toHaveTextContent('1'));
+        await expect(button).toHaveAttribute('aria-pressed', 'true');
+        await userEvent.keyboard('{Enter}');
+        await waitFor(() => expect(canvasElement.querySelector('output')).toHaveTextContent('2'));
+        await userEvent.keyboard(' ');
+        await waitFor(() => expect(canvasElement.querySelector('output')).toHaveTextContent('3'));
+    },
+};
 
 /**
  * The transactions view's configuration: multi-select with checkboxes, one
@@ -81,12 +139,14 @@ export const MultiSelect: Story = { args: { selectionMode: 'multi' } };
  */
 export const FitMonth: Story = {
     args: { selectionMode: 'multi', bufferMonths: 1, fitMonth: true },
-    render: (args) => ({
+    render: args => ({
         props: args,
         template: `
             <div style="width: 560px; height: 420px;">
                 <lib-grid-calendar
                     [dayData]="dayData"
+                    [dateRangeStart]="dateRangeStart"
+                    [dateRangeEnd]="dateRangeEnd"
                     [selectionMode]="selectionMode"
                     [bufferMonths]="bufferMonths"
                     [fitMonth]="fitMonth"
@@ -98,12 +158,12 @@ export const FitMonth: Story = {
 
 /**
  * Denser data for the readable-floor stories: single-kind and both-kind days
- * across the month, so every fit rung (two lines, ± net, dot) has cells to
+ * across August (six weeks) and September (five weeks) 2026, so every fit rung (two lines, ± net, dot) has cells to
  * render.
  */
 function buildDenseDayData(): Map<string, CalendarDayData> {
     const map = new Map<string, CalendarDayData>();
-    const now = new Date();
+    const now = new Date(2026, 7, 1);
     const y = now.getFullYear();
     const m = String(now.getMonth() + 1).padStart(2, '0');
     const seed: [number, CalendarDayData][] = [
@@ -119,17 +179,20 @@ function buildDenseDayData(): Map<string, CalendarDayData> {
         [25, { inflow: 3000, outflow: 0, count: 1 }],
         [28, { inflow: 18, outflow: 240, count: 3 }],
     ];
-    for (const [day, data] of seed) map.set(`${y}-${m}-${String(day).padStart(2, '0')}`, data);
+    for (const month of [m, '09']) {
+        for (const [day, data] of seed)
+            map.set(`${y}-${month}-${String(day).padStart(2, '0')}`, data);
+    }
     return map;
 }
 
 /**
- * Two selected days in the current month — a both-kinds day and an
+ * Two selected days in the fixture month — a both-kinds day and an
  * outflow-only one — so the stories show the selected cells' container
  * chips (the finance inks fail on the selected fill in high contrast).
  */
 function buildSelectedKeys(): Set<string> {
-    const now = new Date();
+    const now = new Date(2026, 7, 1);
     const prefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     return new Set([`${prefix}-08`, `${prefix}-11`]);
 }
@@ -141,15 +204,30 @@ function buildSelectedKeys(): Set<string> {
  * (14px at the test-runner's 16px root) at every viewport width; each story
  * passes the size its rows actually earn on the ladder.
  */
-async function expectAmountsAtLeast(canvasElement: HTMLElement, minFontPx: number): Promise<void> {
+async function expectAmountsAtLeast(
+    canvasElement: HTMLElement,
+    minFontPx: number,
+    viewportWidth: number,
+): Promise<void> {
     const { expect, waitFor } = await import('storybook/test');
+    await waitFor(() => expect(window.innerWidth).toBe(viewportWidth));
     await waitFor(async () => {
         await expect(
             canvasElement.querySelector('.lib-grid-calendar-scroll-container.is-ready'),
         ).toBeTruthy();
     });
     await waitFor(async () => {
-        const amounts = Array.from(canvasElement.querySelectorAll<HTMLElement>('.day-data'));
+        const blocks = ['2026-08', '2026-09'].map(key =>
+            canvasElement.querySelector<HTMLElement>(`[data-month-key="${key}"]`),
+        );
+        for (const [index, block] of blocks.entries()) {
+            await expect(block).toBeTruthy();
+            await expect(block!.querySelectorAll('tr').length).toBe(index === 0 ? 6 : 5);
+            await expect(block!.querySelectorAll('.day-data').length).toBeGreaterThan(0);
+        }
+        const amounts = blocks.flatMap(block =>
+            Array.from(block!.querySelectorAll<HTMLElement>('.day-data')),
+        );
         await expect(amounts.length).toBeGreaterThan(0);
         for (const el of amounts) {
             await expect(parseFloat(getComputedStyle(el).fontSize)).toBeGreaterThanOrEqual(
@@ -168,13 +246,17 @@ async function expectAmountsAtLeast(canvasElement: HTMLElement, minFontPx: numbe
  * holds them to.
  */
 export const FitMonthAt1440p: Story = {
+    parameters: { rootFontSize: '16px' },
+    globals: { viewport: { value: 'desktop1440', isRotated: false } },
     args: { selectionMode: 'multi', bufferMonths: 1, fitMonth: true },
-    render: (args) => ({
+    render: args => ({
         props: { ...args, dayData: buildDenseDayData() },
         template: `
             <div style="width: 1200px; height: 840px;">
                 <lib-grid-calendar
                     [dayData]="dayData"
+                    [dateRangeStart]="dateRangeStart"
+                    [dateRangeEnd]="dateRangeEnd"
                     [selectionMode]="selectionMode"
                     [bufferMonths]="bufferMonths"
                     [fitMonth]="fitMonth"
@@ -183,7 +265,7 @@ export const FitMonthAt1440p: Story = {
         `,
     }),
     play: async ({ canvasElement }) => {
-        await expectAmountsAtLeast(canvasElement, 22);
+        await expectAmountsAtLeast(canvasElement, 22, 2560);
     },
 };
 
@@ -196,13 +278,17 @@ export const FitMonthAt1440p: Story = {
  * Days 8 and 11 are selected, so their amounts render as container chips.
  */
 export const FitMonthAt1080p: Story = {
+    parameters: { rootFontSize: '16px' },
+    globals: { viewport: { value: 'desktop1080', isRotated: false } },
     args: { selectionMode: 'multi', bufferMonths: 1, fitMonth: true },
-    render: (args) => ({
+    render: args => ({
         props: { ...args, dayData: buildDenseDayData(), selectedKeys: buildSelectedKeys() },
         template: `
             <div style="width: 1100px; height: 480px;">
                 <lib-grid-calendar
                     [dayData]="dayData"
+                    [dateRangeStart]="dateRangeStart"
+                    [dateRangeEnd]="dateRangeEnd"
                     [selectionMode]="selectionMode"
                     [selectedKeys]="selectedKeys"
                     [bufferMonths]="bufferMonths"
@@ -212,7 +298,7 @@ export const FitMonthAt1080p: Story = {
         `,
     }),
     play: async ({ canvasElement }) => {
-        await expectAmountsAtLeast(canvasElement, 16);
+        await expectAmountsAtLeast(canvasElement, 16, 1920);
     },
 };
 
@@ -224,13 +310,17 @@ export const FitMonthAt1080p: Story = {
  * label-large or bigger (16px once a five-week month's rows reach 3.34rem).
  */
 export const FitMonthAt768: Story = {
+    parameters: { rootFontSize: '16px' },
+    globals: { viewport: { value: 'desktop768', isRotated: false } },
     args: { selectionMode: 'multi', bufferMonths: 1, fitMonth: true },
-    render: (args) => ({
+    render: args => ({
         props: { ...args, dayData: buildDenseDayData() },
         template: `
             <div style="width: 900px; height: 260px;">
                 <lib-grid-calendar
                     [dayData]="dayData"
+                    [dateRangeStart]="dateRangeStart"
+                    [dateRangeEnd]="dateRangeEnd"
                     [selectionMode]="selectionMode"
                     [bufferMonths]="bufferMonths"
                     [fitMonth]="fitMonth"
@@ -239,18 +329,23 @@ export const FitMonthAt768: Story = {
         `,
     }),
     play: async ({ canvasElement }) => {
-        await expectAmountsAtLeast(canvasElement, 14);
-        const { expect } = await import('storybook/test');
+        await expectAmountsAtLeast(canvasElement, 14, 1366);
+        const { expect, waitFor } = await import('storybook/test');
         const viewport = canvasElement.querySelector<HTMLElement>(
             '.lib-grid-calendar-scroll-container',
         );
-        const block = canvasElement.querySelector<HTMLElement>('.month-block');
+        const blocks = ['2026-08', '2026-09'].map(key =>
+            canvasElement.querySelector<HTMLElement>(`[data-month-key="${key}"]`),
+        );
         await expect(viewport).toBeTruthy();
-        await expect(block).toBeTruthy();
         // The readable floor made the month taller than its viewport: the
         // calendar scrolls a little instead of shrinking the text.
-        await expect(block!.getBoundingClientRect().height).toBeGreaterThan(
-            viewport!.clientHeight + 2,
-        );
+        await waitFor(async () => {
+            for (const block of blocks) {
+                await expect(block!.getBoundingClientRect().height).toBeGreaterThan(
+                    viewport!.clientHeight + 2,
+                );
+            }
+        });
     },
 };

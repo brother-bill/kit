@@ -51,6 +51,7 @@
                     #treeRef="ngTree"
                     ngTree
                     [id]="treeId"
+                    [attr.aria-label]="label()"
                     [multi]="multi()"
                     selectionMode="explicit"
                     focusMode="roving"
@@ -78,6 +79,7 @@
         [parent]="parent"
         [value]="node.value"
         [label]="node.label"
+        [attr.aria-labelledby]="treeItem.id() + '-label'"
         [disabled]="node.disabled || false"
         [(expanded)]="node.expanded"
         [attr.data-value]="node.value"
@@ -86,49 +88,58 @@
         [class.is-selected]="isSelected(node.value)"
         [class.is-parent-non-selectable]="leafOnlySelection() && node.children?.length"
         #treeItem="ngTreeItem">
-        <!-- Expand/collapse chevron - purely visual indicator -->
+        <div class="tree-row">
+            <!-- Expand/collapse chevron - purely visual indicator -->
+            @if (node.children?.length) {
+            <span class="chevron" aria-hidden="true">
+                <lib-icon [name]="treeItem.expanded() ? 'expand_more' : 'chevron_right'" />
+            </span>
+            } @else {
+            <span class="chevron-spacer"></span>
+            }
+
+            <!-- Selection is exposed by the treeitem; this indicator is inert. -->
+            @if (multi()) {
+            <span
+                class="tree-selection-indicator"
+                aria-hidden="true"
+                [class.is-checked]="treeItem.selected()"
+                [class.is-indeterminate]="isIndeterminate(node)"
+                [class.is-disabled]="node.disabled">
+                <span class="tree-selection-box">
+                @if (isIndeterminate(node)) {
+                <span class="tree-selection-dash"></span>
+                } @else {
+                <lib-icon class="tree-selection-check" name="check" />
+                }
+                </span>
+            </span>
+            }
+
+            <!-- Node icon (only for parent nodes with icons) -->
+            @if (node.children?.length && node.icon) {
+            <lib-icon class="node-icon" aria-hidden="true" [name]="node.icon" />
+            }
+
+            <!-- Label -->
+            <span class="node-label" [id]="treeItem.id() + '-label'">{{ node.label }}</span>
+
+            <!-- Single-select: Check mark for selected item -->
+            @if (!multi() && isSelected(node.value)) {
+            <lib-icon class="check-icon" aria-hidden="true" name="check" />
+            }
+        </div>
+
+        <!-- DOM ownership is required: ngTreeItemGroup does not emit aria-owns. -->
         @if (node.children?.length) {
-        <span class="chevron" aria-hidden="true">
-            <lib-icon [name]="treeItem.expanded() ? 'expand_more' : 'chevron_right'" />
-        </span>
-        } @else {
-        <span class="chevron-spacer"></span>
-        }
-
-        <!-- Multi-select: Checkbox - purely visual, synced to selection state -->
-        @if (multi()) {
-        <lib-checkbox
-            [checked]="treeItem.selected()"
-            [indeterminate]="isIndeterminate(node)"
-            [disabled]="node.disabled"
-            tabindex="-1"
-            aria-hidden="true"
-            class="no-pointer-events">
-        </lib-checkbox>
-        }
-
-        <!-- Node icon (only for parent nodes with icons) -->
-        @if (node.children?.length && node.icon) {
-        <lib-icon class="node-icon" aria-hidden="true" [name]="node.icon" />
-        }
-
-        <!-- Label -->
-        <span class="node-label">{{ node.label }}</span>
-
-        <!-- Single-select: Check mark for selected item -->
-        @if (!multi() && isSelected(node.value)) {
-        <lib-icon class="check-icon" aria-hidden="true" name="check" />
+        <ul role="group" class="tree-group" [class.is-expanded]="treeItem.expanded()">
+            <ng-template ngTreeItemGroup [ownedBy]="treeItem" #group="ngTreeItemGroup">
+                <ng-template
+                    [ngTemplateOutlet]="treeNodesTpl"
+                    [ngTemplateOutletContext]="{ nodes: node.children, parent: group }" />
+            </ng-template>
+        </ul>
         }
     </li>
-
-    <!-- Children group -->
-    @if (node.children?.length) {
-    <ul role="group" class="tree-group" [class.is-expanded]="treeItem.expanded()">
-        <ng-template ngTreeItemGroup [ownedBy]="treeItem" #group="ngTreeItemGroup">
-            <ng-template
-                [ngTemplateOutlet]="treeNodesTpl"
-                [ngTemplateOutletContext]="{ nodes: node.children, parent: group }" />
-        </ng-template>
-    </ul>
-    } }
+    }
 </ng-template>

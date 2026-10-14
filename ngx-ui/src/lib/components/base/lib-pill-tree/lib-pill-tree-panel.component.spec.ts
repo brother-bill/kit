@@ -88,6 +88,46 @@ const RING = '.tree-list:focus-within .tree-item[data-active="true"]';
 const nextFrame = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
 describe('LibPillTreePanelComponent', () => {
+    it('exposes nested groups under their treeitems with independent names and levels', async () => {
+        setup();
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.componentInstance.optionsSig.set([{
+            value: 'root', label: 'Root', expanded: true,
+            children: [{ value: 'branch', label: 'Branch', expanded: true,
+                children: [{ value: 'leaf', label: 'Leaf', disabled: true }] }],
+        }]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const panel = fixture.debugElement.query(({ name }) => name === 'lib-pill-tree-panel')
+            .componentInstance as LibPillTreePanelComponent;
+        panel.openPopup();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const popup = document.querySelector('.lib-pill-tree-popup.is-open')!;
+        const items = popup.querySelectorAll<HTMLElement>('[role="treeitem"]');
+        expect(items.length).toBe(3);
+        for (const [index, item] of Array.from(items).entries()) {
+            expect(item.getAttribute('aria-level')).toBe(String(index + 1));
+            const label = document.getElementById(item.getAttribute('aria-labelledby')!);
+            expect(label?.textContent).toBe(['Root', 'Branch', 'Leaf'][index]);
+            const indicator = item.querySelector('.tree-selection-indicator')!;
+            expect(indicator.getAttribute('aria-hidden')).toBe('true');
+            expect(indicator.querySelector(
+                'input, button, select, textarea, a[href], [tabindex], [contenteditable]',
+            )).toBeNull();
+            expect(indicator.hasAttribute('tabindex')).toBe(false);
+        }
+        expect(popup.querySelector('input[type="checkbox"]')).toBeNull();
+        expect(items[2].getAttribute('aria-disabled')).toBe('true');
+        expect(items[2].querySelector('.tree-selection-indicator.is-disabled')).not.toBeNull();
+        for (const group of popup.querySelectorAll('[role="group"]')) {
+            expect(group.parentElement?.getAttribute('role')).toBe('treeitem');
+            expect(group.querySelector(':scope > [role="treeitem"]')).not.toBeNull();
+        }
+        panel.closePopup(false);
+    });
+
     it('two-way binding via [(value)] reflects programmatic changes (regression: model-shadow bug)', () => {
         // The panel must NOT redeclare a manual `valueChange = output<>()`; doing so silently
         // shadows the model signal's auto-generated output and breaks parent-child sync.
@@ -287,7 +327,7 @@ describe('LibPillTreePanelComponent', () => {
                 .map(style => style.textContent)
                 .join('\n');
             expect(css).toMatch(
-                /\.tree-list:focus-within \.tree-item\[data-active=['"]?true['"]?\]\s*\{[^}]*outline:\s*2px solid/,
+                /\.tree-list:focus-within \.tree-item\[data-active=['"]?true['"]?\] > \.tree-row\s*\{[^}]*outline:\s*2px solid/,
             );
             // No rule draws an outline on a pill-tree item from data-active alone.
             expect(css).not.toMatch(

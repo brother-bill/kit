@@ -23,7 +23,10 @@
     height: 40px;
     padding: 0 24px;
     border: none;
-    border-radius: 20px;
+    // Shape token: `--lib-btn-radius` reshapes every non-circular button (all
+    // appearances, both densities, FABs); each keeps today's radius as its
+    // fallback. Icon buttons stay circles. See design-tokens.md.
+    border-radius: var(--lib-btn-radius, 20px);
     background: transparent;
     color: var(--lb-main);
     font: 500 0.875rem / 1.25rem inherit;
@@ -172,7 +175,7 @@
 .lib-btn--mini-fab {
     min-width: 0;
     padding: 0;
-    border-radius: 16px;
+    border-radius: var(--lib-btn-radius, 16px);
     background: var(--lb-container);
     color: var(--lb-on-container);
     box-shadow:
@@ -201,7 +204,7 @@
     min-width: 0;
     height: 28px;
     padding: 0 12px;
-    border-radius: 14px;
+    border-radius: var(--lib-btn-radius, 14px);
     font-size: 0.8125rem;
     letter-spacing: 0;
 

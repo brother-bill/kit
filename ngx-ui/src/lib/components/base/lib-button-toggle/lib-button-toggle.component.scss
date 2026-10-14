@@ -3,7 +3,8 @@
 .lib-button-toggle-group {
     display: inline-flex;
     border: 1px solid var(--ui-outline);
-    border-radius: 8px;
+    // Shape token (see design-tokens.md); the fallback is today's corner.
+    border-radius: var(--lib-button-toggle-radius, 8px);
     overflow: hidden;
 }
 

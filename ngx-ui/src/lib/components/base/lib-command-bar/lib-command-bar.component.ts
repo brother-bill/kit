@@ -16,7 +16,7 @@ import { _IdGenerator } from '@angular/cdk/a11y';
 /**
  * Bottom-edge command bar: one input, expandable panel.
  *
- * A disclosure + input composition (NOT a dialog): the resting state is a
+ * A textbox + labelled region composition: the resting state is a
  * single input line; focusing it expands a projected panel that grows upward
  * from the bar. Focus never leaves the input on expand.
  *
@@ -28,14 +28,14 @@ import { _IdGenerator } from '@angular/cdk/a11y';
  *   only via `open()` (an explicit action button), never on focus/click.
  * - `withPanel` — set `false` for a bar with no panel of its own (a plain
  *   search field): no region is rendered, the input carries no
- *   `aria-expanded`/`aria-controls` (it would announce a popup that never
- *   opens), and `open()` does nothing.
+ *   `aria-controls`, and `open()` does nothing.
  *
  * - Escape collapses the panel and is consumed (a containing dialog/page
  *   handler never sees it) — mirrors the library-wide Escape-LIFO contract.
  * - Outside pointerdown or focus leaving the bar collapses it.
- * - `aria-expanded`/`aria-controls` live on the input; the panel is a
- *   labelled `role="region"`.
+ * - The textbox uses `aria-controls` to reference the labelled `role="region"`.
+ *   Expansion is reflected by panel visibility and `expandedChange`, not
+ *   `aria-expanded`, which is unsupported on a plain textbox.
  *
  * Content slots:
  * - `[libCommandBarPrefix]`  — leading icon/affordance in the bar.
@@ -80,7 +80,6 @@ import { _IdGenerator } from '@angular/cdk/a11y';
                 [placeholder]="placeholder()"
                 [disabled]="disabled()"
                 [attr.aria-label]="inputLabel() || null"
-                [attr.aria-expanded]="withPanel() ? expanded() : null"
                 [attr.aria-controls]="withPanel() ? panelId : null"
                 [value]="value()"
                 (input)="onInput($event)"

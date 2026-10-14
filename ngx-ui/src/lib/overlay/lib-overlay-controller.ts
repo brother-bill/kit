@@ -11,8 +11,9 @@ import { FocusTrapFactory, InteractivityChecker, type FocusTrap } from '@angular
  * Candidate elements for tabbability checks. Deliberately BROAD (no
  * :not([disabled]), no tabindex filtering, `a[href]` never bare `[href]` —
  * which would match the icon sprite's `<svg><use href>`): candidates are
- * verified by CDK's `InteractivityChecker.isTabbable()`, the single source
- * of truth for "can Tab reach this" (visibility, disabled, tabindex=-1,
+ * verified by CDK's `InteractivityChecker` focusability and tabbability
+ * checks, the single source of truth for "can Tab reach this" (visibility,
+ * disabled, tabindex=-1,
  * frame/SVG quirks). Do not hand-roll tabbable selectors elsewhere.
  */
 const TABBABLE_CANDIDATES = 'a[href], button, input, select, textarea, [tabindex]';
@@ -221,7 +222,9 @@ export class LibOverlayController {
         this.overlayRef = overlayRef;
         overlayRef.attach(new DomPortal(element));
 
-        if (this.config.sequentialFocusEdges) {
+        if (this.config.trapFocus ?? true) {
+            overlayRef.keydownEvents().subscribe(event => this.handleTrappedTab(event));
+        } else if (this.config.sequentialFocusEdges) {
             overlayRef.keydownEvents().subscribe(event => this.handleFocusEdge(event));
         }
 
@@ -256,7 +259,10 @@ export class LibOverlayController {
         this.onNextFrame(() => this.overlayRef?.updatePosition());
 
         if (this.config.trapFocus ?? true) {
-            this.focusTrap = this.focusTrapFactory.create(overlayRef.overlayElement);
+            // Keep CDK's initial-focus helpers and destroy lifecycle, but never
+            // attach its aria-hidden, tabbable anchors. Sequential containment
+            // runs through the topmost overlay's keyboard stream instead.
+            this.focusTrap = this.focusTrapFactory.create(overlayRef.overlayElement, true);
         }
         this.applyInitialFocus(overlayRef.overlayElement);
     }
@@ -311,8 +317,34 @@ export class LibOverlayController {
 
     private tabbablesIn(root: HTMLElement): HTMLElement[] {
         return Array.from(root.querySelectorAll<HTMLElement>(TABBABLE_CANDIDATES)).filter(el =>
-            this.interactivity.isTabbable(el),
+            this.interactivity.isFocusable(el) && this.interactivity.isTabbable(el),
         );
+    }
+
+    private handleTrappedTab(event: KeyboardEvent): void {
+        const pane = this.overlayRef?.overlayElement;
+        if (event.key !== 'Tab' || event.defaultPrevented || !pane) return;
+        if (!(event.target instanceof Node) || !pane.contains(event.target)) return;
+
+        // Panels can replace steps, filter items or move their roving tabindex
+        // while open. Always use the current DOM, including footer controls.
+        const tabbables = this.tabbablesIn(pane);
+        const active = document.activeElement;
+        const boundary = event.shiftKey ? tabbables[0] : tabbables[tabbables.length - 1];
+        if (tabbables.length && active !== boundary && tabbables.includes(active as HTMLElement)) {
+            return; // Interior navigation stays native.
+        }
+
+        event.preventDefault();
+        if (tabbables.length > 0) {
+            const target = event.shiftKey ? tabbables[tabbables.length - 1] : tabbables[0];
+            target.focus({ preventScroll: true });
+        } else {
+            // Only make the pane focusable when containment needs a fallback;
+            // initialFocus='none' must leave focus alone on open.
+            pane.tabIndex = -1;
+            pane.focus({ preventScroll: true });
+        }
     }
 
     private handleFocusEdge(event: KeyboardEvent): void {

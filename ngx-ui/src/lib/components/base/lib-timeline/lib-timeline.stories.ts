@@ -182,15 +182,57 @@ function longJourney(total: number): LibTimelineEntry[] {
  * gesture. The unit suite pushes the same rendering to 500.
  */
 export const LongTimeline: Story = {
+    parameters: { playGate: true },
     render: () => ({
         template: `
-            <div style="max-block-size: 32rem; overflow: auto; padding: 1rem; border: 1px solid var(--ui-outline-variant); border-radius: 8px;">
+            <style>
+                .story-long-timeline:focus-visible {
+                    outline: 2px solid var(--ui-primary);
+                    outline-offset: 2px;
+                }
+            </style>
+            <div class="story-long-timeline" role="region" aria-label="Scrollable ticket journey" tabindex="0" style="max-block-size: 32rem; overflow: auto; padding: 1rem; border: 1px solid var(--ui-outline-variant); border-radius: 8px;">
                 <lib-timeline [entries]="entries" label="A very long ticket journey" />
             </div>
         `,
         props: { entries: longJourney(200) },
         moduleMetadata: { imports: [LibTimelineComponent] },
     }),
+    play: async ({ canvasElement }) => {
+        const { expect, within, waitFor } = await import('storybook/test');
+        const region = within(canvasElement).getByRole('region', {
+            name: 'Scrollable ticket journey',
+        });
+        // Native scrolling needs trusted browser input: userEvent.keyboard
+        // dispatches synthetic events whose default action cannot scroll.
+        // The test runner supplies this bridge using page.keyboard.press.
+        const pressKey = (window as Window & {
+            __ngxUiKeyboardPress?: (key: string) => Promise<void>;
+        }).__ngxUiKeyboardPress;
+        if (!pressKey) {
+            throw new Error('LongTimeline requires the test runner native keyboard bridge (__ngxUiKeyboardPress).');
+        }
+
+        region.focus({ preventScroll: true });
+        await expect(region).toHaveFocus();
+        await expect(region.scrollHeight).toBeGreaterThan(region.clientHeight);
+        await expect(within(region).getByRole('list')).toHaveAccessibleName('A very long ticket journey');
+        await expect(within(region).getAllByRole('listitem')).toHaveLength(200);
+
+        const start = region.scrollTop;
+        await pressKey('PageDown');
+        await waitFor(() => expect(region.scrollTop).toBeGreaterThan(start));
+        await expect(region).toHaveFocus();
+        await expect(region.matches(':focus-visible')).toBe(true);
+        await expect(getComputedStyle(region).outlineStyle).toBe('solid');
+        await expect(parseFloat(getComputedStyle(region).outlineWidth)).toBeGreaterThanOrEqual(2);
+
+        // Restore the resting view with native input before the VRT capture.
+        await pressKey('Home');
+        await waitFor(() => expect(region.scrollTop).toBe(0));
+        await pressKey('Tab');
+        await expect(region).not.toHaveFocus();
+    },
 };
 
 /**

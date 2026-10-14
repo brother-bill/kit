@@ -102,6 +102,9 @@ describe('LibPillTreePanelComponent cascade', () => {
         await click('item-1');
 
         expect(host.emitted.at(-1)).toEqual(['item-1', 'acc-1', 'acc-2']);
+        const parent = document.querySelector('.tree-item[data-value="item-1"]')!;
+        expect(parent.getAttribute('aria-selected')).toBe('true');
+        expect(parent.querySelector(':scope > .tree-row .tree-selection-indicator.is-checked')).not.toBeNull();
     });
 
     it('unchecking a child unchecks its parent, keeping the other children', async () => {
@@ -112,6 +115,10 @@ describe('LibPillTreePanelComponent cascade', () => {
 
         expect(host.emitted.at(-1)).toEqual(['acc-2']);
         expect(panel.value()).toEqual(['acc-2']);
+        const parent = document.querySelector('.tree-item[data-value="item-1"]')!;
+        expect(parent.getAttribute('aria-selected')).toBe('false');
+        expect(parent.querySelector(':scope > .tree-row .tree-selection-indicator.is-indeterminate .tree-selection-dash')).not.toBeNull();
+        expect(parent.querySelector(':scope > .tree-row .tree-selection-indicator.is-checked')).toBeNull();
     });
 
     it('unchecking every child of a checked parent leaves nothing selected (#1155 4a)', async () => {

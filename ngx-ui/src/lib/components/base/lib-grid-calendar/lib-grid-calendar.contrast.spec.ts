@@ -15,7 +15,10 @@ import { describe, expect, it } from 'vitest';
  * in the role's container pair, and that pair is what is measured there.
  */
 
-const PALETTE = readFileSync(join(__dirname, '../../../styles/themes/_generated-colors.scss'), 'utf8');
+const PALETTE = readFileSync(
+    join(__dirname, '../../../styles/themes/_generated-colors.scss'),
+    'utf8',
+);
 const SCSS = readFileSync(join(__dirname, 'lib-grid-calendar.component.scss'), 'utf8');
 
 function channel(value: number): number {
@@ -39,7 +42,10 @@ function palette(mode: string): Map<string, string> {
     const block = PALETTE.match(new RegExp(`@mixin colors-${mode}\\(\\)\\s*\\{([\\s\\S]*?)\\n\\}`));
     if (!block) throw new Error(`_generated-colors.scss has no colors-${mode} mixin`);
     return new Map(
-        [...block[1].matchAll(/--ui-([\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map(([, role, hex]) => [role, hex]),
+        [...block[1].matchAll(/--ui-([\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map(([, role, hex]) => [
+            role,
+            hex,
+        ]),
     );
 }
 
@@ -82,5 +88,33 @@ describe('grid calendar amounts — contrast', () => {
         expect(SCSS).toMatch(
             /\.day-selected:not\(\.day-today\):not\(\.day-all-projected\) \.day-button \{[\s\S]*?var\(--ui-on-success-container\)[\s\S]*?var\(--ui-on-error-container\)/,
         );
+    });
+});
+
+describe('grid calendar selection decoration — contrast', () => {
+    describe.each(MODES)('$mode', ({ mode, cell }) => {
+        const roles = palette(mode);
+        it.each([cell, 'surface-container-high'])(
+            'keeps the unselected box edge visible on %s',
+            background => {
+                expect(
+                    contrast(roles.get('outline')!, roles.get(background)!),
+                ).toBeGreaterThanOrEqual(3);
+            },
+        );
+        it('uses the selected fill’s paired foreground for its edge', () => {
+            expect(
+                contrast(roles.get('on-secondary-container')!, roles.get('secondary-container')!),
+            ).toBeGreaterThanOrEqual(3);
+            expect(SCSS).toMatch(
+                /\.day-selected:not\(\.day-today\) & \{\s*border-color: var\(--calendar-selected-color\)/,
+            );
+        });
+        it('keeps the filled mark and today edge visible', () => {
+            expect(
+                contrast(roles.get('on-primary')!, roles.get('primary')!),
+            ).toBeGreaterThanOrEqual(3);
+            expect(SCSS).toMatch(/\.day-today & \{\s*border-color: var\(--calendar-today-color\)/);
+        });
     });
 });

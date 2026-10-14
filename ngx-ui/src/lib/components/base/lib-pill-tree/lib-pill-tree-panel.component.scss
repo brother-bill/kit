@@ -105,6 +105,149 @@
         }
     }
 
+    // The treeitem owns its group, but only its own row paints interaction state.
+    .tree-item,
+    .tree-group .tree-item {
+        display: block;
+        padding: 0;
+        margin: 0;
+        min-height: 0;
+        background: transparent;
+        opacity: 1;
+        outline: none;
+    }
+
+    .tree-item:is(:hover, :focus, :focus-visible, .is-selected, [aria-selected='true'], .is-parent-non-selectable:hover) {
+        background: transparent;
+    }
+
+    .tree-item[aria-disabled='true'] {
+        opacity: 1;
+    }
+
+    .tree-row {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.25rem 0.75rem;
+        margin: 0 0.25rem;
+        min-height: 2rem;
+        border-radius: 0.25rem;
+        font-weight: 400;
+    }
+
+    .tree-group .tree-row {
+        padding-left: 2rem;
+    }
+
+    .tree-item.has-children > .tree-row {
+        font-weight: 500;
+    }
+
+    .tree-row:hover,
+    .tree-item:focus > .tree-row {
+        background-color: color-mix(in srgb, var(--ui-on-surface) 8%, transparent);
+    }
+
+    .tree-item.is-selected > .tree-row,
+    .tree-item[aria-selected='true'] > .tree-row {
+        background-color: color-mix(in srgb, var(--ui-primary) 8%, transparent);
+    }
+
+    .tree-item[aria-disabled='true'] > .tree-row {
+        opacity: 0.5;
+        cursor: default;
+    }
+
+    .tree-list:focus-within .tree-item[data-active='true'] {
+        outline: none;
+
+        > .tree-row {
+            outline: 2px solid var(--ui-primary);
+            outline-offset: -2px;
+        }
+    }
+
+    // Prevent a parent's selection/leaf-only styles leaking into child rows.
+    .tree-item > .tree-row .node-icon {
+        color: var(--ui-on-surface-variant);
+    }
+
+    .tree-item.is-selected > .tree-row .node-icon,
+    .tree-item[aria-selected='true'] > .tree-row .node-icon {
+        color: var(--ui-primary);
+    }
+
+    .tree-item > .tree-row .node-label {
+        color: inherit;
+    }
+
+    .tree-item.is-parent-non-selectable > .tree-row .node-label {
+        color: var(--ui-on-surface-variant);
+    }
+
+    .tree-item.is-parent-non-selectable > .tree-row:hover {
+        background-color: color-mix(in srgb, var(--ui-on-surface) 4%, transparent);
+    }
+
+    // Same dimensions and tokens as the checkbox, without a native control.
+    .tree-selection-indicator {
+        display: inline-flex;
+        align-items: center;
+        width: 26px;
+        height: 24px;
+        flex: 0 0 auto;
+        pointer-events: none;
+    }
+
+    .tree-selection-box {
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        border: 2px solid var(--ui-outline);
+        border-radius: 4px;
+        color: var(--ui-on-primary);
+        transition:
+            background-color var(--ui-motion-duration-quick) var(--ui-motion-ease-standard),
+            border-color var(--ui-motion-duration-quick) var(--ui-motion-ease-standard);
+    }
+
+    .tree-selection-check {
+        font-size: 16px;
+        opacity: 0;
+        transform: scale(0.6);
+        transition:
+            opacity var(--ui-motion-state),
+            transform var(--ui-motion-state);
+    }
+
+    .tree-selection-dash {
+        width: 10px;
+        height: 2px;
+        background: currentColor;
+    }
+
+    .tree-selection-indicator:is(.is-checked, .is-indeterminate) .tree-selection-box {
+        background: var(--ui-primary);
+        border-color: var(--ui-primary);
+    }
+
+    .tree-selection-indicator.is-checked .tree-selection-check {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    .tree-selection-indicator.is-disabled .tree-selection-box {
+        border-color: color-mix(in srgb, var(--ui-on-surface) 38%, transparent);
+    }
+
+    .tree-selection-indicator.is-disabled.is-checked .tree-selection-box {
+        background: color-mix(in srgb, var(--ui-on-surface) 38%, transparent);
+    }
+
     // Nested groups - visibility-based show/hide for accessibility
     .tree-group {
         list-style: none;

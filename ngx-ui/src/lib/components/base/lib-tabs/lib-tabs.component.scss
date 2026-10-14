@@ -36,6 +36,8 @@
             right: 0;
             bottom: -1px;
             height: 2px;
+            // Shape token (see design-tokens.md); square by default.
+            border-radius: var(--lib-tabs-indicator-radius, 0);
             background: var(--ui-primary);
         }
     }

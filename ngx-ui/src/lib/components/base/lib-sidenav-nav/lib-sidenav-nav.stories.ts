@@ -53,7 +53,7 @@ const meta: Meta<LibSidenavNavComponent> = {
         sections: { control: 'object', description: 'Navigation sections' },
     },
     args: { sections },
-    render: (args) => ({
+    render: args => ({
         props: args,
         template: `
             <nav aria-label="Primary" style="width: 280px;">
@@ -161,4 +161,24 @@ export const ActionsOnly: Story = {
             },
         ],
     },
+};
+
+/** Exercise divider ownership without changing the existing visual baselines. */
+export const SubheaderDivider: Story = {
+    parameters: { vrt: { disable: true } },
+    args: {
+        sections: sections.map(section =>
+            section.isCollapsible
+                ? {
+                      ...section,
+                      items: [
+                          section.items[0],
+                          { label: '', isSubheader: true },
+                          ...section.items.slice(1),
+                      ],
+                  }
+                : section,
+        ),
+    },
+    play: SecondaryActionClearance.play,
 };

@@ -84,14 +84,18 @@ import type {
                     (item.isSubheader) {
                     <!-- Subheader divider -->
                     @if ($index > 0) {
-                    <lib-divider />
+                    <div role="listitem">
+                        <lib-divider />
+                    </div>
                     } } @else {
-                    <!-- Clickable item -->
+                    <!-- The row owns list semantics; styled controls retain native roles. -->
                     <div
+                        role="listitem"
                         class="lib-sidenav-nav-item-container"
                         [class.has-secondary-action]="item.secondaryActionIcon">
                         <button
                             libListItem
+                            [attr.role]="null"
                             type="button"
                             [class]="item.class"
                             [disabled]="item.disabled"
@@ -145,53 +149,59 @@ import type {
             <!-- Navigation links -->
             <lib-list [attr.aria-label]="'a11y.sidenav_navigation_label' | translate">
                 @for (item of section.items; track getItemTrackId(item, $index)) {
-                <a
-                    libListItem
-                    [routerLink]="item.route"
-                    [routerLinkActive]="'active'"
-                    [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
-                    [class]="item.class"
-                    [class.disabled]="item.disabled">
-                    @if (item.icon) {
-                    <lib-icon libListItemIcon [name]="item.icon" />
-                    }
-                    <span
-                        class="lib-sidenav-nav-item-label"
-                        [class.lib-sidenav-nav-label--has-rail]="!!item.railLabel"
-                        >{{ item.label | translate }}</span
-                    >
-                    @if (item.railLabel) {
-                    <span class="lib-sidenav-nav-item-label lib-sidenav-nav-label--rail">{{
-                        item.railLabel | translate
-                    }}</span>
-                    }
-                </a>
+                <div role="listitem">
+                    <a
+                        libListItem
+                        [attr.role]="null"
+                        [routerLink]="item.route"
+                        [routerLinkActive]="'active'"
+                        [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+                        [class]="item.class"
+                        [class.disabled]="item.disabled">
+                        @if (item.icon) {
+                        <lib-icon libListItemIcon [name]="item.icon" />
+                        }
+                        <span
+                            class="lib-sidenav-nav-item-label"
+                            [class.lib-sidenav-nav-label--has-rail]="!!item.railLabel"
+                            >{{ item.label | translate }}</span
+                        >
+                        @if (item.railLabel) {
+                        <span class="lib-sidenav-nav-item-label lib-sidenav-nav-label--rail">{{
+                            item.railLabel | translate
+                        }}</span>
+                        }
+                    </a>
+                </div>
                 }
             </lib-list>
             } @else {
             <!-- Action buttons -->
             <lib-list>
                 @for (item of section.items; track getItemTrackId(item, $index)) {
-                <button
-                    libListItem
-                    type="button"
-                    [class]="item.class"
-                    [disabled]="item.disabled"
-                    (click)="onItemClick(item)">
-                    @if (item.icon) {
-                    <lib-icon libListItemIcon [name]="item.icon" />
-                    }
-                    <span
-                        class="lib-sidenav-nav-item-label"
-                        [class.lib-sidenav-nav-label--has-rail]="!!item.railLabel"
-                        >{{ item.label | translate }}</span
-                    >
-                    @if (item.railLabel) {
-                    <span class="lib-sidenav-nav-item-label lib-sidenav-nav-label--rail">{{
-                        item.railLabel | translate
-                    }}</span>
-                    }
-                </button>
+                <div role="listitem">
+                    <button
+                        libListItem
+                        [attr.role]="null"
+                        type="button"
+                        [class]="item.class"
+                        [disabled]="item.disabled"
+                        (click)="onItemClick(item)">
+                        @if (item.icon) {
+                        <lib-icon libListItemIcon [name]="item.icon" />
+                        }
+                        <span
+                            class="lib-sidenav-nav-item-label"
+                            [class.lib-sidenav-nav-label--has-rail]="!!item.railLabel"
+                            >{{ item.label | translate }}</span
+                        >
+                        @if (item.railLabel) {
+                        <span class="lib-sidenav-nav-item-label lib-sidenav-nav-label--rail">{{
+                            item.railLabel | translate
+                        }}</span>
+                        }
+                    </button>
+                </div>
                 }
             </lib-list>
             } } }

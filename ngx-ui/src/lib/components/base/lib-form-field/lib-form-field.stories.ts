@@ -268,3 +268,38 @@ export const EmptyDate: Story = {
         });
     },
 };
+
+/**
+ * `--lib-form-field-radius` reshapes the outlined box (and so the focus ring
+ * drawn inside it); unset it keeps 8px. Asserted in a real browser because
+ * jsdom does not resolve `var()`; the themed host is not a look, so no VRT
+ * baseline.
+ */
+export const ShapeTokens: Story = {
+    parameters: { playGate: true, vrt: { disable: true } },
+    render: (args) => ({
+        props: args,
+        template: `
+            <div style="display: grid; gap: 8px; width: 320px;">
+                <lib-form-field class="default-field" [reserveSubscript]="reserveSubscript">
+                    <lib-label>Default</lib-label>
+                    <input libInput />
+                </lib-form-field>
+                <div style="--lib-form-field-radius: 0px;">
+                    <lib-form-field class="themed-field" [reserveSubscript]="reserveSubscript">
+                        <lib-label>Themed</lib-label>
+                        <input libInput />
+                    </lib-form-field>
+                </div>
+            </div>
+        `,
+    }),
+    play: async ({ canvasElement }) => {
+        const { expect } = await import('storybook/test');
+        const radius = (cls: string) =>
+            getComputedStyle(canvasElement.querySelector(`.${cls} .lib-form-field__box`)!)
+                .borderTopLeftRadius;
+        await expect(radius('default-field')).toBe('8px');
+        await expect(radius('themed-field')).toBe('0px');
+    },
+};

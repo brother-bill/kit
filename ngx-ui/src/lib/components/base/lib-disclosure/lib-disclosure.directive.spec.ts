@@ -55,6 +55,29 @@ describe('LibDisclosureDirective', () => {
         expect(details.open).toBe(false);
     });
 
+    it.each([false, true])(
+        'leaves keyboard default actions to the browser (CSS animation: %s)',
+        cssAnimated => {
+            vi.stubGlobal('CSS', { supports: () => cssAnimated });
+            const { details, summary } = setup();
+            summary.focus();
+
+            for (const key of ['Enter', ' ']) {
+                for (const type of ['keydown', 'keyup']) {
+                    const event = new KeyboardEvent(type, { key, bubbles: true, cancelable: true });
+                    summary.dispatchEvent(event);
+                    expect(event.defaultPrevented).toBe(false);
+                }
+            }
+
+            // Untrusted key events have no native summary default action.
+            // Trusted Enter/Space activation is covered by KeyboardOperation
+            // through the Storybook browser runner, not simulated clicks here.
+            expect(details.open).toBe(false);
+            expect(document.activeElement).toBe(summary);
+        },
+    );
+
     it('ignores clicks that are not on this element’s own summary', () => {
         const { fixture, details, click } = setup();
         const body = fixture.nativeElement.querySelector('.body') as HTMLElement;

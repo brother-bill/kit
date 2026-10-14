@@ -4,6 +4,7 @@ import { LibPillTreePanelComponent } from './lib-pill-tree-panel.component';
 import { LibPillTreeTriggerDirective } from './lib-pill-tree-trigger.directive';
 import { LibBtnDirective } from '../lib-button/lib-btn.directive';
 import type { PillTreeNode } from './lib-pill-tree.types';
+import { LibPanelStepDirective } from '../lib-panel-stack/lib-panel-stack.component';
 
 /**
  * Hierarchical tree-select pill. The headless `lib-pill-tree-panel` renders only
@@ -197,15 +198,30 @@ export const KeyboardTrapAndEscape: Story = {
             '.cdk-overlay-container .lib-pill-tree-popup',
         )!;
 
-        // Every checkbox input is out of the tab order (roving tree model).
-        for (const box of popup.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
-            await expect(box.tabIndex).toBe(-1);
+        // Decorative selection indicators contain no controls or tab stops.
+        await expect(popup.querySelector('input[type="checkbox"]')).toBeNull();
+        const indicators = popup.querySelectorAll<HTMLElement>('.tree-selection-indicator');
+        await expect(indicators.length).toBeGreaterThan(0);
+        for (const indicator of indicators) {
+            await expect(indicator.getAttribute('aria-hidden')).toBe('true');
+            await expect(indicator.tabIndex).toBe(-1);
+            await expect(indicator.querySelector(
+                'input, button, select, textarea, a[href], [tabindex], [contenteditable], [role="checkbox"]',
+            )).toBeNull();
+        }
+        for (const group of popup.querySelectorAll('[role="group"]')) {
+            await expect(group.parentElement?.getAttribute('role')).toBe('treeitem');
         }
 
         // Tab cycles within the panel instead of escaping/closing it.
         await userEvent.tab();
         await expect(popup.contains(document.activeElement)).toBe(true);
         await userEvent.tab();
+        await expect(popup.contains(document.activeElement)).toBe(true);
+
+        await userEvent.tab({ shift: true });
+        await expect(popup.contains(document.activeElement)).toBe(true);
+        await userEvent.tab({ shift: true });
         await expect(popup.contains(document.activeElement)).toBe(true);
 
         // Escape closes the panel and returns focus to the trigger.
@@ -219,5 +235,58 @@ export const KeyboardTrapAndEscape: Story = {
             },
             { timeout: 3000 },
         );
+    },
+};
+
+/** Exercises replaced panel contents and disabled controls without changing
+ * the existing visual fixtures. Native keyboard acceptance also uses this story. */
+export const KeyboardProjectedStep: Story = {
+    parameters: { playGate: true, vrt: { disable: true } },
+    decorators: [moduleMetadata({ imports: [LibPanelStepDirective] })],
+    render: args => ({
+        props: args,
+        template: `
+            <button #trigger libBtn="neutral" libPillTreeTrigger [tree]="tree"
+                customAriaLabel="Manage categories">
+                Manage categories
+            </button>
+            <lib-pill-tree-panel #tree [triggerElement]="trigger"
+                [options]="options" [label]="label" [searchable]="true">
+                <div pillTreeFooter>
+                    <button type="button" (click)="tree.pushStep('manage')">Add category</button>
+                </div>
+                <ng-template libPanelStep="manage">
+                    <input aria-label="New category name" />
+                    <button type="button" disabled>Unavailable action</button>
+                    <button type="button" (click)="tree.popStep()">Back to categories</button>
+                </ng-template>
+            </lib-pill-tree-panel>
+            <button type="button">Outside target</button>
+        `,
+    }),
+    play: async ({ canvasElement }) => {
+        const { expect, userEvent, waitFor, within } = await import('storybook/test');
+        const trigger = within(canvasElement).getByRole('button', { name: 'Manage categories' });
+        await userEvent.click(trigger);
+        // Opening schedules initial focus. Finish that lifecycle before the
+        // footer replaces the root step, so it cannot steal a later Tab.
+        const search = within(document.body).getByRole('searchbox');
+        await waitFor(() => expect(search).toHaveFocus());
+        const footer = within(document.body).getByRole('button', { name: 'Add category' });
+        await userEvent.click(footer);
+        const name = within(document.body).getByRole('textbox', { name: 'New category name' });
+        const back = within(document.body).getByRole('button', { name: 'Back to categories' });
+        await waitFor(() => expect(name).toHaveFocus());
+        await userEvent.tab();
+        await expect(back).toHaveFocus();
+        await userEvent.tab();
+        await expect(name).toHaveFocus();
+        await userEvent.tab({ shift: true });
+        await expect(back).toHaveFocus();
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(footer).toHaveFocus());
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(trigger).toHaveFocus());
+        await expect(document.querySelector('.lib-pill-tree-popup.is-open')).toBeNull();
     },
 };

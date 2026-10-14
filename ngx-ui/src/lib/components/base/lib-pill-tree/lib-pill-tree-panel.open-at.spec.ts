@@ -80,6 +80,25 @@ describe('LibPillTreePanelComponent openPopup({ trigger })', () => {
         expect(document.activeElement).toBe(item);
     };
 
+    it('initially focuses a treeitem without search and restores the alternate trigger on Escape', async () => {
+        await fixture.whenStable();
+        const header = host.header().nativeElement;
+        host.panel().openPopup({ trigger: header });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
+        const popup = document.querySelector('.lib-pill-tree-popup.is-open')!;
+        expect(popup.contains(document.activeElement)).toBe(true);
+        expect(document.activeElement?.getAttribute('role')).toBe('treeitem');
+        expect(popup.querySelector('input')).toBeNull();
+        document.activeElement!.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        );
+        fixture.detectChanges();
+        expect(host.panel().isOpen()).toBe(false);
+        expect(document.activeElement).toBe(header);
+    });
+
     it('anchors to the given element and restores focus to it on close', () => {
         const header = host.header().nativeElement;
 

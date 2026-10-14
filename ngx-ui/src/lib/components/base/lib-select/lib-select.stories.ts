@@ -129,6 +129,34 @@ export const FlushWithPrefixedField: Story = {
 };
 
 /**
+ * `--lib-select-panel-radius` and `--lib-select-option-radius` reshape the
+ * open panel and its options; unset they keep 8px and 6px. The panel is
+ * portaled into the CDK overlay container, so it inherits these from the
+ * document or its `.lib-select-overlay` pane, never from the trigger's
+ * ancestors: the play sets them on the pane. Real browser, because jsdom does
+ * not resolve `var()`; the pane is outside the VRT crop, so no baseline.
+ */
+export const ShapeTokens: Story = {
+    parameters: { playGate: true, vrt: { disable: true } },
+    play: async ({ canvasElement }) => {
+        const { expect, userEvent, waitFor } = await import('storybook/test');
+        await userEvent.click(canvasElement.querySelector<HTMLInputElement>('.lib-select__trigger')!);
+        await waitFor(() => expect(document.querySelector('.lib-select__panel--open')).toBeTruthy());
+        const panel = document.querySelector<HTMLElement>('.lib-select__panel--open')!;
+        const option = panel.querySelector<HTMLElement>('.lib-option')!;
+        const radius = (el: Element) => getComputedStyle(el).borderTopLeftRadius;
+        await expect(radius(panel)).toBe('8px');
+        await expect(radius(option)).toBe('6px');
+
+        const pane = panel.closest<HTMLElement>('.lib-select-overlay')!;
+        pane.style.setProperty('--lib-select-panel-radius', '2px');
+        pane.style.setProperty('--lib-select-option-radius', '1px');
+        await expect(radius(panel)).toBe('2px');
+        await expect(radius(option)).toBe('1px');
+    },
+};
+
+/**
  * Escape inside an open select must close only the select, never the
  * containing dialog (refactor-2026-07 bug D). The select panel is a real
  * CDK overlay above the dialog, so the overlay keyboard dispatcher hands

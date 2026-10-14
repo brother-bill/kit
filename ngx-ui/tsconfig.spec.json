@@ -3,6 +3,7 @@
     "compilerOptions": {
         "outDir": "../../dist/out-tsc",
         "moduleResolution": "bundler",
+        "rewriteRelativeImportExtensions": true,
         "types": ["vitest/globals", "node"]
     },
     "include": [

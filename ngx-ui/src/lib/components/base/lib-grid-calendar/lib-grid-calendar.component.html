@@ -110,29 +110,33 @@
                             [attr.data-date-key]="cell.dateKey"
                             [attr.aria-pressed]="isSelectedDay(cell) || isDaySelected(cell)"
                             [disabled]="month.isBuffer"
+                            [attr.disabled]="month.isBuffer ? '' : null"
                             [libTooltip]="fitCompact(month) && hasData(cell) ? dayBreakdown(getDayData(cell)) : ''"
                             [libTooltipDisabled]="!fitCompact(month) || !hasData(cell)"
                             (click)="!month.isBuffer && onDayCellInteraction(cell, $event)"
-                            (keydown.enter)="!month.isBuffer && onDayCellInteraction(cell, $event)"
+                            (keydown.enter)="
+                                !month.isBuffer && onDayCellInteraction(cell, $event);
+                                $event.preventDefault()
+                            "
                             (keydown.space)="
                                 !month.isBuffer && onDayCellInteraction(cell, $event);
                                 $event.preventDefault()
                             "
                             (keydown)="!month.isBuffer && onDayKeydown(cell, $event)"
                             (contextmenu)="!month.isBuffer && onDayContextMenu(cell, $event)">
-                            <!-- Checkbox for multi-select mode -->
                             @if (selectionMode() === 'multi') {
-                            <!-- Visual duplicate of the grid cell's selection
-                                 state (aria-selected lives on the cell), so it
-                                 is hidden from AT and out of the tab order -->
-                            <lib-checkbox
+                            <!-- Decoration only; the enclosing day owns every activation. -->
+                            <span
                                 class="day-checkbox"
-                                [checked]="isDaySelected(cell)"
-                                [indeterminate]="isDayIndeterminate(cell)"
-                                (click)="onCheckboxChange(cell, $event)"
-                                tabindex="-1"
+                                [class.day-checkbox--checked]="isDaySelected(cell)"
+                                [class.day-checkbox--indeterminate]="isDayIndeterminate(cell)"
                                 aria-hidden="true">
-                            </lib-checkbox>
+                                @if (isDayIndeterminate(cell)) {
+                                <span class="day-checkbox-dash"></span>
+                                } @else if (isDaySelected(cell)) {
+                                <lib-icon name="check" />
+                                }
+                            </span>
                             }
 
                             <span class="day-number">{{ cell.day }}</span>

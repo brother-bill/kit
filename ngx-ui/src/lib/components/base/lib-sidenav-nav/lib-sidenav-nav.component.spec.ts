@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Component, signal, type WritableSignal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { describe, it, expect } from 'vitest';
-import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
+import { TranslateModule, TranslateLoader, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { LibSidenavNavComponent } from './lib-sidenav-nav.component';
 import type {
@@ -62,7 +62,7 @@ class TemplatesHostComponent {
     };
 }
 
-const setup = () =>
+const setup = () => {
     TestBed.configureTestingModule({
         imports: [
             HostComponent,
@@ -70,6 +70,28 @@ const setup = () =>
         ],
         providers: [provideRouter([])],
     });
+    TestBed.inject(TranslateService).use('en').subscribe();
+};
+
+// Every rendered list directly owns rows, and controls never become listitems.
+const expectListOwnership = (root: HTMLElement, rowCount: number) => {
+    const lists = root.querySelectorAll<HTMLElement>('lib-list');
+    expect(lists.length).toBeGreaterThan(0);
+    const rows = [...lists].flatMap(list => {
+        expect(list.getAttribute('role')).toBe('list');
+        return [...list.children];
+    });
+    expect(rows.length).toBe(rowCount);
+    for (const row of rows) {
+        expect(row.tagName).toBe('DIV');
+        expect(row.getAttribute('role')).toBe('listitem');
+        expect(row.querySelector('[role="listitem"]')).toBeNull();
+    }
+    for (const control of root.querySelectorAll('lib-list button, lib-list a')) {
+        expect(control.getAttribute('role')).toBeNull();
+        expect(control.closest('[role="listitem"]')?.parentElement?.tagName).toBe('LIB-LIST');
+    }
+};
 
 describe('LibSidenavNavComponent', () => {
     it('renders a lib-list button per item for a non-route section', () => {
@@ -86,10 +108,15 @@ describe('LibSidenavNavComponent', () => {
         ]);
         fixture.detectChanges();
 
-        const buttons = fixture.nativeElement.querySelectorAll(
-            'lib-list button[libListItem]',
-        );
+        const buttons = fixture.nativeElement.querySelectorAll('lib-list button[libListItem]');
         expect(buttons.length).toBe(2);
+        expectListOwnership(fixture.nativeElement, 2);
+        for (const button of buttons as NodeListOf<HTMLButtonElement>) {
+            expect(button.type).toBe('button');
+            expect(button.disabled).toBe(false);
+            expect(button.tabIndex).toBe(0);
+            expect(button.textContent.trim()).toMatch(/Settings|Help/);
+        }
     });
 
     it('renders <a libListItem> with [routerLink] when items have routes', () => {
@@ -109,7 +136,12 @@ describe('LibSidenavNavComponent', () => {
         const links = fixture.nativeElement.querySelectorAll('lib-list a[libListItem]');
         expect(links.length).toBe(2);
         // Angular's RouterLink writes the resolved href onto the anchor.
-        expect((links[0] as HTMLAnchorElement).getAttribute('href')).toBe('/home');
+        expectListOwnership(fixture.nativeElement, 2);
+        for (const [index, link] of [...(links as NodeListOf<HTMLAnchorElement>)].entries()) {
+            expect(link.getAttribute('href')).toBe(['/home', '/about'][index]);
+            expect(link.tabIndex).toBe(0);
+            expect(link.textContent.trim()).toBe(['Home', 'About'][index]);
+        }
     });
 
     it('renders a railLabel as a second, rail-only label beside the full one', () => {
@@ -133,7 +165,9 @@ describe('LibSidenavNavComponent', () => {
         fixture.detectChanges();
 
         const [withRail, plain] = Array.from(
-            fixture.nativeElement.querySelectorAll('button[libListItem]') as NodeListOf<HTMLElement>,
+            fixture.nativeElement.querySelectorAll(
+                'button[libListItem]',
+            ) as NodeListOf<HTMLElement>,
         );
         const full = withRail.querySelector('.lib-sidenav-nav-label--has-rail');
         const short = withRail.querySelector('.lib-sidenav-nav-label--rail');
@@ -144,9 +178,9 @@ describe('LibSidenavNavComponent', () => {
         expect(plain.querySelector('.lib-sidenav-nav-label--has-rail')).toBeNull();
 
         const title = fixture.nativeElement.querySelector('.lib-sidenav-nav-expansion-title');
-        expect(
-            title.querySelector('.lib-sidenav-nav-label--has-rail')?.textContent?.trim(),
-        ).toBe('Closed Accounts');
+        expect(title.querySelector('.lib-sidenav-nav-label--has-rail')?.textContent?.trim()).toBe(
+            'Closed Accounts',
+        );
         expect(title.querySelector('.lib-sidenav-nav-label--rail')?.textContent?.trim()).toBe(
             'Closed',
         );
@@ -195,8 +229,6 @@ describe('LibSidenavNavComponent', () => {
     });
 
     it('onSecondaryActionClick emits with isSecondaryAction=true and prefers secondaryActionData', () => {
-        // We can't easily render isCollapsible sections in this unit test.
-        // Instead, verify the component method's contract directly.
         setup();
         const fixture = TestBed.createComponent(HostComponent);
         fixture.componentInstance.sections.set([{ title: 'Empty', items: [] }]);
@@ -229,6 +261,62 @@ describe('LibSidenavNavComponent', () => {
         expect(fixture.componentInstance.clicks[0].isSecondaryAction).toBe(true);
         // secondaryActionData takes priority over data
         expect(fixture.componentInstance.clicks[0].data).toEqual({ kind: 'menu' });
+    });
+
+    it('owns expanded rows and presentation dividers while keeping sibling actions native', () => {
+        setup();
+        const fixture = TestBed.createComponent(HostComponent);
+        const checking: LibSidenavNavItem = {
+            label: 'Checking',
+            data: { id: 1 },
+            secondaryActionIcon: 'more_vert',
+            secondaryActionData: { kind: 'menu' },
+        };
+        fixture.componentInstance.sections.set([
+            {
+                title: 'Accounts',
+                isCollapsible: true,
+                items: [
+                    { label: 'First subheader', isSubheader: true },
+                    checking,
+                    { label: 'Other accounts', isSubheader: true },
+                    { label: 'Savings', disabled: true },
+                ],
+            },
+        ]);
+        fixture.detectChanges();
+        const root: HTMLElement = fixture.nativeElement;
+        root.querySelector<HTMLButtonElement>('.lib-expansion-panel__header')!.click();
+        fixture.detectChanges();
+
+        expectListOwnership(root, 3);
+        const divider = root.querySelector('lib-list lib-divider')!;
+        expect(divider.getAttribute('role')).toBe('separator');
+        expect(divider.getAttribute('aria-orientation')).toBe('horizontal');
+        expect(divider.parentElement?.getAttribute('role')).toBe('listitem');
+        const primary = root.querySelector<HTMLButtonElement>('button[libListItem]')!;
+        const secondary = root.querySelector<HTMLButtonElement>(
+            '.lib-sidenav-nav-secondary-action',
+        )!;
+        expect(primary.parentElement).toBe(secondary.parentElement);
+        expect(primary.contains(secondary)).toBe(false);
+        expect(primary.textContent.trim()).toBe('Checking');
+        expect(secondary.getAttribute('aria-label')).toBe('More options for Checking');
+        for (const button of [primary, secondary]) {
+            expect(button.type).toBe('button');
+            expect(button.tabIndex).toBe(0);
+            expect(button.disabled).toBe(false);
+        }
+        primary.click();
+        secondary.click();
+        expect(fixture.componentInstance.clicks).toEqual([
+            { item: checking, data: checking.data },
+            { item: checking, data: checking.secondaryActionData, isSecondaryAction: true },
+        ]);
+        const disabled = root.querySelectorAll<HTMLButtonElement>('button[libListItem]')[1];
+        expect(disabled.disabled).toBe(true);
+        disabled.click();
+        expect(fixture.componentInstance.clicks.length).toBe(2);
     });
 
     it('uses the consumer trackBy for item identity, falling back to route then label+index', () => {
@@ -298,8 +386,6 @@ describe('LibSidenavNavComponent', () => {
         ]);
         fixture.detectChanges();
 
-        expect(
-            fixture.nativeElement.querySelector('.lib-sidenav-nav-section-trailing'),
-        ).toBeNull();
+        expect(fixture.nativeElement.querySelector('.lib-sidenav-nav-section-trailing')).toBeNull();
     });
 });

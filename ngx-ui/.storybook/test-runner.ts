@@ -1,6 +1,7 @@
 import type { TestRunnerConfig } from '@storybook/test-runner';
 import { getStoryContext, waitForPageReady } from '@storybook/test-runner';
 import { toMatchImageSnapshot } from 'jest-image-snapshot';
+import { prepareDisclosureKeyboard } from '../src/lib/components/base/lib-disclosure/lib-disclosure.browser.ts';
 
 /** Playwright's Page, without depending on playwright directly (pnpm strict). */
 type Page = Parameters<NonNullable<TestRunnerConfig['postVisit']>>[0];
@@ -484,45 +485,12 @@ async function sweepTextSpacing(page: Page, storyId: string): Promise<void> {
 }
 
 /**
- * Play-function failures did not fail this suite, and that made every
- * `await expect(...)` written in a play function across this library
- * decorative. Measured on this tree: an unconditional `throw` added to a
- * grid-table story left the run green. Two things had to line up for that.
- *
- * 1. `@storybook/test-runner` 0.24 does not surface a Storybook 10 play
- *    failure. The preview still emits `playFunctionThrewException`, but the
- *    `storyFinished` that follows reports `status: "success"`, and that is
- *    what the runner reads. So we listen for the exception ourselves.
- * 2. `jest.retryTimes(2)` (jest-retry-setup.js) then hid what we raised. On a
- *    retry the runner asks for the story that is *already* current, the
- *    preview answers `storyUnchanged`, and the play function does not re-run —
- *    so attempt two reports no failure and the suite goes green. A broken
- *    interaction cannot be flushed out by asking again, so a play failure is
- *    remembered per story id for the life of the worker and re-raised on every
- *    later attempt. Infrastructure flakes ("__test is not defined",
- *    mid-evaluation navigations) never emit this event and still get retried.
- *
- * OPT-IN, and that is a deliberate half-measure with a deadline on it.
- * Switching the gate on for every story turned the suite red immediately, on
- * five components this change does not touch:
- *
- *   base-command-bar--panel-below-explicit-open   panel top 58 < bar bottom 63
- *   base-disclosure--keyboard-operation           expected false to be true
- *   base-grid-calendar--fit-month-at-768          \
- *   base-object-cell--*                            > load-sensitive; these
- *   base-capacity-meter--*                        /  three did not reproduce
- *                                                    on a second full run
- *
- * Those assertions have never actually run as gates, so nobody knows whether
- * they describe broken components or stale expectations, and answering that
- * for five components is its own piece of work. Turning the gate on globally
- * here would have landed a red — and partly flaky — suite. So stories opt in
- * with `parameters: { playGate: true }`, and the list above is the backlog:
- * fix each story (or the component behind it), opt it in, delete its line.
- * When the list is empty, make the gate the default and delete the parameter.
+ * The preview emits play/render exceptions even when `storyFinished` reports
+ * success to the test-runner. Capture both events so every story's assertions
+ * fail the gate, before screenshots or other checks run. Jest retries must stay
+ * disabled: revisiting the current story can return `storyUnchanged` without
+ * replaying interactions or evaluating a fresh accessibility report.
  */
-const playFailuresByStory = new Map<string, string>();
-
 function installPlayFailureListener(): void {
     const w = window as unknown as {
         __ngxUiPlayHookInstalled?: boolean;
@@ -569,7 +537,7 @@ function installPlayFailureListener(): void {
  * this container pinned with `taskset -c 0,1`) axe is still running, so the
  * preview reloaded itself between `__test` and `postVisit`. The reload drops
  * the test-runner's injected globals, and nothing re-injects them — so the
- * story and every later one in the same file fail, retries included.
+ * story and every later one in the same file fail.
  * Captured over CDP: a `reload` navigation initiated from `teardown` in
  * `sb-preview/runtime.js`.
  *
@@ -603,10 +571,48 @@ function applyGlobalsOnce([lookValue, modeValue, contrastValue]: readonly [
     });
 }
 
+const originalViewports = new WeakMap<Page, { width: number; height: number }>();
+
 const config: TestRunnerConfig = {
-    async preVisit(page) {
+    async preVisit(page, context) {
         await page.evaluate(installPlayFailureListener);
         await page.evaluate(applyGlobalsOnce, [look, mode, contrast] as const);
+        await prepareDisclosureKeyboard(page, context);
+        if (context.id === 'instrument-timeline--long-timeline') {
+            const installed = await page.evaluate(() => '__ngxUiKeyboardPress' in window);
+            if (!installed) {
+                await page.exposeBinding('__ngxUiKeyboardPress', async (_source, key: unknown) => {
+                    if (key !== 'PageDown' && key !== 'Home' && key !== 'Tab') {
+                        throw new Error(`Unsupported timeline keyboard input: ${String(key)}`);
+                    }
+                    await page.keyboard.press(key);
+                });
+            }
+        }
+        // loadStory returns a PreparedStory; story-specific globals are stored
+        // in storyGlobals rather than the rendered context's globals field.
+        const story = await getStoryContext(page, context) as Awaited<ReturnType<typeof getStoryContext>> & {
+            storyGlobals?: Record<string, unknown>;
+        };
+        const viewport = story.storyGlobals?.['viewport'] as { value?: string; isRotated?: boolean } | undefined;
+        const options = story.parameters?.['viewport']?.options;
+        const styles = viewport?.value ? options?.[viewport.value]?.styles : undefined;
+        const current = page.viewportSize();
+        if (current && !originalViewports.has(page)) originalViewports.set(page, current);
+        const original = originalViewports.get(page);
+        if (styles) {
+            const pixels = (value: unknown): number => {
+                if (typeof value !== 'string' || !/^[1-9]\d*px$/.test(value)) {
+                    throw new Error(`Unsupported story viewport dimension: ${String(value)}`);
+                }
+                return Number.parseInt(value, 10);
+            };
+            const width = pixels(styles.width);
+            const height = pixels(styles.height);
+            await page.setViewportSize(viewport?.isRotated ? { width: height, height: width } : { width, height });
+        } else if (original) {
+            await page.setViewportSize(original);
+        }
     },
 
     async postVisit(page, context) {
@@ -617,6 +623,7 @@ const config: TestRunnerConfig = {
         // on a reloaded document is exactly how a stranded page used to be
         // reported as `globalThis.__getContext is not a function`, naming
         // the symptom instead of the failure.
+        //
         if (context.hasFailure) return;
 
         // `getStoryContext` is not a local lookup: it evaluates
@@ -633,17 +640,13 @@ const config: TestRunnerConfig = {
         // story whose interactions did not hold has nothing worth
         // screenshotting, and the error naming the assertion is the useful
         // output. See installPlayFailureListener for why this is needed.
-        if (storyContext.parameters?.['playGate'] === true) {
-            const playFailure = await page.evaluate(
-                () =>
-                    (window as unknown as { __ngxUiPlayFailure?: string | null })
-                        .__ngxUiPlayFailure,
-            );
-            if (playFailure) playFailuresByStory.set(context.id, playFailure);
-            const remembered = playFailuresByStory.get(context.id);
-            if (remembered) {
-                throw new Error(`Play function failed in ${context.id}:\n${remembered}`);
-            }
+        const playFailure = await page.evaluate(
+            () =>
+                (window as unknown as { __ngxUiPlayFailure?: string | null })
+                    .__ngxUiPlayFailure,
+        );
+        if (playFailure) {
+            throw new Error(`Play/render failed in ${context.id}:\n${playFailure}`);
         }
 
         // NOW wait, and note what this wait is for: it is for the SCREENSHOT.

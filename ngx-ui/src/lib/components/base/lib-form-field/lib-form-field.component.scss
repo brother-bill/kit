@@ -28,7 +28,8 @@
     min-height: 48px; // WCAG 2.5.8 target size
     padding: 0 0.75rem;
     border: 1px solid var(--lff-border);
-    border-radius: 8px;
+    // Shape token (see design-tokens.md); the fallback is today's corner.
+    border-radius: var(--lib-form-field-radius, 8px);
     background: transparent;
     color: var(--ui-on-surface);
     cursor: text;
@@ -175,7 +176,7 @@ textarea.lib-input {
     // Clearance between the control's bottom edge and the outline. The native
     // resize grip is painted inside the TEXTAREA's own bottom-right corner,
     // so with the control flush to the box that grip lands on the 1px border
-    // and inside the 8px corner radius — which is the "clipped drag handle".
+    // and inside the (default 8px) corner radius — which is the "clipped drag handle".
     --lff-ta-grip-clearance: 0.5rem;
 }
 

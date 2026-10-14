@@ -1,10 +1,14 @@
 // Framework-neutral card surface. No Angular Material dependency — all colors
 // come from the generated --ui-* token layer.
+//
+// Shape tokens: `--lib-card-radius` and `--lib-card-shadow` reshape every
+// appearance; each rule keeps today's value as its fallback, so an unset
+// token changes nothing. See design-tokens.md.
 
 .lib-card {
     display: block;
     box-sizing: border-box;
-    border-radius: 12px;
+    border-radius: var(--lib-card-radius, 12px);
     background-color: var(--ui-surface-container-low, var(--ui-surface));
     color: var(--ui-on-surface);
     overflow: hidden;
@@ -14,18 +18,21 @@
 
 .lib-card--outlined {
     border: 1px solid var(--ui-outline-variant);
-    box-shadow: none;
+    box-shadow: var(--lib-card-shadow, none);
 }
 
 .lib-card--raised {
     border: none;
-    box-shadow:
+    box-shadow: var(
+        --lib-card-shadow,
         0 1px 2px rgb(0 0 0 / 0.3),
-        0 1px 3px 1px rgb(0 0 0 / 0.15);
+        0 1px 3px 1px rgb(0 0 0 / 0.15)
+    );
 }
 
 .lib-card--filled {
     border: none;
+    box-shadow: var(--lib-card-shadow, none);
     background-color: var(--ui-surface-container-highest);
 }
 
@@ -82,15 +89,19 @@
     border: 1px solid color-mix(in srgb, var(--ui-outline-variant) 30%, transparent);
 
     // Subtle shadow for floating effect
-    box-shadow:
+    box-shadow: var(
+        --lib-card-shadow,
         0 4px 6px -1px rgb(0 0 0 / 0.1),
-        0 2px 4px -2px rgb(0 0 0 / 0.1);
+        0 2px 4px -2px rgb(0 0 0 / 0.1)
+    );
 
     // Dark mode adjustments
     @media (prefers-color-scheme: dark) {
         border: 1px solid color-mix(in srgb, var(--ui-outline-variant) 20%, transparent);
-        box-shadow:
+        box-shadow: var(
+            --lib-card-shadow,
             0 4px 6px -1px rgb(0 0 0 / 0.3),
-            0 2px 4px -2px rgb(0 0 0 / 0.2);
+            0 2px 4px -2px rgb(0 0 0 / 0.2)
+        );
     }
 }

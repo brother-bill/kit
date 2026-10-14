@@ -16,7 +16,6 @@ import {
 } from '@angular/core';
 import { NativeDateHelper, NATIVE_DATE_FORMATS } from './native-date-adapter';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
-import { LibCheckboxComponent } from '../lib-checkbox/lib-checkbox.component';
 import { Grid, GridRow, GridCell, GridCellWidget } from '@angular/aria/grid';
 import { CurrencyPipe, NgClass, formatCurrency, getCurrencySymbol } from '@angular/common';
 import { LOCALE_ID } from '@angular/core';
@@ -119,7 +118,6 @@ const READABLE_FLOOR_MIN_WIDTH = '(min-width: 64rem)';
     standalone: true,
     imports: [
         LibIconComponent,
-        LibCheckboxComponent,
         Grid,
         GridRow,
         GridCell,
@@ -982,28 +980,6 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         }
 
         this.selectedKeys.set(newKeys);
-        this.selectionChange.emit(newKeys);
-    }
-
-    /**
-     * Handle checkbox change in multi-select mode.
-     */
-    onCheckboxChange(cell: CalendarDayCell, event: Event): void {
-        event.stopPropagation();
-        if (cell.isEmpty) return;
-
-        const dateKey = cell.dateKey;
-        const keys = this.selectedKeys();
-        const newKeys = new Set(keys);
-
-        if (newKeys.has(dateKey)) {
-            newKeys.delete(dateKey);
-        } else {
-            newKeys.add(dateKey);
-        }
-
-        this.selectedKeys.set(newKeys);
-        this.selectionAnchor = dateKey;
         this.selectionChange.emit(newKeys);
     }
 

@@ -114,20 +114,56 @@ export const ReducedMotionSubtree: Story = {
  * across the close animation.
  */
 export const KeyboardOperation: Story = {
+    parameters: { playGate: true },
     play: async ({ canvasElement }) => {
-        const { expect, waitFor, userEvent } = await import('storybook/test');
+        const { expect, waitFor } = await import('storybook/test');
         const details = canvasElement.querySelector<HTMLDetailsElement>('details')!;
         const summary = canvasElement.querySelector<HTMLElement>('summary')!;
+        const view = summary.ownerDocument.defaultView as Window & {
+            __ngxUiDisclosureActivate?: (activation: 'Enter' | 'Space' | 'pointer') => Promise<void>;
+        };
 
-        summary.focus();
-        await expect(document.activeElement).toBe(summary);
+        // userEvent dispatches untrusted keyboard events and does not emulate
+        // summary's default activation. The browser harness supplies real input;
+        // never repair the test by adding keydown toggles to the directive.
+        const activate = view.__ngxUiDisclosureActivate;
+        if (!activate) {
+            throw new Error('KeyboardOperation requires prepareDisclosureKeyboard in the browser runner');
+        }
 
-        await userEvent.keyboard('{Enter}');
-        await waitFor(() => expect(details.open).toBe(true));
-        await expect(document.activeElement).toBe(summary);
+        let clicks = 0;
+        let trusted = true;
+        const onClick = (event: MouseEvent) => {
+            clicks++;
+            trusted &&= event.isTrusted;
+        };
+        summary.addEventListener('click', onClick);
+        try {
+            summary.focus();
+            await expect(summary.ownerDocument.activeElement).toBe(summary);
+            await expect(details.open).toBe(false);
 
-        await userEvent.keyboard(' ');
-        await waitFor(() => expect(details.open).toBe(false));
-        await expect(document.activeElement).toBe(summary);
+            const toggle = async (activation: 'Enter' | 'Space' | 'pointer', open: boolean) => {
+                const before = clicks;
+                await activate(activation);
+                // The JS fallback retains open=true until closing finishes.
+                await waitFor(() => expect(details.open).toBe(open));
+                // Also finish CSS/WAAPI motion before the next activation, so
+                // re-toggle cancellation cannot mask a duplicate toggle.
+                await Promise.all(details.getAnimations({ subtree: true }).map(a => a.finished));
+                await expect(details.open).toBe(open);
+                await expect(clicks).toBe(before + 1);
+                await expect(trusted).toBe(true);
+                await expect(summary.ownerDocument.activeElement).toBe(summary);
+            };
+
+            // Pointer activation also comes from the browser, and toggles once.
+            await toggle('pointer', true);
+            await toggle('pointer', false);
+            await toggle('Enter', true);
+            await toggle('Space', false);
+        } finally {
+            summary.removeEventListener('click', onClick);
+        }
     },
 };

@@ -5,7 +5,7 @@ import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibBtnDirective } from '../lib-button/lib-btn.directive';
 
 /**
- * `lib-command-bar` is a bottom-edge disclosure: a single input whose focus
+ * `lib-command-bar` composes a textbox and labelled region: input focus
  * expands a projected panel that grows upward (search ⇄ AI command bar in
  * tt-budget). Escape collapses and is consumed; outside pointerdown or focus
  * leaving the bar collapses it.
@@ -14,6 +14,7 @@ const meta: Meta<LibCommandBarComponent> = {
     title: 'Base/Command Bar',
     component: LibCommandBarComponent,
     tags: ['autodocs'],
+    parameters: { playGate: true },
     decorators: [moduleMetadata({ imports: [LibIconComponent, LibBtnDirective] })],
     render: () => ({
         template: `
@@ -85,18 +86,26 @@ export const PanelBelowExplicitOpen: Story = {
         const panel = canvasElement.querySelector<HTMLElement>('.lib-command-bar__panel')!;
 
         // Focus alone must NOT expand.
-        input.focus();
-        await new Promise(resolve => setTimeout(resolve, 100));
+        await userEvent.click(input);
         await expect(panel.hidden).toBe(true);
+        await expect(input).not.toHaveAttribute('aria-expanded');
+        await expect(input).toHaveAttribute('aria-controls', panel.id);
 
         // The explicit action opens it, dropping downward below the bar.
         const ask = canvasElement.querySelector<HTMLButtonElement>('[aria-label="Ask AI"]')!;
         await userEvent.click(ask);
         await waitFor(() => expect(panel.hidden).toBe(false));
-        const barRect = canvasElement
-            .querySelector<HTMLElement>('.lib-command-bar__bar')!
-            .getBoundingClientRect();
-        await expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(barRect.bottom - 1);
+        // Visibility changes before the entrance transform has settled. Wait
+        // for the actual animation state before measuring the final placement.
+        await waitFor(async () => {
+            await expect(panel.getAnimations().some(animation =>
+                animation.pending || animation.playState === 'running',
+            )).toBe(false);
+            const barRect = canvasElement
+                .querySelector<HTMLElement>('.lib-command-bar__bar')!
+                .getBoundingClientRect();
+            await expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(barRect.bottom - 1);
+        });
     },
 };
 
@@ -112,11 +121,13 @@ export const ExpandAndEscape: Story = {
 
         input.focus();
         await waitFor(() => expect(panel.hidden).toBe(false));
-        await expect(input.getAttribute('aria-expanded')).toBe('true');
+        await expect(input).not.toHaveAttribute('aria-expanded');
+        await expect(input).toHaveAttribute('aria-controls', panel.id);
+        await expect(document.activeElement).toBe(input);
 
-        input.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
-        );
+        const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        input.dispatchEvent(escape);
+        await expect(escape.defaultPrevented).toBe(true);
         await waitFor(() => expect(panel.hidden).toBe(true));
         await expect(document.activeElement).toBe(input); // focus never moved
     },

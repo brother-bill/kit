@@ -59,3 +59,40 @@ export const Small: Story = {
         `,
     }),
 };
+
+/**
+ * `--lib-btn-radius` reshapes every non-circular button — both densities and
+ * the FABs — while icon buttons stay circles. Unset, each keeps its own
+ * radius (20/14/16px). Asserted in a real browser because jsdom does not
+ * resolve `var()`; the themed host is not a look, so no VRT baseline.
+ */
+export const ShapeTokens: Story = {
+    parameters: { playGate: true, vrt: { disable: true } },
+    render: () => ({
+        template: `
+            <div style="display:flex;gap:8px;align-items:center">
+                <button libBtn appearance="filled" class="default-md">Default</button>
+                <button libBtn appearance="filled" size="sm" class="default-sm">Default</button>
+                <button libBtn appearance="fab" class="default-fab" aria-label="Default FAB">+</button>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;--lib-btn-radius:3px">
+                <button libBtn appearance="filled" class="themed-md">Themed</button>
+                <button libBtn appearance="filled" size="sm" class="themed-sm">Themed</button>
+                <button libBtn appearance="fab" class="themed-fab" aria-label="Themed FAB">+</button>
+                <button libBtn appearance="icon" class="themed-icon" aria-label="Themed icon">+</button>
+            </div>
+        `,
+    }),
+    play: async ({ canvasElement }) => {
+        const { expect } = await import('storybook/test');
+        const radius = (cls: string) =>
+            getComputedStyle(canvasElement.querySelector(`.${cls}`)!).borderTopLeftRadius;
+        await expect(radius('default-md')).toBe('20px');
+        await expect(radius('default-sm')).toBe('14px');
+        await expect(radius('default-fab')).toBe('16px');
+        await expect(radius('themed-md')).toBe('3px');
+        await expect(radius('themed-sm')).toBe('3px');
+        await expect(radius('themed-fab')).toBe('3px');
+        await expect(radius('themed-icon')).toBe('50%');
+    },
+};
