@@ -1,8 +1,11 @@
 {
     "extends": "./tsconfig.lib.json",
+    // Packaging exception: ng-packagr consumes built dependencies, guarded
+    // by the build script after Turbo ^build. Application/typecheck configs use source.
     "compilerOptions": {
         "paths": {
             "@singularity/contracts": ["libs/contracts/dist/src/index.d.ts"],
+            "@singularity/contracts/analytics-events": ["libs/contracts/dist/src/analytics-events.d.ts"],
             "@singularity/contracts/angular": ["libs/contracts/generated/angular/dist/types/singularity-contracts.d.ts"],
             "@singularity/contracts/category-keys": ["libs/contracts/dist/src/category-keys.d.ts"],
             "@singularity/contracts/assistant-tools": ["libs/contracts/dist/src/assistant-tools.d.ts"],
