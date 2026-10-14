@@ -1,6 +1,6 @@
 // apps/client-time/src/app/core/services/auth.service.ts
 import type { OnDestroy } from '@angular/core';
-import { Injectable, inject, Injector, PLATFORM_ID } from '@angular/core';
+import { Injectable, inject, Injector, PLATFORM_ID, runInInjectionContext } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import type { Observable, Subscription } from 'rxjs';
@@ -288,6 +288,36 @@ export class AuthService implements OnDestroy {
                 );
         }
         return this.generatedAuthService.refreshToken({});
+    }
+
+    /**
+     * Drops a session the server has refused to refresh: the interceptor calls
+     * this when `/auth/refresh` answers 401. Stored credentials go, and a
+     * signed-in user is published as signed out, then handed to
+     * `AuthConfig.onSessionExpired`. Never navigates by itself.
+     *
+     * Someone who was never signed in (a visitor on a public page whose
+     * session check was refused) changes nothing and triggers no callback. A
+     * session restore still running owns the answer and publishes it itself.
+     */
+    expireSession(): void {
+        if (this.destroyed) return;
+        this.sseToken = null;
+        this.sseTokenExpiry = null;
+        if (this.authConfig.tokenMode === 'bearer') {
+            localStorage.removeItem('accessToken');
+            localStorage.removeItem('refreshToken');
+        }
+        if (!this.isSignedInSubject.value || this.isRestoringSession$.value) return;
+
+        this.cancelRestore();
+        this.isRestoringSession$.next(true);
+        this.currentUserSubject.next(null);
+        this.isSignedInSubject.next(false);
+        this.settleSessionRestore();
+
+        const onSessionExpired = this.authConfig.onSessionExpired;
+        if (onSessionExpired) runInInjectionContext(this.injector, onSessionExpired);
     }
 
     signInWithGoogle(): void {
