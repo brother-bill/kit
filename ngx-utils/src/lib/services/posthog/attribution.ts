@@ -1,4 +1,4 @@
-import { ATTRIBUTION_PARAMS } from '@singularity/contracts';
+import { ATTRIBUTION_PARAMS } from '@singularity/contracts/analytics-events';
 import posthog from 'posthog-js';
 
 const STORAGE_KEY = 'singularity.analytics.attribution';

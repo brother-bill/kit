@@ -4,6 +4,12 @@ Shared Angular utilities, including privacy-safe PostHog analytics.
 
 ## Analytics
 
+Analytics contracts come from `@singularity/contracts/analytics-events`; funnel
+event names and property types remain type-only imports. The public ngx-utils
+barrel and `ClientFunnelEvent` API are unchanged. Both package build configurations
+resolve this dependency to `libs/contracts/dist/src/analytics-events.d.ts`,
+keeping dependency source out of ng-packagr.
+
 Provide `UTILS_CONFIG` with `POSTHOG_KEY` and `POSTHOG_HOST`, then run
 `posthogProvider()` through an Angular app initializer. Analytics is a no-op
 in development and on the server; SDK failures never interrupt the app.
@@ -79,8 +85,27 @@ Run production last before `test:packaging`: development intentionally uses full
 Angular compilation, whereas the published production package must retain
 partial declarations for the consumer linker. Packaging tests inspect compiler
 inputs, dependency declaration resolution, all public exports, consumer
-TypeScript diagnostics, external imports and partial Angular output. E2E is
+TypeScript diagnostics (including typed client event capture with declaration
+checking enabled), external imports and partial Angular output. The consumer
+uses only emitted workspace declarations and installed peer declarations.
+Runtime checks require the narrow analytics import and reject contracts-root
+imports, bundled schemas and source/dist-relative dependency specifiers. E2E is
 left to CI for fleet jobs.
+
+## Marketing stats comparison (2026-10-14)
+
+After building prerequisites, `pnpm exec ng build --configuration production
+--stats-json` from `apps/tt-marketing` passed before and after this import change:
+480.53 kB initial, 124.35 kB estimated transfer, with identical emitted outputs.
+Before, attribution and PosthogService resolved through contracts root → generated
+schemas → Zod/Zodios. After, both resolve directly to `analytics-events.js`,
+which has no imports; root, schemas, Zod and Zodios disappear from stats inputs.
+The current consumer tree-shakes analytics from emitted browser outputs in both
+runs, so these results do not reproduce ticket 1's recorded budget failure or
+723,403 bytes of schemas/dependencies. Ticket 3 provides the final consumer gate.
+The production build still reports the analytics CommonJS warning and component
+style warnings for grid-table (11.16 kB) and grid-calendar (11.98 kB), each above
+its 10 kB warning budget; no error budget failed in this checkout.
 
 ## Confirmed failure and configuration boundary
 

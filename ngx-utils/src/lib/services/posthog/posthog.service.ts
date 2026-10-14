@@ -1,7 +1,7 @@
 import { inject, Injectable, isDevMode, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { analyticsDistinctId, ATTRIBUTION_PARAMS } from '@singularity/contracts';
-import type { FUNNEL_EVENTS, FunnelEventProperties } from '@singularity/contracts';
+import { analyticsDistinctId, ATTRIBUTION_PARAMS } from '@singularity/contracts/analytics-events';
+import type { FUNNEL_EVENTS, FunnelEventProperties } from '@singularity/contracts/analytics-events';
 import posthog from 'posthog-js';
 import type { CaptureResult } from 'posthog-js';
 import { UTILS_CONFIG } from '../../utils-config.token';
