@@ -11,9 +11,6 @@ import { PosthogService, sanitisePosthogEvent } from './posthog.service';
 vi.mock('@angular/core', async (original) => ({
     ...await original<typeof AngularCore>(), isDevMode: vi.fn(() => false),
 }));
-vi.mock('posthog-js', () => ({ default: {
-    init: vi.fn(), identify: vi.fn(), reset: vi.fn(), capture: vi.fn(), opt_out_capturing: vi.fn(), get_distinct_id: vi.fn(() => 'anonymous'),
-} }));
 
 function create(config: Partial<UtilsConfig> = {}, platform = 'browser') {
     TestBed.configureTestingModule({ providers: [

@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import posthog from 'posthog-js';
 import { captureAttributionFromUrl, consumeHandoffParams, decorateAppUrl, readAttribution } from './attribution';
 
-vi.mock('posthog-js', () => ({ default: { get_distinct_id: vi.fn(() => 'anonymous') } }));
 beforeEach(() => {
+    vi.mocked(posthog.get_distinct_id).mockReset().mockReturnValue('anonymous');
     window.localStorage.clear();
     Object.defineProperty(navigator, 'doNotTrack', { configurable: true, value: undefined });
     Object.defineProperty(navigator, 'globalPrivacyControl', { configurable: true, value: false });
