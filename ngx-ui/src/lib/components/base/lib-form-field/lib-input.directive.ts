@@ -12,7 +12,6 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgControl, Validators } from '@angular/forms';
-import { merge } from 'rxjs';
 import {
     LIB_FORM_FIELD_CONTROL,
     NATIVE_ALWAYS_FILLED_INPUT_TYPES,
@@ -79,7 +78,7 @@ export class LibInputDirective implements LibFormFieldControl, OnInit {
     readonly focused = this._focused.asReadonly();
 
     // A single re-evaluation tick, bumped whenever live control state may have
-    // changed (typing, blur/touch, value/status changes). The derived signals
+    // changed (typing, blur/touch, unified control events). The derived signals
     // read the *current* NgControl state, so they stay correct for reactive,
     // template, and programmatic updates without reading the DOM mid-CD.
     private readonly tick = signal(0);
@@ -126,11 +125,11 @@ export class LibInputDirective implements LibFormFieldControl, OnInit {
 
     ngOnInit(): void {
         // Subscribe here, not in the constructor: a FormControlName's underlying
-        // control (and its value/statusChanges) isn't bound until after init, so a
+        // control (and its unified events) isn't bound until after init, so a
         // constructor-time subscription would attach to `null` and never fire.
         const control = this.ngControl?.control;
         if (!control) return;
-        merge(control.valueChanges, control.statusChanges)
+        control.events
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => this.refresh());
     }

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
-import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { describe, it, expect } from 'vitest';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { describe, it, expect, vi } from 'vitest';
 import { LibFormFieldComponent } from './lib-form-field.component';
 import { LibInputDirective } from './lib-input.directive';
 import { LibLabelComponent, LibHintComponent, LibErrorComponent } from './lib-form-field-parts';
@@ -27,6 +27,33 @@ import { LibLabelComponent, LibHintComponent, LibErrorComponent } from './lib-fo
 })
 class HostComponent {
     email = new FormControl('', { validators: [Validators.required], nonNullable: true });
+}
+
+@Component({
+    standalone: true,
+    imports: [
+        ReactiveFormsModule,
+        LibFormFieldComponent,
+        LibInputDirective,
+        LibLabelComponent,
+        LibHintComponent,
+        LibErrorComponent,
+    ],
+    template: `
+        <form [formGroup]="form">
+            <lib-form-field>
+                <lib-label>Email</lib-label>
+                <input libInput type="email" formControlName="email" />
+                <lib-hint>required</lib-hint>
+                <lib-error>Invalid</lib-error>
+            </lib-form-field>
+        </form>
+    `,
+})
+class FormGroupHostComponent {
+    form = new FormGroup({
+        email: new FormControl('', { validators: [Validators.required], nonNullable: true }),
+    });
 }
 
 describe('LibFormFieldComponent + LibInputDirective', () => {
@@ -77,6 +104,88 @@ describe('LibFormFieldComponent + LibInputDirective', () => {
         input().dispatchEvent(new Event('blur'));
         fixture.detectChanges();
         expect(field().classList.contains('lib-form-field--invalid')).toBe(true);
+    });
+
+    it('refreshes validation when a FormControl is marked touched directly', async () => {
+        const { fixture, field, input } = setup();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(field().classList.contains('lib-form-field--invalid')).toBe(false);
+        expect(input().getAttribute('aria-invalid')).toBeNull();
+
+        fixture.componentInstance.email.markAsTouched();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(field().classList.contains('lib-form-field--invalid')).toBe(true);
+        expect(input().getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('shows and clears errors for touched-only changes from a FormGroup', async () => {
+        TestBed.configureTestingModule({ imports: [FormGroupHostComponent] });
+        const fixture = TestBed.createComponent(FormGroupHostComponent);
+        fixture.detectChanges();
+        // Finish the initial afterNextRender refresh before changing touch state.
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const { form } = fixture.componentInstance;
+        const control = form.controls.email;
+        const field = fixture.nativeElement.querySelector('lib-form-field') as HTMLElement;
+        const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+        const label = fixture.nativeElement.querySelector('label') as HTMLLabelElement;
+        const subscript = field.querySelector('.lib-form-field__subscript') as HTMLElement;
+        const valueChanged = vi.fn();
+        const statusChanged = vi.fn();
+        const valueSubscription = control.valueChanges.subscribe(valueChanged);
+        const statusSubscription = control.statusChanges.subscribe(statusChanged);
+
+        expect(control.value).toBe('');
+        expect(control.status).toBe('INVALID');
+        expect(control.pristine).toBe(true);
+        expect(control.untouched).toBe(true);
+        expect(field.classList.contains('lib-form-field--invalid')).toBe(false);
+        expect(input.getAttribute('aria-invalid')).toBeNull();
+        expect(label.getAttribute('for')).toBe(input.id);
+        expect(subscript.querySelector('lib-hint')?.textContent).toBe('required');
+        expect(subscript.querySelector('lib-error')).toBeNull();
+
+        form.markAllAsTouched();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(control.touched).toBe(true);
+        expect(control.pristine).toBe(true);
+        expect(control.value).toBe('');
+        expect(control.status).toBe('INVALID');
+        expect(valueChanged).not.toHaveBeenCalled();
+        expect(statusChanged).not.toHaveBeenCalled();
+        expect(field.classList.contains('lib-form-field--invalid')).toBe(true);
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        const error = subscript.querySelector('lib-error') as HTMLElement;
+        expect(error).not.toBeNull();
+        expect(error.textContent).toBe('Invalid');
+        expect(error.getAttribute('role')).toBe('alert');
+        expect(error.getAttribute('aria-live')).toBe('polite');
+        expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(error.id);
+        expect(subscript.querySelector('lib-hint')).toBeNull();
+
+        control.markAsUntouched();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(control.untouched).toBe(true);
+        expect(control.pristine).toBe(true);
+        expect(control.value).toBe('');
+        expect(control.status).toBe('INVALID');
+        expect(valueChanged).not.toHaveBeenCalled();
+        expect(statusChanged).not.toHaveBeenCalled();
+        expect(field.classList.contains('lib-form-field--invalid')).toBe(false);
+        expect(input.getAttribute('aria-invalid')).toBeNull();
+        expect(subscript.querySelector('lib-hint')?.textContent).toBe('required');
+        expect(subscript.querySelector('lib-error')).toBeNull();
+        expect(label.getAttribute('for')).toBe(input.id);
+        valueSubscription.unsubscribe();
+        statusSubscription.unsubscribe();
     });
 
     /**
