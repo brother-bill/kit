@@ -1,0 +1,11 @@
+{
+    "extends": "./tsconfig.lib.json",
+    // Packaging exception: ng-packagr consumes built dependencies, guarded
+    // by the build script after Turbo ^build. Application/typecheck configs use source.
+    "compilerOptions": {
+        "paths": {
+            "@singularity/ngx-ui": ["dist/libs/ngx-ui/types/singularity-ngx-ui.d.ts"],
+            "@singularity/ngx-utils": ["dist/libs/ngx-utils/types/singularity-ngx-utils.d.ts"]
+        }
+    }
+}
