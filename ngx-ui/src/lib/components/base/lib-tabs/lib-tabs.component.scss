@@ -44,7 +44,7 @@
     &:focus-visible {
         outline: 2px solid var(--ui-primary);
         outline-offset: -2px;
-        border-radius: 4px;
+        border-radius: var(--lib-tabs-focus-radius, 4px);
     }
 }
 
@@ -74,4 +74,10 @@
     from {
         opacity: 0;
     }
+}
+
+// Retro forces square corners on all buttons with !important. Keep its
+// inherited button radius as the default, while allowing this focus-only token.
+html.look-retro .lib-tabs__tab:focus-visible {
+    border-radius: var(--lib-tabs-focus-radius, var(--button-radius, 0px)) !important;
 }

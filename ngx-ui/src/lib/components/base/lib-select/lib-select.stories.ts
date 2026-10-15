@@ -138,21 +138,109 @@ export const FlushWithPrefixedField: Story = {
  */
 export const ShapeTokens: Story = {
     parameters: { playGate: true, vrt: { disable: true } },
+    render: () => ({
+        template: `
+            <button type="button" class="focus-start">Start keyboard check</button>
+            <lib-form-field style="width:320px;--lib-select-panel-shadow:none;--lib-select-option-active-outline:9px dotted red">
+                <lib-label>Account</lib-label>
+                <lib-select value="checking" placeholder="Choose an account">
+                    <lib-option value="checking">Checking</lib-option>
+                    <lib-option value="savings">Savings</lib-option>
+                </lib-select>
+            </lib-form-field>
+        `,
+    }),
     play: async ({ canvasElement }) => {
         const { expect, userEvent, waitFor } = await import('storybook/test');
-        await userEvent.click(canvasElement.querySelector<HTMLInputElement>('.lib-select__trigger')!);
-        await waitFor(() => expect(document.querySelector('.lib-select__panel--open')).toBeTruthy());
-        const panel = document.querySelector<HTMLElement>('.lib-select__panel--open')!;
-        const option = panel.querySelector<HTMLElement>('.lib-option')!;
-        const radius = (el: Element) => getComputedStyle(el).borderTopLeftRadius;
-        await expect(radius(panel)).toBe('8px');
-        await expect(radius(option)).toBe('6px');
+        const root = document.documentElement;
+        const rootStyle = root.getAttribute('style');
+        let pane: HTMLElement | undefined;
+        let paneStyle: string | null = null;
+        try {
+            await userEvent.click(canvasElement.querySelector<HTMLButtonElement>('.focus-start')!);
+            await userEvent.tab();
+            await expect(canvasElement.querySelector('.lib-select__trigger')!).toHaveFocus();
+            await userEvent.keyboard('{ArrowDown}');
+            await waitFor(() => expect(document.querySelector('.lib-select__panel--open')).toBeTruthy());
+            const panel = document.querySelector<HTMLElement>('.lib-select__panel--open')!;
+            pane = panel.closest<HTMLElement>('.lib-select-overlay')!;
+            paneStyle = pane.getAttribute('style');
+            const [selected, unselected] = Array.from(panel.querySelectorAll<HTMLElement>('.lib-option'));
+            const radius = (el: Element) => getComputedStyle(el).borderTopLeftRadius;
+            await userEvent.keyboard('{Home}');
+            await waitFor(() => expect(selected).toHaveAttribute('data-active', 'true'));
+            await expect(selected).toHaveAttribute('aria-selected', 'true');
+            await expect(radius(panel)).toBe('8px');
+            await expect(radius(selected)).toBe('6px');
+            await expect(getComputedStyle(panel).boxShadow).toBe(
+                'rgba(0, 0, 0, 0.2) 0px 4px 6px -1px, rgba(0, 0, 0, 0.15) 0px 2px 4px -2px',
+            );
+            await expect(getComputedStyle(selected).outlineStyle).toBe('none');
+            const bar = getComputedStyle(selected).boxShadow;
+            await expect(bar).toContain('inset');
+            await expect(bar).toContain('3px');
+            const selectedText = getComputedStyle(selected).color;
+            const bounds = panel.getBoundingClientRect();
+            const probe = document.createElement('span');
+            probe.style.backgroundColor = 'var(--ui-surface-container-highest)';
+            pane.append(probe);
+            const activeBackground = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            await waitFor(() => expect(getComputedStyle(selected).backgroundColor).toBe(activeBackground));
 
-        const pane = panel.closest<HTMLElement>('.lib-select-overlay')!;
-        pane.style.setProperty('--lib-select-panel-radius', '2px');
-        pane.style.setProperty('--lib-select-option-radius', '1px');
-        await expect(radius(panel)).toBe('2px');
-        await expect(radius(option)).toBe('1px');
+            await userEvent.keyboard('{End}');
+            await waitFor(() => expect(unselected).toHaveAttribute('data-active', 'true'));
+            await expect(getComputedStyle(unselected).outlineStyle).toBe('none');
+            await waitFor(() => expect(getComputedStyle(unselected).backgroundColor).toBe(activeBackground));
+            await userEvent.keyboard('{Home}');
+            await waitFor(() => expect(selected).toHaveAttribute('data-active', 'true'));
+
+            // Trigger ancestor overrides above cannot reach the overlay; document values can.
+            root.style.setProperty('--lib-select-panel-shadow', 'none');
+            root.style.setProperty('--lib-select-option-active-outline', '2px solid rgb(123, 45, 67)');
+            await expect(getComputedStyle(panel).boxShadow).toBe('none');
+            const assertActiveOutline = async (option: HTMLElement, color = 'rgb(123, 45, 67)') => {
+                const style = getComputedStyle(option);
+                await expect(style.outlineStyle).toBe('solid');
+                await expect(style.outlineWidth).toBe('2px');
+                await expect(style.outlineColor).toBe(color);
+                await expect(style.outlineOffset).toBe('-4px');
+            };
+            await assertActiveOutline(selected);
+            await expect(getComputedStyle(selected).boxShadow).toBe(bar);
+            await expect(getComputedStyle(selected).color).toBe(selectedText);
+            pane.style.setProperty('--lib-select-panel-shadow', 'rgb(12, 34, 56) 4px 4px 0px 0px');
+            pane.style.setProperty('--lib-select-panel-radius', '2px');
+            pane.style.setProperty('--lib-select-option-radius', '1px');
+            // Override the document outline on the pane too.
+            pane.style.setProperty('--lib-select-option-active-outline', '2px solid rgb(67, 45, 123)');
+            await assertActiveOutline(selected, 'rgb(67, 45, 123)');
+            await expect(getComputedStyle(panel).boxShadow).toBe('rgb(12, 34, 56) 4px 4px 0px 0px');
+            await expect(radius(panel)).toBe('2px');
+            await expect(radius(selected)).toBe('1px');
+            await expect(panel.getBoundingClientRect().width).toBe(bounds.width);
+            await expect(panel.getBoundingClientRect().height).toBe(bounds.height);
+            await userEvent.keyboard('{End}');
+            await waitFor(() => expect(unselected).toHaveAttribute('data-active', 'true'));
+            await expect(unselected).toHaveAttribute('aria-selected', 'false');
+            await expect(selected).toHaveAttribute('aria-selected', 'true');
+            await assertActiveOutline(unselected, 'rgb(67, 45, 123)');
+            await waitFor(() => expect(getComputedStyle(unselected).backgroundColor).toBe(activeBackground));
+            await expect(getComputedStyle(unselected).boxShadow).toBe('none');
+            await expect(getComputedStyle(selected).outlineStyle).toBe('none');
+            await expect(getComputedStyle(selected).boxShadow).toBe(bar);
+        } finally {
+            if (rootStyle === null) root.removeAttribute('style');
+            else root.setAttribute('style', rootStyle);
+            if (pane) {
+                if (paneStyle === null) pane.removeAttribute('style');
+                else pane.setAttribute('style', paneStyle);
+            }
+            (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', {
+                key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true,
+            } as KeyboardEventInit));
+            await waitFor(() => expect(document.querySelector('.lib-select__panel--open')).toBeFalsy());
+        }
     },
 };
 
