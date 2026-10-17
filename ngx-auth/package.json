@@ -4,7 +4,7 @@
     "private": true,
     "scripts": {
         "typecheck": "node ../../scripts/check-library-freshness.mjs --generated-only && tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
-        "build": "node ../../scripts/check-library-freshness.mjs --consumer libs/ngx-auth --tsconfig tsconfig.lib.prod.json && ng build ngx-auth",
+        "build": "node ../../scripts/check-library-freshness.mjs --consumer libs/ngx-auth --tsconfig tsconfig.lib.prod.json && node ../../scripts/library-build-receipt.mjs build --package @singularity/ngx-auth -- ng build ngx-auth",
         "lint": "eslint .",
         "test": "node ../../scripts/check-library-freshness.mjs --generated-only && ng test --watch=false",
         "test:watch": "node ../../scripts/check-library-freshness.mjs --generated-only && ng test --watch",

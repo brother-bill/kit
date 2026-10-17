@@ -4,7 +4,7 @@
     "private": true,
     "scripts": {
         "typecheck": "node ../../scripts/check-library-freshness.mjs --generated-only && tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json && node ../../scripts/check-library-freshness.mjs --consumer libs/ngx-utils --tsconfig tsconfig.build.json && tsc --noEmit -p tsconfig.build.json && tsc --noEmit -p tsconfig.lib.prod.json",
-        "build": "node ../../scripts/check-library-freshness.mjs --consumer libs/ngx-utils --tsconfig tsconfig.lib.prod.json && ng build ngx-utils",
+        "build": "node ../../scripts/check-library-freshness.mjs --consumer libs/ngx-utils --tsconfig tsconfig.lib.prod.json && node ../../scripts/library-build-receipt.mjs build --package @singularity/ngx-utils -- ng build ngx-utils",
         "test:packaging": "node ../../scripts/check-library-freshness.mjs --package @singularity/ngx-utils && node --test scripts/angular-package.test.mjs",
         "lint": "eslint .",
         "test": "node ../../scripts/check-library-freshness.mjs --generated-only && ng test --watch=false",

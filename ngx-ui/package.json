@@ -4,7 +4,7 @@
     "private": true,
     "scripts": {
         "typecheck": "node ../../scripts/check-library-freshness.mjs --generated-only && tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
-        "build": "node ../../scripts/check-library-freshness.mjs --generated-only && ng-packagr -p ng-package.json",
+        "build": "node ../../scripts/check-library-freshness.mjs --generated-only && node ../../scripts/library-build-receipt.mjs build --package @singularity/ngx-ui -- ng-packagr -p ng-package.json",
         "storybook": "ng run ngx-ui:storybook",
         "build-storybook": "node ../../scripts/check-library-freshness.mjs --generated-only && ng run ngx-ui:build-storybook",
         "test-storybook:dev": "test-storybook --url http://localhost:6006",
