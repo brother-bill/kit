@@ -137,6 +137,7 @@ export * from './lib/a11y/table.rule';
 export * from './lib/components/game/lib-game-menu';
 export * from './lib/components/game/lib-game-typed-text/lib-game-typed-text.component';
 export * from './lib/components/game/lib-game-button/lib-game-button.directive';
+export * from './lib/components/game/lib-game-range/lib-game-range.directive';
 
 // ========================================
 // Browser-API Services (require window/navigator)

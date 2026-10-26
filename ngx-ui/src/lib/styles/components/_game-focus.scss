@@ -1,0 +1,134 @@
+/**
+ * The game focus ring, app-wide — OPT-IN.
+ *
+ * `libGameBtn` and `libGameRange` draw their own ring. A game screen also has
+ * native fields, roving list rows, tabs and sliders that are not lib game
+ * controls, and a pad player must see the cursor on every one of them. This
+ * mixin emits the same ring (`--lib-game-ring-*`, `--lib-game-ring-color`)
+ * for everything focusable, keyed on what an element IS rather than which
+ * class it remembered:
+ *
+ * - a native control, an element with an interactive ARIA role, or a tab
+ *   stop (`tabindex` other than -1);
+ * - an element marked `[data-lib-cursor]` (or one of `$cursor`): a roving row
+ *   focused from code (`tabindex="-1"`) that has no interactive role;
+ * - never a `canvas` (a game view draws its own indicator), a CDK container
+ *   or focus-trap anchor, an element marked `[data-lib-focus-target]` (or one
+ *   of `$exempt`: a panel or heading focus is parked on so keys land there,
+ *   which is not a cursor), or an `aria-activedescendant` composite, whose
+ *   cursor is its active option.
+ *
+ * Why `:focus`, inset and `!important`: see _game-button.scss.
+ *
+ * It is opt-in, not part of `look()`, because it changes every focusable
+ * element on the page and replaces `:focus-visible` with `:focus`: right for
+ * a game a gamepad drives, wrong for a form app whose pointer users expect no
+ * ring after a click. Include it once, at the root of the app's styles:
+ *
+ * ```scss
+ * @use '@singularity/ngx-ui/styles/themes/retro' as theme;
+ * @include theme.game-focus-ring();
+ * ```
+ *
+ * `$cursor` and `$exempt` take extra selectors (strings) for an app's own
+ * markers. `$within` takes container selectors (a dialog pane, say) inside
+ * which ANYTHING that takes focus is a cursor, whatever its role.
+ */
+
+$-interactive-roles: (
+    'button',
+    'checkbox',
+    'combobox',
+    'gridcell',
+    'link',
+    'menuitem',
+    'menuitemcheckbox',
+    'menuitemradio',
+    'option',
+    'radio',
+    'scrollbar',
+    'searchbox',
+    'slider',
+    'spinbutton',
+    'switch',
+    'tab',
+    'textbox',
+    'treeitem'
+);
+
+@function -join($list) {
+    $out: '';
+    @each $item in $list {
+        @if $out == '' {
+            $out: $item;
+        } @else {
+            $out: '#{$out}, #{$item}';
+        }
+    }
+    @return $out;
+}
+
+/// The ARIA roles the ring treats as interactive (exposed so an app's lint
+/// rule or spec can be held to the same list).
+@function game-focus-roles() {
+    @return $-interactive-roles;
+}
+
+@mixin game-focus-ring($cursor: (), $exempt: (), $within: ()) {
+    $targets: (
+        'button',
+        'a[href]',
+        'input',
+        'select',
+        'textarea',
+        'summary',
+        "[contenteditable='true']",
+        "[tabindex]:not([tabindex='-1'])",
+        '[data-lib-cursor]'
+    );
+    @each $role in $-interactive-roles {
+        $targets: append($targets, "[role='#{$role}']", comma);
+    }
+    @each $extra in $cursor {
+        $targets: append($targets, $extra, comma);
+    }
+
+    $skip: (
+        'canvas',
+        'cdk-dialog-container',
+        '.cdk-visually-hidden',
+        '[data-lib-focus-target]',
+        '[aria-activedescendant]'
+    );
+    @each $extra in $exempt {
+        $skip: append($skip, $extra, comma);
+    }
+
+    $rings: (':is(#{-join($targets)}):focus:not(#{-join($skip)})');
+    @each $scope in $within {
+        $rings: append($rings, '#{$scope} :focus:not(#{-join($skip)})', comma);
+    }
+
+    #{-join($rings)} {
+        outline: var(--lib-game-ring-width, 2px) solid
+            var(--lib-game-ring-color, var(--lib-game-btn-focus-ring, currentColor)) !important;
+        outline-offset: var(--lib-game-ring-offset, -3px) !important;
+
+        // Windows High Contrast: the system's own focus colour.
+        @media (forced-colors: active) {
+            outline-color: Highlight !important;
+        }
+    }
+
+    // What the ring deliberately skips is not a cursor, so the browser's own
+    // outline goes too, once, here: a focus TARGET, and a composite that
+    // keeps DOM focus on itself and moves `aria-activedescendant` instead
+    // (its cursor is the active option's own highlight).
+    $no-ring: ('[data-lib-focus-target]:focus', '[aria-activedescendant]:focus');
+    @each $extra in $exempt {
+        $no-ring: append($no-ring, '#{$extra}:focus', comma);
+    }
+    #{-join($no-ring)} {
+        outline: none;
+    }
+}

@@ -1,0 +1,36 @@
+/**
+ * Game Range styles.
+ *
+ * Drives `<input type="range" libGameRange>`: a native range input (arrow
+ * keys, and a pad's left/right through the app's focus handling, adjust it)
+ * wearing the game look. Tokens, every one with an inline fallback:
+ *
+ *   --lib-game-range-accent       (track fill and thumb; default: the game
+ *                                  button's focus-ring colour)
+ *   --lib-game-range-min-height   (target size; default 24px, WCAG 2.5.8)
+ *
+ * Focus is the game ring (`--lib-game-ring-*`, see _game-button.scss): the
+ * same `:focus` inset outline as a game button, for the same gamepad reason.
+ */
+
+@mixin game-range-component() {
+    .lib-game-range {
+        accent-color: var(--lib-game-range-accent, var(--lib-game-btn-focus-ring, currentColor));
+        min-height: var(--lib-game-range-min-height, 24px);
+        cursor: pointer;
+
+        &:focus {
+            outline: var(--lib-game-ring-width, 2px) solid var(--lib-game-btn-focus-ring, currentColor) !important;
+            outline-offset: var(--lib-game-ring-offset, -3px) !important;
+
+            @media (forced-colors: active) {
+                outline-color: Highlight !important;
+            }
+        }
+
+        &:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+    }
+}

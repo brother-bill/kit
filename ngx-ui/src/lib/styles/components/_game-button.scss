@@ -5,26 +5,72 @@
  * are CSS custom properties so consumers can override per-app:
  *
  *   --lib-game-btn-bg
+ *   --lib-game-btn-bg-hover             (pointer hover fill; default: no change)
  *   --lib-game-btn-color
  *   --lib-game-btn-border-color
  *   --lib-game-btn-border-width
  *   --lib-game-btn-radius
- *   --lib-game-btn-font-family
- *   --lib-game-btn-font-size
+ *   --lib-game-btn-font-family          (default: inherited from the context)
+ *   --lib-game-btn-font-size            (default: inherited from the context)
+ *   --lib-game-btn-line-height          (default: inherited from the context)
  *   --lib-game-btn-padding
  *   --lib-game-btn-min-height
- *   --lib-game-btn-focus-ring
+ *   --lib-game-btn-focus-ring           (ring colour)
  *   --lib-game-btn-active-x             (press offset on :active, default 1px)
  *   --lib-game-btn-active-y             (press offset on :active, default 1px)
+ *   --lib-game-btn-display              (default inline-flex)
+ *   --lib-game-btn-gap                  (between icon and label; default 0.5em)
  *
- * Per-variant tokens (data-variant="primary|secondary|ghost"):
+ * Per-variant tokens (data-variant="primary|secondary|ghost|card"):
  *
- *   --lib-game-btn-bg-primary       (filled background)
- *   --lib-game-btn-color-primary    (text on filled background)
+ *   --lib-game-btn-bg-primary           (filled background)
+ *   --lib-game-btn-bg-primary-hover
+ *   --lib-game-btn-color-primary        (text on filled background)
+ *   --lib-game-btn-border-color-primary (default: transparent)
+ *   --lib-game-btn-border-width-primary
+ *   --lib-game-btn-radius-primary
+ *   --lib-game-btn-card-padding         (a choice tile: block layout, left text)
+ *   --lib-game-btn-card-gap
+ *   --lib-game-btn-card-border-width
+ *   --lib-game-btn-card-radius
+ *
+ * Selected (`aria-pressed="true"`: a toggle, or the picked card of a set):
+ *
+ *   --lib-game-btn-bg-selected
+ *   --lib-game-btn-bg-selected-hover
+ *   --lib-game-btn-border-color-selected
+ *   --lib-game-btn-color-selected
+ *
+ * The focus ring (shared with `game-focus-ring()` in _game-focus.scss):
+ *
+ *   --lib-game-ring-width               (default 2px)
+ *   --lib-game-ring-offset              (default -3px: INSIDE the border box)
+ *   --lib-game-ring-clearance           (padding floor the ring needs; 6px)
+ *   --lib-game-ring-strong-width        (`.lib-game-focus-strong`; default 3px)
+ *   --lib-game-ring-strong-frame        (its dark flank; default 2px)
+ *   --lib-game-ring-strong-frame-color
  *
  * Every var() has an inline fallback so the button renders correctly without
  * any theme class on <html>. `.look-retro` / `.look-material` blocks set
  * richer defaults when present.
+ *
+ * ## Why the ring is `:focus`, inset, and `!important`
+ *
+ * A game is driven by a gamepad, and a pad press is neither a key nor a
+ * pointer event: the `element.focus()` LibGamepadService performs carries no
+ * modality `:focus-visible` recognises, so whether a `:focus-visible` ring
+ * paints is the browser's guess. A menu navigated by pad then has an audible
+ * cursor and an invisible one (WCAG 2.4.7). `:focus` is the cursor, always.
+ *
+ * An outline paints OUTSIDE the border box, into an ancestor's overflow
+ * region, and game panels are scrollers all the way down: a button flush
+ * with a scroller's edge lost the ring on that side. A negative offset paints
+ * it inside the border box, where no ancestor can clip it, and
+ * `--lib-game-ring-clearance` is the padding that keeps it off the label.
+ *
+ * `!important`, because the cursor is one look owned here: a component that
+ * restyles or removes it is the bug this exists to prevent. Restyle it with
+ * the tokens.
  */
 
 @mixin game-button-tokens() {
@@ -66,15 +112,20 @@
 @mixin game-button-component() {
     .lib-game-btn {
         appearance: none;
-        display: inline-flex;
+        display: var(--lib-game-btn-display, inline-flex);
         align-items: center;
         justify-content: center;
-        gap: 0.5em;
+        gap: var(--lib-game-btn-gap, 0.5em);
         cursor: pointer;
         text-align: center;
         text-decoration: none;
-        font-family: var(--lib-game-btn-font-family, inherit) !important;
-        font-size: var(--lib-game-btn-font-size, 1rem) !important;
+        // Inherited by default, like the rest of a game panel's text: the
+        // app's font reaches the button from its theme, not from a literal here.
+        font-family: var(--lib-game-btn-font-family, inherit);
+        font-size: var(--lib-game-btn-font-size, inherit);
+        font-weight: inherit;
+        font-style: inherit;
+        line-height: var(--lib-game-btn-line-height, inherit);
         padding: var(--lib-game-btn-padding, 10px 16px);
         min-height: var(--lib-game-btn-min-height, 44px); // WCAG 2.5.5 target size
         background: var(--lib-game-btn-bg, transparent);
@@ -84,15 +135,19 @@
         border-radius: var(--lib-game-btn-radius, 0);
         transition: transform var(--ui-motion-state), opacity var(--ui-motion-state);
         image-rendering: pixelated;
-        // Beat the retro theme's global `html.look-retro button { ... !important }`
-        // overrides so consumers' CSS-var values stick.
-        text-transform: none !important;
-        letter-spacing: normal !important;
-        box-shadow: none !important;
 
-        &:focus-visible {
-            outline: 2px solid var(--lib-game-btn-focus-ring, currentColor);
-            outline-offset: 2px;
+        &:hover:not(:disabled, [aria-disabled='true']) {
+            background: var(--lib-game-btn-bg-hover, var(--lib-game-btn-bg, transparent));
+        }
+
+        &:focus {
+            outline: var(--lib-game-ring-width, 2px) solid var(--lib-game-btn-focus-ring, currentColor) !important;
+            outline-offset: var(--lib-game-ring-offset, -3px) !important;
+
+            // Windows High Contrast: the system's own focus colour.
+            @media (forced-colors: active) {
+                outline-color: Highlight !important;
+            }
         }
 
         &:not(:disabled):not([aria-disabled='true']):active {
@@ -106,21 +161,105 @@
             );
         }
 
+        // `aria-disabled` is the disabled look on a button that must stay
+        // REACHABLE — one whose label is the point (a prize you cannot afford
+        // yet). `disabled` takes it out of the focus order, so the d-pad and
+        // a screen reader cannot land on it to read it.
         &:disabled,
         &[aria-disabled='true'] {
             cursor: not-allowed;
             opacity: 0.45;
         }
 
-        &[data-variant='primary'] {
+        // Variants are `:where()`-wrapped, so they weigh what the base class
+        // does: a component's own class can still adjust one button's layout
+        // or fill, as it could before it picked a variant. The STATES below
+        // (hover, selected, disabled, focus) keep their natural weight.
+        &:where([data-variant='primary']) {
             background: var(--lib-game-btn-bg-primary, var(--lib-game-btn-color, currentColor));
             color: var(--lib-game-btn-color-primary, var(--lib-game-btn-bg, transparent));
-            border-color: transparent;
+            border-color: var(--lib-game-btn-border-color-primary, transparent);
+            border-width: var(--lib-game-btn-border-width-primary, var(--lib-game-btn-border-width, 2px));
+            border-radius: var(--lib-game-btn-radius-primary, var(--lib-game-btn-radius, 0));
+
+            &:hover:not(:disabled, [aria-disabled='true']) {
+                background: var(
+                    --lib-game-btn-bg-primary-hover,
+                    var(--lib-game-btn-bg-primary, var(--lib-game-btn-color, currentColor))
+                );
+            }
         }
 
-        &[data-variant='ghost'] {
+        &:where([data-variant='ghost']) {
             border-color: transparent;
             background: transparent;
         }
+
+        // A choice tile: a bet side, a loot piece, anything a grid of cards
+        // offers. Block layout with room for several lines; hover, focus and
+        // selected are the button's own.
+        &:where([data-variant='card']) {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            justify-content: flex-start;
+            gap: var(--lib-game-btn-card-gap, 6px);
+            width: 100%;
+            padding: var(--lib-game-btn-card-padding, 10px 12px);
+            border-width: var(--lib-game-btn-card-border-width, var(--lib-game-btn-border-width, 2px));
+            border-radius: var(--lib-game-btn-card-radius, var(--lib-game-btn-radius, 0));
+            text-align: left;
+        }
+
+        // The ONE selected state: a toggle or a choice binds `aria-pressed`
+        // and this draws it. A border AND a fill, so it never rests on colour
+        // alone (1.4.1), and it reads apart from the focus ring, which is a
+        // separate inset line. Listed after the variants so it wins over them.
+        &[aria-pressed='true'] {
+            background: var(--lib-game-btn-bg-selected, var(--lib-game-btn-bg-primary, currentColor));
+            border-color: var(--lib-game-btn-border-color-selected, var(--lib-game-btn-focus-ring, currentColor));
+            // Unthemed, selected borrows the primary fill, so it borrows the
+            // text colour made for that fill too.
+            color: var(--lib-game-btn-color-selected, var(--lib-game-btn-color-primary, currentColor));
+
+            &:hover:not(:disabled, [aria-disabled='true']) {
+                background: var(
+                    --lib-game-btn-bg-selected-hover,
+                    var(--lib-game-btn-bg-selected, var(--lib-game-btn-bg-primary, currentColor))
+                );
+            }
+        }
+    }
+
+    // The retro look restyles every `button` with `!important` (shadow,
+    // casing, tracking, font). Beat it only there, so outside the retro look
+    // a component can still size its own button's text.
+    .look-retro .lib-game-btn {
+        font-family: var(--lib-game-btn-font-family, inherit) !important;
+        font-size: var(--lib-game-btn-font-size, inherit) !important;
+        text-transform: none !important;
+        letter-spacing: normal !important;
+        box-shadow: none !important;
+    }
+
+    // The strong cursor, for a HUD laid over a busy, moving game view. Put
+    // the class on the overlay's root once. It thickens the same ring and
+    // frames it in a dark line on both flanks, so it reads on any fill AND
+    // reads apart from the selected state (a border and a wash, no dark
+    // frame) on a button that is both. The clearance grows with it, so the
+    // label stays off the band.
+    .lib-game-focus-strong {
+        --lib-game-ring-width: var(--lib-game-ring-strong-width, 3px);
+        --lib-game-ring-frame: var(--lib-game-ring-strong-frame, 2px);
+        --lib-game-ring-offset: calc(-1 * (var(--lib-game-ring-width) + var(--lib-game-ring-frame)));
+        --lib-game-ring-clearance: calc(var(--lib-game-ring-width) + 2 * var(--lib-game-ring-frame) + 1px);
+    }
+
+    .lib-game-focus-strong .lib-game-btn:focus:not(:disabled),
+    .look-retro .lib-game-focus-strong .lib-game-btn:focus:not(:disabled) {
+        // Painted under the outline: dark from the border to one frame inside
+        // the ring's inner edge, the ring on top, so dark shows either side.
+        box-shadow: inset 0 0 0 calc(var(--lib-game-ring-frame) - var(--lib-game-ring-offset))
+            var(--lib-game-ring-strong-frame-color, rgba(6, 10, 22, 0.92)) !important;
     }
 }
