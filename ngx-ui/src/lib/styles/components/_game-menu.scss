@@ -57,7 +57,7 @@
         --lib-game-menu-cursor-bg-position: center;
         --lib-game-menu-cursor-offset-left: 22px;
         --lib-game-menu-cursor-blink-duration: 0.5s;
-        --lib-game-menu-focus-ring: var(--ui-primary, #ffd84d);
+        --lib-game-menu-focus-ring: var(--ui-primary, currentColor);
     }
 
     // Sensible defaults in the base/Material look — flat, no border image.

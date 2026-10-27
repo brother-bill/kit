@@ -49,6 +49,9 @@
  *   --lib-game-ring-strong-width        (`.lib-game-focus-strong`; default 3px)
  *   --lib-game-ring-strong-frame        (its dark flank; default 2px)
  *   --lib-game-ring-strong-frame-color
+ *   --lib-game-selected-stripe          (strong scope's selected stripe width)
+ *   --lib-game-btn-selected-stripe-color (its colour; default: the selected
+ *                                         text colour, which reads on the fill)
  *
  * Every var() has an inline fallback so the button renders correctly without
  * any theme class on <html>. `.look-retro` / `.look-material` blocks set
@@ -84,10 +87,10 @@
         --lib-game-btn-font-size: var(--lib-game-menu-font-size, 1rem);
         --lib-game-btn-padding: 8px 20px;
         --lib-game-btn-min-height: 44px;
-        --lib-game-btn-focus-ring: var(--ui-primary, #ffd84d);
+        --lib-game-btn-focus-ring: var(--ui-primary, currentColor);
         --lib-game-btn-active-x: 1px;
         --lib-game-btn-active-y: 1px;
-        --lib-game-btn-bg-primary: var(--ui-primary, #ffd84d);
+        --lib-game-btn-bg-primary: var(--ui-primary, currentColor);
         --lib-game-btn-color-primary: var(--ui-on-primary, #000000);
     }
 
@@ -253,6 +256,8 @@
         --lib-game-ring-frame: var(--lib-game-ring-strong-frame, 2px);
         --lib-game-ring-offset: calc(-1 * (var(--lib-game-ring-width) + var(--lib-game-ring-frame)));
         --lib-game-ring-clearance: calc(var(--lib-game-ring-width) + 2 * var(--lib-game-ring-frame) + 1px);
+        // The selected stripe (below), as wide as the whole focus band.
+        --lib-game-selected-stripe: calc(var(--lib-game-ring-width) + 2 * var(--lib-game-ring-frame));
     }
 
     .lib-game-focus-strong .lib-game-btn:focus:not(:disabled),
@@ -261,5 +266,27 @@
         // the ring's inner edge, the ring on top, so dark shows either side.
         box-shadow: inset 0 0 0 calc(var(--lib-game-ring-frame) - var(--lib-game-ring-offset))
             var(--lib-game-ring-strong-frame-color, rgba(6, 10, 22, 0.92)) !important;
+    }
+
+    // Selected, in the strong scope, is a different SHAPE from focus, not
+    // only a different colour (pmd-online, 2026-10-26: a picked move and the
+    // focused button beside it both read as "the cursor"): the selected wash
+    // plus a solid stripe down the left edge, with the button's own resting
+    // border kept. Focus stays the framed ring all round; a button that is
+    // both shows the stripe over the frame.
+    .lib-game-focus-strong .lib-game-btn[aria-pressed='true'],
+    .look-retro .lib-game-focus-strong .lib-game-btn[aria-pressed='true'] {
+        border-color: var(--lib-game-btn-border-color, currentColor);
+        box-shadow: inset var(--lib-game-selected-stripe) 0 0
+            var(--lib-game-btn-selected-stripe-color, var(--lib-game-btn-color-selected, var(--lib-game-btn-color-primary, currentColor))) !important;
+    }
+
+    .lib-game-focus-strong .lib-game-btn[aria-pressed='true']:focus:not(:disabled),
+    .look-retro .lib-game-focus-strong .lib-game-btn[aria-pressed='true']:focus:not(:disabled) {
+        box-shadow:
+            inset var(--lib-game-selected-stripe) 0 0
+                var(--lib-game-btn-selected-stripe-color, var(--lib-game-btn-color-selected, var(--lib-game-btn-color-primary, currentColor))),
+            inset 0 0 0 calc(var(--lib-game-ring-frame) - var(--lib-game-ring-offset))
+                var(--lib-game-ring-strong-frame-color, rgba(6, 10, 22, 0.92)) !important;
     }
 }

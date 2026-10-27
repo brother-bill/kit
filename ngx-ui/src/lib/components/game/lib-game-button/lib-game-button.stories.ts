@@ -107,3 +107,35 @@ export const ProgrammaticFocus: Story = {
         await expect(getComputedStyle(strong).boxShadow).toContain('inset');
     },
 };
+
+/**
+ * In `.lib-game-focus-strong`, selected and focused differ in SHAPE, not only
+ * colour: the selected card keeps its resting border and wears a stripe down
+ * its left edge; the focused card wears the framed ring all round. A card
+ * that is both shows the stripe over the frame (see Programmatic Focus).
+ */
+export const StrongSelectedVsFocused: Story = {
+    render: () => ({
+        template: onPanel(`
+            <div class="lib-game-focus-strong" style="display: grid; grid-template-columns: repeat(2, 10rem); gap: 0.75rem;">
+                <button libGameBtn variant="card" aria-pressed="true" data-selected><strong>Red</strong><span>Selected</span></button>
+                <button libGameBtn variant="card" aria-pressed="false" data-focused><strong>Blue</strong><span>Focused</span></button>
+            </div>
+        `),
+    }),
+    play: async ({ canvasElement }) => {
+        const { expect } = await import('storybook/test');
+        const selected = canvasElement.querySelector<HTMLButtonElement>('[data-selected]')!;
+        const focused = canvasElement.querySelector<HTMLButtonElement>('[data-focused]')!;
+        focused.focus();
+        // Focused: the framed ring, no stripe.
+        await expect(getComputedStyle(focused).outlineStyle).toBe('solid');
+        await expect(getComputedStyle(focused).outlineWidth).toBe('3px');
+        // Selected, unfocused: no ring; a left stripe, and the resting border.
+        await expect(getComputedStyle(selected).outlineStyle).toBe('none');
+        await expect(getComputedStyle(selected).boxShadow).toContain('inset');
+        await expect(getComputedStyle(selected).boxShadow).toMatch(/ 7px 0px 0px /);
+        await expect(getComputedStyle(selected).borderTopColor).toBe(getComputedStyle(focused).borderTopColor);
+    },
+};
+

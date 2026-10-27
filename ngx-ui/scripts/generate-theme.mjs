@@ -234,6 +234,141 @@ function brandTokens(cfg) {
     return out;
 }
 
+// --- Game tokens (optional `game` block) ------------------------------------
+// A game's controls (libGameBtn, libGameRange, the game focus ring) are themed
+// by `--lib-game-*` custom properties. An app that has them names its values
+// here instead of hand-setting them, so they pass the same contrast gate as
+// its palette. Every key is optional; an omitted one keeps the library's
+// neutral default. Colours are hex or rgba(); a translucent fill is checked
+// composited over each of `backdrops` (what the game's panels sit on).
+//
+//   "game": {
+//     "backdrops": ["#000000"],
+//     "font": "<stack>",                  // default: inherited from the panel
+//     "ring":     { "color", "strongWidth", "strongFrame", "strongFrameColor" },
+//     "selected": { "bg", "bgHover", "border", "text", "stripe", "stripeWidth" },
+//     "button": {
+//       "secondary": { "bg", "bgHover", "border", "text", "borderWidth", "radius", "padding" },
+//       "primary":   { "bg", "bgHover", "border", "text", "borderWidth", "radius" },
+//       "card":      { "padding", "gap", "borderWidth", "radius" },
+//       "minHeight", "display", "gap", "activeX", "activeY"
+//     },
+//     "range": { "accent", "minHeight" }
+//   }
+
+const GAME_KEYS = {
+    font: '--lib-game-btn-font-family',
+    'ring.color': ['--lib-game-btn-focus-ring', '--lib-game-ring-color'],
+    'ring.strongWidth': '--lib-game-ring-strong-width',
+    'ring.strongFrame': '--lib-game-ring-strong-frame',
+    'ring.strongFrameColor': '--lib-game-ring-strong-frame-color',
+    'selected.bg': '--lib-game-btn-bg-selected',
+    'selected.bgHover': '--lib-game-btn-bg-selected-hover',
+    'selected.border': '--lib-game-btn-border-color-selected',
+    'selected.text': '--lib-game-btn-color-selected',
+    'selected.stripe': '--lib-game-btn-selected-stripe-color',
+    'selected.stripeWidth': '--lib-game-selected-stripe',
+    'button.secondary.bg': '--lib-game-btn-bg',
+    'button.secondary.bgHover': '--lib-game-btn-bg-hover',
+    'button.secondary.border': '--lib-game-btn-border-color',
+    'button.secondary.text': '--lib-game-btn-color',
+    'button.secondary.borderWidth': '--lib-game-btn-border-width',
+    'button.secondary.radius': '--lib-game-btn-radius',
+    'button.secondary.padding': '--lib-game-btn-padding',
+    'button.primary.bg': '--lib-game-btn-bg-primary',
+    'button.primary.bgHover': '--lib-game-btn-bg-primary-hover',
+    'button.primary.border': '--lib-game-btn-border-color-primary',
+    'button.primary.text': '--lib-game-btn-color-primary',
+    'button.primary.borderWidth': '--lib-game-btn-border-width-primary',
+    'button.primary.radius': '--lib-game-btn-radius-primary',
+    'button.card.padding': '--lib-game-btn-card-padding',
+    'button.card.gap': '--lib-game-btn-card-gap',
+    'button.card.borderWidth': '--lib-game-btn-card-border-width',
+    'button.card.radius': '--lib-game-btn-card-radius',
+    'button.minHeight': '--lib-game-btn-min-height',
+    'button.display': '--lib-game-btn-display',
+    'button.gap': '--lib-game-btn-gap',
+    'button.activeX': '--lib-game-btn-active-x',
+    'button.activeY': '--lib-game-btn-active-y',
+    'range.accent': '--lib-game-range-accent',
+    'range.minHeight': '--lib-game-range-min-height',
+};
+
+const pathGet = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+
+function gameTokens(cfg) {
+    const out = {};
+    if (!cfg.game) return out;
+    for (const [path, names] of Object.entries(GAME_KEYS)) {
+        const value = pathGet(cfg.game, path);
+        if (value == null) continue;
+        for (const name of [names].flat()) out[name] = String(value);
+    }
+    return out;
+}
+
+/** `#rrggbb` or `rgba(r, g, b, a)` -> [r, g, b, a]. */
+function parseColour(value) {
+    const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(value);
+    if (hex) return [parseInt(hex[1], 16), parseInt(hex[2], 16), parseInt(hex[3], 16), 1];
+    const rgba = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/i.exec(value);
+    if (rgba) return [Number(rgba[1]), Number(rgba[2]), Number(rgba[3]), rgba[4] == null ? 1 : Number(rgba[4])];
+    throw new Error(`game: "${value}" is not a #rrggbb or rgba() colour (the contrast gate has to read it)`);
+}
+
+/** `value` composited over the opaque `under`, as #rrggbb. */
+function over(value, underHex) {
+    const [r, g, b, a] = parseColour(value);
+    const [ur, ug, ub] = parseColour(underHex);
+    const mix = (c, u) => Math.round(c * a + u * (1 - a)).toString(16).padStart(2, '0');
+    return `#${mix(r, ur)}${mix(g, ug)}${mix(b, ub)}`;
+}
+
+/**
+ * The game block's contrast gate, refusing a failing palette like the colour
+ * gate does: text 4.5:1 on every fill it sits on (1.4.3), and 3:1 for the
+ * non-text cues a player steers by (1.4.11, 2.4.11) — the focus ring on every
+ * button fill, the selected stripe on the selected fill, the range accent on
+ * the backdrop. Fills are composited over each backdrop.
+ */
+function validateGame(cfg) {
+    const game = cfg.game;
+    if (!game) return [];
+    const failures = [];
+    const backdrops = game.backdrops ?? [];
+    if (backdrops.length === 0) {
+        return ['  game: name at least one backdrop (what the panels sit on) so fills can be checked'];
+    }
+    const sec = game.button?.secondary ?? {};
+    const pri = game.button?.primary ?? {};
+    const sel = game.selected ?? {};
+    const fills = [
+        ['secondary', sec.bg, sec.text],
+        ['secondary hover', sec.bgHover ?? sec.bg, sec.text],
+        ['primary', pri.bg, pri.text],
+        ['primary hover', pri.bgHover ?? pri.bg, pri.text],
+        ['selected', sel.bg, sel.text],
+        ['selected hover', sel.bgHover ?? sel.bg, sel.text],
+    ].filter(([, bg]) => bg != null);
+    const check = (what, fg, bg, min) => {
+        const ratio = contrastRatio(fg, bg);
+        if (ratio < min) failures.push(`  game: ${what} = ${ratio.toFixed(2)}:1 (need ${min}:1)`);
+    };
+    for (const backdrop of backdrops) {
+        for (const [name, bg, text] of fills) {
+            const fill = over(bg, backdrop);
+            if (text != null) check(`${name} text on its fill over ${backdrop}`, over(text, fill), fill, 4.5);
+            if (game.ring?.color != null) check(`focus ring on the ${name} fill over ${backdrop}`, over(game.ring.color, fill), fill, 3);
+        }
+        if (sel.stripe != null && sel.bg != null) {
+            const fill = over(sel.bg, backdrop);
+            check(`selected stripe on the selected fill over ${backdrop}`, over(sel.stripe, fill), fill, 3);
+        }
+        if (game.range?.accent != null) check(`range accent on ${backdrop}`, over(game.range.accent, backdrop), backdrop, 3);
+    }
+    return failures;
+}
+
 const kebab = s => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 
 function buildScheme(seedHex, opts, isDark, contrast) {
@@ -365,6 +500,20 @@ function validateContrast(map, modeName) {
     return failures;
 }
 
+// Only a config with a \`game\` block gets this (every other app's output is
+// unchanged): its tokens include the game's --lib-game-* values.
+const DECLARE_TOKENS = `
+/// The tokens above (including the \`game\` block's --lib-game-* values) as
+/// declarations, for an app that sets them on its own root rather than
+/// through look(\$brand: ...) — pmd-online has no look class:
+/// \`:root { @include brand.declare-tokens(); }\`
+@mixin declare-tokens() {
+    @each \$name, \$value in \$tokens {
+        #{\$name}: #{\$value};
+    }
+}
+`;
+
 function main() {
     const checkOnly = process.argv.includes('--check');
     const cfg = JSON.parse(readFileSync(CONFIG_PATH, 'utf8'));
@@ -374,13 +523,14 @@ function main() {
     // theme axis, including the dedicated SEMANTIC.lightHc/darkHc hexes.
     const lightHc = colorsFor(false, cfg, 1.0);
     const darkHc = colorsFor(true, cfg, 1.0);
-    const tokens = brandTokens(cfg);
+    const tokens = { ...brandTokens(cfg), ...gameTokens(cfg) };
 
     const failures = [
         ...validateContrast(light, 'light'),
         ...validateContrast(dark, 'dark'),
         ...validateContrast(lightHc, 'light-hc'),
         ...validateContrast(darkHc, 'dark-hc'),
+        ...validateGame(cfg),
     ];
     if (failures.length > 0) {
         console.error('WCAG AA contrast gate FAILED — palette not written:');
@@ -388,6 +538,7 @@ function main() {
         process.exit(1);
     }
     console.log('contrast gate: all color/on-color pairs pass WCAG AA (4.5:1)');
+    if (cfg.game) console.log('contrast gate: game text 4.5:1, ring/stripe/accent 3:1 on every fill and backdrop');
 
     const banner =
         `// ============================================================\n` +
@@ -440,7 +591,7 @@ ${emitMap('colors-dark-hc', darkHc)}
 // Empty when the config names none of them, in which case the library's own
 // values stand and nothing is emitted.
 ${emitMap('tokens', tokens)}
-
+${cfg.game ? DECLARE_TOKENS : ''}
 /// Everything this file defines, in the shape look() expects.
 $brand: (
     'light': $colors-light,
