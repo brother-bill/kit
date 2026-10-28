@@ -1,5 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TranslateLoader, TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,9 +9,15 @@ import type { ApiAvailabilityConfig } from './api-availability.service';
 import {
     API_AVAILABILITY_CONFIG,
     ApiAvailabilityService,
+    apiAvailabilityInterceptor,
     classifyApiFailure,
+    tracksApiLatency,
 } from './api-availability.service';
 import { LibApiAvailabilityBannerComponent } from './api-availability-banner.component';
+import {
+    CONNECTION_QUALITY_CONFIG,
+    ConnectionQualityService,
+} from '../connection-quality/connection-quality.service';
 
 class AvailabilityTranslations {
     getTranslation() {
@@ -19,6 +27,8 @@ class AvailabilityTranslations {
                 outage_description: 'Cached features remain available.',
                 offline_title: 'You are offline',
                 offline_description: 'Offline features remain available.',
+                slow_title: 'Slow connection',
+                slow_description: 'Things are taking longer than usual.',
             },
         });
     }
@@ -249,5 +259,146 @@ describe('LibApiAvailabilityBannerComponent', () => {
         expect(banner.textContent).toContain('Service temporarily unavailable');
         expect(cached.textContent).toContain('Previously loaded expedition');
         expect(document.activeElement).toBe(cached);
+    });
+});
+
+describe('API latency feeds ConnectionQualityService', () => {
+    const originalFetch = globalThis.fetch;
+
+    afterEach(() => {
+        vi.useRealTimers();
+        globalThis.fetch = originalFetch;
+        TestBed.resetTestingModule();
+    });
+
+    function setup(monitorFetch = false) {
+        vi.useFakeTimers();
+        TestBed.configureTestingModule({
+            providers: [
+                provideHttpClient(withInterceptors([apiAvailabilityInterceptor])),
+                provideHttpClientTesting(),
+                {
+                    provide: API_AVAILABILITY_CONFIG,
+                    useValue: {
+                        apiBaseUrl: '/api',
+                        monitorFetch,
+                        trackLatency: true,
+                        latencyExempt: [/^llm\//],
+                    },
+                },
+                { provide: CONNECTION_QUALITY_CONFIG, useValue: { slowAfterMs: 1_000 } },
+            ],
+        });
+        return {
+            http: TestBed.inject(HttpClient),
+            backend: TestBed.inject(HttpTestingController),
+            quality: TestBed.inject(ConnectionQualityService),
+        };
+    }
+
+    it('reports an API request still pending past the threshold as slow', () => {
+        const { http, backend, quality } = setup();
+        http.get('/api/transactions').subscribe();
+
+        vi.advanceTimersByTime(1_000);
+        expect(quality.slow()).toBe(true);
+
+        backend.expectOne('/api/transactions').flush([]);
+        expect(quality.slow()).toBe(false);
+    });
+
+    it('counts network failures, but not cancelled requests or other hosts', () => {
+        const { http, backend, quality } = setup();
+
+        http.get('/api/a').subscribe({ error: () => undefined });
+        backend.expectOne('/api/a').error(new ProgressEvent('error'));
+        http.get('/api/b').subscribe({ error: () => undefined });
+        backend.expectOne('/api/b').error(new ProgressEvent('error'));
+        expect(quality.slow()).toBe(true);
+
+        TestBed.resetTestingModule();
+        const second = setup();
+        second.http.get('/api/c').subscribe().unsubscribe();
+        second.http.get('https://cdn.example.com/x').subscribe();
+        vi.advanceTimersByTime(5_000);
+        expect(second.quality.slow()).toBe(false);
+    });
+
+    it('does not time requests that are slow by design', () => {
+        const { http, backend, quality } = setup();
+        http.post('/api/llm/chat', {}).subscribe();
+        vi.advanceTimersByTime(30_000);
+        expect(quality.slow()).toBe(false);
+        backend.expectOne('/api/llm/chat').flush({});
+
+        const exempt = { trackLatency: true, latencyExempt: [/sync$/] };
+        expect(tracksApiLatency({ apiBaseUrl: '/api/', ...exempt }, '/api/x/sync')).toBe(false);
+        expect(tracksApiLatency({ apiBaseUrl: '/api', ...exempt }, '/api/x?y=1')).toBe(true);
+        expect(tracksApiLatency({ apiBaseUrl: '/api', trackLatency: true }, '/api/llm/chat')).toBe(
+            true,
+        );
+    });
+
+    it('times nothing unless the app opts in', () => {
+        expect(tracksApiLatency({ apiBaseUrl: '/api' }, '/api/transactions')).toBe(false);
+    });
+
+    it('times monitored fetch calls too', async () => {
+        let answer!: (response: Response) => void;
+        globalThis.fetch = vi.fn(
+            () => new Promise<Response>(resolve => (answer = resolve)),
+        ) as typeof fetch;
+        const { quality } = setup(true);
+        TestBed.inject(ApiAvailabilityService).start();
+
+        const pending = globalThis.fetch('/api/budget');
+        vi.advanceTimersByTime(1_000);
+        expect(quality.slow()).toBe(true);
+
+        answer(new Response(null, { status: 200 }));
+        await pending;
+        expect(quality.slow()).toBe(false);
+    });
+});
+
+describe('LibApiAvailabilityBannerComponent: slow connection', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    function render(state: 'available' | 'outage' | 'offline', slow: boolean) {
+        TestBed.configureTestingModule({
+            imports: [
+                LibApiAvailabilityBannerComponent,
+                TranslateModule.forRoot({
+                    loader: { provide: TranslateLoader, useClass: AvailabilityTranslations },
+                }),
+            ],
+            providers: [
+                { provide: ApiAvailabilityService, useValue: { state: signal(state) } },
+                { provide: ConnectionQualityService, useValue: { slow: signal(slow) } },
+            ],
+        });
+        TestBed.inject(TranslateService).use('en');
+        const fixture = TestBed.createComponent(LibApiAvailabilityBannerComponent);
+        fixture.detectChanges();
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    it('tells the person the connection is slow, politely, without claiming an outage', () => {
+        const host = render('available', true);
+        const banner = host.querySelector('.lib-alert-banner') as HTMLElement;
+
+        expect(banner.textContent).toContain('Slow connection');
+        expect(banner.getAttribute('role')).toBe('status');
+        expect(banner.getAttribute('aria-live')).toBe('polite');
+    });
+
+    it('shows the more serious notice when the API is also down or the device offline', () => {
+        expect(render('outage', true).textContent).toContain('Service temporarily unavailable');
+        TestBed.resetTestingModule();
+        expect(render('offline', true).textContent).toContain('You are offline');
+    });
+
+    it('shows nothing on a healthy connection', () => {
+        expect(render('available', false).querySelector('.lib-alert-banner')).toBeNull();
     });
 });

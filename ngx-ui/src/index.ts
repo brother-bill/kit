@@ -111,6 +111,10 @@ export * from './lib/services/bottom-sheet/lib-bottom-sheet.service';
 export * from './lib/services/virtual-scroll';
 export * from './lib/services/api-availability/api-availability.service';
 export * from './lib/services/api-availability/api-availability-banner.component';
+export * from './lib/services/connection-quality/connection-quality.service';
+export * from './lib/services/chunk-load/chunk-load';
+export * from './lib/services/chunk-load/chunk-load-recovery.service';
+export * from './lib/services/chunk-load/page-load-error.component';
 
 // ========================================
 // Form Components and Directives

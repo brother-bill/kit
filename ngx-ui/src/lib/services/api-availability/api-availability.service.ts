@@ -11,7 +11,8 @@ import {
 import { isPlatformBrowser } from '@angular/common';
 import type { HttpInterceptorFn } from '@angular/common/http';
 import { HttpErrorResponse } from '@angular/common/http';
-import { catchError, tap, throwError } from 'rxjs';
+import { catchError, finalize, tap, throwError } from 'rxjs';
+import { ConnectionQualityService } from '../connection-quality/connection-quality.service';
 
 export type ApiAvailabilityState = 'available' | 'checking' | 'offline' | 'outage';
 export type ApiFailureKind = 'unauthorized' | 'offline' | 'endpoint' | 'probe';
@@ -30,6 +31,19 @@ export interface ApiAvailabilityConfig {
     monitorFetch?: boolean;
     probeTimeoutMs?: number;
     retryDelaysMs?: readonly number[];
+    /**
+     * Time API requests for ConnectionQualityService, so slow responses show
+     * the slow-connection banner. Off by default: an app opts in once it has
+     * listed its slow-by-design endpoints in `latencyExempt`.
+     */
+    trackLatency?: boolean;
+    /**
+     * Requests that are slow by design (an LLM answer, a bank sync), as
+     * patterns over the path after `apiBaseUrl` (`llm/chat`, no leading
+     * slash). They are not timed for ConnectionQualityService, so waiting on
+     * one never reads as a slow connection. Availability still counts them.
+     */
+    latencyExempt?: readonly RegExp[];
 }
 
 const DEFAULT_RETRY_DELAYS = [5_000, 15_000, 30_000, 60_000] as const;
@@ -39,6 +53,25 @@ export const API_AVAILABILITY_CONFIG = new InjectionToken<ApiAvailabilityConfig>
     'API_AVAILABILITY_CONFIG',
     { providedIn: 'root', factory: () => ({ apiBaseUrl: '/api' }) },
 );
+
+/**
+ * Whether a request to `url` (under `apiBaseUrl`) should be timed for
+ * ConnectionQualityService: `trackLatency` is on and no `latencyExempt`
+ * pattern matches.
+ */
+export function tracksApiLatency(config: ApiAvailabilityConfig, url: string): boolean {
+    if (!config.trackLatency) return false;
+    const exempt = config.latencyExempt ?? [];
+    if (exempt.length === 0) return true;
+    const origin = typeof window === 'undefined' ? 'http://localhost' : window.location.origin;
+    try {
+        const base = new URL(config.apiBaseUrl, origin).pathname.replace(/\/+$/, '');
+        const path = new URL(url, origin).pathname.slice(base.length).replace(/^\/+/, '');
+        return !exempt.some(pattern => pattern.test(path));
+    } catch {
+        return true;
+    }
+}
 
 /**
  * Classifies an endpoint failure without mistaking authentication, offline
@@ -56,6 +89,7 @@ export class ApiAvailabilityService {
     private readonly config = inject(API_AVAILABILITY_CONFIG);
     private readonly destroyRef = inject(DestroyRef);
     private readonly platformId = inject(PLATFORM_ID);
+    private readonly quality = inject(ConnectionQualityService);
     private readonly current = signal<ApiAvailabilityState>('available');
     private started = false;
     private retryIndex = 0;
@@ -124,11 +158,18 @@ export class ApiAvailabilityService {
         const rawFetch = this.rawFetch;
         const wrapper: typeof fetch = async (input, init) => {
             if (!this.isApiRequest(input)) return rawFetch(input, init);
+            const url = input instanceof Request ? input.url : String(input);
+            const settle = tracksApiLatency(this.config, url)
+                ? this.quality.begin('api')
+                : () => undefined;
             try {
                 const response = await rawFetch(input, init);
+                settle('ok');
                 this.recordResponse(response.status);
                 return response;
             } catch (error) {
+                const aborted = error instanceof DOMException && error.name === 'AbortError';
+                settle(aborted ? 'cancelled' : 'failed');
                 this.recordResponse(0);
                 throw error;
             }
@@ -237,14 +278,27 @@ export const apiAvailabilityInterceptor: HttpInterceptorFn = (request, next) => 
     const isApiRequest = request.url === base || request.url.startsWith(`${base}/`);
     if (!isApiRequest) return next(request);
 
+    // Latency is timed to the first answer (headers, or the whole response
+    // when progress events are off). A request the caller drops is neither
+    // fast nor slow.
+    const settle = tracksApiLatency(config, request.url)
+        ? inject(ConnectionQualityService).begin('api')
+        : () => undefined;
     return next(request).pipe(
         tap(response => {
-            if ('status' in response) availability.recordResponse(response.status);
+            if ('status' in response) {
+                settle('ok');
+                availability.recordResponse(response.status);
+            }
         }),
         catchError((error: unknown) => {
-            if (error instanceof HttpErrorResponse) availability.recordResponse(error.status);
+            if (error instanceof HttpErrorResponse) {
+                settle(error.status === 0 ? 'failed' : 'ok');
+                availability.recordResponse(error.status);
+            }
             return throwError(() => error);
         }),
+        finalize(() => settle('cancelled')),
     );
 };
 
