@@ -115,6 +115,9 @@ export * from './lib/services/connection-quality/connection-quality.service';
 export * from './lib/services/chunk-load/chunk-load';
 export * from './lib/services/chunk-load/chunk-load-recovery.service';
 export * from './lib/services/chunk-load/page-load-error.component';
+export * from './lib/services/connection-health/connection-health';
+export * from './lib/services/connection-health/connection-health.service';
+export * from './lib/services/connection-health/connection-health-banner.component';
 
 // ========================================
 // Form Components and Directives
