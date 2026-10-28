@@ -11,7 +11,8 @@ import {
 import { isPlatformBrowser } from '@angular/common';
 import type { HttpInterceptorFn } from '@angular/common/http';
 import { HttpErrorResponse } from '@angular/common/http';
-import { catchError, tap, throwError } from 'rxjs';
+import { catchError, finalize, tap, throwError } from 'rxjs';
+import { ConnectionQualityService } from '../connection-quality/connection-quality.service';
 
 export type ApiAvailabilityState = 'available' | 'checking' | 'offline' | 'outage';
 export type ApiFailureKind = 'unauthorized' | 'offline' | 'endpoint' | 'probe';
@@ -56,6 +57,7 @@ export class ApiAvailabilityService {
     private readonly config = inject(API_AVAILABILITY_CONFIG);
     private readonly destroyRef = inject(DestroyRef);
     private readonly platformId = inject(PLATFORM_ID);
+    private readonly quality = inject(ConnectionQualityService);
     private readonly current = signal<ApiAvailabilityState>('available');
     private started = false;
     private retryIndex = 0;
@@ -124,11 +126,15 @@ export class ApiAvailabilityService {
         const rawFetch = this.rawFetch;
         const wrapper: typeof fetch = async (input, init) => {
             if (!this.isApiRequest(input)) return rawFetch(input, init);
+            const settle = this.quality.begin('api');
             try {
                 const response = await rawFetch(input, init);
+                settle('ok');
                 this.recordResponse(response.status);
                 return response;
             } catch (error) {
+                const aborted = error instanceof DOMException && error.name === 'AbortError';
+                settle(aborted ? 'cancelled' : 'failed');
                 this.recordResponse(0);
                 throw error;
             }
@@ -237,14 +243,25 @@ export const apiAvailabilityInterceptor: HttpInterceptorFn = (request, next) => 
     const isApiRequest = request.url === base || request.url.startsWith(`${base}/`);
     if (!isApiRequest) return next(request);
 
+    // Latency is timed to the first answer (headers, or the whole response
+    // when progress events are off). A request the caller drops is neither
+    // fast nor slow.
+    const settle = inject(ConnectionQualityService).begin('api');
     return next(request).pipe(
         tap(response => {
-            if ('status' in response) availability.recordResponse(response.status);
+            if ('status' in response) {
+                settle('ok');
+                availability.recordResponse(response.status);
+            }
         }),
         catchError((error: unknown) => {
-            if (error instanceof HttpErrorResponse) availability.recordResponse(error.status);
+            if (error instanceof HttpErrorResponse) {
+                settle(error.status === 0 ? 'failed' : 'ok');
+                availability.recordResponse(error.status);
+            }
             return throwError(() => error);
         }),
+        finalize(() => settle('cancelled')),
     );
 };
 
