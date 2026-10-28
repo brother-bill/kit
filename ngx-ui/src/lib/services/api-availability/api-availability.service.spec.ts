@@ -11,6 +11,7 @@ import {
     ApiAvailabilityService,
     apiAvailabilityInterceptor,
     classifyApiFailure,
+    tracksApiLatency,
 } from './api-availability.service';
 import { LibApiAvailabilityBannerComponent } from './api-availability-banner.component';
 import {
@@ -278,7 +279,12 @@ describe('API latency feeds ConnectionQualityService', () => {
                 provideHttpClientTesting(),
                 {
                     provide: API_AVAILABILITY_CONFIG,
-                    useValue: { apiBaseUrl: '/api', monitorFetch },
+                    useValue: {
+                        apiBaseUrl: '/api',
+                        monitorFetch,
+                        trackLatency: true,
+                        latencyExempt: [/^llm\//],
+                    },
                 },
                 { provide: CONNECTION_QUALITY_CONFIG, useValue: { slowAfterMs: 1_000 } },
             ],
@@ -316,6 +322,25 @@ describe('API latency feeds ConnectionQualityService', () => {
         second.http.get('https://cdn.example.com/x').subscribe();
         vi.advanceTimersByTime(5_000);
         expect(second.quality.slow()).toBe(false);
+    });
+
+    it('does not time requests that are slow by design', () => {
+        const { http, backend, quality } = setup();
+        http.post('/api/llm/chat', {}).subscribe();
+        vi.advanceTimersByTime(30_000);
+        expect(quality.slow()).toBe(false);
+        backend.expectOne('/api/llm/chat').flush({});
+
+        const exempt = { trackLatency: true, latencyExempt: [/sync$/] };
+        expect(tracksApiLatency({ apiBaseUrl: '/api/', ...exempt }, '/api/x/sync')).toBe(false);
+        expect(tracksApiLatency({ apiBaseUrl: '/api', ...exempt }, '/api/x?y=1')).toBe(true);
+        expect(tracksApiLatency({ apiBaseUrl: '/api', trackLatency: true }, '/api/llm/chat')).toBe(
+            true,
+        );
+    });
+
+    it('times nothing unless the app opts in', () => {
+        expect(tracksApiLatency({ apiBaseUrl: '/api' }, '/api/transactions')).toBe(false);
     });
 
     it('times monitored fetch calls too', async () => {
