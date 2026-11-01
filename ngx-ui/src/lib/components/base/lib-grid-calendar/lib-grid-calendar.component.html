@@ -59,6 +59,7 @@
         [class.month-buffer]="month.isBuffer"
         [class.month-block--roomy]="fitRoomy(month)"
         [style.--calendar-fit-row-height.px]="fitMonth() ? fitRowHeight(month) : null"
+        [style.--calendar-fit-block-height.px]="fitMonth() ? fitBlockHeight(month) : null"
         [attr.data-month-key]="month.monthKey"
         [attr.aria-label]="month.label">
         <!-- Month Header -->

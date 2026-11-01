@@ -308,32 +308,188 @@ describe('LibGridCalendarComponent (selection and fit sizing)', () => {
         }
     });
 
-    it.each([
-        [744, true, false, false],
-        [384, true, true, false],
-        [164, true, true, false],
-        [164, false, true, true],
-    ])('fits five and six weeks at height %i (desktop: %s)', (height, desktop, compact, tiny) => {
-        vi.stubGlobal(
-            'matchMedia',
-            vi.fn((query: string) => ({ matches: desktop, media: query })),
-        );
-        const calendar = calendarFixture(true).componentInstance;
+    /**
+     * Fit mode: the cell is a seventh of the grid's width — the viewport's
+     * clientWidth less the wrapper's 1.5rem of padding, at the 16px root jsdom
+     * reports — floored, whatever the height is. The rungs follow the cell:
+     * 390px is a phone (52px cells: compact, one line); 900px (125px) and
+     * 2200px (310px) are desktops, past the 6rem roomy rung.
+     */
+    const fitCell = (clientWidth: number): number => Math.floor((clientWidth - 1.5 * 16) / 7);
+
+    function fitFixture(clientWidth: number, clientHeight: number) {
+        const fixture = calendarFixture(true);
+        const calendar = fixture.componentInstance;
         const element = calendar['virtualViewport']()!.getElementRef().nativeElement;
-        Object.defineProperty(element, 'clientHeight', { configurable: true, value: height });
-        Object.defineProperty(element, 'clientWidth', { configurable: true, value: 900 });
+        Object.defineProperty(element, 'clientHeight', { configurable: true, value: clientHeight });
+        Object.defineProperty(element, 'clientWidth', { configurable: true, value: clientWidth });
         calendar['calculateHeightsFromWidth']();
-        const months = calendar.monthBlocks().filter(month => !month.isBuffer);
-        expect(months.map(month => month.weeks.length)).toEqual([6, 5]);
-        for (const month of months) {
-            expect(calendar['fitCompact'](month)).toBe(compact);
-            expect(calendar['fitTiny'](month)).toBe(tiny);
-            if (desktop) expect(calendar['fitRowHeight'](month)).toBeGreaterThanOrEqual(48);
-            if (height === 744) expect(calendar['fitRoomy'](month)).toBe(true);
-        }
-        if (height === 164 && desktop)
-            expect(calendar['fitBlockHeight']()).toBeGreaterThan(height + 2);
-        if (!desktop) expect(calendar['fitBlockHeight']()).toBe(height);
-        expect(window.matchMedia).toHaveBeenCalledWith('(min-width: 64rem)');
+        return { fixture, calendar, element };
+    }
+
+    it.each([
+        [900, 164, false, false, true],
+        [900, 2000, false, false, true],
+        [390, 844, true, false, false],
+        [390, 300, true, false, false],
+        [2200, 480, false, false, true],
+        [2200, 1400, false, false, true],
+    ])(
+        'sizes square cells from a %ipx-wide viewport, whatever its height (%i)',
+        (width, height, compact, tiny, roomy) => {
+            const { calendar } = fitFixture(width, height);
+            const cell = fitCell(width);
+            const months = calendar.monthBlocks().filter(month => !month.isBuffer);
+            expect(months.map(month => month.weeks.length)).toEqual([6, 5]);
+            // No header rendered yet in jsdom's zero-size layout: the rem
+            // estimate stands in, rounded up.
+            const header = Math.ceil(4.3 * 16);
+            expect(calendar['fitHeaderHeight']()).toBe(header);
+            for (const month of months) {
+                expect(calendar['fitRowHeight'](month)).toBe(cell);
+                expect(calendar['fitBlockHeight'](month)).toBe(header + month.weeks.length * cell);
+                expect(calendar['fitCompact'](month)).toBe(compact);
+                expect(calendar['fitTiny'](month)).toBe(tiny);
+                expect(calendar['fitRoomy'](month)).toBe(roomy);
+            }
+            // And the strategy scrolls by the same numbers.
+            const directive = calendar['virtualScrollDirective']()!;
+            const [six, five] = months;
+            const sixIndex = calendar.monthBlocks().indexOf(six);
+            expect(directive.getMonthHeight(sixIndex)).toBe(header + 6 * cell);
+            expect(directive.getMonthHeight(sixIndex + 1)).toBe(header + 5 * cell);
+            expect(directive.getOffsetForIndex(sixIndex + 1) - directive.getOffsetForIndex(sixIndex)).toBe(
+                header + 6 * cell,
+            );
+            expect(five.weeks.length).toBe(5);
+        },
+    );
+
+    it('measures the rendered month header instead of trusting the input', async () => {
+        const { fixture, calendar, element } = fitFixture(900, 600);
+        const viewport = fixture.debugElement.query(By.directive(CdkVirtualScrollViewport))
+            .componentInstance as CdkVirtualScrollViewport;
+        viewport.setRenderedRange({ start: 0, end: 4 });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const block = element.querySelector<HTMLElement>('.month-block')!;
+        const grid = block.querySelector<HTMLElement>('.month-grid')!;
+        const rect = (top: number): DOMRect =>
+            ({ top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top }) as DOMRect;
+        vi.spyOn(block, 'getBoundingClientRect').mockReturnValue(rect(100));
+        vi.spyOn(grid, 'getBoundingClientRect').mockReturnValue(rect(171.5));
+
+        calendar['calculateHeightsFromWidth']();
+
+        const cell = fitCell(900);
+        expect(calendar['fitHeaderHeight']()).toBe(72);
+        const [six] = calendar.monthBlocks().filter(month => !month.isBuffer);
+        expect(calendar['fitBlockHeight'](six)).toBe(72 + 6 * cell);
+        expect(calendar['monthHeaderHeight']()).toBe(56);
+        fixture.detectChanges();
+        expect(block.style.getPropertyValue('--calendar-fit-block-height')).toBe(`${72 + 5 * cell}px`);
+        expect(block.style.getPropertyValue('--calendar-fit-row-height')).toBe(`${cell}px`);
+    });
+
+    /**
+     * July (5 weeks, buffer), August (6), September (5), October (5, buffer)
+     * 2026 at 900px: blocks of 694 / 819 / 694 / 694 px. The month under the
+     * viewport's middle is read off the strategy's per-month offsets, and
+     * the snap lands its header at the top — unless the block is taller
+     * than the viewport, when it stands down rather than pull the bottom
+     * rows back out of reach.
+     */
+    it('resolves the visible month and the snap across a six-week then a five-week month', () => {
+        const { calendar } = fitFixture(900, 1000);
+        const directive = calendar['virtualScrollDirective']()!;
+        const viewport = calendar['virtualViewport']()!;
+        const cell = fitCell(900);
+        const header = Math.ceil(4.3 * 16);
+        const six = header + 6 * cell;
+        const five = header + 5 * cell;
+        expect(calendar.monthBlocks().map(month => month.weeks.length)).toEqual([5, 6, 5, 5]);
+        expect([0, 1, 2, 3].map(i => directive.getOffsetForIndex(i))).toEqual([
+            0,
+            five,
+            five + six,
+            five + six + five,
+        ]);
+        calendar.isReady.set(true);
+        const scrollToIndex = vi.spyOn(directive, 'scrollToIndex').mockImplementation(() => undefined);
+        let offset = 0;
+        let size = 1000;
+        vi.spyOn(viewport, 'measureScrollOffset').mockImplementation(() => offset);
+        vi.spyOn(viewport, 'getViewportSize').mockImplementation(() => size);
+        const monthKey = (): string =>
+            `${calendar.currentVisibleMonth().getFullYear()}-${calendar.currentVisibleMonth().getMonth() + 1}`;
+
+        // Middle of a 1000px viewport at offset 700 is 1200: inside August
+        // (694..1513). August fits (819 ≤ 1000), so the snap takes it to 694.
+        offset = 700;
+        calendar['snapToMonth']();
+        expect(monthKey()).toBe('2026-8');
+        expect(scrollToIndex).toHaveBeenLastCalledWith(1, 'smooth');
+
+        // Scrolled on into September (1513..2207): a five-week block, its own
+        // edge, not a multiple of a fixed block height.
+        offset = five + six - 300;
+        calendar['snapToMonth']();
+        expect(monthKey()).toBe('2026-9');
+        expect(scrollToIndex).toHaveBeenLastCalledWith(2, 'smooth');
+
+        // Already on September's edge: nothing to do.
+        scrollToIndex.mockClear();
+        offset = five + six;
+        calendar['snapToMonth']();
+        expect(monthKey()).toBe('2026-9');
+        expect(scrollToIndex).not.toHaveBeenCalled();
+
+        // A 600px viewport is shorter than every block: the label still
+        // follows the middle, the snap stands down and the viewport stays put.
+        size = 600;
+        offset = 900;
+        calendar['snapToMonth']();
+        expect(monthKey()).toBe('2026-8');
+        expect(scrollToIndex).not.toHaveBeenCalled();
+        offset = five + six + 100;
+        calendar['snapToMonth']();
+        expect(monthKey()).toBe('2026-9');
+        expect(scrollToIndex).not.toHaveBeenCalled();
+    });
+
+    it('moves focus from the fifth week into the sixth with ArrowDown, and on into the next month', async () => {
+        const fixture = calendarFixture(true);
+        const viewport = fixture.debugElement.query(By.directive(CdkVirtualScrollViewport))
+            .componentInstance as CdkVirtualScrollViewport;
+        viewport.setRenderedRange({ start: 0, end: 4 });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        const august = host.querySelector<HTMLElement>('[data-month-key="2026-08"]')!;
+        expect(august.querySelectorAll('tr').length).toBe(6);
+        const day = (key: string): HTMLButtonElement =>
+            host.querySelector<HTMLButtonElement>(`[data-date-key="${key}"]`)!;
+        const arrowDown = async (from: HTMLElement): Promise<void> => {
+            from.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+            );
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+        };
+
+        // Sunday the 23rd, week five; below it Sunday the 30th, week six.
+        day('2026-08-23').focus();
+        expect(document.activeElement).toBe(day('2026-08-23'));
+        await arrowDown(day('2026-08-23'));
+        expect(document.activeElement).toBe(day('2026-08-30'));
+
+        // The sixth week is the last: ArrowDown leaves the month for the
+        // same weekday in September's first week.
+        await arrowDown(day('2026-08-30'));
+        expect(document.activeElement).toBe(day('2026-09-06'));
     });
 });
+

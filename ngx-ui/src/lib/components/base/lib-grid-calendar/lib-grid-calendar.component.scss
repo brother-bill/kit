@@ -25,9 +25,11 @@
     color: var(--ui-on-surface);
     font-family: var(--ui-body-medium-font, inherit);
 
-    // CSS Custom Properties for theming
-    --calendar-header-height: 48px;
-    --calendar-weekday-height: 40px;
+    // CSS Custom Properties for theming. Sizes are rem so the chrome follows
+    // the root font size (a fluid root, --lib-ui-scale); hairlines, outlines
+    // and the cell gap stay px.
+    --calendar-header-height: 3rem;
+    --calendar-weekday-height: 2.5rem;
     --calendar-cell-gap: 2px;
     --calendar-month-gap: var(--spacing-xl, 2rem);
     --calendar-border-radius: var(--radius-md, 6px);
@@ -87,8 +89,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 40px;
-    height: 40px;
+    width: 2.5rem;
+    height: 2.5rem;
     padding: 0;
     border: none;
     border-radius: var(--calendar-border-radius);
@@ -113,9 +115,9 @@
     }
 
     lib-icon {
-        font-size: 24px;
-        width: 24px;
-        height: 24px;
+        font-size: 1.5rem;
+        width: 1.5rem;
+        height: 1.5rem;
     }
 }
 
@@ -294,7 +296,7 @@
     width: 100%;
     box-sizing: border-box;
     aspect-ratio: 1; // Make cells square
-    min-height: 80px;
+    min-height: 5rem;
     padding: var(--spacing-sm, 0.5rem);
     border: none;
     border-radius: var(--calendar-border-radius);
@@ -345,16 +347,16 @@
 // ============================================
 .day-checkbox {
     position: absolute;
-    top: 4px;
-    right: 4px;
+    top: 0.25rem;
+    right: 0.25rem;
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 18px;
+    width: 1.125rem;
+    height: 1.125rem;
     border: 2px solid var(--ui-outline);
-    border-radius: 4px;
+    border-radius: var(--radius-sm, 4px);
     background: transparent;
     color: var(--ui-on-primary);
 
@@ -365,7 +367,7 @@
     }
 
     lib-icon {
-        font-size: 16px;
+        font-size: 1rem;
     }
 
     .day-selected:not(.day-today) & {
@@ -379,7 +381,7 @@
 }
 
 .day-checkbox-dash {
-    width: 10px;
+    width: 0.625rem;
     height: 2px;
     background: currentcolor;
 }
@@ -389,7 +391,7 @@
     position: relative;
 
     // Add padding to top-right to avoid day number overlapping checkbox
-    padding-right: 28px;
+    padding-right: 1.75rem;
 }
 
 .day-placeholder {
@@ -397,7 +399,7 @@
     align-items: flex-start;
     justify-content: flex-start;
     aspect-ratio: 1;
-    min-height: 80px;
+    min-height: 5rem;
     padding: var(--spacing-sm, 0.5rem);
     color: var(--calendar-disabled-color);
     font-size: 1rem;
@@ -599,7 +601,7 @@
 
     .day-button,
     .day-placeholder {
-        min-height: 60px;
+        min-height: 3.75rem;
         padding: var(--spacing-xs, 0.25rem);
     }
 
@@ -628,7 +630,7 @@
 @media (max-width: 400px) {
     .day-button,
     .day-placeholder {
-        min-height: 50px;
+        min-height: 3.125rem;
         padding: 2px;
     }
 
@@ -655,13 +657,17 @@
 }
 
 // ============================================
-// Fit-to-viewport mode
+// Fit mode: square days sized from the width
 // ============================================
-// Every month block is exactly the viewport's height and the week rows share
-// what is left under the month header, so a whole month is on screen with no
-// scrolling inside it. Cells give up their square aspect for a row height the
-// component computes per month (a 6-week month gets shorter rows than a
-// 4-week one). Both heights arrive as custom properties from the component.
+// Every day cell is a square whose side is a seventh of the grid's width, so
+// the week row is as tall as a column is wide. A month block is its measured
+// header plus one row per week it has (four, five or six): never padded to a
+// fixed height, never clipped, and the gap between months closes up. Both
+// sizes arrive per block as custom properties from the component
+// (`--calendar-fit-row-height`, `--calendar-fit-block-height`), which also
+// hands them to the scroll strategy, so the DOM and the scroll arithmetic
+// agree to the pixel. A block taller than the viewport scrolls; its rows are
+// never stretched or squeezed to fit.
 .lib-grid-calendar--fit {
     --calendar-month-gap: 0px;
 
@@ -677,9 +683,10 @@
     //            amount), from the floor up to title-medium; the breakdown
     //            is in the tooltip. One larger line beats two small ones;
     //   < 3rem   the day number and a net-direction dot.
-    // On ≥64rem viewports the row height itself is floored at the one-line
-    // rung (calculateHeightsFromWidth), so a desktop never reaches the dot.
-    // Everything in rem: the ladder follows the root font size.
+    // The row is the cell side, so these are width rungs: a 390px phone sits
+    // on the one-line rung, a desktop grid on roomy; the dot needs a grid
+    // under about 23rem wide. Everything in rem: the ladder follows the root
+    // font size.
     --calendar-amount-floor: var(--ui-label-large-size);
     --calendar-amount-ceiling: var(--ui-title-medium-size);
 
@@ -687,6 +694,13 @@
         --calendar-amount-ceiling: var(--ui-title-large-size);
     }
 
+    // Pinned to header + weeks × row, the number the strategy scrolls by.
+    // The header is measured (rounded up) and the rows are integers, so the
+    // last row's bottom edge is inside the block, focus ring included — the
+    // ring is an inset box-shadow, so it never reaches the block's edge.
+    // `overflow: hidden` keeps a stray fraction of a pixel from leaking into
+    // the next block; it has nothing to clip when the arithmetic holds, and
+    // the stories assert that it holds.
     .month-block {
         height: var(--calendar-fit-block-height);
         min-height: var(--calendar-fit-block-height);
@@ -695,12 +709,17 @@
         overflow: hidden;
     }
 
-    // Buttons AND placeholders: the first and last rows of a month are mostly
-    // neighbouring-month placeholders, and if they keep their square aspect
-    // those two rows come out taller than the rest and the sixth row leaves
-    // the block. Same height for every cell.
+    // Buttons AND placeholders: the row height is set explicitly (the cell
+    // gap narrower than the column, so the button is square), rather than by
+    // `aspect-ratio`, which would let a sub-pixel column width round a row
+    // up and push the sixth week out of the block. Border-box for both: the
+    // placeholder is content-box with 0.5rem of padding, and an explicit
+    // height on that made the first and last rows (mostly placeholders) a
+    // full rem taller than the rest — which is how the sixth week used to
+    // leave the block.
     .day-button,
     .day-placeholder {
+        box-sizing: border-box;
         aspect-ratio: auto;
         min-height: 0;
         height: calc(var(--calendar-fit-row-height) - var(--calendar-cell-gap));

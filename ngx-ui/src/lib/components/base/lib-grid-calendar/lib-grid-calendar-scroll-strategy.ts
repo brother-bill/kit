@@ -14,7 +14,7 @@ import {
     VIRTUAL_SCROLL_STRATEGY,
     type VirtualScrollStrategy,
 } from '@angular/cdk/scrolling';
-import { Directive, forwardRef, Input, type OnChanges } from '@angular/core';
+import { Directive, forwardRef, Input, type OnChanges, type SimpleChanges } from '@angular/core';
 import { type Observable, Subject, distinctUntilChanged } from 'rxjs';
 import type { CalendarMonthBlock } from './lib-grid-calendar.types';
 
@@ -63,15 +63,12 @@ export interface CalendarHeightConfig {
     monthHeaderHeight: number;
     /** Height of each week row in pixels */
     weekRowHeight: number;
-    /** Additional padding/margin per month block */
-    monthPadding: number;
     /**
-     * When set, every month block is exactly this tall regardless of its
-     * week count — the fit-to-viewport mode, where the CSS pins each block to
-     * the viewport height and the week rows share what is left. Estimates
-     * are then exact, so scrollToIndex lands on a month edge every time.
+     * Additional padding/margin per month block. Fit mode sets it to 0 and
+     * pins each block's CSS height to header + weeks × row, so the estimate
+     * IS the rendered height and scrollToIndex lands on a month edge exactly.
      */
-    fixedMonthHeight?: number;
+    monthPadding: number;
 }
 
 const DEFAULT_HEIGHT_CONFIG: CalendarHeightConfig = {
@@ -104,7 +101,6 @@ export function estimateMonthHeight(
     month: CalendarMonthBlock,
     config: CalendarHeightConfig = DEFAULT_HEIGHT_CONFIG,
 ): number {
-    if (config.fixedMonthHeight) return config.fixedMonthHeight;
     const weekCount = month.weeks.length;
     return config.monthHeaderHeight + weekCount * config.weekRowHeight + config.monthPadding;
 }
@@ -395,6 +391,27 @@ export class CalendarMonthVirtualScrollStrategy implements VirtualScrollStrategy
 
         const scrollOffset = this._viewport.measureScrollOffset();
         return this._getIndexForOffset(scrollOffset);
+    }
+
+    /**
+     * The scroll offset of a month's top edge, by the heights this strategy
+     * is using (measured where it has measured, estimated elsewhere). Fit
+     * mode snaps to these edges and names the month under the viewport by
+     * them, since its blocks differ in height by their week count.
+     */
+    getOffsetForIndex(index: number): number {
+        return this._getOffsetForIndex(index);
+    }
+
+    /** The month whose block contains a scroll offset (see `getOffsetForIndex`). */
+    getIndexForOffset(offset: number): number {
+        return this._getIndexForOffset(offset);
+    }
+
+    /** One month's height as this strategy is using it; 0 for an index out of range. */
+    getMonthHeight(index: number): number {
+        if (index < 0 || index >= this._months.length) return 0;
+        return this._getMonthHeight(this._months[index]);
     }
 
     /**
@@ -754,13 +771,21 @@ export class LibCalendarVirtualScrollDirective implements OnChanges {
         this._scrollStrategy.setDebug(value);
     }
 
-    ngOnChanges(): void {
-        this._scrollStrategy.updateConfig({
-            monthHeaderHeight: this._monthHeaderHeight,
-            weekRowHeight: this._weekRowHeight,
-            monthPadding: DEFAULT_MONTH_PADDING,
-        });
-        this._scrollStrategy.updateBufferSize(this._bufferPx);
+    ngOnChanges(changes: SimpleChanges): void {
+        // Only the inputs that changed. A `months` change (infinite scroll,
+        // a date-range rebuild) used to re-apply the height inputs too, which
+        // overwrote whatever `calculateHeightFromWidth` or fit mode's
+        // `updateConfig` had measured and cleared the height cache with it.
+        if ('monthHeaderHeight' in changes || 'weekRowHeight' in changes) {
+            this._scrollStrategy.updateConfig({
+                monthHeaderHeight: this._monthHeaderHeight,
+                weekRowHeight: this._weekRowHeight,
+                monthPadding: DEFAULT_MONTH_PADDING,
+            });
+        }
+        if ('bufferPx' in changes) {
+            this._scrollStrategy.updateBufferSize(this._bufferPx);
+        }
     }
 
     /**
@@ -770,14 +795,14 @@ export class LibCalendarVirtualScrollDirective implements OnChanges {
         this._scrollStrategy.scrollToMonthKey(monthKey, behavior);
     }
 
-    /**
-     * Scrolls to a specific month by index.
-     */
-    /** Fit-to-viewport mode passes its measured heights through here. */
+    /** Fit mode passes its measured header and cell sizes through here. */
     updateConfig(config: Partial<CalendarHeightConfig>): void {
         this._scrollStrategy.updateConfig(config);
     }
 
+    /**
+     * Scrolls to a specific month by index.
+     */
     scrollToIndex(index: number, behavior: ScrollBehavior = 'auto'): void {
         this._scrollStrategy.scrollToIndex(index, behavior);
     }
@@ -787,6 +812,21 @@ export class LibCalendarVirtualScrollDirective implements OnChanges {
      */
     getVisibleMonthIndex(): number {
         return this._scrollStrategy.getVisibleMonthIndex();
+    }
+
+    /** The scroll offset of a month's top edge (see the strategy's `getOffsetForIndex`). */
+    getOffsetForIndex(index: number): number {
+        return this._scrollStrategy.getOffsetForIndex(index);
+    }
+
+    /** The month whose block contains a scroll offset. */
+    getIndexForOffset(offset: number): number {
+        return this._scrollStrategy.getIndexForOffset(offset);
+    }
+
+    /** One month's height as the strategy is using it. */
+    getMonthHeight(index: number): number {
+        return this._scrollStrategy.getMonthHeight(index);
     }
 
     /**
