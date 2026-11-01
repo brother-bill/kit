@@ -22,6 +22,7 @@ class StorybookTranslateLoader implements TranslateLoader {
 const LOOKS = ['material', 'retro'] as const;
 const MODES = ['light', 'dark'] as const;
 const CONTRASTS = ['standard', 'high'] as const;
+const UI_SCALES = ['1', '1.25'] as const;
 
 /**
  * Mirrors what the app's ThemeService does at runtime: toggle the
@@ -55,8 +56,28 @@ const rootFontSizeDecorator: Decorator = (storyFn, context) => {
     return storyFn();
 };
 
+/**
+ * High-DPI scaling: the `uiScale` toolbar global sets `--lib-ui-scale` on
+ * `<html>`, the token `tokens()` reads for its `html { font-size }`
+ * (styles/_tokens.scss), so `1.25` enlarges everything rem-sized in a story
+ * by a quarter. The CSS variable is set directly — never through a service —
+ * so VRT never depends on the viewport width; the snapshots run at the
+ * initial `1`, which is 100% of the default, i.e. 16px, and change nothing.
+ * Runs for every story and writes `1` when the global is unset, so a scale
+ * picked for one story cannot leak into the next.
+ *
+ * `rootFontSizeDecorator` wins over this one for stories that use it: its
+ * inline `font-size` on `<html>` outranks the lib's `html { font-size }` rule
+ * that consumes the variable, whatever `--lib-ui-scale` says.
+ */
+const uiScaleDecorator: Decorator = (storyFn, context) => {
+    const scale = (context.globals['uiScale'] as string | undefined) ?? '1';
+    document.documentElement.style.setProperty('--lib-ui-scale', scale);
+    return storyFn();
+};
+
 const preview: Preview = {
-    initialGlobals: { look: 'material', mode: 'light', contrast: 'standard' },
+    initialGlobals: { look: 'material', mode: 'light', contrast: 'standard', uiScale: '1' },
     globalTypes: {
         look: {
             description: 'Visual look',
@@ -75,9 +96,19 @@ const preview: Preview = {
                 dynamicTitle: true,
             },
         },
+        uiScale: {
+            description: 'UI scale (--lib-ui-scale, the root font-size multiplier)',
+            toolbar: {
+                title: 'UI scale',
+                icon: 'zoom',
+                items: UI_SCALES.map((value) => ({ value, title: `${value}×` })),
+                dynamicTitle: true,
+            },
+        },
     },
     decorators: [
         themeDecorator,
+        uiScaleDecorator,
         rootFontSizeDecorator,
         // Render every story under the same DI a real consumer app gets.
         applicationConfig({

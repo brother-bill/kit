@@ -112,6 +112,16 @@
         background-color: var(--ui-surface);
         color: var(--ui-on-surface);
         font: var(--ui-body-medium);
+        // The shorthand above also set the ROOT font-size to body-medium's
+        // 0.875rem — 87.5% of the user's default (rem on <html> resolves
+        // against the browser's initial size), the same thing mat.theme() did
+        // when it owned this block. It out-specifies the `html { font-size }`
+        // rule tokens() emits, so re-derive it here from --lib-ui-scale (the
+        // one knob for high-DPI scaling; responsive.md) at the same base, so
+        // the knob works and nothing renders differently at scale 1. Moving
+        // material's root to 100% of the default is a visual change for every
+        // material app and is not this rule's call.
+        font-size: calc(var(--ui-body-medium-size) * var(--lib-ui-scale));
 
         // Again here, not only on :root: static.typography() re-declares the
         // family tokens inside this selector, and `html.look-material.dark`
@@ -133,6 +143,16 @@
         background-color: var(--ui-surface);
         color: var(--ui-on-surface);
         font: var(--ui-body-medium);
+        // The shorthand above also set the ROOT font-size to body-medium's
+        // 0.875rem — 87.5% of the user's default (rem on <html> resolves
+        // against the browser's initial size), the same thing mat.theme() did
+        // when it owned this block. It out-specifies the `html { font-size }`
+        // rule tokens() emits, so re-derive it here from --lib-ui-scale (the
+        // one knob for high-DPI scaling; responsive.md) at the same base, so
+        // the knob works and nothing renders differently at scale 1. Moving
+        // material's root to 100% of the default is a visual change for every
+        // material app and is not this rule's call.
+        font-size: calc(var(--ui-body-medium-size) * var(--lib-ui-scale));
 
         // Again here, not only on :root: static.typography() re-declares the
         // family tokens inside this selector, and `html.look-material.dark`

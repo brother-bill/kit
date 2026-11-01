@@ -19,6 +19,38 @@
     // motion for an app, a subtree, or a single component.
     @include motion.motion();
 
+    // ==========================================
+    // UI SCALE (high-DPI root font size)
+    // ==========================================
+    // ngx-ui owns the root font size; apps never set `html { font-size }`
+    // (responsive.md). `--lib-ui-scale` is the one knob: 1 is the look's
+    // base, 1.25 enlarges every rem-sized thing (type tokens, lib-icon,
+    // toolbar, nav rows) by a quarter, so the whole shell scales together.
+    //
+    // A percentage of the user's default rather than a px value: `100%` is
+    // whatever the user set in their browser or OS, so an enlarged default
+    // font is still honoured and browser zoom still compounds on top
+    // (WCAG 2.2 SC 1.4.4). An `html { font-size: 20px }` would silently cancel
+    // both. Set on `:root` so an app, a service or a Storybook toolbar can
+    // override the token without touching the `html` rule, and so media
+    // queries (which read the browser's *initial* font size, never `html`'s)
+    // are unaffected — see _breakpoints.scss.
+    //
+    // This rule is the look-agnostic base (a bare frame before any look/mode
+    // class is applied). Each look's `html.look-*.light|dark` block
+    // out-specifies it and sets its own base times the same token: material
+    // `--ui-body-medium-size` (0.875rem, 87.5%: the size mat.theme() used to
+    // put on <html>; see themes/_material.scss), retro `--font-size-base`
+    // (0.6rem, for its pixel font). Both are rem on <html>, which resolves
+    // against the user's default, never a px.
+    :root {
+        --lib-ui-scale: 1;
+    }
+
+    html {
+        font-size: calc(100% * var(--lib-ui-scale));
+    }
+
     :root {
         // ==========================================
         // SPACING SCALE

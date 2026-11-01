@@ -113,7 +113,12 @@
         background-color: var(--ui-surface);
         color: var(--ui-on-surface);
         font-family: var(--font-family-base);
-        font-size: var(--font-size-base);
+        // The root font-size: --font-size-base (.look-retro's 0.6rem, sized for
+        // its pixel font and still a fraction of the user's default) times
+        // --lib-ui-scale, the one knob for high-DPI scaling (responsive.md).
+        // This selector out-specifies the `html { font-size }` rule tokens()
+        // emits, so the token is applied here too.
+        font-size: calc(var(--font-size-base) * var(--lib-ui-scale));
     }
 
     // ==========================================
@@ -135,7 +140,12 @@
         background-color: var(--ui-surface);
         color: var(--ui-on-surface);
         font-family: var(--font-family-base);
-        font-size: var(--font-size-base);
+        // The root font-size: --font-size-base (.look-retro's 0.6rem, sized for
+        // its pixel font and still a fraction of the user's default) times
+        // --lib-ui-scale, the one knob for high-DPI scaling (responsive.md).
+        // This selector out-specifies the `html { font-size }` rule tokens()
+        // emits, so the token is applied here too.
+        font-size: calc(var(--font-size-base) * var(--lib-ui-scale));
     }
 
     // ==========================================
