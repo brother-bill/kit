@@ -1,0 +1,71 @@
+// Layout, floor and focus chrome for `[libStackedSections]`,
+// `[libStackedSection]` and `[libStackedSectionHeader]`. A directive can't
+// ship CSS via styleUrl, so these rules are exposed as a mixin and emitted
+// globally by `styles/_components.scss` → `components()`.
+//
+// Custom properties a consumer may set on a section or any ancestor:
+//   --lib-section-min-rows          rows a section always keeps room for (1)
+//   --lib-section-row-height        row height when nothing is measurable (0px)
+//   --lib-section-header-background surface behind the pinned header (--ui-surface)
+// Written by the directive, never by a consumer:
+//   --lib-section-measured-row-height, --lib-section-header-height
+
+@mixin stacked-sections-component-theme() {
+    .lib-stacked-sections {
+        display: flex;
+        flex-direction: column;
+        // A flex item's automatic minimum is its content; without this the
+        // stack grows past its parent instead of shrinking its sections.
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    // On `lib-dialog-content`: the dialog chrome makes the body the one scroll
+    // region (`.lib-dialog__content { display: block; overflow: auto }`). The
+    // sections scroll instead, so the dialog's title and actions stay put and
+    // so do the sections' headers. One more class wins by specificity;
+    // `!important` is not needed and must not be added.
+    .lib-dialog__content.lib-stacked-sections {
+        display: flex;
+        overflow: hidden;
+        --lib-section-header-background: var(--ui-surface-container-high, var(--ui-surface));
+    }
+
+    .lib-stacked-section {
+        flex: 0 1 auto;
+        // The floor: the pinned header plus `--lib-section-min-rows` rows. The
+        // directive measures the first row and the header; an empty section
+        // falls back to `--lib-section-row-height`, and to no floor at all.
+        min-height: calc(
+            var(--lib-section-header-height, 0px) + var(--lib-section-min-rows, 1) *
+                var(--lib-section-measured-row-height, var(--lib-section-row-height, 0px))
+        );
+        // The floor is a content-box figure: a section's own padding sits
+        // outside it, whatever box-sizing the app resets to.
+        box-sizing: content-box;
+        overflow-y: auto;
+
+        // No `overscroll-behavior: contain` by default: a board column scrolled
+        // to its end keeps scrolling the page, which is the "scroll past it"
+        // its owner asked for. `containOverscroll` opts a section out.
+        &--contain {
+            overscroll-behavior: contain;
+        }
+
+        // Inset, so the ring survives `overflow-y: auto` clipping at the
+        // padding box (WCAG 2.4.7).
+        &:focus-visible {
+            outline: 2px solid var(--ui-primary);
+            outline-offset: -2px;
+        }
+    }
+
+    .lib-stacked-section__header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        // Rows scroll underneath; a surface, not `inherit` (transparent on most
+        // hosts). Set `--lib-section-header-background` on a tinted surface.
+        background: var(--lib-section-header-background, var(--ui-surface));
+    }
+}

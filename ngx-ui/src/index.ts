@@ -96,6 +96,7 @@ export * from './lib/components/base/lib-editable-cell';
 export * from './lib/components/base/lib-grid-calendar';
 export * from './lib/components/base/lib-skip-link';
 export * from './lib/components/base/lib-resizable';
+export * from './lib/components/base/lib-stacked-sections';
 export * from './lib/components/base/lib-if-breakpoint';
 
 // ========================================
