@@ -21,5 +21,9 @@
         "@ngx-translate/http-loader": "^16.0.0",
         "posthog-js": "^1.379.0"
     },
-    "sideEffects": false
+    "sideEffects": false,
+    "devDependencies": {
+        "@angular/common": "catalog:",
+        "@angular/core": "catalog:"
+    }
 }
