@@ -238,6 +238,23 @@ describe('ChunkLoadRecoveryService + LibPageLoadErrorComponent', () => {
         expect(assign).toHaveBeenCalledWith('/transactions');
     });
 
+    it('renders no element while idle, so :host:empty hides it and a sizing parent gives it no room', async () => {
+        const { fixture, router } = setup(() => Promise.reject(chromeError()));
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.childElementCount).toBe(0);
+        expect(host.matches(':empty')).toBe(true);
+
+        await router.navigateByUrl('/transactions').catch(() => undefined);
+        await fixture.whenStable();
+        expect(host.childElementCount).toBe(1);
+        expect(host.matches(':empty')).toBe(false);
+
+        await router.navigateByUrl('/home');
+        await fixture.whenStable();
+        expect(host.childElementCount).toBe(0);
+        expect(host.matches(':empty')).toBe(true);
+    });
+
     it('clears the error after the next successful navigation', async () => {
         const { fixture, router, recovery } = setup(() => Promise.reject(chromeError()));
         await router.navigateByUrl('/transactions').catch(() => undefined);

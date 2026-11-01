@@ -31,6 +31,14 @@ import { ChunkLoadRecoveryService } from './chunk-load-recovery.service';
             display: block;
         }
 
+        /* Idle, the @if renders only a comment node, which :empty ignores: the
+         * host takes no room at all. Without this a flex or grid parent that
+         * sizes its children (tt-budget's content frame gives every non-outlet
+         * child flex: 1) hands the blank banner half the page. */
+        :host:empty {
+            display: none;
+        }
+
         .lib-page-load-error {
             display: block;
             margin-block: 1rem;
