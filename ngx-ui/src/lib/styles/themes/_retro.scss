@@ -59,7 +59,7 @@
         --button-font-family: var(--font-family-base);
         --button-font-size: 0.6rem;
         --button-font-weight: 400;
-        --button-min-height: 32px;
+        --button-min-height: max(32px, 2rem);
         --button-text-transform: uppercase;
         --button-letter-spacing: 0.05em;
         --button-shadow: var(--retro-elevated-shadow);
@@ -76,17 +76,17 @@
         --input-radius: 0px;
         --input-font-family: var(--font-family-base);
         --input-font-size: 0.6rem;
-        --input-height: 32px;
+        --input-height: max(32px, 2rem);
         --input-border-width: 0;
 
         // Dialogs - Sharp edges, flat shadow
         --dialog-radius: 0px;
         --dialog-shadow: 8px 8px 0px var(--ui-outline);
-        --dialog-max-width: 600px;
+        --dialog-max-width: 37.5rem;
 
         // Sidenav - Compact
-        --sidenav-width: 200px;
-        --sidenav-item-height: 40px;
+        --sidenav-width: 12.5rem;
+        --sidenav-item-height: max(40px, 2.5rem);
         --sidenav-item-radius: 0px;
 
         // Scrollbar - Chunky pixel style

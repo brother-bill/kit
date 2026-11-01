@@ -64,7 +64,7 @@
         // the brand sans. Both now follow the base token.
         --button-font-size: 0.875rem;
         --button-font-weight: 500;
-        --button-min-height: 40px;
+        --button-min-height: max(40px, 2.5rem);
         --button-shadow: none;
         --button-border-width: 0;
 
@@ -82,7 +82,7 @@
         --input-border-width: 1px;
 
         // Sidenav
-        --sidenav-width: 256px;
+        --sidenav-width: 16rem;
         --sidenav-item-radius: 6px;
 
         // Scrollbar - Thin modern style

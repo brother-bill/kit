@@ -118,11 +118,19 @@
         // These are overridden by theme presets
         // ==========================================
 
+        // Box sizes are rem (px/16) so a control grows with `--lib-ui-scale`
+        // and the user's default font size, like the type beside it. A hit
+        // target is written `max(<px floor>, <rem>)`: WCAG 2.2 SC 2.5.8 sizes
+        // targets in CSS pixels, so a 0.875 scale preference, a small browser
+        // default, or a look whose root is a fraction of it (material's 87.5%,
+        // retro's 60%) never drops one below its floor — the rem term only
+        // ever enlarges it. Borders, outlines, shadows and hairlines stay px.
+
         // Buttons
         --button-radius: var(--radius-md);
         --button-padding-x: var(--spacing-md);
         --button-padding-y: var(--spacing-sm);
-        --button-min-height: 40px;
+        --button-min-height: max(40px, 2.5rem);
         --button-font-family: var(--font-family-base);
         --button-font-size: 0.875rem;
         --button-font-weight: 500;
@@ -142,7 +150,7 @@
         --input-radius: var(--radius-md);
         --input-padding-x: var(--spacing-md);
         --input-padding-y: var(--spacing-sm);
-        --input-height: 40px;
+        --input-height: max(40px, 2.5rem);
         --input-font-family: var(--font-family-base);
         --input-font-size: 1rem;
         --input-border-width: 1px;
@@ -150,7 +158,7 @@
         // Dialogs
         --dialog-radius: var(--radius-xl);
         --dialog-padding: var(--spacing-xl);
-        --dialog-max-width: 600px;
+        --dialog-max-width: 37.5rem;
         --dialog-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
 
         // Toolbar. Rem (64px at the default root) so shell chrome keeps pace

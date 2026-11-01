@@ -338,13 +338,20 @@
 // WCAG 2.1 SC 2.5.5 (Target Size) recommends 44×44 CSS-pixel hit areas on
 // touch viewports. Lib trigger components ship with desktop-density defaults;
 // these rules bring them up to spec on compact widths.
+//
+// `max(44px, 2.75rem)`, not `2.75rem`: the floor is a CSS-pixel figure (WCAG
+// 2.2 SC 2.5.8 and 2.5.5 specify targets in CSS pixels), so a 0.875
+// `--lib-ui-scale` preference, a small browser default font, or a look whose
+// root is a fraction of it (material 87.5%, retro 60%) must never pull the
+// target under 44px. The rem term only ever enlarges it, so an enlarged scale
+// still grows the target with the text it holds.
 @mixin touch-target-theme() {
     @media (max-width: 959px) {
         .lib-pill-select-trigger,
         .lib-pill-tree-trigger,
         .lib-date-range-select-trigger,
         .lib-pill-clear-btn {
-            min-height: 44px;
+            min-height: max(44px, 2.75rem);
         }
     }
 }
@@ -459,6 +466,13 @@
 
 // Overlay count/dot badge for the `libBadge` directive (the badge span is created
 // imperatively in the host, so its styles must be global).
+//
+// The badge box is `max(<px>, <rem>)`: the rem term (px/16) grows it with
+// `--lib-ui-scale` and the user's default font so the count stays legible
+// beside enlarged text; the px floor keeps it at today's size at scale 1 in a
+// look whose root is a fraction of the default (material 87.5%, retro 60%),
+// where the bare rem would shrink it. The radius is half the height, so the
+// pill is written the same way and keeps tracking it.
 @mixin badge-theme() {
     .lib-badge-host {
         position: relative;
@@ -474,10 +488,10 @@
         align-items: center;
         justify-content: center;
         box-sizing: border-box;
-        min-width: 20px;
-        height: 20px;
-        padding: 0 5px;
-        border-radius: 10px;
+        min-width: max(20px, 1.25rem);
+        height: max(20px, 1.25rem);
+        padding: 0 max(5px, 0.3125rem);
+        border-radius: max(10px, 0.625rem);
         font-size: 0.6875rem;
         font-weight: 600;
         line-height: 1;
@@ -495,15 +509,17 @@
         }
 
         &.lib-badge--small {
-            min-width: 16px;
-            height: 16px;
+            min-width: max(16px, 1rem);
+            height: max(16px, 1rem);
             font-size: 0.625rem;
-            padding: 0 4px;
+            padding: 0 max(4px, 0.25rem);
+            border-radius: max(8px, 0.5rem);
         }
         &.lib-badge--large {
-            min-width: 24px;
-            height: 24px;
+            min-width: max(24px, 1.5rem);
+            height: max(24px, 1.5rem);
             font-size: 0.75rem;
+            border-radius: max(12px, 0.75rem);
         }
     }
 }
