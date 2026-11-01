@@ -102,6 +102,8 @@ export * from './lib/components/base/lib-if-breakpoint';
 // ========================================
 export * from './lib/services/breakpoint/breakpoint.service';
 export * from './lib/services/motion/lib-motion.service';
+export * from './lib/services/ui-scale/lib-ui-scale.service';
+export * from './lib/services/ui-scale/ui-scale-curve';
 export * from './lib/services/date/date.service';
 export * from './lib/services/responsive-dialog/responsive-dialog.service';
 export * from './lib/services/responsive-dialog/lib-dialog-ref';
