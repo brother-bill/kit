@@ -57,8 +57,10 @@ export const WithDisabledOption: Story = {
 
 /**
  * `--lib-button-toggle-radius` reshapes the group's outline; unset it keeps
- * 8px. Asserted in a real browser because jsdom does not resolve `var()`;
- * the themed host is not a look, so no VRT baseline.
+ * 8px. `--lib-button-toggle-selected-focus-color` recolours the ring on a
+ * selected toggle; unset, material draws on-primary inside the fill and retro
+ * primary outside it, both visible. Asserted in a real browser because jsdom
+ * does not resolve `var()`; the themed host is not a look, so no VRT baseline.
  */
 export const ShapeTokens: Story = {
     parameters: { playGate: true, vrt: { disable: true } },
@@ -98,7 +100,11 @@ export const ShapeTokens: Story = {
             await expect(button).toHaveFocus();
             await expect(button.matches(':focus-visible')).toBe(true);
             const style = getComputedStyle(button);
-            await expect(style.outlineColor).toBe(index === 2 ? 'rgb(123, 45, 67)' : primary);
+            // Selected: the themed colour, or the look's visible default — on-primary
+            // inside material's inset ring, primary around retro's outset one.
+            const selectedRing = retro ? primary : selectedText;
+            const expectedRing = index === 2 ? 'rgb(123, 45, 67)' : index % 2 === 0 ? selectedRing : primary;
+            await expect(style.outlineColor).toBe(expectedRing);
             await expect(style.outlineWidth).toBe('2px');
             await expect(style.outlineStyle).toBe(focus.style);
             await expect(style.outlineOffset).toBe(focus.offset);

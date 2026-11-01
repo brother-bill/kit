@@ -38,8 +38,11 @@
         outline: 2px solid var(--ui-primary);
         outline-offset: -2px;
     }
+    // The ring is inset, so on a selected toggle it lies over the primary
+    // fill: a primary ring there is invisible (WCAG 2.2 SC 2.4.7). On-primary
+    // contrasts with the fill by construction (it is the selected text colour).
     &.is-selected:focus-visible {
-        outline-color: var(--lib-button-toggle-selected-focus-color, var(--ui-primary));
+        outline-color: var(--lib-button-toggle-selected-focus-color, var(--ui-on-primary));
     }
     &:disabled {
         opacity: 0.38;
@@ -48,7 +51,8 @@
 }
 
 // Outrank retro's button focus shorthand for colour only; its dashed outline
-// and positive offset remain intact, as does unselected focus.
+// and positive offset remain intact, as does unselected focus. Retro's ring
+// sits outside the fill, on the surface, so primary stays its visible default.
 html.look-retro .lib-button-toggle__btn.is-selected:focus-visible {
     outline-color: var(--lib-button-toggle-selected-focus-color, var(--ui-primary));
 }

@@ -46,6 +46,49 @@ describe('LibButtonToggle', () => {
         expect(buttons[1].getAttribute('aria-checked')).toBe('true');
     });
 
+    const press = (target: HTMLElement, key: string) => {
+        target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    };
+
+    it('ArrowRight / ArrowLeft move focus to the adjacent option and select it, wrapping', () => {
+        const { fixture, buttons } = make();
+        buttons[0].focus();
+        press(buttons[0], 'ArrowRight');
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(buttons[1]);
+        expect(fixture.componentInstance.ctrl.value).toBe('withdraw');
+        expect(buttons[1].getAttribute('aria-checked')).toBe('true');
+
+        press(buttons[1], 'ArrowRight');
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(buttons[0]);
+        expect(fixture.componentInstance.ctrl.value).toBe('add');
+
+        press(buttons[0], 'ArrowLeft');
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(buttons[1]);
+        expect(fixture.componentInstance.ctrl.value).toBe('withdraw');
+    });
+
+    it('Home and End select the first and last option', () => {
+        const { fixture, buttons } = make();
+        buttons[0].focus();
+        press(buttons[0], 'End');
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(buttons[1]);
+        expect(fixture.componentInstance.ctrl.value).toBe('withdraw');
+        press(buttons[1], 'Home');
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(buttons[0]);
+        expect(fixture.componentInstance.ctrl.value).toBe('add');
+    });
+
+    it('keeps every option a tab stop (no roving tabindex)', () => {
+        const { buttons } = make();
+        expect(buttons[0].tabIndex).toBe(0);
+        expect(buttons[1].tabIndex).toBe(0);
+    });
+
     it('uses role=radiogroup/radio for AT', () => {
         const { fixture, buttons } = make();
         const group = fixture.nativeElement.querySelector('lib-button-toggle-group');

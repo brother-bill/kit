@@ -46,6 +46,7 @@ export * from './lib/components/base/lib-a11y-global';
 export * from './lib/components/patterns/day-night-toggle/day-night-toggle.component';
 export * from './lib/components/patterns/lib-confirm-dialog';
 export * from './lib/components/patterns/finance';
+export * from './lib/components/patterns/lib-ui-scale-control';
 
 // ========================================
 // Components - Base

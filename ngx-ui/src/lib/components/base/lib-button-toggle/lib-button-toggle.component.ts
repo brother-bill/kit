@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    ElementRef,
     InjectionToken,
     ViewEncapsulation,
     booleanAttribute,
@@ -12,6 +13,7 @@ import {
     signal,
 } from '@angular/core';
 import { NgControl, type ControlValueAccessor } from '@angular/forms';
+import { Directionality } from '@angular/cdk/bidi';
 
 /** Contract a {@link LibButtonToggleComponent} uses to talk to its group. */
 export interface LibButtonToggleGroup {
@@ -27,6 +29,12 @@ export const LIB_BUTTON_TOGGLE_GROUP = new InjectionToken<LibButtonToggleGroup>(
  * Single-select segmented control group.
  * `ControlValueAccessor` (`formControlName` / `[(ngModel)]`) + a non-form `[value]`
  * input. WCAG: `role="radiogroup"` with `role="radio"` children.
+ *
+ * Keyboard: every option is a native button, so Tab reaches each one and
+ * Space or Enter selects it; the arrow keys (and Home/End) move focus to the
+ * adjacent enabled option and select it, as a radio group does, wrapping at
+ * either end and RTL-aware. Every option stays a tab stop on purpose: the
+ * group sits inside forms and panels whose keyboard flows tab through it.
  *
  * @example
  * ```html
@@ -48,6 +56,7 @@ export const LIB_BUTTON_TOGGLE_GROUP = new InjectionToken<LibButtonToggleGroup>(
         class: 'lib-button-toggle-group',
         role: 'radiogroup',
         '[attr.aria-label]': 'ariaLabel() || null',
+        '(keydown)': 'onKeydown($event)',
     },
     providers: [
         { provide: LIB_BUTTON_TOGGLE_GROUP, useExisting: LibButtonToggleGroupComponent },
@@ -55,6 +64,8 @@ export const LIB_BUTTON_TOGGLE_GROUP = new InjectionToken<LibButtonToggleGroup>(
 })
 export class LibButtonToggleGroupComponent implements ControlValueAccessor, LibButtonToggleGroup {
     private readonly ngControl = inject(NgControl, { optional: true, self: true });
+    private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+    private readonly dir = inject(Directionality, { optional: true });
 
     /** Selected value for non-form usage. Ignored when a form control is bound. */
     // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
@@ -91,6 +102,48 @@ export class LibButtonToggleGroupComponent implements ControlValueAccessor, LibB
         this.onChange(value);
         this.onTouched();
         this.valueChange.emit(value);
+    }
+
+    /**
+     * Arrow keys move focus to the adjacent enabled option and select it;
+     * Home/End jump to the first/last. Options are read from the live DOM in
+     * document order, and selection goes through the option's own click so a
+     * disabled option is never selected by the keyboard either.
+     */
+    protected onKeydown(event: KeyboardEvent): void {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        const options = Array.from(
+            this.host.querySelectorAll<HTMLButtonElement>('.lib-button-toggle__btn'),
+        ).filter(button => !button.disabled);
+        const current = options.findIndex(button => button.contains(event.target as Node));
+        if (current === -1 || options.length === 0) return;
+
+        const rtl = this.dir?.value === 'rtl';
+        const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
+        const backward = rtl ? 'ArrowRight' : 'ArrowLeft';
+        let next: number;
+        switch (event.key) {
+            case forward:
+            case 'ArrowDown':
+                next = (current + 1) % options.length;
+                break;
+            case backward:
+            case 'ArrowUp':
+                next = (current - 1 + options.length) % options.length;
+                break;
+            case 'Home':
+                next = 0;
+                break;
+            case 'End':
+                next = options.length - 1;
+                break;
+            default:
+                return;
+        }
+        event.preventDefault();
+        const target = options[next];
+        target.focus();
+        target.click();
     }
 
     writeValue(value: unknown): void {
