@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, ViewEncapsulation 
 
 export type ProgressBarMode = 'determinate' | 'indeterminate' | 'buffer' | 'query';
 export type ProgressBarColor = 'primary' | 'accent' | 'warn';
+export type ProgressBarOrientation = 'horizontal' | 'vertical';
 
 /**
  * Framework-neutral linear progress indicator. Pure CSS + ARIA `progressbar`
@@ -12,6 +13,10 @@ export type ProgressBarColor = 'primary' | 'accent' | 'warn';
  * - `determinate` / `buffer` expose `value` (and `bufferValue`) and announce
  *   `aria-valuenow`.
  * - `indeterminate` / `query` animate continuously and omit `aria-valuenow`.
+ *
+ * `orientation="vertical"` fills from the bottom up (a gauge beside a game
+ * column, say): the host is 4px wide and takes its container's height, and
+ * the fill's height carries the value instead of its width.
  */
 @Component({
     selector: 'lib-progress-bar',
@@ -21,9 +26,15 @@ export type ProgressBarColor = 'primary' | 'accent' | 'warn';
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (mode() === 'buffer') {
-            <div class="lib-progress-bar__buffer" [style.width.%]="bufferValue()"></div>
+            <div
+                class="lib-progress-bar__buffer"
+                [style.width.%]="vertical() ? null : bufferValue()"
+                [style.height.%]="vertical() ? bufferValue() : null"></div>
         }
-        <div class="lib-progress-bar__fill" [style.width.%]="fillWidth()"></div>
+        <div
+            class="lib-progress-bar__fill"
+            [style.width.%]="vertical() ? null : fillWidth()"
+            [style.height.%]="vertical() ? fillWidth() : null"></div>
     `,
     styles: `
         lib-progress-bar {
@@ -63,6 +74,22 @@ export type ProgressBarColor = 'primary' | 'accent' | 'warn';
             transition: width 0.2s ease;
         }
 
+        lib-progress-bar.lib-progress-bar--vertical {
+            width: 4px;
+            height: 100%;
+        }
+
+        .lib-progress-bar--vertical .lib-progress-bar__fill,
+        .lib-progress-bar--vertical .lib-progress-bar__buffer {
+            inset: auto 0 0 0;
+            width: 100%;
+        }
+
+        .lib-progress-bar--vertical.lib-progress-bar--determinate .lib-progress-bar__fill,
+        .lib-progress-bar--vertical.lib-progress-bar--buffer .lib-progress-bar__fill {
+            transition-property: height;
+        }
+
         /* Indeterminate / query: a segment sweeps across the track. */
         .lib-progress-bar--indeterminate .lib-progress-bar__fill,
         .lib-progress-bar--query .lib-progress-bar__fill {
@@ -70,6 +97,13 @@ export type ProgressBarColor = 'primary' | 'accent' | 'warn';
             transform-origin: left center;
             animation: lib-progress-bar-indeterminate 2s cubic-bezier(0.65, 0.815, 0.735, 0.395)
                 infinite;
+        }
+
+        .lib-progress-bar--vertical.lib-progress-bar--indeterminate .lib-progress-bar__fill,
+        .lib-progress-bar--vertical.lib-progress-bar--query .lib-progress-bar__fill {
+            height: 100%;
+            transform-origin: center bottom;
+            animation-name: lib-progress-bar-indeterminate-vertical;
         }
 
         /* 'query' is just the indeterminate sweep running in the opposite direction. */
@@ -86,6 +120,18 @@ export type ProgressBarColor = 'primary' | 'accent' | 'warn';
             }
             100% {
                 transform: translateX(110%) scaleX(0.4);
+            }
+        }
+
+        @keyframes lib-progress-bar-indeterminate-vertical {
+            0% {
+                transform: translateY(100%) scaleY(0.4);
+            }
+            50% {
+                transform: translateY(-20%) scaleY(0.6);
+            }
+            100% {
+                transform: translateY(-110%) scaleY(0.4);
             }
         }
 
@@ -108,6 +154,7 @@ export type ProgressBarColor = 'primary' | 'accent' | 'warn';
                 animation-duration: 0s;
                 transform: none;
                 width: 100%;
+                height: 100%;
                 opacity: 0.6;
             }
         }
@@ -122,6 +169,7 @@ export type ProgressBarColor = 'primary' | 'accent' | 'warn';
         '[class.lib-progress-bar--query]': "mode() === 'query'",
         '[class.lib-progress-bar--accent]': "color() === 'accent'",
         '[class.lib-progress-bar--warn]': "color() === 'warn'",
+        '[class.lib-progress-bar--vertical]': 'vertical()',
         '[class]': 'customClass()',
         '[attr.aria-valuenow]': 'valueNow()',
         '[attr.aria-label]': 'ariaLabel() || null',
@@ -153,6 +201,12 @@ export class LibProgressBarComponent {
     color = input<ProgressBarColor>('primary');
 
     /**
+     * Which way the bar fills: left to right, or bottom to top.
+     * @default 'horizontal'
+     */
+    orientation = input<ProgressBarOrientation>('horizontal');
+
+    /**
      * Custom CSS class to apply to the progress bar host.
      */
     customClass = input<string>('');
@@ -176,7 +230,9 @@ export class LibProgressBarComponent {
      */
     ariaValueText = input<string>('');
 
-    /** Width of the primary fill for determinate/buffer modes. */
+    protected readonly vertical = computed(() => this.orientation() === 'vertical');
+
+    /** Length (width, or height when vertical) of the primary fill for determinate/buffer modes. */
     protected readonly fillWidth = computed(() =>
         this.mode() === 'determinate' || this.mode() === 'buffer' ? this.value() : 100,
     );

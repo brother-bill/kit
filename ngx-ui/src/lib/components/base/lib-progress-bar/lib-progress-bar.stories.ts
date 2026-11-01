@@ -29,6 +29,14 @@ const meta: Meta<LibProgressBarComponent> = {
             options: ['primary', 'accent', 'warn'],
             description: 'Theme color palette',
         },
+        orientation: {
+            control: 'inline-radio',
+            options: ['horizontal', 'vertical'],
+            // A control on the default story rather than a story of its own,
+            // so it adds no VRT baseline. Vertical takes its container's
+            // height; give the canvas one to see it fill.
+            description: 'Fill left to right, or bottom to top (vertical takes its container height)',
+        },
         ariaLabel: { control: 'text', description: 'Accessible name for the progress bar' },
         ariaValueText: { control: 'text', description: 'Custom textual representation of the value' },
     },
@@ -37,6 +45,7 @@ const meta: Meta<LibProgressBarComponent> = {
         value: 60,
         bufferValue: 80,
         color: 'primary',
+        orientation: 'horizontal',
         ariaLabel: 'Importing transactions',
         ariaValueText: '',
     },
@@ -49,6 +58,7 @@ const meta: Meta<LibProgressBarComponent> = {
                 [value]="value"
                 [bufferValue]="bufferValue"
                 [color]="color"
+                [orientation]="orientation"
                 [ariaLabel]="ariaLabel"
                 [ariaValueText]="ariaValueText"
             />

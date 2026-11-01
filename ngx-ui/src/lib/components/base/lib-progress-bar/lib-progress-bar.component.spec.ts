@@ -1,7 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
 import { describe, it, expect } from 'vitest';
-import { LibProgressBarComponent, type ProgressBarMode } from './lib-progress-bar.component';
+import {
+    LibProgressBarComponent,
+    type ProgressBarMode,
+    type ProgressBarOrientation,
+} from './lib-progress-bar.component';
 
 @Component({
     standalone: true,
@@ -10,6 +14,7 @@ import { LibProgressBarComponent, type ProgressBarMode } from './lib-progress-ba
         <lib-progress-bar
             [mode]="mode()"
             [value]="value()"
+            [orientation]="orientation()"
             [ariaLabel]="ariaLabel()"
             [ariaValueText]="ariaValueText()" />
     `,
@@ -17,6 +22,7 @@ import { LibProgressBarComponent, type ProgressBarMode } from './lib-progress-ba
 class HostComponent {
     mode = signal<ProgressBarMode>('determinate');
     value = signal(0);
+    orientation = signal<ProgressBarOrientation>('horizontal');
     ariaLabel = signal('');
     ariaValueText = signal('');
 }
@@ -74,5 +80,42 @@ describe('LibProgressBarComponent', () => {
         fixture.detectChanges();
         expect(el().classList.contains('lib-progress-bar--indeterminate')).toBe(true);
         expect(el().classList.contains('lib-progress-bar--determinate')).toBe(false);
+    });
+
+    it('fills along the width by default', () => {
+        const { fixture, el } = bar();
+        fixture.componentInstance.value.set(45);
+        fixture.detectChanges();
+        const fill = el().querySelector<HTMLElement>('.lib-progress-bar__fill')!;
+        expect(el().classList.contains('lib-progress-bar--vertical')).toBe(false);
+        expect(fill.style.width).toBe('45%');
+        expect(fill.style.height).toBe('');
+    });
+
+    it('fills along the height when vertical, keeping the same ARIA value', () => {
+        const { fixture, el } = bar();
+        fixture.componentInstance.orientation.set('vertical');
+        fixture.componentInstance.value.set(45);
+        fixture.detectChanges();
+        const fill = el().querySelector<HTMLElement>('.lib-progress-bar__fill')!;
+        expect(el().classList.contains('lib-progress-bar--vertical')).toBe(true);
+        expect(fill.style.height).toBe('45%');
+        expect(fill.style.width).toBe('');
+        expect(el().getAttribute('aria-valuenow')).toBe('45');
+    });
+
+    it('keeps a static class on the host beside its modifier classes', () => {
+        @Component({
+            standalone: true,
+            imports: [LibProgressBarComponent],
+            template: `<lib-progress-bar class="gauge" orientation="vertical" mode="determinate" />`,
+        })
+        class StaticClassHost {}
+        TestBed.configureTestingModule({ imports: [StaticClassHost] });
+        const fixture = TestBed.createComponent(StaticClassHost);
+        fixture.detectChanges();
+        const el = fixture.nativeElement.querySelector('lib-progress-bar') as HTMLElement;
+        expect(el.classList.contains('gauge')).toBe(true);
+        expect(el.classList.contains('lib-progress-bar--vertical')).toBe(true);
     });
 });
