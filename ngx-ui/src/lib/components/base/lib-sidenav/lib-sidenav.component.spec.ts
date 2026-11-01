@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Component, signal, type WritableSignal } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { LibSidenavComponent } from './lib-sidenav.component';
 import type { LibSidenavNavSection } from '../lib-sidenav-nav/lib-sidenav-nav.types';
@@ -22,6 +23,17 @@ class HostComponent {
 class RailHostComponent {
     rail: WritableSignal<boolean> = signal(true);
     sections: WritableSignal<LibSidenavNavSection[]> = signal<LibSidenavNavSection[]>([]);
+}
+
+@Component({
+    standalone: true,
+    imports: [LibSidenavComponent],
+    template: `
+        <lib-sidenav mode="side" [opened]="true" navLabel="admin.nav_label" [sections]="sections" />
+    `,
+})
+class NavLabelHostComponent {
+    sections: LibSidenavNavSection[] = [{ items: [{ label: 'Users', route: '/users' }] }];
 }
 
 describe('LibSidenavComponent', () => {
@@ -73,6 +85,19 @@ describe('LibSidenavComponent', () => {
         expect(sidenav.fixedTopGap()).toBe(0);
         expect(sidenav.fixedBottomGap()).toBe(0);
         expect(sidenav.sections()).toEqual([]);
+        expect(sidenav.navLabel()).toBeNull();
+    });
+
+    it('forwards navLabel to the inner nav as the route list\'s accessible name', () => {
+        TestBed.configureTestingModule({
+            imports: [NavLabelHostComponent],
+            providers: [provideRouter([])],
+        });
+        const fixture = TestBed.createComponent(NavLabelHostComponent);
+        fixture.detectChanges();
+        const list = fixture.nativeElement.querySelector('lib-sidenav-nav lib-list');
+        // No ngx-translate here: the key passes through unchanged.
+        expect(list?.getAttribute('aria-label')).toBe('admin.nav_label');
     });
 
     void signal;

@@ -95,6 +95,7 @@ const RAIL_WIDTH_VAR = '--lib-sidenav-rail-width';
                         <div class="lib-sidenav-nav-wrapper">
                             <lib-sidenav-nav
                                 [sections]="sections()"
+                                [navLabel]="navLabel()"
                                 [trackBy]="navTrackBy()"
                                 [itemTrailingTemplate]="navItemTrailingTemplate()"
                                 [sectionTrailingTemplate]="navSectionTrailingTemplate()"
@@ -123,6 +124,8 @@ export class LibSidenavComponent {
     // Forwarded verbatim to the inner lib-sidenav-nav (which this component
     // instantiates, so consumers can't bind it directly).
     navTrackBy = input<LibSidenavNavTrackByFn>();
+    /** Accessible name of the nav's route lists (translation key); the lib's own "Navigation" when unset. */
+    navLabel = input<string | null | undefined>(null);
     navItemTrailingTemplate = input<TemplateRef<LibSidenavNavItemTrailingContext> | null>(null);
     navSectionTrailingTemplate = input<TemplateRef<LibSidenavNavSectionTrailingContext> | null>(
         null,

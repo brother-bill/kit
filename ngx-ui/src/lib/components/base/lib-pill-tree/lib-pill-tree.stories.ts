@@ -261,7 +261,9 @@ export const KeyboardProjectedStep: Story = {
                     <button type="button" (click)="tree.popStep()">Back to categories</button>
                 </ng-template>
             </lib-pill-tree-panel>
-            <button type="button">Outside target</button>
+            <!-- Styled like the trigger: a bare native button is 21px tall and
+                 fails axe's target-size (WCAG 2.5.8) gate on this stack. -->
+            <button type="button" libBtn="neutral">Outside target</button>
         `,
     }),
     play: async ({ canvasElement }) => {

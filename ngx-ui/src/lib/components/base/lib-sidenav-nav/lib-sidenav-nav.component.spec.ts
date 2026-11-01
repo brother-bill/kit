@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Component, signal, type WritableSignal } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { describe, it, expect } from 'vitest';
 import { TranslateModule, TranslateLoader, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
@@ -18,17 +18,34 @@ class FakeLoader {
                 sidenav_navigation_label: 'Primary',
                 more_options_for: 'More options for {{label}}',
             },
+            admin: { nav_label: 'Administration' },
         });
     }
 }
 
+/** An app that configured ngx-translate but ships none of the lib's keys. */
+class EmptyLoader {
+    getTranslation() {
+        return of({});
+    }
+}
+
+@Component({ standalone: true, template: '' })
+class BlankPageComponent {}
+
 @Component({
     standalone: true,
     imports: [LibSidenavNavComponent],
-    template: ` <lib-sidenav-nav [sections]="sections()" (itemClick)="onClick($event)" /> `,
+    template: `
+        <lib-sidenav-nav
+            [sections]="sections()"
+            [navLabel]="navLabel()"
+            (itemClick)="onClick($event)" />
+    `,
 })
 class HostComponent {
     sections: WritableSignal<LibSidenavNavSection[]> = signal<LibSidenavNavSection[]>([]);
+    navLabel: WritableSignal<string | null> = signal<string | null>(null);
     clicks: LibSidenavNavClickEvent[] = [];
     onClick(e: LibSidenavNavClickEvent) {
         this.clicks.push(e);
@@ -62,16 +79,42 @@ class TemplatesHostComponent {
     };
 }
 
-const setup = () => {
+const ROUTES = [
+    { path: 'home', component: BlankPageComponent },
+    { path: 'about', component: BlankPageComponent },
+    { path: 'admin', component: BlankPageComponent },
+    { path: 'admin/users', component: BlankPageComponent },
+];
+
+const setup = (loader: new () => { getTranslation(): unknown } = FakeLoader) => {
     TestBed.configureTestingModule({
         imports: [
             HostComponent,
-            TranslateModule.forRoot({ loader: { provide: TranslateLoader, useClass: FakeLoader } }),
+            TranslateModule.forRoot({ loader: { provide: TranslateLoader, useClass: loader } }),
         ],
-        providers: [provideRouter([])],
+        providers: [provideRouter(ROUTES)],
     });
     TestBed.inject(TranslateService).use('en').subscribe();
 };
+
+/** An app with no ngx-translate at all (client-time's root). */
+const setupWithoutTranslate = () => {
+    TestBed.configureTestingModule({
+        imports: [HostComponent],
+        providers: [provideRouter(ROUTES)],
+    });
+};
+
+// RouterLinkActive applies its class and aria-current in a microtask after
+// each navigation; settle it before reading the DOM.
+const navigate = async (url: string, fixture: { detectChanges(): void }) => {
+    await TestBed.inject(Router).navigateByUrl(url);
+    await Promise.resolve();
+    fixture.detectChanges();
+};
+
+const linksOf = (root: HTMLElement) =>
+    Array.from(root.querySelectorAll<HTMLAnchorElement>('lib-list a[libListItem]'));
 
 // Every rendered list directly owns rows, and controls never become listitems.
 const expectListOwnership = (root: HTMLElement, rowCount: number) => {
@@ -141,7 +184,154 @@ describe('LibSidenavNavComponent', () => {
             expect(link.getAttribute('href')).toBe(['/home', '/about'][index]);
             expect(link.tabIndex).toBe(0);
             expect(link.textContent.trim()).toBe(['Home', 'About'][index]);
+            // Nothing is active until a navigation lands on a link.
+            expect(link.getAttribute('aria-current')).toBeNull();
         }
+        // The list's accessible name is the lib's key, translated by the app.
+        const list = fixture.nativeElement.querySelector('lib-list');
+        expect(list.getAttribute('aria-label')).toBe('Primary');
+    });
+
+    it('marks the active route link with aria-current="page" beside the active class', async () => {
+        setup();
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.componentInstance.sections.set([
+            {
+                items: [
+                    { label: 'Home', route: '/home' },
+                    { label: 'About', route: '/about' },
+                ],
+            },
+        ]);
+        fixture.detectChanges();
+
+        await navigate('/about', fixture);
+        let [home, about] = linksOf(fixture.nativeElement);
+        expect(about.classList.contains('active')).toBe(true);
+        expect(about.getAttribute('aria-current')).toBe('page');
+        expect(home.classList.contains('active')).toBe(false);
+        expect(home.getAttribute('aria-current')).toBeNull();
+
+        // The marker follows the route.
+        await navigate('/home', fixture);
+        [home, about] = linksOf(fixture.nativeElement);
+        expect(home.getAttribute('aria-current')).toBe('page');
+        expect(about.getAttribute('aria-current')).toBeNull();
+    });
+
+    it('matches active routes per item: exact, a custom activeMatch, or the default subset', async () => {
+        setup();
+        const fixture = TestBed.createComponent(HostComponent);
+        const exactPath = {
+            paths: 'exact',
+            queryParams: 'ignored',
+            fragment: 'ignored',
+            matrixParams: 'ignored',
+        } as const;
+        fixture.componentInstance.sections.set([
+            {
+                items: [
+                    // Default: a subset match, so a parent stays lit on its children.
+                    { label: 'Admin', route: '/admin' },
+                    // `exact`: the whole URL, query string included.
+                    { label: 'Users (exact)', route: '/admin/users', exact: true },
+                    // `activeMatch`: exact path, but filters and anchors do not unlight it.
+                    { label: 'Users', route: '/admin/users', activeMatch: exactPath },
+                ],
+            },
+        ]);
+        fixture.detectChanges();
+
+        await navigate('/admin/users?role=owner#top', fixture);
+        const [admin, usersExact, users] = linksOf(fixture.nativeElement);
+        expect(admin.getAttribute('aria-current')).toBe('page');
+        expect(usersExact.classList.contains('active')).toBe(false);
+        expect(usersExact.getAttribute('aria-current')).toBeNull();
+        expect(users.classList.contains('active')).toBe(true);
+        expect(users.getAttribute('aria-current')).toBe('page');
+
+        // Without the query string the exact item lights up too.
+        await navigate('/admin/users', fixture);
+        expect(linksOf(fixture.nativeElement)[1].getAttribute('aria-current')).toBe('page');
+
+        // `activeMatch` is passed through as is and wins over `exact`.
+        const navInst = fixture.debugElement.query(({ name }) => name === 'lib-sidenav-nav')
+            .componentInstance as LibSidenavNavComponent;
+        expect(navInst.activeOptions({ label: 'A', activeMatch: exactPath, exact: true })).toBe(
+            exactPath,
+        );
+        expect(navInst.activeOptions({ label: 'B', exact: true })).toEqual({ exact: true });
+        expect(navInst.activeOptions({ label: 'C' })).toEqual({ exact: false });
+    });
+
+    it('names the route list after navLabel, translated like every other key', () => {
+        setup();
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.componentInstance.sections.set([{ items: [{ label: 'Users', route: '/admin' }] }]);
+        fixture.componentInstance.navLabel.set('admin.nav_label');
+        fixture.detectChanges();
+
+        const list = fixture.nativeElement.querySelector('lib-list');
+        expect(list.getAttribute('aria-label')).toBe('Administration');
+
+        // Clearing it restores the lib's own key.
+        fixture.componentInstance.navLabel.set(null);
+        fixture.detectChanges();
+        expect(list.getAttribute('aria-label')).toBe('Primary');
+    });
+
+    describe('without ngx-translate', () => {
+        it('renders built-in English for its own a11y keys and passes consumer keys through', () => {
+            setupWithoutTranslate();
+            const fixture = TestBed.createComponent(HostComponent);
+            fixture.componentInstance.sections.set([
+                { items: [{ label: 'Users', route: '/admin' }] },
+                {
+                    title: 'Accounts',
+                    isCollapsible: true,
+                    items: [{ label: 'Checking', secondaryActionIcon: 'more_vert' }],
+                },
+            ]);
+            fixture.detectChanges();
+            const root: HTMLElement = fixture.nativeElement;
+
+            expect(root.querySelector('lib-list')?.getAttribute('aria-label')).toBe('Navigation');
+            // A consumer label is the consumer's business: unchanged.
+            expect(root.querySelector('a[libListItem]')?.textContent.trim()).toBe('Users');
+
+            root.querySelector<HTMLButtonElement>('.lib-expansion-panel__header')!.click();
+            fixture.detectChanges();
+            expect(
+                root.querySelector('.lib-sidenav-nav-secondary-action')?.getAttribute('aria-label'),
+            ).toBe('More options for Checking');
+
+            // navLabel is still honoured, as the literal text given.
+            fixture.componentInstance.navLabel.set('Admin');
+            fixture.detectChanges();
+            expect(root.querySelector('lib-list')?.getAttribute('aria-label')).toBe('Admin');
+        });
+
+        it('falls back to English when ngx-translate is configured but lacks the lib keys', () => {
+            setup(EmptyLoader);
+            const fixture = TestBed.createComponent(HostComponent);
+            fixture.componentInstance.sections.set([
+                { items: [{ label: 'Users', route: '/admin' }] },
+                {
+                    title: 'Accounts',
+                    isCollapsible: true,
+                    items: [{ label: 'Checking', secondaryActionIcon: 'more_vert' }],
+                },
+            ]);
+            fixture.detectChanges();
+            const root: HTMLElement = fixture.nativeElement;
+
+            expect(root.querySelector('lib-list')?.getAttribute('aria-label')).toBe('Navigation');
+            root.querySelector<HTMLButtonElement>('.lib-expansion-panel__header')!.click();
+            fixture.detectChanges();
+            expect(
+                root.querySelector('.lib-sidenav-nav-secondary-action')?.getAttribute('aria-label'),
+            ).toBe('More options for Checking');
+        });
     });
 
     it('renders a railLabel as a second, rail-only label beside the full one', () => {

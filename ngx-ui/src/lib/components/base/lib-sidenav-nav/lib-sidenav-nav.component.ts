@@ -4,9 +4,12 @@ import {
     Component,
     input,
     output,
+    signal,
     ViewEncapsulation,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
+import type { IsActiveMatchOptions } from '@angular/router';
 import { RouterModule } from '@angular/router';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import {
@@ -21,6 +24,7 @@ import {
     LibPanelTitleComponent,
 } from '../lib-expansion-panel/lib-expansion-panel.component';
 import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
+import { injectOptionalTranslate } from '../../../providers/optional-translate';
 import type {
     LibSidenavNavSection,
     LibSidenavNavItem,
@@ -123,9 +127,7 @@ import type {
                         <button
                             type="button"
                             class="lib-sidenav-nav-secondary-action"
-                            [attr.aria-label]="
-                                'a11y.more_options_for' | translate : { label: item.label }
-                            "
+                            [attr.aria-label]="moreOptionsLabel(item)"
                             (click)="onSecondaryActionClick($event, item)">
                             <lib-icon [name]="item.secondaryActionIcon" />
                         </button>
@@ -147,7 +149,7 @@ import type {
             <!-- Check if section has navigation items (routes) or action items -->
             @if (hasRoutes(section)) {
             <!-- Navigation links -->
-            <lib-list [attr.aria-label]="'a11y.sidenav_navigation_label' | translate">
+            <lib-list [attr.aria-label]="navListLabel()">
                 @for (item of section.items; track getItemTrackId(item, $index)) {
                 <div role="listitem">
                     <a
@@ -155,7 +157,8 @@ import type {
                         [attr.role]="null"
                         [routerLink]="item.route"
                         [routerLinkActive]="'active'"
-                        [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+                        [routerLinkActiveOptions]="activeOptions(item)"
+                        ariaCurrentWhenActive="page"
                         [class]="item.class"
                         [class.disabled]="item.disabled">
                         @if (item.icon) {
@@ -522,8 +525,67 @@ export class LibSidenavNavComponent {
     // header, with the section as implicit context.
     sectionTrailingTemplate = input<TemplateRef<LibSidenavNavSectionTrailingContext> | null>(null);
 
+    /**
+     * Accessible name of each route list (translation key, like `label`).
+     * Defaults to `a11y.sidenav_navigation_label`, "Navigation" in an app
+     * without ngx-translate or without that key.
+     */
+    navLabel = input<string | null | undefined>(null);
+
     // Event emitted when a nav item is clicked
     itemClick = output<LibSidenavNavClickEvent>();
+
+    private readonly translate = injectOptionalTranslate();
+    /**
+     * Bumped whenever translations change so template bindings that call
+     * a11yLabel() re-evaluate under zoneless/OnPush change detection (reading
+     * the signal registers the template dependency). The `translate` pipe
+     * does the same for itself; these labels bypass it to carry a fallback.
+     */
+    private readonly langTick = signal(0);
+
+    constructor() {
+        if (this.translate) {
+            const tick = () => this.langTick.update(v => v + 1);
+            this.translate.onTranslationChange.pipe(takeUntilDestroyed()).subscribe(tick);
+            this.translate.onLangChange.pipe(takeUntilDestroyed()).subscribe(tick);
+            this.translate.onDefaultLangChange.pipe(takeUntilDestroyed()).subscribe(tick);
+        }
+    }
+
+    /**
+     * The lib's own a11y strings. Translated when the host app configured
+     * ngx-translate and has the key; the built-in English otherwise, so an
+     * app without i18n (client-time) never renders a raw key as an accessible
+     * name. ngx-translate returns the key itself for a missing one.
+     */
+    protected a11yLabel(key: string, fallback: string, params?: Record<string, unknown>): string {
+        this.langTick();
+        if (!this.translate) return fallback;
+        const translated = this.translate.instant(key, params);
+        return translated === key ? fallback : translated;
+    }
+
+    /** Accessible name of a route list: the consumer's `navLabel`, else the lib's own. */
+    navListLabel(): string {
+        const navLabel = this.navLabel();
+        if (navLabel) {
+            this.langTick();
+            return this.translate ? this.translate.instant(navLabel) : navLabel;
+        }
+        return this.a11yLabel('a11y.sidenav_navigation_label', 'Navigation');
+    }
+
+    moreOptionsLabel(item: LibSidenavNavItem): string {
+        return this.a11yLabel('a11y.more_options_for', `More options for ${item.label}`, {
+            label: item.label,
+        });
+    }
+
+    /** `routerLinkActiveOptions` for a route item: `activeMatch` wins, then `exact`. */
+    activeOptions(item: LibSidenavNavItem): IsActiveMatchOptions | { exact: boolean } {
+        return item.activeMatch ?? { exact: item.exact ?? false };
+    }
 
     onItemClick(item: LibSidenavNavItem): void {
         if (item.disabled) return;

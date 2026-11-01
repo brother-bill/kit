@@ -163,6 +163,57 @@ export const ActionsOnly: Story = {
     },
 };
 
+/**
+ * A route-backed two-level admin nav: `navLabel` names the list, every link
+ * carries `aria-current="page"` while active, and a leaf item's `activeMatch`
+ * keeps it lit while the page is filtered (query string and fragment ignored),
+ * where `exact` would not. Attributes only, so no visual baseline.
+ */
+export const RouteBackedAdminNav: Story = {
+    parameters: { vrt: { disable: true } },
+    render: args => ({
+        props: args,
+        template: `
+            <div style="width: 280px;">
+                <lib-sidenav-nav [sections]="sections" navLabel="Administration" />
+            </div>
+        `,
+    }),
+    args: {
+        sections: [
+            {
+                title: 'Administration',
+                items: [
+                    { label: 'Overview', icon: 'dashboard', route: '/admin', exact: true },
+                    {
+                        label: 'Users',
+                        icon: 'group',
+                        route: '/admin/users',
+                        activeMatch: {
+                            paths: 'exact',
+                            queryParams: 'ignored',
+                            fragment: 'ignored',
+                            matrixParams: 'ignored',
+                        },
+                    },
+                    { label: 'Audit log', icon: 'history', route: '/admin/audit' },
+                ],
+            },
+        ],
+    },
+    play: async ({ canvasElement }) => {
+        const { expect } = await import('storybook/test');
+        const list = canvasElement.querySelector('lib-list');
+        await expect(list?.getAttribute('aria-label')).toBe('Administration');
+        const links = canvasElement.querySelectorAll('lib-list a[libListItem]');
+        await expect(links.length).toBe(3);
+        // Storybook's own URL matches no route: nothing claims to be the page.
+        for (const link of links) {
+            await expect(link.getAttribute('aria-current')).toBeNull();
+        }
+    },
+};
+
 /** Exercise divider ownership without changing the existing visual baselines. */
 export const SubheaderDivider: Story = {
     parameters: { vrt: { disable: true } },

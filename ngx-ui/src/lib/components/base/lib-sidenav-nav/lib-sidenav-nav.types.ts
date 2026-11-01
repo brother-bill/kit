@@ -1,3 +1,5 @@
+import type { IsActiveMatchOptions } from '@angular/router';
+
 export interface LibSidenavNavSection {
     /** Section title */
     title?: string;
@@ -70,8 +72,21 @@ export interface LibSidenavNavItem {
     /** CSS class to apply to the item */
     class?: string;
 
-    /** Whether to use exact route matching */
+    /**
+     * Whether to use exact route matching (`routerLinkActiveOptions`
+     * `{ exact: true }`: the whole URL, query string and fragment included).
+     * Ignored when `activeMatch` is set.
+     */
     exact?: boolean;
+
+    /**
+     * Full control over when the item counts as active, passed to
+     * `routerLinkActiveOptions` as is. Use it when `exact` is too strict, e.g.
+     * `{ paths: 'exact', queryParams: 'ignored', fragment: 'ignored',
+     * matrixParams: 'ignored' }` keeps a two-level admin nav's leaf item
+     * active while the page is filtered. Takes precedence over `exact`.
+     */
+    activeMatch?: IsActiveMatchOptions;
 
     /** Whether this item is a non-clickable subheader */
     isSubheader?: boolean;
