@@ -7,12 +7,30 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, input 
 export type LibLiveDotState = 'nominal' | 'attention' | 'fault' | 'idle' | 'offline';
 
 /**
+ * Which lamp is allowed to move. `nominal` is the heartbeat (the default, and
+ * the only motion until now); `fault` is the alarm, for a board where a down
+ * service must pull the eye and a healthy one must not; `none` is a still
+ * lamp in every state.
+ */
+export type LibLiveDotPulse = 'nominal' | 'fault' | 'none';
+
+/**
  * A status lamp: one dot, one state, always with words.
  *
  * Built for operator surfaces where a row of machines or jobs has to be read at
- * a glance from across a room. `nominal` breathes slowly so a healthy fleet
- * still looks alive rather than frozen; every other state is still, because
- * motion should mean something.
+ * a glance from across a room. By default `nominal` breathes slowly so a
+ * healthy fleet still looks alive rather than frozen, and every other state is
+ * still, because motion should mean something.
+ *
+ * ## Motion is a choice per surface, not per lamp
+ *
+ * `pulse` picks which state moves. A machine list wants the heartbeat
+ * (`'nominal'`): the alive thing is the one that breathes. A services board
+ * wants the alarm (`'fault'`): steady green is the resting state of a healthy
+ * board, and the one red lamp has to be found from across the room, so it
+ * pulses and nothing else does. `'none'` keeps every lamp still. Either loop
+ * runs on `--ui-motion-loops`, so reduced motion stops it rather than
+ * shortening it into a strobe.
  *
  * ## Colour is never the only channel
  *
@@ -42,7 +60,12 @@ export type LibLiveDotState = 'nominal' | 'attention' | 'fault' | 'idle' | 'offl
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <span class="lib-live-dot__lamp" [attr.data-state]="state()" aria-hidden="true"></span>
+        <span
+            class="lib-live-dot__lamp"
+            [attr.data-state]="state()"
+            [attr.data-pulse]="pulse()"
+            aria-hidden="true"
+        ></span>
         @if (showLabel()) {
             <span class="lib-live-dot__label">{{ label() }}</span>
         } @else {
@@ -72,9 +95,12 @@ export type LibLiveDotState = 'nominal' | 'attention' | 'fault' | 'idle' | 'offl
         .lib-live-dot__lamp[data-state='nominal'] {
             --lib-live-dot-color: var(--ui-primary);
             --lib-live-dot-halo: color-mix(in srgb, var(--ui-primary) 18%, transparent);
-            /* The heartbeat. Long, shallow, and mostly still: a lamp that
-               pulses constantly is a distraction, one that never moves looks
-               like a screenshot. */
+        }
+
+        /* The heartbeat. Long, shallow, and mostly still: a lamp that pulses
+           constantly is a distraction, one that never moves looks like a
+           screenshot. */
+        .lib-live-dot__lamp[data-state='nominal'][data-pulse='nominal'] {
             animation-name: lib-live-dot-beat;
             animation-duration: 3.4s;
             animation-timing-function: ease-in-out;
@@ -89,6 +115,17 @@ export type LibLiveDotState = 'nominal' | 'attention' | 'fault' | 'idle' | 'offl
         .lib-live-dot__lamp[data-state='fault'] {
             --lib-live-dot-color: var(--ui-error);
             --lib-live-dot-halo: color-mix(in srgb, var(--ui-error) 20%, transparent);
+            --lib-live-dot-alarm: color-mix(in srgb, var(--ui-error) 45%, transparent);
+        }
+
+        /* The alarm. Faster than the heartbeat and never fully at rest, because
+           it exists to be found: the halo swells in the error colour and
+           brightens as it does. Still a loop, so reduced motion stops it. */
+        .lib-live-dot__lamp[data-state='fault'][data-pulse='fault'] {
+            animation-name: lib-live-dot-alarm;
+            animation-duration: 1.6s;
+            animation-timing-function: ease-in-out;
+            animation-iteration-count: var(--ui-motion-loops, infinite);
         }
 
         .lib-live-dot__lamp[data-state='idle'] {
@@ -112,6 +149,16 @@ export type LibLiveDotState = 'nominal' | 'attention' | 'fault' | 'idle' | 'offl
             }
             94% {
                 box-shadow: 0 0 0 0.42em var(--lib-live-dot-halo);
+            }
+        }
+
+        @keyframes lib-live-dot-alarm {
+            0%,
+            100% {
+                box-shadow: 0 0 0 0.2em var(--lib-live-dot-halo);
+            }
+            50% {
+                box-shadow: 0 0 0 0.5em var(--lib-live-dot-alarm);
             }
         }
 
@@ -143,6 +190,12 @@ export class LibLiveDotComponent {
      * assistive technology either way.
      */
     readonly showLabel = input(true, { transform: (v: boolean | string) => v !== false && v !== 'false' });
+
+    /**
+     * Which state moves: the `nominal` heartbeat (default), the `fault` alarm,
+     * or `none`. Only the named state animates; the rest hold still.
+     */
+    readonly pulse = input<LibLiveDotPulse>('nominal');
 
     /** Convenience for consumers styling a row by state. */
     protected readonly isOffline = computed(() => this.state() === 'offline');

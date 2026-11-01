@@ -1,17 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
 import { describe, it, expect } from 'vitest';
-import { LibLiveDotComponent, type LibLiveDotState } from './lib-live-dot.component';
+import { LibLiveDotComponent, type LibLiveDotPulse, type LibLiveDotState } from './lib-live-dot.component';
 
 @Component({
     standalone: true,
     imports: [LibLiveDotComponent],
-    template: `<lib-live-dot [state]="state()" [label]="label()" [showLabel]="showLabel()" />`,
+    template: `<lib-live-dot [state]="state()" [label]="label()" [showLabel]="showLabel()" [pulse]="pulse()" />`,
 })
 class HostComponent {
     state = signal<LibLiveDotState>('nominal');
     label = signal('temple-of-taha-wsl online');
     showLabel = signal(true);
+    pulse = signal<LibLiveDotPulse>('nominal');
 }
 
 describe('LibLiveDotComponent', () => {
@@ -56,6 +57,25 @@ describe('LibLiveDotComponent', () => {
             host.state.set(state);
             fixture.detectChanges();
             expect(lamp().getAttribute('data-state')).toBe(state);
+        }
+    });
+
+    it('pulses nominal by default, so every existing consumer keeps its heartbeat', () => {
+        TestBed.configureTestingModule({ imports: [StringAttrHost] });
+        const fixture = TestBed.createComponent(StringAttrHost);
+        fixture.detectChanges();
+        const lamp = fixture.nativeElement.querySelector('.lib-live-dot__lamp') as HTMLElement;
+        expect(lamp.getAttribute('data-pulse')).toBe('nominal');
+    });
+
+    it('puts the pulse on the lamp so the one moving state is selected in CSS', () => {
+        // The animation rules key on [data-state][data-pulse], so this attribute
+        // is what decides whether the heartbeat, the alarm, or nothing runs.
+        const { fixture, host, lamp } = setup();
+        for (const pulse of ['nominal', 'fault', 'none'] as const) {
+            host.pulse.set(pulse);
+            fixture.detectChanges();
+            expect(lamp().getAttribute('data-pulse')).toBe(pulse);
         }
     });
 
