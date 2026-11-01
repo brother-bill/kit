@@ -1,4 +1,13 @@
 // Switch — --ui-* tokens, Material-free.
+//
+// Track, thumb and thumb travel are `max(<px>, <px/16 rem>)` (see
+// styles/_tokens.scss): the rem term grows all three together with
+// `--lib-ui-scale` and the user's default font, so the thumb keeps its place
+// in the track at every scale; the px floor keeps today's size at scale 1 in
+// a look whose root is a fraction of the default (material 87.5%, retro 60%),
+// where a bare rem would shrink it. The pill radius is half the track height,
+// so it is written the same way. The 2px track border, the 1px/2px thumb
+// insets against it, the focus ring and the visually-hidden input stay px.
 
 .lib-slide-toggle {
     display: inline-block;
@@ -31,9 +40,9 @@
 .lib-slide-toggle__track {
     position: relative;
     flex-shrink: 0;
-    width: 36px;
-    height: 20px;
-    border-radius: 10px;
+    width: max(36px, 2.25rem);
+    height: max(20px, 1.25rem);
+    border-radius: max(10px, 0.625rem);
     background: var(--ui-surface-container-highest);
     border: 2px solid var(--ui-outline);
     transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -45,8 +54,8 @@
     top: 50%;
     left: 2px;
     transform: translateY(-50%);
-    width: 12px;
-    height: 12px;
+    width: max(12px, 0.75rem);
+    height: max(12px, 0.75rem);
     border-radius: 50%;
     background: var(--ui-outline);
     transition: transform 0.15s ease, background-color 0.15s ease, width 0.15s ease, height 0.15s ease;
@@ -58,9 +67,9 @@
     border-color: var(--ui-primary);
 
     .lib-slide-toggle__thumb {
-        transform: translateY(-50%) translateX(16px);
-        width: 14px;
-        height: 14px;
+        transform: translateY(-50%) translateX(max(16px, 1rem));
+        width: max(14px, 0.875rem);
+        height: max(14px, 0.875rem);
         left: 1px;
         background: var(--ui-on-primary);
     }

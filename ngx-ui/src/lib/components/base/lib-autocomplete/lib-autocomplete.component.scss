@@ -9,7 +9,7 @@ lib-autocomplete {
 
 .lib-autocomplete-panel {
     display: none;
-    max-height: 256px;
+    max-height: 16rem; // as lib-select's panel: a layout cap, so plain rem
     overflow-y: auto;
     background: var(--ui-surface-container);
     color: var(--ui-on-surface);
@@ -29,7 +29,8 @@ lib-autocomplete {
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 0.75rem;
-    min-height: 44px;
+    // Hit target: px floor (WCAG 2.2 SC 2.5.8), rem growth with --lib-ui-scale.
+    min-height: max(44px, 2.75rem);
     box-sizing: border-box;
     cursor: pointer;
 

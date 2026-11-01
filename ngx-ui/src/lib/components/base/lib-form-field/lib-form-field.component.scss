@@ -25,7 +25,13 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    min-height: 48px; // WCAG 2.5.8 target size
+    // The box is `max(<px>, <px/16 rem>)` (see styles/_tokens.scss): the rem
+    // term grows it with `--lib-ui-scale` and the user's default font, the px
+    // floor keeps the WCAG 2.2 SC 2.5.8 target (and today's size at scale 1 in
+    // a look whose root is a fraction of the default). The floated label's
+    // lift below is half of this, written the same way, so it stays on the
+    // outline at every scale.
+    min-height: max(48px, 3rem); // WCAG 2.5.8 target size
     padding: 0 0.75rem;
     border: 1px solid var(--lff-border);
     // Shape token (see design-tokens.md); the fallback is today's corner.
@@ -139,7 +145,8 @@ textarea.lib-input {
 
 .lib-form-field--floating .lib-form-field__label {
     // Lift onto the border line and shrink; the background "notches" the outline.
-    transform: translateY(-50%) translateY(-24px) scale(0.75);
+    // The lift is half the box's min-height (above), so the two scale together.
+    transform: translateY(-50%) translateY(calc(-1 * max(24px, 1.5rem))) scale(0.75);
     padding: 0 0.25rem;
     background: var(--lff-notch-bg);
     pointer-events: auto;
@@ -152,8 +159,8 @@ textarea.lib-input {
 
 // --- Textarea variant ------------------------------------------------------
 //
-// Everything above assumes the single-line box: 48px tall, control centred in
-// it, label lifted a flat 24px from that centre onto the outline. Both
+// Everything above assumes the single-line box: 48px tall (at scale 1), control
+// centred in it, label lifted a flat half-box from that centre onto the outline. Both
 // assumptions fail on a multi-line control, and they fail together — a 3-row
 // textarea makes the infix ~90px tall, so "centred" drops the resting label
 // halfway down the body and the 24px lift lands the floated label ON the text

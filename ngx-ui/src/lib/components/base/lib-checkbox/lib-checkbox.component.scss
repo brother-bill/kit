@@ -1,4 +1,12 @@
 // Accessible checkbox — native input drives behaviour; the box is presentational.
+//
+// Box sizes are `max(<px>, <px/16 rem>)` (see styles/_tokens.scss): the rem
+// term grows the box, the check glyph and the dash with `--lib-ui-scale` and
+// the user's default font, and the px floor keeps today's size at scale 1 in
+// a look whose root is a fraction of the default (material 87.5%, retro 60%),
+// where a bare rem would shrink it. The label's floor is the WCAG 2.2 SC
+// 2.5.8 target. Borders, the corner radius, the dash hairline, the focus ring
+// and the visually-hidden input stay px.
 
 .lib-checkbox {
     display: inline-block;
@@ -9,7 +17,7 @@
     align-items: center;
     gap: 0.5rem;
     cursor: pointer;
-    min-height: 24px; // WCAG 2.5.8 target size
+    min-height: max(24px, 1.5rem); // WCAG 2.5.8 target size
     color: var(--ui-on-surface);
 
     &.lib-checkbox--before {
@@ -35,8 +43,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 18px;
+    width: max(18px, 1.125rem);
+    height: max(18px, 1.125rem);
     flex: 0 0 auto;
     border: 2px solid var(--ui-outline);
     border-radius: 4px;
@@ -48,7 +56,9 @@
 }
 
 .lib-checkbox__check {
-    font-size: 16px;
+    // The glyph is an aria-hidden icon sized to the box, not text, so it
+    // carries the same floor and keeps filling the box at every scale.
+    font-size: max(16px, 1rem);
     opacity: 0;
     transform: scale(0.6);
     transition:
@@ -57,7 +67,7 @@
 }
 
 .lib-checkbox__dash {
-    width: 10px;
+    width: max(10px, 0.625rem);
     height: 2px;
     background: currentColor;
 }
