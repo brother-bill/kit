@@ -1,8 +1,9 @@
-<!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -- keydown handles events bubbling from the focusable options inside (roving tabindex); the popup container itself must not be a tab stop -->
 <div
     #popup
     class="lib-date-range-select-popup"
     [class.is-open]="isOpen()"
+    role="dialog"
+    [attr.aria-label]="label() || null"
     (keydown)="onPanelKeydown($event)">
     <!-- Preset Options -->
     <div
@@ -23,21 +24,31 @@
         }
     </div>
 
-    <!-- Inline Calendar for Custom Range -->
-    <div class="custom-calendar-section">
+    <!-- Inline Calendar for Custom Range. A labelled group, not a heading:
+         the popup sits in the page's DOM while closed, and must not add to
+         the page's outline. -->
+    <div
+        class="custom-calendar-section"
+        role="group"
+        [attr.aria-labelledby]="customHeadingId"
+        [attr.aria-describedby]="limitHint() ? customLimitId : null">
         <div class="calendar-header">
-            <span class="calendar-label">Custom range</span>
-            @if (selectingEnd()) {
-            <span class="calendar-hint">Select end date</span>
-            } @else if (calendarRange().start) {
-            <span class="calendar-hint">Select end date</span>
-            }
+            <span class="calendar-label" [id]="customHeadingId">{{ customRangeLabel() }}</span>
+            <span class="calendar-hint" aria-live="polite">{{ customHint() }}</span>
         </div>
         <lib-calendar
             [rangeStart]="calendarRange().start"
             [rangeEnd]="calendarRange().end"
+            [minDate]="calendarMin()"
+            [maxDate]="calendarMax()"
             (selectedChange)="onCalendarDateSelected($event)"
             [startAt]="calendarRange().start ?? null"
             class="inline-calendar" />
+        @if (limitHint(); as limit) {
+        <p class="calendar-limit" [id]="customLimitId">
+            <lib-icon name="info" />
+            {{ limit }}
+        </p>
+        }
     </div>
 </div>

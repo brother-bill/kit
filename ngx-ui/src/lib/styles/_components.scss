@@ -349,6 +349,114 @@
     }
 }
 
+// ==========================================
+// PILL TRIGGERS
+// ==========================================
+// The pill buttons that open the pill-select, pill-tree and date-range
+// panels (`libPillSelectTrigger`, `libDateRangeSelectTrigger`, …). The
+// directives can't ship CSS, so the pill's one look lives here: every
+// consumer's pill — tt-budget's Transactions filters and its period control
+// alike — is the same control, and a difference between them belongs here,
+// not in the app. Expected content:
+//
+//   <span class="trigger-label">
+//     <lib-icon class="trigger-icon" … />
+//     <span class="trigger-text">…</span>
+//   </span>
+//   <lib-icon class="trigger-arrow" name="arrow_drop_down" />
+//
+// A pill naming two things (a preset and the dates it covers) uses
+// `.trigger-text--pair` around a `.trigger-name` and a `.trigger-detail`:
+// the pair wraps on a narrow screen instead of truncating either.
+@mixin pill-trigger-theme() {
+    .lib-pill-select-trigger,
+    .lib-pill-tree-trigger,
+    .lib-date-range-select-trigger {
+        // Reset button defaults
+        appearance: none;
+        -webkit-appearance: none;
+
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 2.5rem;
+        padding: 0.5rem 0.75rem;
+        color: var(--ui-on-secondary-container);
+        background-color: var(--ui-secondary-container);
+        border-radius: var(--radius-full);
+        border: 1px solid var(--ui-outline-variant);
+        cursor: pointer;
+        text-align: start;
+        // Never below body-medium: these are the labels that say what the
+        // content beside them is showing.
+        font: var(--ui-label-large);
+        letter-spacing: var(--ui-label-large-tracking);
+
+        &:hover {
+            background-color: color-mix(in srgb, var(--ui-on-secondary-container) 8%, var(--ui-secondary-container));
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--ui-primary);
+            outline-offset: 2px;
+        }
+
+        .trigger-label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            min-width: 0;
+        }
+
+        .trigger-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 12rem;
+        }
+
+        .trigger-text--pair {
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            column-gap: 0.5rem;
+            max-width: none;
+            white-space: normal;
+        }
+
+        .trigger-name,
+        .trigger-detail {
+            white-space: nowrap;
+        }
+
+        .trigger-detail {
+            font: var(--ui-body-medium);
+            letter-spacing: var(--ui-body-medium-tracking);
+        }
+
+        .trigger-icon {
+            flex: none;
+            font-size: 1.25rem;
+            line-height: 1;
+
+            &.placeholder {
+                display: none;
+            }
+        }
+
+        .trigger-arrow {
+            flex: none;
+            font-size: 1.5rem;
+            line-height: 1;
+            transition: transform var(--ui-motion-move);
+        }
+
+        &[aria-expanded='true'] .trigger-arrow {
+            transform: rotate(180deg);
+        }
+    }
+}
+
 // Overlay count/dot badge for the `libBadge` directive (the badge span is created
 // imperatively in the host, so its styles must be global).
 @mixin badge-theme() {
@@ -413,6 +521,7 @@
     @include resizable-theme();
     @include overlay-theme();
     @include a11y-utilities();
+    @include pill-trigger-theme();
     @include touch-target-theme();
     @include badge-theme();
     @include finance-cells.finance-cells-theme();

@@ -43,7 +43,9 @@ class PinnedClockHostComponent {
     standalone: true,
     imports: [LibDateRangeSelectPanelComponent],
     template: `
-        <button #pill type="button" class="pill">Date</button>
+        <div role="toolbar" aria-label="Filters">
+            <button #pill type="button" class="pill">Date</button>
+        </div>
         <button #elsewhere type="button" class="elsewhere">Apr 2026</button>
         <lib-date-range-select-panel
             #panel
@@ -168,9 +170,10 @@ describe('LibDateRangeSelectPanelComponent', () => {
         calendarDe.triggerEventHandler('selectedChange', start);
         fixture.detectChanges();
 
-        // Mid-selection: hint prompts for the end date, nothing emitted yet.
+        // Mid-selection: hint names the first day and asks for the last,
+        // nothing emitted yet.
         const hint = fixture.nativeElement.querySelector('.calendar-hint') as HTMLElement;
-        expect(hint.textContent).toContain('Select end date');
+        expect(hint.textContent.trim()).toBe('From Jan 10, 2026, now pick the last day.');
         expect(fixture.componentInstance.value()).toBeNull();
 
         calendarDe.triggerEventHandler('selectedChange', end);
@@ -349,5 +352,134 @@ describe('LibDateRangeSelectPanelComponent', () => {
             expect(panel.activePreset()).toBeNull();
             expect(panel.displayValue()).toBe('Aug 1, 2026 - Aug 31, 2026');
         });
+    });
+    it('is a dialog named by its label, and asks for the first day before any pick', () => {
+        setup();
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        const popup = el.querySelector('.lib-date-range-select-popup')!;
+        expect(popup.getAttribute('role')).toBe('dialog');
+        expect(popup.getAttribute('aria-label')).toBe('Date');
+        const section = el.querySelector('.custom-calendar-section')!;
+        expect(section.getAttribute('role')).toBe('group');
+        expect(el.querySelector(`#${section.getAttribute('aria-labelledby')}`)?.textContent).toBe(
+            'Custom range',
+        );
+        // No limit, no limit sentence.
+        expect(section.hasAttribute('aria-describedby')).toBe(false);
+        expect(el.querySelector('.calendar-limit')).toBeNull();
+        expect(el.querySelector('.calendar-hint')?.textContent.trim()).toBe('Pick the first day.');
+    });
+
+    describe('maxRangeDays', () => {
+        @Component({
+            standalone: true,
+            imports: [LibDateRangeSelectPanelComponent],
+            template: `<lib-date-range-select-panel
+                label="Period"
+                [(value)]="value"
+                [maxRangeDays]="10"
+                customRangeLabel="Your own"
+                pickStartHint="First day?"
+                pickEndHint="After {start}: last day?"
+                rangeLimitHint="Up to {days} days." />`,
+        })
+        class LimitedHostComponent {
+            value: WritableSignal<DateRangeValue | null> = signal<DateRangeValue | null>(null);
+        }
+
+        it('bounds the calendar either side of the first day, says the limit, and takes the copy given', () => {
+            TestBed.configureTestingModule({ imports: [LimitedHostComponent] });
+            const fixture = TestBed.createComponent(LimitedHostComponent);
+            fixture.detectChanges();
+            const el = fixture.nativeElement as HTMLElement;
+            const calendarDe = fixture.debugElement.query(({ name }) => name === 'lib-calendar');
+            const calendar = calendarDe.componentInstance as {
+                minDate: () => Date | null;
+                maxDate: () => Date | null;
+            };
+
+            const section = el.querySelector('.custom-calendar-section')!;
+            const limit = el.querySelector(`#${section.getAttribute('aria-describedby')}`)!;
+            expect(limit.textContent.trim()).toBe('Up to 10 days.');
+            expect(el.querySelector(`#${section.getAttribute('aria-labelledby')}`)?.textContent).toBe(
+                'Your own',
+            );
+            expect(el.querySelector('.calendar-hint')?.textContent.trim()).toBe('First day?');
+            expect(calendar.minDate()).toBeNull();
+            expect(calendar.maxDate()).toBeNull();
+
+            calendarDe.triggerEventHandler('selectedChange', new Date(2026, 0, 10));
+            fixture.detectChanges();
+            expect(calendar.minDate()).toEqual(new Date(2026, 0, 1));
+            expect(calendar.maxDate()).toEqual(new Date(2026, 0, 19));
+            expect(el.querySelector('.calendar-hint')?.textContent.trim()).toBe(
+                'After Jan 10, 2026: last day?',
+            );
+
+            calendarDe.triggerEventHandler('selectedChange', new Date(2026, 0, 19));
+            fixture.detectChanges();
+            expect(fixture.componentInstance.value()).toEqual({
+                preset: null,
+                start: new Date(2026, 0, 10),
+                end: new Date(2026, 0, 19),
+            });
+            expect(calendar.maxDate()).toBeNull();
+        });
+    });
+
+    it('closing mid-pick drops the first day: reopening starts over', async () => {
+        setup();
+        const fixture = TestBed.createComponent(TriggersHostComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const panel = fixture.debugElement.query(
+            ({ name }) => name === 'lib-date-range-select-panel',
+        ).componentInstance as LibDateRangeSelectPanelComponent;
+        panel.open();
+        fixture.detectChanges();
+        const calendarDe = fixture.debugElement.query(({ name }) => name === 'lib-calendar');
+        calendarDe.triggerEventHandler('selectedChange', new Date(2026, 0, 10));
+        fixture.detectChanges();
+        expect(panel.calendarRange().start).toEqual(new Date(2026, 0, 10));
+
+        panel.close();
+        panel.open();
+        fixture.detectChanges();
+        expect(panel.calendarRange()).toEqual({ start: null, end: null });
+        expect(document.querySelector('.calendar-hint')?.textContent.trim()).toBe(
+            'Pick the first day.',
+        );
+        panel.close();
+    });
+
+    it('picking the selected preset again keeps it and closes', async () => {
+        setup();
+        const fixture = TestBed.createComponent(TriggersHostComponent);
+        const presets: DateRangePreset[] = [
+            {
+                value: 'thisMonth',
+                label: 'This month',
+                range: { preset: null, start: new Date(2026, 8, 1), end: new Date(2026, 8, 30) },
+            },
+        ];
+        fixture.componentInstance.presets.set(presets);
+        fixture.componentInstance.value.set({ ...presets[0].range! });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const panel = fixture.debugElement.query(
+            ({ name }) => name === 'lib-date-range-select-panel',
+        ).componentInstance as LibDateRangeSelectPanelComponent;
+        panel.open();
+        fixture.detectChanges();
+        expect(panel.selectedPreset()).toEqual(['thisMonth']);
+
+        document
+            .querySelector<HTMLElement>('[ngListbox]')!
+            .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        fixture.detectChanges();
+        expect(panel.isOpen()).toBe(false);
+        expect(panel.selectedPreset()).toEqual(['thisMonth']);
     });
 });

@@ -8,7 +8,10 @@
     overflow-x: hidden;
     scrollbar-gutter: stable;
     box-sizing: border-box;
-    width: 320px;
+    // In rem, so the panel grows with the reader's font size; the overlay
+    // keeps 0.5rem clear of each viewport edge.
+    width: 20rem;
+    max-width: calc(100vw - 1rem);
     max-height: min(700px, calc(100vh - 200px));
 
     /* Hidden state */
@@ -72,10 +75,13 @@
         padding: 0 0.5rem 0.5rem;
         border-top: 1px solid color-mix(in srgb, var(--ui-on-surface) 12%, transparent);
 
+        // The heading, then what to pick next on its own line: the hint
+        // names the first day once there is one, so it needs the width.
         .calendar-header {
             display: flex;
-            align-items: center;
-            justify-content: space-between;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.125rem;
             padding: 0.5rem 0.25rem;
         }
 
@@ -86,8 +92,23 @@
         }
 
         .calendar-hint {
-            font-size: 0.75rem;
+            font-size: 0.8rem;
             color: var(--ui-primary);
+        }
+
+        .calendar-limit {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.375rem;
+            margin: 0.5rem 0 0;
+            padding: 0 0.25rem;
+            font-size: 0.8rem;
+            color: var(--ui-on-surface-variant);
+
+            lib-icon {
+                flex: none;
+                font-size: 1rem;
+            }
         }
 
         .inline-calendar {

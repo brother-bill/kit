@@ -20,6 +20,8 @@ import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibCalendarComponent } from '../lib-calendar/lib-calendar.component';
 import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 
+let nextPanelId = 0;
+
 /** Simple start/end range tuple. */
 interface CalendarRange {
     start: Date | null;
@@ -157,6 +159,36 @@ export class LibDateRangeSelectPanelComponent {
      */
     readonly presetSelect = output<string>();
 
+    /**
+     * The longest custom range, in days, both ends included; null for no
+     * limit. While the end is being picked the calendar stops this far
+     * either side of the first day, and the limit is said under it (see
+     * `rangeLimitHint`), so a range past it cannot be made here at all.
+     */
+    maxRangeDays = input<number | null>(null);
+
+    /**
+     * The custom range section's heading. Consumers with i18n pass their own
+     * translated text; the default keeps apps without i18n readable.
+     */
+    customRangeLabel = input<string>('Custom range');
+
+    /** The hint while the first day of a custom range is awaited. */
+    pickStartHint = input<string>('Pick the first day.');
+
+    /**
+     * The hint once the first day is picked. `{start}` is replaced with that
+     * day, formatted for the locale — with ngx-translate, pass
+     * `key | translate: { start: '{start}' }`.
+     */
+    pickEndHint = input<string>('From {start}, now pick the last day.');
+
+    /**
+     * The sentence stating `maxRangeDays` under the calendar; `{days}` is
+     * replaced with it. Shown only when there is a limit.
+     */
+    rangeLimitHint = input<string>('A custom range can be up to {days} days.');
+
     // Note: valueChange is automatically created by the `value = model<...>()` declaration.
     // Do NOT declare a separate `valueChange = output<...>()` — it would shadow the model's
     // built-in output, breaking two-way `[(value)]` binding for consumers.
@@ -189,6 +221,33 @@ export class LibDateRangeSelectPanelComponent {
     /** Whether we're selecting the start or end date */
     protected readonly selectingEnd = signal(false);
 
+    /** Ids tying the custom range group to its heading and its limit. */
+    protected readonly customHeadingId = `lib-date-range-custom-${nextPanelId}`;
+    protected readonly customLimitId = `lib-date-range-limit-${nextPanelId++}`;
+
+    /** The first day picked, while the last is awaited; drives the hint and the bounds. */
+    private readonly pendingStart = computed(() =>
+        this.selectingEnd() ? this.calendarRange().start : null,
+    );
+
+    /** What the custom range section asks for next. */
+    protected readonly customHint = computed(() => {
+        const start = this.pendingStart();
+        return start
+            ? this.pickEndHint().replace('{start}', this.formatDate(start))
+            : this.pickStartHint();
+    });
+
+    /** The limit sentence, or '' with no `maxRangeDays`. */
+    protected readonly limitHint = computed(() => {
+        const days = this.maxRangeDays();
+        return days ? this.rangeLimitHint().replace('{days}', String(days)) : '';
+    });
+
+    /** While the end is picked under a limit, the calendar stops at it either side. */
+    protected readonly calendarMin = computed(() => this.boundFromPending(-1));
+    protected readonly calendarMax = computed(() => this.boundFromPending(1));
+
     /**
      * Shared floating-panel behavior. Outside-click dismissal happens at
      * pointerdown against the overlay pane, so the calendar re-rendering the
@@ -206,6 +265,11 @@ export class LibDateRangeSelectPanelComponent {
         onClosed: () => {
             this.isOpen.set(false);
             this.openedFrom.set(null);
+            // A half-picked custom range is dropped: reopening starts over
+            // from the value, not from a stray first day.
+            this.selectingEnd.set(false);
+            const val = this.value();
+            this.calendarRange.set({ start: val?.start ?? null, end: val?.end ?? null });
         },
     });
 
@@ -307,7 +371,16 @@ export class LibDateRangeSelectPanelComponent {
     /** Handle preset selection change from listbox */
     protected onPresetChange(): void {
         const presets = this.selectedPreset();
-        if (presets.length === 0) return;
+        if (presets.length === 0) {
+            // The listbox deselects the selected option when it is picked
+            // again: that is "this one again", so keep it and close.
+            const active = this.activePreset();
+            if (active) {
+                this.selectedPreset.set([active]);
+                this.close();
+            }
+            return;
+        }
 
         const id = presets[0];
         let newValue: DateRangeValue;
@@ -483,6 +556,19 @@ export class LibDateRangeSelectPanelComponent {
         }
     }
 
+    /**
+     * `maxRangeDays - 1` days before (-1) or after (+1) the pending first
+     * day; null when nothing is pending or there is no limit.
+     */
+    private boundFromPending(direction: 1 | -1): Date | null {
+        const start = this.pendingStart();
+        const days = this.maxRangeDays();
+        if (!start || !days) return null;
+        const bound = new Date(start);
+        bound.setDate(bound.getDate() + direction * (days - 1));
+        return bound;
+    }
+
     /** Format date for display */
     private formatDate(date: Date): string {
         return new Intl.DateTimeFormat(this.locale, {
@@ -501,10 +587,12 @@ export class LibDateRangeSelectPanelComponent {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
         const target = event.target as HTMLElement;
         if (target.closest('[ngListbox]') === null) return; // calendar handles its own arrows
-        // Only the pill trigger sits in a roving row; opened from anywhere
-        // else (a paginator label), the vertical list keeps the key.
+        // Only a pill trigger in a roving row (a toolbar, a grid row) takes
+        // the key; opened from anywhere else (a paginator label, a pill on
+        // its own), the vertical list keeps it.
         const trigger = this.triggerElement();
         if (!trigger || this.openedFrom() !== trigger) return;
+        if (!trigger.closest('[role="toolbar"], [role="row"]')) return;
 
         event.preventDefault();
         event.stopPropagation();
