@@ -63,7 +63,8 @@ export const Small: Story = {
 /**
  * `--lib-btn-radius` reshapes every non-circular button — both densities and
  * the FABs — while icon buttons stay circles. Unset, each keeps its own
- * radius (20/14/16px). Asserted in a real browser because jsdom does not
+ * radius, `max(<px>, <rem>)` like the height so pills stay round as the box
+ * scales: 20/14/16px at scale 1. Asserted in a real browser because jsdom does not
  * resolve `var()`; the themed host is not a look, so no VRT baseline.
  */
 export const ShapeTokens: Story = {

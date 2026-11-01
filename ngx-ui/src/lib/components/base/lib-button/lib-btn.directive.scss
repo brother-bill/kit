@@ -5,6 +5,19 @@
 // `[libBtn]` is a directive, so it cannot ship CSS via `styleUrl`. Instead these
 // rules are exposed as a mixin and emitted globally by the look (see
 // `styles/_components.scss` → `components()`), scoped under `html.look-*`.
+//
+// Sizing is `max(<px floor>, <px/16 rem>)`, the library's hit-target idiom
+// (responsive.md "High-DPI scaling"; `--button-min-height` and the libBadge
+// box are written the same way): the rem term grows the box, the glyph and the
+// pill radius with `--lib-ui-scale` and the user's default font, together with
+// the label, and the px floor holds today's size where a bare rem would shrink
+// it. It would: material rebases `<html>` on body-medium (0.875rem, 14px at
+// scale 1 with a 16px default) and retro on `--font-size-base` (60%), so
+// `2.5rem` alone is 35px and 24px there, not 40px. With the floor, scale 1 is
+// pixel-identical in both looks (the material-light VRT baselines prove it),
+// and WCAG 2.2 SC 2.5.8 targets never fall under their CSS-pixel figure. Only
+// the hairlines stay px: the 2px focus outline, the 1px outlined border and
+// the elevation shadows.
 
 @mixin button-component-theme() {
 .lib-btn {
@@ -19,14 +32,16 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    min-width: 64px;
-    height: 40px;
-    padding: 0 24px;
+    min-width: max(64px, 4rem);
+    height: max(40px, 2.5rem);
+    padding: 0 max(24px, 1.5rem);
     border: none;
     // Shape token: `--lib-btn-radius` reshapes every non-circular button (all
     // appearances, both densities, FABs); each keeps today's radius as its
-    // fallback. Icon buttons stay circles. See design-tokens.md.
-    border-radius: var(--lib-btn-radius, 20px);
+    // fallback, written like the height (half of it) so a pill stays a pill
+    // when the box grows with the scale. Icon buttons stay circles. See
+    // design-tokens.md.
+    border-radius: var(--lib-btn-radius, max(20px, 1.25rem));
     background: transparent;
     color: var(--lb-main);
     font: 500 0.875rem / 1.25rem inherit;
@@ -78,7 +93,7 @@
     }
 
     > lib-icon {
-        font-size: 18px;
+        font-size: max(18px, 1.125rem);
     }
 }
 
@@ -112,7 +127,7 @@
 // --- Appearances -----------------------------------------------------------
 
 .lib-btn--text {
-    padding: 0 12px;
+    padding: 0 max(12px, 0.75rem);
     background: transparent;
     color: var(--lb-main);
 }
@@ -151,8 +166,8 @@
 // (on-surface-variant); explicit variants tint via --lb-main.
 .lib-btn--icon {
     min-width: 0;
-    width: 40px;
-    height: 40px;
+    width: max(40px, 2.5rem);
+    height: max(40px, 2.5rem);
     padding: 0;
     border-radius: 50%;
     background: transparent;
@@ -166,7 +181,7 @@
     }
 
     > lib-icon {
-        font-size: 24px;
+        font-size: max(24px, 1.5rem);
     }
 }
 
@@ -175,7 +190,7 @@
 .lib-btn--mini-fab {
     min-width: 0;
     padding: 0;
-    border-radius: var(--lib-btn-radius, 16px);
+    border-radius: var(--lib-btn-radius, max(16px, 1rem));
     background: var(--lb-container);
     color: var(--lb-on-container);
     box-shadow:
@@ -183,50 +198,57 @@
         0 6px 10px 0 rgb(0 0 0 / 0.14);
 
     > lib-icon {
-        font-size: 24px;
+        font-size: max(24px, 1.5rem);
     }
 }
 .lib-btn--fab {
-    width: 56px;
-    height: 56px;
+    width: max(56px, 3.5rem);
+    height: max(56px, 3.5rem);
 }
 .lib-btn--mini-fab {
-    width: 40px;
-    height: 40px;
+    width: max(40px, 2.5rem);
+    height: max(40px, 2.5rem);
 }
 
 // --- Density ---------------------------------------------------------------
 //
 // Declared after every appearance so it overrides their padding at equal
 // specificity, rather than needing a compound selector or !important.
+//
+// Target size: the sm box is `max(28px, 1.75rem)`. The rem term alone would
+// be 24.5px at the 0.875 minimum preference (`UI_SCALE_PREFERENCE_MIN`,
+// ui-scale-curve.ts) with a 16px default, still over the 24px minimum of
+// WCAG 2.2 SC 2.5.8, and the 28px floor holds it there however small the
+// root gets (material's 87.5%, retro's 60%). `_components.scss` additionally
+// floors every `button.lib-btn` at the look's `--button-min-height`.
 
 .lib-btn--sm {
     min-width: 0;
-    height: 28px;
-    padding: 0 12px;
-    border-radius: var(--lib-btn-radius, 14px);
+    height: max(28px, 1.75rem);
+    padding: 0 max(12px, 0.75rem);
+    border-radius: var(--lib-btn-radius, max(14px, 0.875rem));
     font-size: 0.8125rem;
     letter-spacing: 0;
 
     > lib-icon {
-        font-size: 16px;
+        font-size: max(16px, 1rem);
     }
 }
 
 .lib-btn--text.lib-btn--sm {
-    padding: 0 8px;
+    padding: 0 max(8px, 0.5rem);
 }
 
 // Round appearances are sized by width/height, not padding, so they need the
 // compound selector to shrink at all.
 .lib-btn--icon.lib-btn--sm,
 .lib-btn--mini-fab.lib-btn--sm {
-    width: 28px;
-    height: 28px;
+    width: max(28px, 1.75rem);
+    height: max(28px, 1.75rem);
     padding: 0;
 
     > lib-icon {
-        font-size: 18px;
+        font-size: max(18px, 1.125rem);
     }
 }
 .lib-btn--icon.lib-btn--sm {
@@ -247,7 +269,7 @@
     .lib-btn-spinner {
         display: inline-flex;
         vertical-align: middle;
-        margin-right: 8px;
+        margin-right: max(8px, 0.5rem);
     }
 }
 
