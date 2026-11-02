@@ -35,6 +35,19 @@
         height: max(18px, 1.125rem);
     }
 
+    // Opt-in wrapping (`wrap` input): the height becomes a floor, the label
+    // wraps at word boundaries (anywhere, for a path with no spaces), and the
+    // line height opens up so wrapped lines do not touch.
+    &.lib-chip--wrap {
+        height: auto;
+        min-height: max(32px, 2rem);
+        max-width: 100%;
+        padding-block: 0.25rem;
+        line-height: 1.25;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
     // Colour variants (outlined-tint style)
     &.lib-chip--primary {
         background: var(--ui-primary-container);

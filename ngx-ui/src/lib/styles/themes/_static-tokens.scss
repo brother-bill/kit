@@ -53,11 +53,34 @@ $_type-scales: (
 
 /// M3 elevation levels. Shadow color uses the themed --ui-shadow so it
 /// adapts to light/dark automatically.
-@mixin elevation() {
+///
+/// Plus two tonal steps, because the container ramp's names do not say which
+/// way is up: in light the raised surface is `-lowest` (white) and the sunken
+/// one `-container`, in dark the raised one is `-high` and the sunken one
+/// `-lowest`. No single `--ui-surface-container-*` reads as raised, or as
+/// sunken, in both modes.
+///   --ui-surface-sunken  one step below the page: a board, a well, a tray
+///   --ui-surface-raised  one step above it: a card sitting on that well
+/// References, not values, so a brand palette and the `.contrast-high` axis
+/// (which re-emit the ramp on the same element) carry straight through. Pair
+/// a raised surface with `--ui-outline` as its edge where it must be found
+/// against the sunken one: the fills alone are about 1.2:1, and `--ui-outline`
+/// clears WCAG 1.4.11's 3:1 against both in every shipped palette.
+///
+/// @param {String} $mode - `light` or `dark`
+@mixin elevation($mode: light) {
     --ui-level0: none;
     --ui-level1: 0px 1px 2px 0px rgba(0, 0, 0, 0.3), 0px 1px 3px 1px rgba(0, 0, 0, 0.15);
     --ui-level2: 0px 1px 2px 0px rgba(0, 0, 0, 0.3), 0px 2px 6px 2px rgba(0, 0, 0, 0.15);
     --ui-level3: 0px 1px 3px 0px rgba(0, 0, 0, 0.3), 0px 4px 8px 3px rgba(0, 0, 0, 0.15);
     --ui-level4: 0px 2px 3px 0px rgba(0, 0, 0, 0.3), 0px 6px 10px 4px rgba(0, 0, 0, 0.15);
     --ui-level5: 0px 4px 4px 0px rgba(0, 0, 0, 0.3), 0px 8px 12px 6px rgba(0, 0, 0, 0.15);
+
+    @if $mode == dark {
+        --ui-surface-sunken: var(--ui-surface-container-lowest);
+        --ui-surface-raised: var(--ui-surface-container-high);
+    } @else {
+        --ui-surface-sunken: var(--ui-surface-container);
+        --ui-surface-raised: var(--ui-surface-container-lowest);
+    }
 }

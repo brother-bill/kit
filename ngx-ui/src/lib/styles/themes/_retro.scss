@@ -102,7 +102,7 @@
 
         // Non-color scaffolding (typography + elevation), Material-free.
         @include static.typography();
-        @include static.elevation();
+        @include static.elevation(light);
 
         @include brand.emit(brand.palette($brand, 'light', gen.$brand));
 
@@ -129,7 +129,7 @@
         color-scheme: dark;
 
         @include static.typography();
-        @include static.elevation();
+        @include static.elevation(dark);
 
         @include brand.emit(brand.palette($brand, 'dark', gen.$brand));
 

@@ -140,6 +140,19 @@
         --button-border-width: 0;
         --button-transition: all 150ms ease-out;
 
+        // Icon sizes, one per button size, so an icon inside a control is
+        // sized for that control rather than for whatever text sits around it
+        // (a bare glyph inherits the label's 0.875rem and reads as undersized).
+        // `lib-btn` sizes its own `> lib-icon` from these; a hand-rolled
+        // control of the same height (a 28px disclosure row, say) uses the
+        // matching one. Same `max(<px>, <rem>)` idiom as the boxes they sit in.
+        //   sm: inside a small text button (28px box)
+        //   md: inside a default text button (40px box) or a small icon button
+        //   lg: inside a default icon button or a FAB
+        --lib-icon-size-sm: max(16px, 1rem);
+        --lib-icon-size-md: max(18px, 1.125rem);
+        --lib-icon-size-lg: max(24px, 1.5rem);
+
         // Cards
         --card-radius: var(--radius-lg);
         --card-padding: var(--spacing-lg);

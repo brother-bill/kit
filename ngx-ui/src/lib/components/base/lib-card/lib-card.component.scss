@@ -3,7 +3,10 @@
 //
 // Shape tokens: `--lib-card-radius` and `--lib-card-shadow` reshape every
 // appearance; each rule keeps today's value as its fallback, so an unset
-// token changes nothing. See design-tokens.md.
+// token changes nothing. `--lib-card-background` and `--lib-card-border-color`
+// do the same for the fill (outlined and raised; filled keeps its own unless
+// set) and the outlined edge — a card on a sunken surface takes
+// `--ui-surface-raised` and `--ui-outline` through them. See design-tokens.md.
 //
 // Slot padding and the actions row are `max(<px>, <px/16 rem>)` (see
 // styles/_tokens.scss): the rem term grows them with `--lib-ui-scale` and the
@@ -15,7 +18,7 @@
     display: block;
     box-sizing: border-box;
     border-radius: var(--lib-card-radius, 12px);
-    background-color: var(--ui-surface-container-low, var(--ui-surface));
+    background-color: var(--lib-card-background, var(--ui-surface-container-low, var(--ui-surface)));
     color: var(--ui-on-surface);
     overflow: hidden;
 }
@@ -23,7 +26,7 @@
 // --- Appearance variants ---------------------------------------------------
 
 .lib-card--outlined {
-    border: 1px solid var(--ui-outline-variant);
+    border: 1px solid var(--lib-card-border-color, var(--ui-outline-variant));
     box-shadow: var(--lib-card-shadow, none);
 }
 
@@ -39,7 +42,7 @@
 .lib-card--filled {
     border: none;
     box-shadow: var(--lib-card-shadow, none);
-    background-color: var(--ui-surface-container-highest);
+    background-color: var(--lib-card-background, var(--ui-surface-container-highest));
 }
 
 // --- Slots -----------------------------------------------------------------

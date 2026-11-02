@@ -92,8 +92,10 @@
         pointer-events: none;
     }
 
+    // Icon sizes come from the `--lib-icon-size-*` tokens (styles/_tokens.scss),
+    // one per box; the fallbacks are the same figures for a page with no look.
     > lib-icon {
-        font-size: max(18px, 1.125rem);
+        font-size: var(--lib-icon-size-md, max(18px, 1.125rem));
     }
 }
 
@@ -181,7 +183,7 @@
     }
 
     > lib-icon {
-        font-size: max(24px, 1.5rem);
+        font-size: var(--lib-icon-size-lg, max(24px, 1.5rem));
     }
 }
 
@@ -198,7 +200,7 @@
         0 6px 10px 0 rgb(0 0 0 / 0.14);
 
     > lib-icon {
-        font-size: max(24px, 1.5rem);
+        font-size: var(--lib-icon-size-lg, max(24px, 1.5rem));
     }
 }
 .lib-btn--fab {
@@ -231,7 +233,7 @@
     letter-spacing: 0;
 
     > lib-icon {
-        font-size: max(16px, 1rem);
+        font-size: var(--lib-icon-size-sm, max(16px, 1rem));
     }
 }
 
@@ -248,7 +250,7 @@
     padding: 0;
 
     > lib-icon {
-        font-size: max(18px, 1.125rem);
+        font-size: var(--lib-icon-size-md, max(18px, 1.125rem));
     }
 }
 .lib-btn--icon.lib-btn--sm {
