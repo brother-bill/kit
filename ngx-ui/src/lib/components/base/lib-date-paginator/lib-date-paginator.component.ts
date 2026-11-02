@@ -173,6 +173,13 @@ type PaginatorStep =
             </div>
         </ng-template>
     `,
+    // Control boxes and glyphs are `max(<px>, <px/16 rem>)` (styles/_tokens.scss):
+    // the rem term grows them with `--lib-ui-scale` and the user's default font,
+    // the px floor keeps today's size at scale 1 in a look whose root is a
+    // fraction of the default (material's 87.5%, retro's 60%) and holds the
+    // WCAG 2.2 SC 2.5.8 targets. The calendar width in the panel is written the
+    // same way so the panel keeps pace with the calendar's own boxes. Focus
+    // outlines, the panel shadow and the corner radii stay px.
     styles: [
         `
             .lib-date-paginator {
@@ -185,8 +192,8 @@ type PaginatorStep =
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                width: 36px;
-                height: 36px;
+                width: max(36px, 2.25rem);
+                height: max(36px, 2.25rem);
                 padding: 0;
                 border: none;
                 border-radius: 50%;
@@ -210,9 +217,9 @@ type PaginatorStep =
                 }
 
                 lib-icon {
-                    font-size: 28px;
-                    width: 28px;
-                    height: 28px;
+                    font-size: max(28px, 1.75rem);
+                    width: max(28px, 1.75rem);
+                    height: max(28px, 1.75rem);
                 }
             }
 
@@ -220,8 +227,8 @@ type PaginatorStep =
                 display: flex;
                 align-items: center;
                 gap: 0.125rem;
-                min-width: 100px;
-                height: 40px;
+                min-width: max(100px, 6.25rem);
+                height: max(40px, 2.5rem);
                 padding: 0 0.5rem;
                 border: none;
                 border-radius: 8px;
@@ -254,9 +261,9 @@ type PaginatorStep =
                 }
 
                 .dropdown-icon {
-                    font-size: 20px;
-                    width: 20px;
-                    height: 20px;
+                    font-size: max(20px, 1.25rem);
+                    width: max(20px, 1.25rem);
+                    height: max(20px, 1.25rem);
                     margin-left: -0.125rem;
                     transition: transform 0.15s ease;
                     color: var(--ui-on-surface-variant);
@@ -270,7 +277,7 @@ type PaginatorStep =
                 overflow: hidden;
 
                 lib-calendar {
-                    width: 296px;
+                    width: max(296px, 18.5rem);
                 }
             }
         `,

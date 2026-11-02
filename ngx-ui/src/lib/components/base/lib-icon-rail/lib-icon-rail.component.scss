@@ -29,8 +29,9 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    // Hit target: px floor (WCAG 2.2 SC 2.5.8), rem growth with --lib-ui-scale.
+    width: max(32px, 2rem);
+    height: max(32px, 2rem);
     border: 1px solid var(--ui-outline-variant);
     border-radius: 50%;
     background: var(--ui-surface-container);

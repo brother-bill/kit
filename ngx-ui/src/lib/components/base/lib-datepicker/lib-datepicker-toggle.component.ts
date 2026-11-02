@@ -39,8 +39,9 @@ import type { LibDatepickerComponent } from './lib-datepicker.component';
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                width: 40px;
-                height: 40px;
+                /* Hit target: px floor (WCAG 2.2 SC 2.5.8), rem growth with --lib-ui-scale. */
+                width: max(40px, 2.5rem);
+                height: max(40px, 2.5rem);
                 border: none;
                 border-radius: 50%;
                 background: transparent;

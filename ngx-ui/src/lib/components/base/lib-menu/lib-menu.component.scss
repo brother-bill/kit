@@ -23,8 +23,13 @@ lib-menu {
     &.lib-menu-portaled {
         display: block;
         position: static; // the CDK overlay pane does the positioning
-        min-width: 160px;
-        max-width: 280px; // Reasonable max width for menus
+        // Layout bounds, `max(<px>, <px/16 rem>)` (see styles/_tokens.scss): the
+        // rem term grows the panel with `--lib-ui-scale` and the user's default
+        // font alongside its rem-sized items, and the px floor keeps today's
+        // bounds at scale 1 under material's 87.5% root. The 1px border and
+        // separator, the shadow and the focus outline stay px.
+        min-width: max(160px, 10rem);
+        max-width: max(280px, 17.5rem);
         width: max-content; // Size to content, not parent
         margin: 0;
         padding: 0.25rem;
