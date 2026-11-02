@@ -24,14 +24,24 @@
     display: none;
 }
 
+// The switch box carries the drawing's one size; every length inside it (the
+// box, the sun and moon, the craters, stars and clouds, their radii and travel)
+// is em, px/16, so the artwork scales as a unit and stays aligned in both
+// states. `max(16px, 1rem)` is the library's hit-target idiom (responsive.md
+// "High-DPI scaling"): the rem term grows it with `--lib-ui-scale` and the
+// user's default font, the px floor keeps scale 1 pixel-identical under
+// material's 87.5% root and retro's 60%, where a bare 1rem would shrink it. It
+// sits here, not on the host, so the "Theme:" indicator text keeps inheriting
+// the surrounding font size. Shadows stay px.
 .toggle {
+    font-size: max(16px, 1rem);
     position: relative;
     cursor: pointer;
     display: inline-block;
-    width: 60px;
-    height: 30px;
+    width: 3.75em;
+    height: 1.875em;
     background: #170f34;
-    border-radius: 50px;
+    border-radius: 3.125em;
     transition: background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s;
     overflow: hidden;
 }
@@ -39,10 +49,10 @@
 .toggle-button {
     position: absolute;
     display: inline-block;
-    top: 3.5px;
-    left: 3px;
-    width: 23px;
-    height: 23px;
+    top: 0.21875em;
+    left: 0.1875em;
+    width: 1.4375em;
+    height: 1.4375em;
     border-radius: 50%;
     background: #faeaf1;
     overflow: hidden;
@@ -60,52 +70,52 @@
 
 .crater-1 {
     background: #fffff9;
-    width: 25px;
-    height: 25px;
-    left: 3px;
-    bottom: 2px;
+    width: 1.5625em;
+    height: 1.5625em;
+    left: 0.1875em;
+    bottom: 0.125em;
 }
 
 .crater-2 {
-    width: 6px;
-    height: 6px;
-    top: -2px;
-    left: 15px;
+    width: 0.375em;
+    height: 0.375em;
+    top: -0.125em;
+    left: 0.9375em;
 }
 
 .crater-3 {
-    width: 5px;
-    height: 5px;
-    top: 5px;
-    right: -2px;
+    width: 0.3125em;
+    height: 0.3125em;
+    top: 0.3125em;
+    right: -0.125em;
 }
 
 .crater-4 {
-    width: 3px;
-    height: 3px;
-    top: 6px;
-    left: 9px;
+    width: 0.1875em;
+    height: 0.1875em;
+    top: 0.375em;
+    left: 0.5625em;
 }
 
 .crater-5 {
-    width: 5px;
-    height: 5px;
-    top: 11px;
-    left: 14px;
+    width: 0.3125em;
+    height: 0.3125em;
+    top: 0.6875em;
+    left: 0.875em;
 }
 
 .crater-6 {
-    width: 3px;
-    height: 3px;
-    top: 14px;
-    left: 6px;
+    width: 0.1875em;
+    height: 0.1875em;
+    top: 0.875em;
+    left: 0.375em;
 }
 
 .crater-7 {
-    width: 4px;
-    height: 4px;
+    width: 0.25em;
+    height: 0.25em;
     bottom: 0;
-    left: 9px;
+    left: 0.5625em;
 }
 
 .star {
@@ -117,46 +127,46 @@
 }
 
 .star-1 {
-    width: 2px;
-    height: 2px;
-    right: 26px;
-    bottom: 11px;
+    width: 0.125em;
+    height: 0.125em;
+    right: 1.625em;
+    bottom: 0.6875em;
 }
 
 .star-2 {
-    width: 3px;
-    height: 3px;
-    right: 23px; /* Adjusted */
-    top: 3px; /* Adjusted */
+    width: 0.1875em;
+    height: 0.1875em;
+    right: 1.4375em; /* Adjusted */
+    top: 0.1875em; /* Adjusted */
 }
 
 .star-3 {
-    width: 2px;
-    height: 2px;
-    right: 20px; /* Adjusted */
-    bottom: 5px; /* Adjusted */
+    width: 0.125em;
+    height: 0.125em;
+    right: 1.25em; /* Adjusted */
+    bottom: 0.3125em; /* Adjusted */
 }
 
 .star-4 {
-    width: 1px;
-    height: 1px;
-    right: 13px; /* Adjusted */
-    bottom: 17px; /* Adjusted */
+    width: 0.0625em;
+    height: 0.0625em;
+    right: 0.8125em; /* Adjusted */
+    bottom: 1.0625em; /* Adjusted */
 }
 
 .star-5 {
-    width: 1px;
-    height: 1px;
-    right: 3px; /* Adjusted */
-    bottom: 12px; /* Adjusted */
+    width: 0.0625em;
+    height: 0.0625em;
+    right: 0.1875em; /* Adjusted */
+    bottom: 0.75em; /* Adjusted */
 }
 
 .star-6,
 .star-7,
 .star-8 {
-    width: 2px;
-    height: 1px;
-    border-radius: 2px;
+    width: 0.125em;
+    height: 0.0625em;
+    border-radius: 0.125em;
     transform: rotate(-45deg);
     box-shadow: 1px 0 1px 0 #fff; /* Adjusted */
     animation-name: travel;
@@ -166,36 +176,36 @@
 }
 
 .star-6 {
-    right: 13px;
-    bottom: 7px;
+    right: 0.8125em;
+    bottom: 0.4375em;
     animation-delay: -2s;
 }
 
 .star-7 {
-    right: 17px; /* Adjusted */
-    bottom: 20px; /* Adjusted */
+    right: 1.0625em; /* Adjusted */
+    bottom: 1.25em; /* Adjusted */
 }
 
 .star-8 {
-    right: 30px; /* Adjusted */
-    top: 3px; /* Adjusted */
+    right: 1.875em; /* Adjusted */
+    top: 0.1875em; /* Adjusted */
     animation-delay: -4s;
 }
 
 @keyframes travel {
     0% {
-        transform: rotate(-45deg) translateX(23px); /* Adjusted */
+        transform: rotate(-45deg) translateX(1.4375em); /* Adjusted */
     }
 
     50% {
-        transform: rotate(-45deg) translateX(-4px);
+        transform: rotate(-45deg) translateX(-0.25em);
         box-shadow: 2px 0 2px 0 #fff;
     }
 
     100% {
-        transform: rotate(-45deg) translateX(-6px);
-        width: 1px;
-        height: 1px;
+        transform: rotate(-45deg) translateX(-0.375em);
+        width: 0.0625em;
+        height: 0.0625em;
         opacity: 0;
         box-shadow: none;
     }
@@ -207,12 +217,12 @@
 
 #hide-checkbox:checked + .toggle .toggle-button {
     background: #f7ffff;
-    transform: translateX(31px); /* Adjusted */
+    transform: translateX(1.9375em); /* Adjusted */
     box-shadow: 0 0 12px 2px rgba(255, 255, 255);
 }
 
 #hide-checkbox:checked + .toggle .toggle-button .crater {
-    transform: rotate(-45deg) translateX(23px); /* Adjusted */
+    transform: rotate(-45deg) translateX(1.4375em); /* Adjusted */
 }
 
 #hide-checkbox:checked + .toggle .star {
@@ -222,79 +232,79 @@
 }
 
 #hide-checkbox:checked + .toggle .star-1 {
-    width: 13px;
-    height: 3px;
-    border-radius: 3px;
+    width: 0.8125em;
+    height: 0.1875em;
+    border-radius: 0.1875em;
     background: #fff;
-    left: 7px; /* Adjusted */
-    top: 8px; /* Adjusted */
+    left: 0.4375em; /* Adjusted */
+    top: 0.5em; /* Adjusted */
     box-shadow: none;
 }
 
 #hide-checkbox:checked + .toggle .star-2 {
-    width: 4px;
-    height: 4px;
+    width: 0.25em;
+    height: 0.25em;
     background: #fff;
-    left: 9px; /* Adjusted */
-    top: 7px; /* Adjusted */
+    left: 0.5625em; /* Adjusted */
+    top: 0.4375em; /* Adjusted */
     box-shadow: -1px 0 1px 0 rgba(0, 0, 0, 0.1); /* Adjusted */
 }
 
 #hide-checkbox:checked + .toggle .star-3 {
-    width: 5px;
-    height: 5px;
+    width: 0.3125em;
+    height: 0.3125em;
     background: #fff;
-    left: 12px; /* Adjusted */
-    top: 6px; /* Adjusted */
+    left: 0.75em; /* Adjusted */
+    top: 0.375em; /* Adjusted */
     box-shadow: -1px 0 1px 0 rgba(0, 0, 0, 0.1); /* Adjusted */
 }
 
 #hide-checkbox:checked + .toggle .star-4 {
-    width: 4px;
-    height: 4px;
+    width: 0.25em;
+    height: 0.25em;
     background: #fff;
-    left: 15px;
-    top: 7px;
+    left: 0.9375em;
+    top: 0.4375em;
     box-shadow: -1px 0 1px 0 rgba(0, 0, 0, 0.1); /* Adjusted */
 }
 
 #hide-checkbox:checked + .toggle .star-5 {
-    width: 20px;
-    height: 5px;
-    border-radius: 5px;
+    width: 1.25em;
+    height: 0.3125em;
+    border-radius: 0.3125em;
     background: #fff;
-    left: 10px; /* Adjusted */
-    bottom: 7px; /* Adjusted */
+    left: 0.625em; /* Adjusted */
+    bottom: 0.4375em; /* Adjusted */
     box-shadow: none;
 }
 
 #hide-checkbox:checked + .toggle .star-6 {
-    width: 6px;
-    height: 6px;
+    width: 0.375em;
+    height: 0.375em;
     background: #fff;
     border-radius: 50%;
-    left: 13px; /* Adjusted */
-    bottom: 7px; /* Adjusted */
+    left: 0.8125em; /* Adjusted */
+    bottom: 0.4375em; /* Adjusted */
     box-shadow: -1px 0 1px 0 rgba(0, 0, 0, 0.1); /* Adjusted */
 }
 
 #hide-checkbox:checked + .toggle .star-7 {
-    width: 8px;
-    height: 8px;
+    width: 0.5em;
+    height: 0.5em;
     background: #fff;
     border-radius: 50%;
-    left: 17px; /* Adjusted */
-    bottom: 7px; /* Adjusted */
+    left: 1.0625em; /* Adjusted */
+    bottom: 0.4375em; /* Adjusted */
     box-shadow: -1px 0 1px 0 rgba(0, 0, 0, 0.1); /* Adjusted */
 }
 
 #hide-checkbox:checked + .toggle .star-8 {
-    width: 7px;
-    height: 7px;
+    width: 0.4375em;
+    height: 0.4375em;
     background: #fff;
     border-radius: 50%;
-    left: 23px; /* Adjusted */
-    top: 16px; /* Adjusted */
+    left: 1.4375em; /* Adjusted */
+    top: 1em; /* Adjusted */
     box-shadow: -1px 0 1px 0 rgba(0, 0, 0, 0.1); /* Adjusted */
 }
 
@@ -305,6 +315,6 @@
     }
 
     50% {
-        transform: translateX(1px); /* Adjusted */
+        transform: translateX(0.0625em); /* Adjusted */
     }
 }
