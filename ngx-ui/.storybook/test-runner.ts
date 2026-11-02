@@ -44,18 +44,34 @@ type Page = Parameters<NonNullable<TestRunnerConfig['postVisit']>>[0];
  *
  * Visual regression (opt-in): STORYBOOK_VRT=1 additionally screenshots every
  * story after its checks pass and compares against the committed baseline in
- * `.storybook/__image_snapshots__` (per look/mode). Pixel output depends on
- * the rendering stack, so baselines are only comparable on a matching
- * platform/browser build. The committed baselines are canonical for ONE
+ * `.storybook/__image_snapshots__` (one set per look/mode/UI scale, below).
+ * Pixel output depends on the rendering stack, so baselines are only
+ * comparable on a matching platform/browser build. The committed baselines are canonical for ONE
  * stack — node:22-bookworm + playwright's chromium deps + the lockfile-
  * pinned Chromium, i.e. the fleet-agent container (which runs this natively)
  * and .github/workflows/vrt.yml (which reconstructs it). On any other
  * machine, run/update through scripts/vrt-in-container.sh; a bare-metal
  * `test-storybook:vrt` will report font-rasterization noise, not drift.
+ *
+ * UI scale: STORYBOOK_UI_SCALE (default 1) sets the preview's `uiScale`
+ * global, i.e. `--lib-ui-scale` on `<html>`, for every story. Scale 1 writes
+ * to the `${look}-${mode}` baseline set, any other scale to
+ * `${look}-${mode}-ui-${scale}`, so `test-storybook:vrt` can sweep 1 and 1.25
+ * from one Storybook build and each scale is held to its own baselines.
  */
 const look = process.env['STORYBOOK_LOOK'] ?? 'material';
 const mode = process.env['STORYBOOK_MODE'] ?? 'light';
 const contrast = process.env['STORYBOOK_CONTRAST'] ?? 'standard';
+// `??`, not `||`: an empty value is a broken caller (a shell that expanded
+// `$scale` too early), and treating it as 1 would run scale 1 twice, green.
+const uiScale = process.env['STORYBOOK_UI_SCALE'] ?? '1';
+if (!/^\d+(\.\d+)?$/.test(uiScale) || Number(uiScale) <= 0) {
+    throw new Error(`STORYBOOK_UI_SCALE must be a positive number, got ${JSON.stringify(uiScale)}`);
+}
+/** Where a failure happened, in its messages. */
+const matrix = `${look}/${mode}${Number(uiScale) === 1 ? '' : ` at UI scale ${uiScale}`}`;
+/** The baseline set this run reads and writes. */
+const snapshotSet = Number(uiScale) === 1 ? `${look}-${mode}` : `${look}-${mode}-ui-${uiScale}`;
 const vrt = !!process.env['STORYBOOK_VRT'];
 const textSpacing = !!process.env['STORYBOOK_TEXT_SPACING'];
 
@@ -373,7 +389,7 @@ async function sweepHoverContrast(
 
             if (requireDistinctFromAncestor) {
                 const blend = await handle.evaluate(checkHoverBlendsIntoAncestor).catch(() => null);
-                if (blend) failures.push(`${blend} (${storyId}, ${look}/${mode})`);
+                if (blend) failures.push(`${blend} (${storyId}, ${matrix})`);
             }
 
             if (restSignature !== null) {
@@ -383,7 +399,7 @@ async function sweepHoverContrast(
                         .evaluate(el => el.outerHTML.slice(0, 80))
                         .catch(() => '<element>');
                     failures.push(
-                        `No visible hover change for ${label} in ${storyId} (${look}/${mode}) — ` +
+                        `No visible hover change for ${label} in ${storyId} (${matrix}) — ` +
                             `background/state-layer identical before and after a real hover`,
                     );
                 }
@@ -391,7 +407,7 @@ async function sweepHoverContrast(
         }
         if (failures.length > 0) {
             throw new Error(
-                `Hover-state WCAG contrast failures in ${storyId} (${look}/${mode}):\n  - ` +
+                `Hover-state WCAG contrast failures in ${storyId} (${matrix}):\n  - ` +
                     failures.join('\n  - '),
             );
         }
@@ -473,7 +489,7 @@ async function sweepTextSpacing(page: Page, storyId: string): Promise<void> {
         });
         if (failures.length > 0) {
             throw new Error(
-                `WCAG 1.4.12 text-spacing failures in ${storyId} (${look}/${mode}):\n  - ` +
+                `WCAG 1.4.12 text-spacing failures in ${storyId} (${matrix}):\n  - ` +
                     failures.join('\n  - '),
             );
         }
@@ -551,7 +567,8 @@ function installPlayFailureListener(): void {
  * flag lives on `window` rather than in this worker so that a document the
  * runner replaces (its navigation recovery) gets the globals again.
  */
-function applyGlobalsOnce([lookValue, modeValue, contrastValue]: readonly [
+function applyGlobalsOnce([lookValue, modeValue, contrastValue, uiScaleValue]: readonly [
+    string,
     string,
     string,
     string,
@@ -567,7 +584,7 @@ function applyGlobalsOnce([lookValue, modeValue, contrastValue]: readonly [
     if (!channel) return;
     w.__ngxUiGlobalsApplied = true;
     channel.emit('updateGlobals', {
-        globals: { look: lookValue, mode: modeValue, contrast: contrastValue },
+        globals: { look: lookValue, mode: modeValue, contrast: contrastValue, uiScale: uiScaleValue },
     });
 }
 
@@ -576,7 +593,7 @@ const originalViewports = new WeakMap<Page, { width: number; height: number }>()
 const config: TestRunnerConfig = {
     async preVisit(page, context) {
         await page.evaluate(installPlayFailureListener);
-        await page.evaluate(applyGlobalsOnce, [look, mode, contrast] as const);
+        await page.evaluate(applyGlobalsOnce, [look, mode, contrast, uiScale] as const);
         await prepareDisclosureKeyboard(page, context);
         if (context.id === 'instrument-timeline--long-timeline') {
             const installed = await page.evaluate(() => '__ngxUiKeyboardPress' in window);
@@ -666,7 +683,7 @@ const config: TestRunnerConfig = {
             expect.extend({ toMatchImageSnapshot });
             expect(image).toMatchImageSnapshot({
                 // cwd is libs/ngx-ui when run via the package scripts.
-                customSnapshotsDir: `${process.cwd()}/.storybook/__image_snapshots__/${look}-${mode}`,
+                customSnapshotsDir: `${process.cwd()}/.storybook/__image_snapshots__/${snapshotSet}`,
                 customSnapshotIdentifier: context.id,
                 // Absorb sub-pixel antialiasing drift without hiding real changes.
                 failureThreshold: 0.005,

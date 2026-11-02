@@ -61,8 +61,9 @@ const rootFontSizeDecorator: Decorator = (storyFn, context) => {
  * `<html>`, the token `tokens()` reads for its `html { font-size }`
  * (styles/_tokens.scss), so `1.25` enlarges everything rem-sized in a story
  * by a quarter. The CSS variable is set directly — never through a service —
- * so VRT never depends on the viewport width; the snapshots run at the
- * initial `1`, which is 100% of the default, i.e. 16px, and change nothing.
+ * so VRT never depends on the viewport width. VRT renders every story at
+ * both scales (`STORYBOOK_UI_SCALE` in test-runner.ts sets this global):
+ * `1` into `material-light`, `1.25` into `material-light-ui-1.25`.
  * Runs for every story and writes `1` when the global is unset, so a scale
  * picked for one story cannot leak into the next.
  *

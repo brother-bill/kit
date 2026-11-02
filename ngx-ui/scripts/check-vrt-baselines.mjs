@@ -350,8 +350,15 @@ export async function crossCheckAgainstStorybook(stories) {
     return true;
 }
 
-export async function checkBaselines() {
-    const storyFiles = walk(STORIES_ROOT, (name) => name.endsWith('.stories.ts')).sort();
+/**
+ * The roots are parameters so the test can point the check at a scratch tree;
+ * the script itself always reads the package's own.
+ */
+export async function checkBaselines({
+    storiesRoot = STORIES_ROOT,
+    snapshotsRoot = SNAPSHOTS_ROOT,
+} = {}) {
+    const storyFiles = walk(storiesRoot, (name) => name.endsWith('.stories.ts')).sort();
     const stories = [];
     for (const file of storyFiles) {
         const relativePath = relative(PACKAGE_ROOT, file);
@@ -365,20 +372,23 @@ export async function checkBaselines() {
             stories.push({ ...story, title: parsed.title, file: relativePath });
         }
     }
-    if (stories.length === 0) throw new Error(`no stories found under ${STORIES_ROOT}`);
+    if (stories.length === 0) throw new Error(`no stories found under ${storiesRoot}`);
 
     const crossChecked = await crossCheckAgainstStorybook(stories);
 
-    // One baseline set per look/mode; whichever are committed are the ones
-    // that have to stay complete. Today that is `material-light` alone.
+    // One baseline set per look/mode/UI scale (`<look>-<mode>` at scale 1,
+    // `<look>-<mode>-ui-<scale>` otherwise; .storybook/test-runner.ts names
+    // them); whichever are committed are the ones that have to stay complete,
+    // each on its own. Today that is `material-light` and
+    // `material-light-ui-1.25`: every story is snapshotted at both scales.
     let suites;
     try {
-        suites = readdirSync(SNAPSHOTS_ROOT, { withFileTypes: true })
+        suites = readdirSync(snapshotsRoot, { withFileTypes: true })
             .filter((entry) => entry.isDirectory() && entry.name !== '__diff_output__')
             .map((entry) => entry.name)
             .sort();
     } catch {
-        throw new Error(`no baseline directory at ${relative(PACKAGE_ROOT, SNAPSHOTS_ROOT)}`);
+        throw new Error(`no baseline directory at ${relative(PACKAGE_ROOT, snapshotsRoot)}`);
     }
     if (suites.length === 0) throw new Error('no baseline sets are committed');
 
@@ -388,7 +398,7 @@ export async function checkBaselines() {
     const orphaned = [];
     for (const suite of suites) {
         const present = new Set(
-            walk(join(SNAPSHOTS_ROOT, suite), (name) => name.endsWith('.png'))
+            walk(join(snapshotsRoot, suite), (name) => name.endsWith('.png'))
                 .filter((path) => !path.includes('__diff_output__'))
                 .map((path) => basename(path, '.png')),
         );

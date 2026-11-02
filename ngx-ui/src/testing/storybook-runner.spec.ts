@@ -129,3 +129,75 @@ describe('Storybook failure gate', () => {
         expect(existsSync(join(packageRoot, '.storybook/jest-retry-setup.js'))).toBe(false);
     });
 });
+
+describe('Storybook UI scale (STORYBOOK_UI_SCALE)', () => {
+    const visit = { ...context, id: 'base-thing--default' };
+
+    /** The env is read when the config loads, so each case loads a fresh copy. */
+    async function load(uiScale: string | undefined) {
+        vi.resetModules();
+        vi.stubEnv('STORYBOOK_VRT', '1');
+        vi.stubEnv('STORYBOOK_UI_SCALE', uiScale);
+        const runner = await import('@storybook/test-runner');
+        const snapshot = await import('jest-image-snapshot');
+        vi.mocked(runner.getStoryContext).mockResolvedValue({
+            parameters: { hoverContrast: { disable: true }, textSpacing: { disable: true } },
+        } as unknown as Awaited<ReturnType<typeof getStoryContext>>);
+        vi.mocked(snapshot.toMatchImageSnapshot).mockClear().mockReturnValue({ pass: true, message: () => '' });
+        const { default: loaded } = await import('../../.storybook/test-runner');
+        return { config: loaded, toMatchImageSnapshot: vi.mocked(snapshot.toMatchImageSnapshot) };
+    }
+
+    const page = {
+        evaluate: vi.fn(async (fn: (arg?: unknown) => unknown, arg?: unknown) => fn(arg)),
+        viewportSize: vi.fn(() => ({ width: 1280, height: 720 })),
+        setViewportSize: vi.fn(),
+        locator: vi.fn(() => ({ screenshot: vi.fn(async () => new Uint8Array()) })),
+    } as unknown as Page;
+
+    beforeEach(() => {
+        preview.__STORYBOOK_ADDONS_CHANNEL__ = { on: vi.fn(), emit: vi.fn() };
+        vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => callback(0));
+    });
+
+    afterEach(() => {
+        delete preview.__ngxUiPlayHookInstalled;
+        delete preview.__ngxUiPlayFailure;
+        delete preview.__ngxUiGlobalsApplied;
+        delete preview.__STORYBOOK_ADDONS_CHANNEL__;
+        vi.unstubAllEnvs();
+        vi.unstubAllGlobals();
+    });
+
+    it.each([
+        [undefined, '1', 'material-light'],
+        ['1', '1', 'material-light'],
+        ['1.25', '1.25', 'material-light-ui-1.25'],
+    ])(
+        'STORYBOOK_UI_SCALE=%s applies uiScale %s once and snapshots into %s',
+        async (env, uiScale, folder) => {
+            const { config: scaled, toMatchImageSnapshot } = await load(env);
+
+            await scaled.preVisit!(page, visit);
+            await scaled.preVisit!(page, visit);
+            const emit = preview.__STORYBOOK_ADDONS_CHANNEL__!.emit as ReturnType<typeof vi.fn>;
+            expect(emit).toHaveBeenCalledTimes(1);
+            expect(emit).toHaveBeenCalledWith('updateGlobals', {
+                globals: { look: 'material', mode: 'light', contrast: 'standard', uiScale },
+            });
+
+            await scaled.postVisit!(page, visit);
+            expect(toMatchImageSnapshot).toHaveBeenCalledTimes(1);
+            const options = toMatchImageSnapshot.mock.calls[0][1] as {
+                customSnapshotsDir: string;
+                customSnapshotIdentifier: string;
+            };
+            expect(options.customSnapshotsDir).toBe(`${process.cwd()}/.storybook/__image_snapshots__/${folder}`);
+            expect(options.customSnapshotIdentifier).toBe('base-thing--default');
+        },
+    );
+
+    it.each(['', 'large', '-1', '0'])('refuses STORYBOOK_UI_SCALE=%s', async env => {
+        await expect(load(env)).rejects.toThrow(/STORYBOOK_UI_SCALE must be a positive number/);
+    });
+});

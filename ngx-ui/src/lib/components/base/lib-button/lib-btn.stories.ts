@@ -88,9 +88,13 @@ export const ShapeTokens: Story = {
         const { expect } = await import('storybook/test');
         const radius = (cls: string) =>
             getComputedStyle(canvasElement.querySelector(`.${cls}`)!).borderTopLeftRadius;
-        await expect(radius('default-md')).toBe('20px');
-        await expect(radius('default-sm')).toBe('14px');
-        await expect(radius('default-fab')).toBe('16px');
+        // The defaults are `max(<px>, <px/16 rem>)`: the px figure at UI scale
+        // 1, growing with the root font past it (VRT also runs at 1.25).
+        const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const scaled = (px: number) => Math.max(px, (px / 16) * rootPx);
+        await expect(parseFloat(radius('default-md'))).toBeCloseTo(scaled(20), 2);
+        await expect(parseFloat(radius('default-sm'))).toBeCloseTo(scaled(14), 2);
+        await expect(parseFloat(radius('default-fab'))).toBeCloseTo(scaled(16), 2);
         await expect(radius('themed-md')).toBe('3px');
         await expect(radius('themed-sm')).toBe('3px');
         await expect(radius('themed-fab')).toBe('3px');

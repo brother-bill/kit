@@ -159,9 +159,11 @@ export const ScrollableLongListWithFooter: Story = {
         const body = popup.querySelector<HTMLElement>('.tree-body')!;
         const footer = popup.querySelector<HTMLElement>('[pillTreeFooter]')!;
 
-        // The popup respects its max-height (24rem = 384px)…
+        // The popup respects its max-height (24rem, at whatever the root
+        // font is: VRT runs at UI scale 1 and 1.25)…
         const popupRect = popup.getBoundingClientRect();
-        await expect(popupRect.height).toBeLessThanOrEqual(385);
+        const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        await expect(popupRect.height).toBeLessThanOrEqual(24 * rootPx + 1);
 
         // …so the long list overflows INSIDE the tree body, which scrolls.
         await expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);

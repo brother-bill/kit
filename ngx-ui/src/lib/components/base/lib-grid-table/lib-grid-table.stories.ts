@@ -257,7 +257,7 @@ const BOOKINGS: Booking[] = [
     imports: [LibGridTableComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <div style="width: 520px; height: 260px; display: flex; flex-direction: column;">
+        <div style="width: max(520px, 32.5rem); height: max(260px, 16.25rem); display: flex; flex-direction: column;">
             <lib-grid-table
                 style="flex: 1; min-height: 0;"
                 [dataSource]="rows"
@@ -296,7 +296,7 @@ class StoryTwoStageGridComponent {
 
     private readonly dateCell = viewChild<TemplateRef<GridTableCellContext<Booking>>>('dateCell');
     protected readonly columns = computed<GridTableColumnDef<Booking>[]>(() => [
-        { id: 'date', header: 'Date', width: '160px', cellTemplate: this.dateCell() },
+        { id: 'date', header: 'Date', width: 'max(160px, 10rem)', cellTemplate: this.dateCell() },
         { id: 'guest', header: 'Guest', valueAccessor: row => row.guest },
     ]);
 }

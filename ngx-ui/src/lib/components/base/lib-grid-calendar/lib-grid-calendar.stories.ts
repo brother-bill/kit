@@ -252,7 +252,8 @@ async function expectSquareFit(
         await expect(august).toBeTruthy();
         const september = canvasElement.querySelector<HTMLElement>('[data-month-key="2026-09"]');
         const blocks = [august!, ...(september ? [september] : [])];
-        cell = Math.floor((viewport.clientWidth - 1.5 * rootPx) / 7);
+        const column = (viewport.clientWidth - 1.5 * rootPx) / 7;
+        cell = Math.floor(column);
         await expect(cell).toBeGreaterThan(0);
         const viewportRect = viewport.getBoundingClientRect();
         for (const [index, block] of blocks.entries()) {
@@ -272,12 +273,14 @@ async function expectSquareFit(
             // Reachable: the block's bottom is within the scrollable content.
             const bottomInContent = blockRect.bottom - viewportRect.top + viewport.scrollTop;
             await expect(bottomInContent).toBeLessThanOrEqual(viewport.scrollHeight + 0.5);
-            // Square days.
+            // Square days, up to the row height's floor: a day is its
+            // column's width wide and the floored cell tall, so it is wider
+            // by the fraction the floor dropped (0.96px at a 17.5px root).
             const buttons = Array.from(block.querySelectorAll<HTMLElement>('.day-button'));
             await expect(buttons.length).toBeGreaterThan(27);
             for (const button of buttons) {
                 const rect = button.getBoundingClientRect();
-                await expect(Math.abs(rect.width - rect.height)).toBeLessThanOrEqual(1);
+                await expect(rect.width - rect.height).toBeCloseTo(column - cell, 0);
                 await expect(rect.height).toBeCloseTo(cell - 2, 0);
             }
             // The rung follows the cell.

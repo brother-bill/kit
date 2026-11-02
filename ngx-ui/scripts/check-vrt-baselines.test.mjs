@@ -11,6 +11,9 @@
  *   node --test libs/ngx-ui/scripts/check-vrt-baselines.test.mjs
  */
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
@@ -197,4 +200,34 @@ test('the vendored id algorithm agrees with storybook/internal/csf on every real
         return;
     }
     assert.equal(await crossCheckAgainstStorybook(stories), true);
+});
+
+test('every committed folder is a set of its own, so a story needs a baseline in each', async (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'check-vrt-baselines-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const storiesRoot = join(root, 'src');
+    const snapshotsRoot = join(root, '__image_snapshots__');
+    mkdirSync(storiesRoot, { recursive: true });
+    writeFileSync(
+        join(storiesRoot, 'thing.stories.ts'),
+        "export default { title: 'Base/Thing' };\nexport const One = {};\nexport const Two = {};\n",
+    );
+    const baseline = (suite, id) => {
+        mkdirSync(join(snapshotsRoot, suite), { recursive: true });
+        writeFileSync(join(snapshotsRoot, suite, `${id}.png`), '');
+    };
+    // Scale 1 is complete; the 1.25 set lacks Two and keeps a renamed story.
+    baseline('material-light', 'base-thing--one');
+    baseline('material-light', 'base-thing--two');
+    baseline('material-light-ui-1.25', 'base-thing--one');
+    baseline('material-light-ui-1.25', 'base-thing--old-name');
+    mkdirSync(join(snapshotsRoot, 'material-light-ui-1.25', '__diff_output__'));
+
+    const { suites, missing, orphaned } = await checkBaselines({ storiesRoot, snapshotsRoot });
+    assert.deepEqual(suites, ['material-light', 'material-light-ui-1.25']);
+    assert.deepEqual(
+        missing.map((story) => `${story.suite}/${story.id}`),
+        ['material-light-ui-1.25/base-thing--two'],
+    );
+    assert.deepEqual(orphaned, [{ suite: 'material-light-ui-1.25', id: 'base-thing--old-name' }]);
 });

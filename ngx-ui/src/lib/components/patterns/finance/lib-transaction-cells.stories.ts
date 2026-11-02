@@ -71,8 +71,11 @@ const ROWS: DemoTx[] = [
     template: `
         <!-- Bounded stage: the grid's viewport is a flex child, so an
              auto-height host collapses it to 0 (flex-basis beats the inline
-             height). Same pattern as the app/demo: fixed stage + 100%. -->
-        <div style="max-width: 760px; height: 360px; display: flex; flex-direction: column;">
+             height). Same pattern as the app/demo: fixed stage + 100%. The
+             stage and the columns are max(<px>, <px/16 rem>), the lib's box
+             idiom: today's size at UI scale 1, growing with the text past it
+             (VRT also runs at 1.25, where px columns cut an amount short). -->
+        <div style="max-width: max(760px, 47.5rem); height: max(360px, 22.5rem); display: flex; flex-direction: column;">
             <lib-grid-table
                 style="flex: 1; min-height: 0;"
                 [dataSource]="rows"
@@ -131,14 +134,14 @@ class StoryTransactionCellsTableComponent {
         viewChild<TemplateRef<GridTableCellContext<DemoTx>>>('categoryCell');
 
     protected readonly columns = computed<GridTableColumnDef<DemoTx>[]>(() => [
-        { id: 'amount', header: 'Amount', width: '125px', cellTemplate: this.amountCell() },
-        { id: 'date', header: 'Date', width: '150px', cellTemplate: this.dateCell() },
-        { id: 'payee', header: 'Payee', width: '220px', cellTemplate: this.payeeCell() },
+        { id: 'amount', header: 'Amount', width: 'max(125px, 7.8125rem)', cellTemplate: this.amountCell() },
+        { id: 'date', header: 'Date', width: 'max(150px, 9.375rem)', cellTemplate: this.dateCell() },
+        { id: 'payee', header: 'Payee', width: 'max(220px, 13.75rem)', cellTemplate: this.payeeCell() },
         {
             id: 'category',
             header: 'Category',
             width: '1fr',
-            minWidth: '240px',
+            minWidth: 'max(240px, 15rem)',
             cellTemplate: this.categoryCell(),
         },
     ]);
