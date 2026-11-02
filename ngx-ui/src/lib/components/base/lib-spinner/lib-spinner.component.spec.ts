@@ -42,11 +42,13 @@ describe('LibSpinnerComponent', () => {
         expect(host().getAttribute('aria-label')).toBe('Loading');
     });
 
-    it('sizes the ring from the diameter input', () => {
+    it('sizes the ring from the diameter input, px floor and px/16 rem', () => {
         const { fixture, circle } = setup();
         fixture.componentInstance.diameter.set(40);
         fixture.detectChanges();
-        expect(circle().style.width).toBe('40px');
-        expect(circle().style.height).toBe('40px');
+        // The stylesheet reads the custom property for width and height; the
+        // rem term grows the ring with --lib-ui-scale, the px floor keeps 40px
+        // where a look's root is a fraction of the default (styles/_tokens.scss).
+        expect(circle().style.getPropertyValue('--lib-spinner-diameter')).toBe('max(40px, 2.5rem)');
     });
 });

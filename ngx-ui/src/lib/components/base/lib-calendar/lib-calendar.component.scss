@@ -1,8 +1,18 @@
 // Calendar — Material-free, --ui-* tokens.
+//
+// Box sizes are `max(<px>, <px/16 rem>)` (see styles/_tokens.scss): the rem
+// term grows the panel, the nav buttons, the day cells and the period pills
+// with `--lib-ui-scale` and the user's default font, and the px floor keeps
+// today's size at scale 1 in a look whose root is a fraction of the default
+// (material 87.5%, retro 60%), where a bare rem would shrink it; the 36px and
+// 44px floors are also the WCAG 2.2 SC 2.5.8 targets. The period pill radius
+// is written like its height (half of it) so it stays a pill as the box grows.
+// Borders, outlines, the 1px cell margin, the range bar's 3px bleed into the
+// column gutter and the 6px period-button radius stay px.
 
 .lib-calendar {
     display: block;
-    width: 296px;
+    width: max(296px, 18.5rem);
     max-width: 100%;
     padding: 0.5rem;
     box-sizing: border-box;
@@ -47,8 +57,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
+    width: max(36px, 2.25rem);
+    height: max(36px, 2.25rem);
     border: none;
     border-radius: 50%;
     background: transparent;
@@ -82,8 +92,8 @@
     z-index: 0;
     aspect-ratio: 1;
     margin: 1px auto;
-    width: 36px;
-    height: 36px;
+    width: max(36px, 2.25rem);
+    height: max(36px, 2.25rem);
     border: none;
     border-radius: 50%;
     background: transparent;
@@ -189,9 +199,9 @@
 }
 
 .lib-calendar__period-cell {
-    height: 44px;
+    height: max(44px, 2.75rem);
     border: none;
-    border-radius: 22px;
+    border-radius: max(22px, 1.375rem);
     background: transparent;
     color: var(--ui-on-surface);
     font: inherit;

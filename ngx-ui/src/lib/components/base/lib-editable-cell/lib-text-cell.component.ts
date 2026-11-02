@@ -123,7 +123,11 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                 align-items: center;
                 width: 100%;
                 height: 100%;
-                padding: 8px 12px;
+                /* max(<px>, <px/16 rem>) (styles/_tokens.scss): the cell grows
+                   with --lib-ui-scale, never below today's size in material's
+                   87.5% root. All four editable cells share this padding so
+                   a row stays aligned at every scale. */
+                padding: max(8px, 0.5rem) max(12px, 0.75rem);
                 cursor: pointer;
                 transition: background-color 0.15s ease;
                 box-sizing: border-box;

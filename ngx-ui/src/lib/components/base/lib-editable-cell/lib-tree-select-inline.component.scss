@@ -66,7 +66,9 @@ lib-tree-select-inline {
 
         // Expanded state
         &.is-expanded {
-            max-height: 1000px;
+            // The animation cap, never less than today's in material's 87.5%
+            // root (styles/_tokens.scss) and growing with --lib-ui-scale.
+            max-height: max(1000px, 62.5rem);
             visibility: visible;
             opacity: 1;
             transition:

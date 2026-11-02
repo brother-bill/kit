@@ -12,6 +12,12 @@
  *   logo, a `lib-object-cell` (flex: 1), and an optional trailing pill.
  * - `.lib-tx-merchant-logo` — 24px rounded merchant/payee logo.
  * - `.lib-tx-account-logo`  — 20px rounded institution logo.
+ *
+ * Logo boxes and their margins are `max(<px>, <px/16 rem>)` (see
+ * styles/_tokens.scss): the rem term grows them with `--lib-ui-scale` and the
+ * user's default font, the px floor keeps today's size at scale 1 in a look
+ * whose root is a fraction of the default (material 87.5%). The 4px logo
+ * radius stays px like the --radius-* tokens.
  */
 @mixin finance-cells-theme() {
     .lib-tx-cell-wrapper {
@@ -30,20 +36,20 @@
 
         .lib-tx-merchant-logo {
             flex-shrink: 0;
-            margin-left: 12px;
-            margin-right: 8px;
-            width: 24px;
-            height: 24px;
+            margin-left: max(12px, 0.75rem);
+            margin-right: max(8px, 0.5rem);
+            width: max(24px, 1.5rem);
+            height: max(24px, 1.5rem);
             border-radius: 4px;
             object-fit: contain;
         }
 
         .lib-tx-account-logo {
             flex-shrink: 0;
-            margin-left: 12px;
-            margin-right: 8px;
-            width: 20px;
-            height: 20px;
+            margin-left: max(12px, 0.75rem);
+            margin-right: max(8px, 0.5rem);
+            width: max(20px, 1.25rem);
+            height: max(20px, 1.25rem);
             border-radius: 4px;
             object-fit: contain;
         }
@@ -51,8 +57,8 @@
         // Trailing status pill (e.g. "Pending")
         > lib-info-pill {
             flex-shrink: 0;
-            margin-right: 12px;
-            margin-left: 8px;
+            margin-right: max(12px, 0.75rem);
+            margin-left: max(8px, 0.5rem);
         }
     }
 }

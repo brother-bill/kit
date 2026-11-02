@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     ViewEncapsulation,
+    computed,
     input,
     numberAttribute,
 } from '@angular/core';
@@ -11,6 +12,13 @@ import {
  * `strokeWidth`, coloured by `currentColor` so it inherits the surrounding text
  * colour (ideal inside buttons). For a linear indicator use
  * {@link LibProgressBarComponent} instead.
+ *
+ * `diameter` is a design px figure, rendered as `max(<px>, <px/16 rem>)` (see
+ * styles/_tokens.scss) through the `--lib-spinner-diameter` custom property:
+ * the rem term grows the ring with `--lib-ui-scale` and the user's default
+ * font, together with the button it sits in, and the px floor keeps today's
+ * size at scale 1 in a look whose root is a fraction of the default (material
+ * 87.5%, retro 60%). The stroke is a border and stays px.
  */
 @Component({
     selector: 'lib-spinner',
@@ -21,8 +29,7 @@ import {
     template: `
         <span
             class="lib-spinner__circle"
-            [style.width.px]="diameter()"
-            [style.height.px]="diameter()"
+            [style.--lib-spinner-diameter]="diameterSize()"
             [style.borderWidth.px]="strokeWidth()"></span>
     `,
     styles: `
@@ -36,6 +43,8 @@ import {
         .lib-spinner__circle {
             box-sizing: border-box;
             display: block;
+            width: var(--lib-spinner-diameter);
+            height: var(--lib-spinner-diameter);
             border-radius: 50%;
             border-style: solid;
             border-color: color-mix(in srgb, currentColor 25%, transparent);
@@ -60,8 +69,14 @@ import {
     },
 })
 export class LibSpinnerComponent {
-    /** Outer diameter of the spinner in pixels. */
+    /** Outer diameter of the spinner in design pixels (rendered as max(px, px/16 rem)). */
     diameter = input(24, { transform: numberAttribute });
+
+    /** The rendered size: today's px as the floor, px/16 rem so it scales with the UI. */
+    protected readonly diameterSize = computed(() => {
+        const px = this.diameter();
+        return `max(${px}px, ${px / 16}rem)`;
+    });
 
     /** Width of the spinner ring stroke in pixels. */
     strokeWidth = input(3, { transform: numberAttribute });

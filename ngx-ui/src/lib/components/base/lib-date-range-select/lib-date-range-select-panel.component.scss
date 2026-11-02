@@ -9,10 +9,13 @@
     scrollbar-gutter: stable;
     box-sizing: border-box;
     // In rem, so the panel grows with the reader's font size; the overlay
-    // keeps 0.5rem clear of each viewport edge.
+    // keeps 0.5rem clear of each viewport edge. The height cap and the room
+    // it leaves above and below are `max(<px>, <px/16 rem>)` (see
+    // styles/_tokens.scss): never less than today's in a look whose root is a
+    // fraction of the default (material 87.5%), growing with `--lib-ui-scale`.
     width: 20rem;
     max-width: calc(100vw - 1rem);
-    max-height: min(700px, calc(100vh - 200px));
+    max-height: min(max(700px, 43.75rem), calc(100vh - max(200px, 12.5rem)));
 
     /* Hidden state */
     display: none;

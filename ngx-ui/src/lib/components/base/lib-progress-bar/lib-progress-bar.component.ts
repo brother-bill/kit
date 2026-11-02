@@ -43,10 +43,14 @@ export type ProgressBarOrientation = 'horizontal' | 'vertical';
             display: block;
             position: relative;
             width: 100%;
-            height: 4px;
+            /* The track thickness is max(<px>, <px/16 rem>) (styles/_tokens.scss):
+               it grows with --lib-ui-scale and never thins below today's 4px
+               in material's 87.5% root. The radius is half of it so the ends
+               stay round. */
+            height: max(4px, 0.25rem);
             overflow: hidden;
             background-color: var(--lib-pb-track);
-            border-radius: 2px;
+            border-radius: max(2px, 0.125rem);
         }
 
         lib-progress-bar.lib-progress-bar--accent {
@@ -75,7 +79,7 @@ export type ProgressBarOrientation = 'horizontal' | 'vertical';
         }
 
         lib-progress-bar.lib-progress-bar--vertical {
-            width: 4px;
+            width: max(4px, 0.25rem);
             height: 100%;
         }
 

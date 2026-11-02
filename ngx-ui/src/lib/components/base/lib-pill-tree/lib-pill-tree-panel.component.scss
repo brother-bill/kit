@@ -1,5 +1,13 @@
 // lib-pill-tree - Hierarchical tree select with Angular Aria
 // --ui-* design tokens
+//
+// Box sizes are `max(<px>, <px/16 rem>)` (see styles/_tokens.scss): the rem
+// term grows the popup floor and the selection indicator with
+// `--lib-ui-scale` and the user's default font, and the px floor keeps
+// today's size at scale 1 in a look whose root is a fraction of the default
+// (material 87.5%, retro 60%), where a bare rem would shrink it. The
+// indicator mirrors lib-checkbox declaration for declaration. Borders, the
+// 4px box radius, the dash hairline, outlines and the shadow stay px.
 
 @use '../lib-tree-shared/tree-panel';
 
@@ -76,7 +84,7 @@
     overflow: hidden;
     box-sizing: border-box;
     width: max-content;
-    min-width: 200px;
+    min-width: max(200px, 12.5rem);
     max-height: 24rem;
 
     // Expanded state (the panel sets .is-open on the popup itself)
@@ -194,8 +202,8 @@
     .tree-selection-indicator {
         display: inline-flex;
         align-items: center;
-        width: 26px;
-        height: 24px;
+        width: max(26px, 1.625rem);
+        height: max(24px, 1.5rem);
         flex: 0 0 auto;
         pointer-events: none;
     }
@@ -205,8 +213,8 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 18px;
-        height: 18px;
+        width: max(18px, 1.125rem);
+        height: max(18px, 1.125rem);
         border: 2px solid var(--ui-outline);
         border-radius: 4px;
         color: var(--ui-on-primary);
@@ -216,7 +224,9 @@
     }
 
     .tree-selection-check {
-        font-size: 16px;
+        // An aria-hidden glyph sized to the box, not text, so it carries the
+        // same floor and keeps filling the box at every scale.
+        font-size: max(16px, 1rem);
         opacity: 0;
         transform: scale(0.6);
         transition:
@@ -225,7 +235,7 @@
     }
 
     .tree-selection-dash {
-        width: 10px;
+        width: max(10px, 0.625rem);
         height: 2px;
         background: currentColor;
     }

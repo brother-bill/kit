@@ -56,9 +56,13 @@ import {
             .lib-category-chip {
                 display: inline-flex;
                 align-items: center;
-                gap: 6px;
+                /* max(<px>, <px/16 rem>) (styles/_tokens.scss): the chip box and
+                   its icon grow with --lib-ui-scale and the user's default
+                   font, never below today's size in material's 87.5% root.
+                   The hairline border stays px. */
+                gap: max(6px, 0.375rem);
                 min-width: 0;
-                padding: 3px 10px;
+                padding: max(3px, 0.1875rem) max(10px, 0.625rem);
                 border-radius: var(--radius-full, 9999px);
                 font-size: var(--ui-label-medium-size, 0.75rem);
                 font-weight: var(--ui-label-medium-weight, 500);
@@ -115,9 +119,11 @@ import {
             }
 
             .lib-category-chip__icon {
-                font-size: 16px;
-                width: 16px;
-                height: 16px;
+                /* An aria-hidden glyph sized to its box, not text, so it
+                   carries the same floor as the box. */
+                font-size: max(16px, 1rem);
+                width: max(16px, 1rem);
+                height: max(16px, 1rem);
                 flex-shrink: 0;
             }
 

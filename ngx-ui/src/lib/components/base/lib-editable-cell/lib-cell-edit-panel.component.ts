@@ -119,8 +119,11 @@ import {
             .lib-cell-edit-panel {
                 display: flex;
                 flex-direction: column;
-                min-width: 200px;
-                max-width: 320px;
+                /* max(<px>, <px/16 rem>) (styles/_tokens.scss): the panel and
+                   its body floor grow with --lib-ui-scale and never fall below
+                   today's size in material's 87.5% root. */
+                min-width: max(200px, 12.5rem);
+                max-width: max(320px, 20rem);
                 /*
                  * 100% keeps the panel inside the height CDK gives the pane
                  * when space is tight (flexible dimensions); 25rem is the cap
@@ -138,7 +141,7 @@ import {
 
                 .panel-body {
                     padding: 0.75rem;
-                    min-height: 40px;
+                    min-height: max(40px, 2.5rem);
                     flex: 1 1 auto;
                     overflow-y: auto;
 
