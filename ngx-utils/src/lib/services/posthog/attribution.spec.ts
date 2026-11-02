@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import posthog from 'posthog-js';
 import { captureAttributionFromUrl, consumeHandoffParams, decorateAppUrl, readAttribution } from './attribution';
 
+const HANDOFF_ID = '019a4b2c-3d4e-7f60-8a1b-2c3d4e5f6a7b';
+
 beforeEach(() => {
     vi.mocked(posthog.get_distinct_id).mockReset().mockReturnValue('anonymous');
     window.localStorage.clear();
@@ -46,11 +48,36 @@ describe('attribution', () => {
     });
     it('consumes handoff while preserving first touch and unrelated landing params', () => {
         captureAttributionFromUrl('https://app.example/?utm_source=first');
-        expect(consumeHandoffParams('https://app.example/?utm_source=second&ph_did=handoff&token=invite#join'))
+        expect(consumeHandoffParams(`https://app.example/?utm_source=second&ph_did=${HANDOFF_ID}&token=invite#join`))
             .toBe('https://app.example/?token=invite#join');
-        expect(readAttribution()).toEqual({ params: { utm_source: 'first' }, distinctId: 'handoff', expiresAt: 1000 + 30 * 86400000 });
+        expect(readAttribution()).toEqual({ params: { utm_source: 'first' }, distinctId: HANDOFF_ID, expiresAt: 1000 + 30 * 86400000 });
         vi.mocked(posthog.get_distinct_id).mockImplementationOnce(() => { throw new Error('uninitialized'); });
-        expect(new URL(decorateAppUrl('https://app.example/')).searchParams.get('ph_did')).toBe('handoff');
+        expect(new URL(decorateAppUrl('https://app.example/')).searchParams.get('ph_did')).toBe(HANDOFF_ID);
+    });
+    it.each([
+        ['an oversized id', HANDOFF_ID + 'a'.repeat(100 * 1024)],
+        ['a non-id string', 'marketing-id'],
+        ['a non-v7 uuid', '019a4b2c-3d4e-4f60-8a1b-2c3d4e5f6a7b'],
+    ])('drops %s as ph_did while still cleaning the URL', (_, id) => {
+        expect(consumeHandoffParams(`https://app.example/?ph_did=${encodeURIComponent(id)}&token=invite`))
+            .toBe('https://app.example/?token=invite');
+        expect(readAttribution()).toBeUndefined();
+        vi.mocked(posthog.get_distinct_id).mockReturnValue('');
+        expect(new URL(decorateAppUrl('https://app.example/')).searchParams.has('ph_did')).toBe(false);
+    });
+    it('drops attribution values over 128 characters rather than truncating them', () => {
+        const atLimit = 'a'.repeat(128);
+        consumeHandoffParams(`https://app.example/?utm_source=${atLimit}&utm_campaign=${'b'.repeat(129)}&ph_did=${HANDOFF_ID}`);
+        expect(readAttribution()?.params).toEqual({ utm_source: atLimit });
+        window.localStorage.clear();
+        captureAttributionFromUrl(`https://example.com/?ref=${'c'.repeat(100 * 1024)}`);
+        expect(readAttribution()).toBeUndefined();
+    });
+    it('ignores invalid values already in storage', () => {
+        window.localStorage.setItem('singularity.analytics.attribution', JSON.stringify({
+            params: { utm_source: 'x'.repeat(129), ref: 'friend' }, distinctId: 'not-an-id', expiresAt: 5000,
+        }));
+        expect(readAttribution()).toEqual({ params: { ref: 'friend' }, expiresAt: 5000 });
     });
     it('handles malformed URLs, corrupt or unavailable storage and SSR without throwing', () => {
         expect(() => captureAttributionFromUrl('http://[')).not.toThrow();

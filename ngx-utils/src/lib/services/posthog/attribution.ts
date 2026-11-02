@@ -3,6 +3,9 @@ import posthog from 'posthog-js';
 
 const STORAGE_KEY = 'singularity.analytics.attribution';
 const TTL = 30 * 24 * 60 * 60 * 1000;
+const MAX_PARAM_LENGTH = 128;
+// posthog-js mints anonymous ids with uuidv7(); anything else is not a handoff id.
+const ANONYMOUS_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export type AttributionParams = Partial<Record<(typeof ATTRIBUTION_PARAMS)[number], string>>;
 export interface Attribution {
     params: AttributionParams;
@@ -21,6 +24,14 @@ export function analyticsPrivacyOptOut(): boolean {
     }
 }
 
+function isAttributionValue(value: unknown): value is string {
+    return typeof value === 'string' && value.length <= MAX_PARAM_LENGTH;
+}
+
+function isAnonymousId(value: unknown): value is string {
+    return typeof value === 'string' && ANONYMOUS_ID.test(value);
+}
+
 function parseUrl(url: string): URL {
     return new URL(url, typeof window === 'undefined' ? undefined : window.location.href);
 }
@@ -29,7 +40,7 @@ function paramsFromUrl(url: URL): AttributionParams {
     const params: AttributionParams = {};
     for (const key of ATTRIBUTION_PARAMS) {
         const value = url.searchParams.get(key);
-        if (value !== null) params[key] = value;
+        if (isAttributionValue(value)) params[key] = value;
     }
     return params;
 }
@@ -46,17 +57,18 @@ export function readAttribution(): Attribution | undefined {
         }
         const params: AttributionParams = {};
         for (const key of ATTRIBUTION_PARAMS) {
-            if (typeof stored.params[key] === 'string') params[key] = stored.params[key];
+            if (isAttributionValue(stored.params[key])) params[key] = stored.params[key];
         }
         return { params, expiresAt: stored.expiresAt,
-            ...(typeof stored.distinctId === 'string' ? { distinctId: stored.distinctId } : {}) };
+            ...(isAnonymousId(stored.distinctId) ? { distinctId: stored.distinctId } : {}) };
     } catch {
         return undefined;
     }
 }
 
-function storeTouch(url: URL, distinctId?: string): void {
+function storeTouch(url: URL, handoffId?: string | null): void {
     if (typeof window === 'undefined' || analyticsPrivacyOptOut()) return;
+    const distinctId = isAnonymousId(handoffId) ? handoffId : undefined;
     const existing = readAttribution();
     const params = existing?.params ?? paramsFromUrl(url);
     if (Object.keys(params).length === 0 && !distinctId) return;
@@ -94,7 +106,7 @@ export function decorateAppUrl(href: string): string {
 export function consumeHandoffParams(href: string): string {
     try {
         const url = parseUrl(href);
-        try { storeTouch(url, url.searchParams.get('ph_did') ?? undefined); } catch { /* Still clean the URL. */ }
+        try { storeTouch(url, url.searchParams.get('ph_did')); } catch { /* Still clean the URL. */ }
         for (const key of ATTRIBUTION_PARAMS) url.searchParams.delete(key);
         url.searchParams.delete('ph_did');
         return url.toString();

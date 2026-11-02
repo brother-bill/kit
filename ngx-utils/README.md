@@ -36,7 +36,10 @@ information out of event values and identify properties.
 - `decorateAppUrl(href)` adds stored params and the current anonymous PostHog id
   as `ph_did` (falling back to a stored handoff id).
 - `consumeHandoffParams(url)` stores attribution and `ph_did`, returning an
-  absolute URL with those params removed. Other params and the fragment remain.
+  absolute URL with those params removed. `ph_did` is kept only in posthog-js's
+  anonymous-id shape (a UUIDv7) and each attribution value only up to 128
+  characters; anything else is dropped, not truncated, and stored values are
+  re-checked on read. Other params and the fragment remain.
   Use the returned URL to replace browser history before initializing analytics;
   pass the stored `distinctId` as `POSTHOG_BOOTSTRAP_DISTINCT_ID` to preserve the
   anonymous journey across sites. Bootstrap ids are marked unidentified.
