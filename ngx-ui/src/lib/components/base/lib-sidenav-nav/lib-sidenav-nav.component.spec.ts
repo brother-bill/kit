@@ -568,6 +568,22 @@ describe('LibSidenavNavComponent', () => {
         expect(itemTrailing.textContent).toContain('Checking!');
     });
 
+    it('renders the item trailing template inside each route link', () => {
+        setup();
+        const fixture = TestBed.createComponent(TemplatesHostComponent);
+        fixture.componentInstance.sections.set([
+            { title: 'Pages', items: [{ label: 'Home', route: '/home' }] },
+        ]);
+        fixture.detectChanges();
+
+        // Inside the <a>, so a count is part of the link's accessible name.
+        const trailing = fixture.nativeElement.querySelector(
+            'a[href="/home"] .lib-sidenav-nav-item-trailing .test-item-trailing',
+        ) as HTMLElement;
+        expect(trailing).toBeTruthy();
+        expect(trailing.textContent).toContain('Home!');
+    });
+
     it('renders no trailing wrapper when no templates are provided', () => {
         setup();
         const fixture = TestBed.createComponent(HostComponent);

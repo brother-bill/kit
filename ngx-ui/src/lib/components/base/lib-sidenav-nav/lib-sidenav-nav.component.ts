@@ -173,6 +173,12 @@ import type {
                         <span class="lib-sidenav-nav-item-label lib-sidenav-nav-label--rail">{{
                             item.railLabel | translate
                         }}</span>
+                        } @if (itemTrailingTemplate(); as itemTrailing) {
+                        <span class="lib-sidenav-nav-item-trailing">
+                            <ng-container
+                                [ngTemplateOutlet]="itemTrailing"
+                                [ngTemplateOutletContext]="{ $implicit: item }" />
+                        </span>
                         }
                     </a>
                 </div>
@@ -426,6 +432,12 @@ import type {
                 text-align: right;
             }
 
+            /* A link whose template drew nothing (a count of zero) keeps the
+               row it had without the slot: no flex gap after the label. */
+            a[libListItem] > .lib-sidenav-nav-item-trailing:empty {
+                display: none;
+            }
+
             /* Secondary line under the item label. label-large, not smaller:
                captions are informational text and hold the readable floor. */
             .lib-sidenav-nav-item-sublabel {
@@ -518,7 +530,9 @@ export class LibSidenavNavComponent {
     trackBy = input<LibSidenavNavTrackByFn>();
 
     // Template rendered at the trailing edge of each collapsible-section item
-    // row, with the item as implicit context (e.g. an amount or status).
+    // row and each route link, with the item as implicit context (e.g. an
+    // amount, a status or a count). Inside a link it is part of the link's
+    // accessible name, so a count says what it counts (an sr-only phrase).
     itemTrailingTemplate = input<TemplateRef<LibSidenavNavItemTrailingContext> | null>(null);
 
     // Template rendered at the trailing edge of a collapsible section's
