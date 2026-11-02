@@ -14,6 +14,7 @@ import {
     numberAttribute,
     output,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 
 import { LibResizableDirective } from '../lib-resizable/lib-resizable.directive';
 import { LibSidenavNavComponent } from '../lib-sidenav-nav/lib-sidenav-nav.component';
@@ -57,7 +58,7 @@ const RAIL_WIDTH_VAR = '--lib-sidenav-rail-width';
     exportAs: 'libSidenav',
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibSidenavNavComponent, LibResizableDirective],
+    imports: [LibSidenavNavComponent, LibResizableDirective, NgTemplateOutlet],
     template: `
         <div class="lib-sidenav-layout">
             <!-- Toolbar slot (above the drawer/content row) -->
@@ -109,9 +110,17 @@ const RAIL_WIDTH_VAR = '--lib-sidenav-rail-width';
                     </div>
                 </aside>
 
+                <!-- One projection, rendered in whichever box contentLandmark picks. -->
+                <ng-template #content><ng-content /></ng-template>
+                @if (contentLandmark()) {
                 <main class="lib-sidenav-main-content">
-                    <ng-content />
+                    <ng-container [ngTemplateOutlet]="content" />
                 </main>
+                } @else {
+                <div class="lib-sidenav-main-content">
+                    <ng-container [ngTemplateOutlet]="content" />
+                </div>
+                }
             </div>
         </div>
     `,
@@ -157,6 +166,15 @@ export class LibSidenavComponent {
      * `--lib-sidenav-rail-width` on the host, so every locale fits unwrapped.
      */
     rail = input(false, { transform: booleanAttribute });
+
+    /**
+     * Render the content region as the page's `<main>` landmark. True for an
+     * app shell, where the sidenav IS the page. Set it false when the sidenav
+     * sits inside a page that already has a `<main>` (an app header over one
+     * section with its own nav): a second `<main>` nested in the first gives
+     * assistive technology two "main" landmarks and no way to tell which.
+     */
+    contentLandmark = input(true, { transform: booleanAttribute });
 
     // ===== Outputs =====
     openedChange = output<boolean>();

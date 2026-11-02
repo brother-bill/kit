@@ -56,6 +56,7 @@ export * from './lib/components/base/lib-alert-banner';
 export * from './lib/components/base/lib-menu';
 export * from './lib/components/base/lib-sidenav/lib-sidenav.component';
 export * from './lib/components/base/lib-sidenav-nav/lib-sidenav-nav.types';
+export * from './lib/components/base/lib-sidenav-nav/lib-sidenav-nav.component';
 export * from './lib/components/base/lib-toolbar/lib-toolbar.component';
 export * from './lib/components/base/lib-tooltip/lib-tooltip.directive';
 export * from './lib/components/base/lib-panel-stack/lib-panel-stack.component';

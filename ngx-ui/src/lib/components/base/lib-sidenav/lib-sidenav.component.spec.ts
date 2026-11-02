@@ -36,6 +36,19 @@ class NavLabelHostComponent {
     sections: LibSidenavNavSection[] = [{ items: [{ label: 'Users', route: '/users' }] }];
 }
 
+@Component({
+    standalone: true,
+    imports: [LibSidenavComponent],
+    template: `
+        <lib-sidenav mode="side" [opened]="true" [contentLandmark]="landmark()">
+            <p class="projected">Page</p>
+        </lib-sidenav>
+    `,
+})
+class ContentHostComponent {
+    landmark: WritableSignal<boolean> = signal(true);
+}
+
 describe('LibSidenavComponent', () => {
     const make = () => {
         TestBed.configureTestingModule({ imports: [HostComponent] });
@@ -86,6 +99,23 @@ describe('LibSidenavComponent', () => {
         expect(sidenav.fixedBottomGap()).toBe(0);
         expect(sidenav.sections()).toEqual([]);
         expect(sidenav.navLabel()).toBeNull();
+    });
+
+    it('renders the content in a <main> by default, and in a <div> without contentLandmark', () => {
+        TestBed.configureTestingModule({ imports: [ContentHostComponent] });
+        const fixture = TestBed.createComponent(ContentHostComponent);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        const region = () => el.querySelector('.lib-sidenav-main-content') as HTMLElement;
+        expect(region().tagName).toBe('MAIN');
+        expect(region().querySelector('.projected')?.textContent).toBe('Page');
+
+        // Inside a page that already has its <main>: one landmark, not two.
+        fixture.componentInstance.landmark.set(false);
+        fixture.detectChanges();
+        expect(region().tagName).toBe('DIV');
+        expect(el.querySelector('main')).toBeNull();
+        expect(region().querySelector('.projected')?.textContent).toBe('Page');
     });
 
     it('forwards navLabel to the inner nav as the route list\'s accessible name', () => {
