@@ -117,9 +117,10 @@ export const SecondaryActionClearance: Story = {
         );
 
         // All trailing slots share one right-edge column, action button or not
-        // ("Savings" has no secondary action).
+        // ("Savings" has no secondary action). Collapsible rows only: route
+        // links carry the slot too, hidden while their template draws nothing.
         const trailings = canvasElement.querySelectorAll<HTMLElement>(
-            '.lib-sidenav-nav-item-trailing',
+            '.lib-sidenav-nav-item-container .lib-sidenav-nav-item-trailing',
         );
         await expect(trailings.length).toBeGreaterThan(1);
         const rightEdges = [...trailings].map(el => Math.round(el.getBoundingClientRect().right));
