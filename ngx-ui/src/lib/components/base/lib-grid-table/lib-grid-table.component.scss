@@ -1,3 +1,14 @@
+// Sizing is `max(<px floor>, <px/16 rem>)`, the library's hit-target idiom
+// (responsive.md, High-DPI scaling; lib-btn and the box-size tokens are written
+// the same way): the rem term grows the rows, the header, the icon and checkbox
+// squares and the glyphs with `--lib-ui-scale` and the user's default font,
+// and the px floor holds today's size where a bare rem would shrink it (material
+// rebases <html> on body-medium, 0.875rem, so `3.25rem` alone is 45.5px there,
+// not 52). Scale 1 is pixel-identical in every look. The virtual scroller lays
+// rows out from the same formula (lib-grid-table-scroll-strategy.ts,
+// `scaleDesignPx`), so the DOM and the scroll arithmetic agree at any scale.
+// Hairlines stay px: the 1px borders, the 2px focus outlines and their offsets,
+// the 4px focus radii, and `--scrollbar-width`, which is a measured px figure.
 
 // The row checkbox and the select-all checkbox, centred in their cell.
 //
@@ -71,7 +82,7 @@
 
         th {
             padding: 0; // Let header component handle padding
-            height: 44px;
+            height: max(44px, 2.75rem);
             vertical-align: middle;
             box-sizing: border-box;
             overflow: hidden;
@@ -107,7 +118,7 @@
 
             // Row styling
             tbody tr {
-                height: 52px;
+                height: max(52px, 3.25rem);
                 box-sizing: border-box;
                 background: transparent;
 
@@ -138,9 +149,9 @@
 
             // Cell styling
             tbody tr td {
-                padding: 8px 12px;
-                height: 52px;
-                max-height: 52px;
+                padding: max(8px, 0.5rem) max(12px, 0.75rem);
+                height: max(52px, 3.25rem);
+                max-height: max(52px, 3.25rem);
                 vertical-align: middle;
                 box-sizing: border-box;
                 overflow: hidden;
@@ -190,9 +201,9 @@
 
                 // Icon cells (actions, expand, etc.) - square sizing
                 &.icon-cell {
-                    width: 48px;
-                    min-width: 48px;
-                    max-width: 48px;
+                    width: max(48px, 3rem);
+                    min-width: max(48px, 3rem);
+                    max-width: max(48px, 3rem);
                     padding: 0;
                     text-align: center;
 
@@ -207,9 +218,9 @@
 
             // Checkbox cells need special sizing
             tbody tr td.checkbox-cell {
-                width: 40px;
-                min-width: 40px;
-                max-width: 40px;
+                width: max(40px, 2.5rem);
+                min-width: max(40px, 2.5rem);
+                max-width: max(40px, 2.5rem);
                 padding: 0;
                 text-align: center;
 
@@ -220,7 +231,7 @@
                     height: 100%;
                 }
 
-                // Compact checkbox sizing to fit in 52px row
+                // Compact checkbox sizing to fit in the 52px (3.25rem) row
                 lib-checkbox {
                     @include grid-checkbox;
                 }
@@ -239,11 +250,11 @@
             // Full-width cells (for expansion rows, headers, etc.)
             tbody tr td.full-width-cell {
                 padding: 0;
-                height: 52px;
+                height: max(52px, 3.25rem);
 
                 > * {
-                    max-height: 52px;
-                    height: 52px;
+                    max-height: max(52px, 3.25rem);
+                    height: max(52px, 3.25rem);
                     width: 100%;
                     overflow: hidden;
                 }
@@ -251,9 +262,9 @@
 
             // Actions placeholder (in data rows)
             tbody tr td.actions-placeholder {
-                width: 48px;
-                min-width: 48px;
-                max-width: 48px;
+                width: max(48px, 3rem);
+                min-width: max(48px, 3rem);
+                max-width: max(48px, 3rem);
                 padding: 0;
             }
         }
@@ -296,7 +307,7 @@
 // Full-width row styling (for expansion rows, group headers)
 tr.full-width-row {
     background: transparent;
-    height: 52px;
+    height: max(52px, 3.25rem);
 
     &:hover {
         background: var(--ui-surface-container-low, #fafafa);
@@ -310,9 +321,9 @@ tr.full-width-row {
 // Header select-all checkbox: lives in the separate header-table, so the
 // tbody-scoped `td.checkbox-cell` centering never matches it.
 th.checkbox-cell {
-    width: 40px;
-    min-width: 40px;
-    max-width: 40px;
+    width: max(40px, 2.5rem);
+    min-width: max(40px, 2.5rem);
+    max-width: max(40px, 2.5rem);
 
     > lib-checkbox {
         @include grid-checkbox;
@@ -326,7 +337,7 @@ th.checkbox-cell {
     align-items: center;
     gap: 0.25rem;
     width: 100%;
-    min-height: 40px;
+    min-height: max(40px, 2.5rem);
     padding: 0.5rem 0.75rem;
     box-sizing: border-box;
     border: none;
@@ -361,9 +372,9 @@ th.checkbox-cell {
 
     .header-action-icon {
         flex-shrink: 0;
-        width: 18px;
-        height: 18px;
-        font-size: 18px;
+        width: max(18px, 1.125rem);
+        height: max(18px, 1.125rem);
+        font-size: max(18px, 1.125rem);
     }
 }
 
@@ -384,9 +395,9 @@ th.checkbox-cell {
 
 // Bulk actions header cell
 .bulk-actions-cell {
-    width: 48px;
-    min-width: 48px;
-    max-width: 48px;
+    width: max(48px, 3rem);
+    min-width: max(48px, 3rem);
+    max-width: max(48px, 3rem);
     text-align: center;
     padding: 0 !important;
     vertical-align: middle;
@@ -397,7 +408,7 @@ th.checkbox-cell {
     display: flex;
     align-items: center;
     width: 100%;
-    min-height: 24px;
+    min-height: max(24px, 1.5rem);
     outline: none;
 
     .cell-display-value {
@@ -443,8 +454,8 @@ th.checkbox-cell {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: max(32px, 2rem);
+    height: max(32px, 2rem);
     padding: 0;
     border: none;
     border-radius: 4px;
@@ -464,9 +475,9 @@ th.checkbox-cell {
     }
 
     lib-icon {
-        font-size: 20px;
-        width: 20px;
-        height: 20px;
+        font-size: max(20px, 1.25rem);
+        width: max(20px, 1.25rem);
+        height: max(20px, 1.25rem);
     }
 }
 

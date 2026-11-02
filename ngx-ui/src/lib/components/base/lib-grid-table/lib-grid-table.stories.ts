@@ -140,6 +140,98 @@ export const MultiSelect: Story = {
     },
 };
 
+// ── Long list at a 1.25 UI scale ───────────────────────────────────────────
+
+const LONG_ROW_COUNT = 300;
+
+const LONG_ROWS: Person[] = Array.from({ length: LONG_ROW_COUNT }, (_, i) => ({
+    ...ROWS[i % ROWS.length],
+    id: i + 1,
+    name: `${ROWS[i % ROWS.length].name} ${i + 1}`,
+}));
+
+/**
+ * Three hundred rows at `--lib-ui-scale: 1.25` (the toolbar's 1.25×, pinned
+ * here per story), scrolled to the end. Rows are `max(52px, 3.25rem)` in the
+ * stylesheet and the virtual scroller lays them out from the same formula at
+ * the root font size it measures, so the proof is that the two agree: the
+ * spacer the scroller sizes is the rows' rendered height times their count,
+ * and after a scroll to the end the last row ends exactly where the viewport
+ * does, with no blank gap under it and no row pushed past the edge. Before
+ * the scroller followed the root font, 'fixed' mode drifted at any scale
+ * other than 1: the estimate stayed at 52 while the rows grew.
+ *
+ * The wrapper has a height of its own: the viewport is `flex: 1` in a
+ * `height: 100%` column, so under the meta's auto-height wrapper it
+ * collapses to nothing and there is no scroll range to test. It is wider
+ * than the meta's too, so no name wraps to a second line at 1.25: these are
+ * single-line rows, the case the default row height describes.
+ *
+ * Excluded from the docs page, where every story shares one document root
+ * and the scale would leak into the others, and from VRT: the play function
+ * is the assertion, and a screenshot of row 300 adds nothing to it.
+ */
+export const LongListAtScale: Story = {
+    args: { dataSource: LONG_ROWS, selectionMode: 'none', ariaLabel: 'People, 300 rows' },
+    globals: { uiScale: '1.25' },
+    parameters: { docs: { disable: true }, vrt: { disable: true } },
+    render: (args) => ({
+        props: { ...args, rowKey },
+        template: `
+            <div style="width: 720px; height: 400px;">
+                <lib-grid-table
+                    [dataSource]="dataSource"
+                    [columns]="columns"
+                    [rowKey]="rowKey"
+                    [selectionMode]="selectionMode"
+                    viewportHeight="100%"
+                    [ariaLabel]="ariaLabel" />
+            </div>
+        `,
+    }),
+    play: async ({ canvasElement }) => {
+        const { expect, waitFor } = await import('storybook/test');
+
+        const viewport = canvasElement.querySelector<HTMLElement>(
+            'cdk-virtual-scroll-viewport',
+        )!;
+        const row = (index: number) =>
+            canvasElement.querySelector<HTMLElement>(`tbody tr[data-row-index="${index}"]`);
+
+        await waitFor(() => expect(row(0)).toBeTruthy());
+
+        // The scale took: a 52px row at the design root is taller here.
+        const rowHeight = row(0)!.getBoundingClientRect().height;
+        await expect(rowHeight).toBeGreaterThan(52);
+
+        // The scroller's estimate IS the rendered height: the spacer it sizes
+        // the scroll range with is rows × that height, within a pixel of
+        // layout rounding over 300 rows.
+        const spacer = viewport.querySelector<HTMLElement>('.cdk-virtual-scroll-spacer')!;
+        await expect(
+            Math.abs(spacer.getBoundingClientRect().height - rowHeight * LONG_ROW_COUNT),
+        ).toBeLessThan(1);
+
+        // To the end: the last row renders, and ends where the viewport does.
+        viewport.scrollTop = viewport.scrollHeight;
+        await waitFor(() => expect(row(LONG_ROW_COUNT - 1)).toBeTruthy());
+        await waitFor(async () => {
+            const last = row(LONG_ROW_COUNT - 1)!.getBoundingClientRect();
+            const edge = viewport.getBoundingClientRect().bottom;
+            await expect(Math.abs(last.bottom - edge)).toBeLessThan(1);
+        });
+
+        // No overlap either: the rendered rows tile the viewport bottom-up,
+        // each one starting where the one above it ends.
+        const rendered = Array.from(
+            canvasElement.querySelectorAll<HTMLElement>('tbody tr[data-row-index]'),
+        ).map(tr => tr.getBoundingClientRect());
+        for (let i = 1; i < rendered.length; i++) {
+            await expect(Math.abs(rendered[i].top - rendered[i - 1].bottom)).toBeLessThan(0.5);
+        }
+    },
+};
+
 // ── Two-stage activation ───────────────────────────────────────────────────
 
 interface Booking {

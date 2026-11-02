@@ -7,11 +7,11 @@
     <ng-template #colgroup>
         <colgroup>
             @if (selectionMode() === 'multi') {
-            <col style="width: 40px" />
+            <col style="width: max(40px, 2.5rem)" />
             } @for (col of visibleColumns(); track col.id) {
             <col [style.width]="col.width ?? 'auto'" [style.min-width]="col.minWidth ?? null" />
             } @if (selectionMode() === 'multi' && bulkActions().length > 0) {
-            <col style="width: 48px" />
+            <col style="width: max(48px, 3rem)" />
             }
         </colgroup>
     </ng-template>

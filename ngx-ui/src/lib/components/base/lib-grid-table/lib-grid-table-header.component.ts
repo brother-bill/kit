@@ -55,7 +55,7 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
             align-items: center;
             gap: 0.25rem;
             width: 100%;
-            min-height: 40px;
+            min-height: max(40px, 2.5rem);
             padding: 0.5rem 0.75rem;
             box-sizing: border-box;
             cursor: default;
@@ -98,10 +98,12 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
             overflow-wrap: anywhere;
         }
 
+        /* Glyphs as max(px, rem): they grow with the label (responsive.md) and
+           hold 18px where the look rebases the root below 16px. */
         .sort-icon {
-            font-size: 18px;
-            width: 18px;
-            height: 18px;
+            font-size: max(18px, 1.125rem);
+            width: max(18px, 1.125rem);
+            height: max(18px, 1.125rem);
             opacity: 0.5;
             flex-shrink: 0;
             transition: opacity 0.15s ease;
@@ -137,9 +139,9 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
             }
 
             lib-icon {
-                font-size: 18px;
-                width: 18px;
-                height: 18px;
+                font-size: max(18px, 1.125rem);
+                width: max(18px, 1.125rem);
+                height: max(18px, 1.125rem);
             }
         }
     `,

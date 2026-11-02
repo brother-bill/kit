@@ -14,8 +14,17 @@ import {
     VIRTUAL_SCROLL_STRATEGY,
     type VirtualScrollStrategy,
 } from '@angular/cdk/scrolling';
-import { Directive, forwardRef, Input, type OnChanges } from '@angular/core';
+import {
+    DOCUMENT,
+    Directive,
+    afterRenderEffect,
+    forwardRef,
+    inject,
+    Input,
+    type OnChanges,
+} from '@angular/core';
 import { type Observable, Subject, distinctUntilChanged } from 'rxjs';
+import { LibUiScaleService } from '../../../services/ui-scale/lib-ui-scale.service';
 import {
     applyScrollIndexHysteresis,
     createHysteresisState,
@@ -30,15 +39,56 @@ import {
 // ============================================
 
 /**
- * Default height for a single-line table row (in pixels).
- * Measured from typical row with padding: ~52px
+ * The root font size the row-height numbers are designed at. A row height
+ * is a px figure at this root; {@link scaleDesignPx} turns it into the px
+ * the stylesheet actually renders at the live root.
+ */
+export const GRID_TABLE_DESIGN_ROOT_FONT_PX = 16;
+
+/**
+ * Default height for a single-line table row: design px at a 16px root
+ * (`max(52px, 3.25rem)` in the stylesheet). Measured from a typical row with
+ * its padding.
  */
 const DEFAULT_ROW_HEIGHT = 52;
 
 /**
- * Default height for rows with two lines of content.
+ * Default height for rows with two lines of content, design px at a 16px
+ * root like {@link DEFAULT_ROW_HEIGHT}.
  */
 const DEFAULT_TWO_LINE_ROW_HEIGHT = 72;
+
+/**
+ * The px a design figure renders at, given what `1rem` resolves to.
+ *
+ * The stylesheet sizes every row box as `max(<px>, <px/16 rem>)`, the
+ * library's hit-target idiom (responsive.md, High-DPI scaling): the rem term
+ * grows it with `--lib-ui-scale` and the user's default font, and the px
+ * floor holds today's size where a bare rem would shrink it. It would:
+ * material rebases `<html>` on body-medium (0.875rem, 14px at scale 1) and
+ * retro on its pixel font's `--font-size-base`, so `3.25rem` alone is 45.5px
+ * and 31px there, not 52px. The estimate mirrors the formula exactly, so the
+ * scroll arithmetic and the DOM agree at every scale in every look: 52 at a
+ * 16px root, 65 at 20px, still 52 at material's 14px.
+ */
+export function scaleDesignPx(designPx: number, rootFontPx: number): number {
+    const ratio = rootFontPx / GRID_TABLE_DESIGN_ROOT_FONT_PX;
+    return Number.isFinite(ratio) && ratio > 1 ? designPx * ratio : designPx;
+}
+
+/**
+ * What `1rem` resolves to on this document in px: the root's computed font
+ * size, which already includes `--lib-ui-scale`, the user's default font and
+ * the look's own rebasing. `null` without a window to compute styles in
+ * (SSR), or where the environment does not resolve it (jsdom), so the caller
+ * can fall back to {@link LibUiScaleService.rootFontPx}.
+ */
+export function measureRootFontPx(document: Document): number | null {
+    const view = document.defaultView;
+    if (!view || typeof view.getComputedStyle !== 'function') return null;
+    const px = Number.parseFloat(view.getComputedStyle(document.documentElement).fontSize);
+    return Number.isFinite(px) && px > 0 ? px : null;
+}
 
 /**
  * Number of pixels of buffer to render beyond the viewport.
@@ -64,20 +114,33 @@ const _SCROLL_THRESHOLD_PX = 1;
 
 /**
  * Configuration for row height estimation.
+ *
+ * The two row heights are design px at a 16px root
+ * ({@link GRID_TABLE_DESIGN_ROOT_FONT_PX}); `rootFontPx` is what `1rem`
+ * resolves to on the page, and the strategy renders each height through
+ * {@link scaleDesignPx} before it is used. `rowPadding` is added after
+ * scaling, in px, as is.
  */
 export interface GridTableHeightConfig {
-    /** Default height for single-line rows in pixels */
+    /** Default height for single-line rows, design px at a 16px root */
     defaultRowHeight: number;
-    /** Height for two-line rows in pixels */
+    /** Height for two-line rows, design px at a 16px root */
     twoLineRowHeight: number;
-    /** Additional padding per row (for margins, borders) */
+    /** Additional padding per row (for margins, borders), px, unscaled */
     rowPadding: number;
+    /**
+     * What `1rem` resolves to, in px. 16 is the design root: the heights
+     * are used as written. 20 (a 1.25 scale) renders 52 as 65; below 16 the
+     * stylesheet's px floor holds and so does the estimate.
+     */
+    rootFontPx: number;
 }
 
 const DEFAULT_HEIGHT_CONFIG: GridTableHeightConfig = {
     defaultRowHeight: DEFAULT_ROW_HEIGHT,
     twoLineRowHeight: DEFAULT_TWO_LINE_ROW_HEIGHT,
     rowPadding: 0,
+    rootFontPx: GRID_TABLE_DESIGN_ROOT_FONT_PX,
 };
 
 /**
@@ -88,6 +151,15 @@ export type RowHeightMode = 'fixed' | 'variable' | 'auto';
 /**
  * Function to estimate row height based on row data.
  * Return null to use the default height.
+ *
+ * A returned number is the row's px height as the estimator expects it to
+ * render, used as is: unlike the default row height it is NOT a design
+ * figure at a 16px root and is not scaled with the root font. The
+ * estimator sees the row, so it is the one that knows what the row's
+ * content (a wrapped description, an expanded panel) will measure; and the
+ * guess is replaced by the measured height as soon as the row renders. An
+ * estimator that wants rem-tracking heights multiplies them in itself, or
+ * returns `null` for single-line rows so the scaled default applies.
  */
 export type RowHeightEstimator<T = unknown> = (row: T, index: number) => number | null;
 
@@ -196,7 +268,8 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
             const totalHeight = this._getTotalHeight();
             this._log('initialLayout', {
                 totalHeight,
-                rowHeight: this._config.defaultRowHeight,
+                rowHeight: this.getDefaultRowHeight(),
+                rootFontPx: this._config.rootFontPx,
                 bufferPx: this._bufferPx,
             });
             this._viewport.setTotalContentSize(totalHeight);
@@ -262,7 +335,7 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
 
         // Calculate visible count and buffer for the target index
         const visibleCount = this._getRowCountInViewport(index);
-        const bufferCount = Math.ceil(this._bufferPx / this._config.defaultRowHeight) + ROW_BUFFER;
+        const bufferCount = Math.ceil(this._bufferPx / this.getDefaultRowHeight()) + ROW_BUFFER;
 
         // Calculate the rendered range centered on the target index
         const range: ListRange = {
@@ -338,6 +411,30 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
             this._viewport.setTotalContentSize(this._getTotalHeight());
             this._updateRenderedRange();
         }
+    }
+
+    /**
+     * The height configuration in force: the design figures, and the root
+     * font size they are rendered through.
+     */
+    getConfig(): Readonly<GridTableHeightConfig> {
+        return this._config;
+    }
+
+    /**
+     * The default single-line row height as it renders, in px: the design
+     * figure scaled to the configured root font size
+     * ({@link scaleDesignPx}). This is the height every row without a cached
+     * or estimated height is laid out at, and the unit the buffer is counted
+     * in.
+     */
+    getDefaultRowHeight(): number {
+        return scaleDesignPx(this._config.defaultRowHeight, this._config.rootFontPx);
+    }
+
+    /** The two-line row height as it renders, in px (see {@link getDefaultRowHeight}). */
+    getTwoLineRowHeight(): number {
+        return scaleDesignPx(this._config.twoLineRowHeight, this._config.rootFontPx);
     }
 
     /**
@@ -436,14 +533,16 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
             return cached.value;
         }
 
-        // Estimate and cache the height
+        // Estimate and cache the height. An estimator's figure is the px it
+        // expects the row to render at and is used as is; only the default
+        // is a design figure that scales with the root font.
         let height: number;
 
         if (this._rowHeightEstimator) {
             const estimated = this._rowHeightEstimator(row, index);
-            height = estimated ?? this._config.defaultRowHeight;
+            height = estimated ?? this.getDefaultRowHeight();
         } else {
-            height = this._config.defaultRowHeight;
+            height = this.getDefaultRowHeight();
         }
 
         height += this._config.rowPadding;
@@ -462,7 +561,7 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
      */
     private _getHeightAtIndex(index: number): number {
         if (index < 0 || index >= this._rows.length) {
-            return this._config.defaultRowHeight;
+            return this.getDefaultRowHeight();
         }
         return this._getRowHeight(this._rows[index], index);
     }
@@ -545,7 +644,7 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
         const visibleCount = this._getRowCountInViewport(scrollIndex);
 
         // Calculate buffer in terms of rows - be generous with the buffer
-        const bufferCount = Math.ceil(this._bufferPx / this._config.defaultRowHeight) + ROW_BUFFER;
+        const bufferCount = Math.ceil(this._bufferPx / this.getDefaultRowHeight()) + ROW_BUFFER;
 
         // Calculate the new range
         const range: ListRange = {
@@ -666,6 +765,13 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
 /**
  * Directive that provides the GridTableVirtualScrollStrategy to a viewport.
  *
+ * The row heights it takes are design px at a 16px root and follow the
+ * root font size: the directive reads what `1rem` resolves to from the
+ * document and hands it to the strategy, and re-reads it whenever
+ * {@link LibUiScaleService.rootFontPx} changes (a scale preference change
+ * fires no resize, so that signal is the only cue), so the estimate tracks
+ * the `max(px, rem)` rows the stylesheet draws.
+ *
  * @example
  * ```html
  * <cdk-virtual-scroll-viewport
@@ -691,8 +797,43 @@ export class GridTableVirtualScrollStrategy<T = unknown> implements VirtualScrol
     exportAs: 'libGridTableVirtualScroll',
 })
 export class LibGridTableVirtualScrollDirective<T> implements OnChanges {
+    private readonly document = inject(DOCUMENT);
+    private readonly uiScale = inject(LibUiScaleService);
+
     /** The scroll strategy instance */
-    _scrollStrategy = new GridTableVirtualScrollStrategy<T>();
+    _scrollStrategy = new GridTableVirtualScrollStrategy<T>(DEFAULT_BUFFER_PX, {
+        ...DEFAULT_HEIGHT_CONFIG,
+        rootFontPx: this.resolveRootFontPx(),
+    });
+
+    constructor() {
+        // After render, not in a plain effect: the scale service writes
+        // `--lib-ui-scale` to <html> from an effect of its own, and the
+        // measurement has to see that write. Reading the signal here is what
+        // re-runs the measurement when the preference changes.
+        afterRenderEffect(() => {
+            this.uiScale.rootFontPx();
+            const rootFontPx = this.resolveRootFontPx();
+            if (rootFontPx !== this._scrollStrategy.getConfig().rootFontPx) {
+                this._scrollStrategy.updateConfig({ rootFontPx });
+            }
+        });
+    }
+
+    /**
+     * What `1rem` resolves to: measured from the document, which includes a
+     * look's rebasing of `<html>` (material's 0.875rem) that the service's
+     * figure deliberately leaves out; the service's figure where there is
+     * nothing to measure (SSR, jsdom).
+     */
+    private resolveRootFontPx(): number {
+        return measureRootFontPx(this.document) ?? this.uiScale.rootFontPx();
+    }
+
+    /** The default row height as it renders, in px (see {@link GridTableVirtualScrollStrategy.getDefaultRowHeight}). */
+    getDefaultRowHeight(): number {
+        return this._scrollStrategy.getDefaultRowHeight();
+    }
 
     /** The list of table rows */
     @Input()
@@ -726,7 +867,12 @@ export class LibGridTableVirtualScrollDirective<T> implements OnChanges {
     }
     private _bufferPx = DEFAULT_BUFFER_PX;
 
-    /** Default height for single-line rows in pixels */
+    /**
+     * Default height for single-line rows: design px at a 16px root, scaled
+     * to the live root font size before use ({@link scaleDesignPx}). 52 is
+     * the stylesheet's `max(52px, 3.25rem)` row; it renders as 65 at a 20px
+     * root.
+     */
     @Input()
     get defaultRowHeight(): number {
         return this._defaultRowHeight;
@@ -736,7 +882,7 @@ export class LibGridTableVirtualScrollDirective<T> implements OnChanges {
     }
     private _defaultRowHeight = DEFAULT_ROW_HEIGHT;
 
-    /** Height for two-line rows in pixels */
+    /** Height for two-line rows: design px at a 16px root, like `defaultRowHeight` */
     @Input()
     get twoLineRowHeight(): number {
         return this._twoLineRowHeight;

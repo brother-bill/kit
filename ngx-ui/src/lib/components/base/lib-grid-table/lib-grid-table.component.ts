@@ -140,13 +140,26 @@ export class LibGridTableComponent<T> {
     /** Message shown when there is no data */
     readonly emptyMessage = input<string>('No data');
 
-    /** Default row height in pixels (used for fixed-height rows, default 52px) */
+    /**
+     * Default row height for the virtual scroller: design px at a 16px root,
+     * default 52, the stylesheet's `max(52px, 3.25rem)` row. The grid scales
+     * it to what `1rem` resolves to on the page before laying rows out, and
+     * again whenever `LibUiScaleService.rootFontPx` changes, so at a 20px
+     * root (a 1.25 scale) a 52 row is laid out at 65px, the height the CSS
+     * draws; below 16px the px floor holds on both sides. Pass the figure
+     * your rows measure at a 16px root, never one you already multiplied by
+     * the root font: that would scale it twice. Rows an estimator sizes, and
+     * every measured row, are left alone (see {@link RowHeightEstimator}).
+     */
     readonly rowHeight = input<number>(52);
 
     /**
      * Function to estimate row height based on row data.
      * Return null or undefined to use the default rowHeight.
      * Use this for variable-height rows (e.g., multi-line content, expandable rows).
+     * A returned number is the px the row will render at and is used as is,
+     * not scaled with the root font like `rowHeight`; the measured height
+     * replaces it once the row renders.
      *
      * @example
      * ```ts
@@ -983,8 +996,10 @@ export class LibGridTableComponent<T> {
                     // Use saved scroll position from when focus left, or current if not available
                     const scrollTopToRestore = this.savedViewportScrollTop ?? viewport.scrollTop;
 
-                    // Check if target row should be visible at the saved scroll position
-                    const rowH = this.rowHeight();
+                    // Check if target row should be visible at the saved scroll position,
+                    // in the px rows are laid out at (rowHeight scaled to the root font).
+                    const rowH =
+                        this.virtualScrollDirective()?.getDefaultRowHeight() ?? this.rowHeight();
                     const viewportHeight = viewport.clientHeight;
                     const firstVisibleRow = Math.floor(scrollTopToRestore / rowH);
                     const lastVisibleRow = Math.ceil((scrollTopToRestore + viewportHeight) / rowH);
@@ -1870,16 +1885,18 @@ export class LibGridTableComponent<T> {
     protected readonly gridColumnsStyle = computed(() => {
         const cols: string[] = [];
 
+        // Fixed tracks follow the stylesheet's max(px, rem) boxes, so they
+        // grow with the root font and hold their px at scale 1.
         if (this.selectionMode() === 'multi') {
-            cols.push('48px'); // Checkbox column
+            cols.push('max(48px, 3rem)'); // Checkbox column
         }
 
         for (const col of this.visibleColumns()) {
-            cols.push(col.width ?? 'minmax(100px, 1fr)');
+            cols.push(col.width ?? 'minmax(max(100px, 6.25rem), 1fr)');
         }
 
         if (this.selectionMode() === 'multi' && this.bulkActions().length > 0) {
-            cols.push('48px'); // Actions column
+            cols.push('max(48px, 3rem)'); // Actions column
         }
 
         return cols.join(' ');
