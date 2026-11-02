@@ -27,7 +27,9 @@
 
     // CSS Custom Properties for theming. Sizes are rem so the chrome follows
     // the root font size (a fluid root, --lib-ui-scale); hairlines, outlines
-    // and the cell gap stay px.
+    // and the cell gap stay px. The few px gaps between lines of type are
+    // max(<px>, <px/16 rem>): they grow with the type and hold their px
+    // under a rebased root (material's 14px), so scale 1 is unchanged.
     --calendar-header-height: 3rem;
     --calendar-weekday-height: 2.5rem;
     --calendar-cell-gap: 2px;
@@ -420,7 +422,7 @@
     // Each amount is as wide as its text, so a selected day's chip hugs the
     // figure instead of spanning the cell.
     align-items: flex-start;
-    gap: 3px;
+    gap: max(3px, 0.1875rem);
     margin-top: auto;
     padding-top: var(--spacing-xs, 0.25rem);
     font-size: var(--ui-title-medium-size);
@@ -474,8 +476,8 @@
 .day-projected-mark {
     display: flex;
     align-items: center;
-    gap: 2px;
-    margin-top: 2px;
+    gap: max(2px, 0.125rem);
+    margin-top: max(2px, 0.125rem);
     color: var(--calendar-projected-color);
     font-size: var(--ui-label-large-size, 0.875rem);
     font-weight: 600;
@@ -631,7 +633,7 @@
     .day-button,
     .day-placeholder {
         min-height: 3.125rem;
-        padding: 2px;
+        padding: max(2px, 0.125rem);
     }
 
     .day-number {

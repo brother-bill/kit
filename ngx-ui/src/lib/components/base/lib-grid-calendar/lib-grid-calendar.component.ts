@@ -1,7 +1,9 @@
 import {
+    afterRenderEffect,
     ChangeDetectionStrategy,
     Component,
     computed,
+    DOCUMENT,
     effect,
     ElementRef,
     inject,
@@ -9,6 +11,7 @@ import {
     model,
     output,
     signal,
+    untracked,
     viewChild,
     ViewEncapsulation,
     type AfterViewInit,
@@ -33,6 +36,8 @@ import type {
     CalendarWeekday,
 } from './lib-grid-calendar.types';
 import { LibCalendarVirtualScrollDirective } from './lib-grid-calendar-scroll-strategy';
+import { LibUiScaleService } from '../../../services/ui-scale/lib-ui-scale.service';
+import { measureRootFontPx, scaleDesignPx } from '../lib-grid-table/lib-grid-table-scroll-strategy';
 
 const DAYS_PER_WEEK = 7;
 
@@ -58,11 +63,22 @@ const MONTHS_TO_ADD = 12;
  */
 const INFINITE_SCROLL_THRESHOLD = 3;
 
-/** Default week row height in pixels (conservative estimate for larger viewports) */
+/**
+ * Default week row height: design px at a 16px root (conservative estimate
+ * for larger viewports), laid out at the live root font size by the scroll
+ * directive.
+ */
 const DEFAULT_WEEK_ROW_HEIGHT = 165;
 
-/** Default month header height in pixels */
+/** Default month header height: design px at a 16px root, like the row. */
 const DEFAULT_MONTH_HEADER_HEIGHT = 56;
+
+/**
+ * Scrolling mode's wrapper padding, design px at a 16px root: the
+ * stylesheet's `--spacing-md` (1rem) left and `--spacing-sm` (0.5rem) right.
+ */
+const WRAPPER_PADDING_LEFT_PX = 16;
+const WRAPPER_PADDING_RIGHT_PX = 8;
 
 /**
  * Fit-mode row thresholds, in rem so they follow the root font size the same
@@ -157,6 +173,8 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     private readonly dateAdapter = new NativeDateHelper();
     private readonly dateFormats = NATIVE_DATE_FORMATS;
     private readonly elementRef = inject(ElementRef);
+    private readonly document = inject(DOCUMENT);
+    private readonly uiScale = inject(LibUiScaleService);
 
     // ==================== Inputs ====================
 
@@ -227,7 +245,9 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     readonly projectedLabel = input<string>('Projected');
 
     /**
-     * Height of each week row in pixels (for virtual scroll calculations).
+     * Height of each week row (for virtual scroll calculations): design px at
+     * a 16px root, scaled to the live root font size, and replaced by the
+     * height measured from the width as soon as the viewport is laid out.
      */
     readonly weekRowHeight = input<number>(DEFAULT_WEEK_ROW_HEIGHT);
 
@@ -258,8 +278,15 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
      */
     protected readonly fitHeaderHeight = signal(0);
 
-    /** Root font size in px, so the rem thresholds track a fluid root. */
-    private readonly rootFontPx = signal(16);
+    /**
+     * What `1rem` resolves to, in px, so the rem thresholds track the root:
+     * re-read on every resize (a fluid root) and whenever
+     * `LibUiScaleService.rootFontPx` changes (a scale preference change,
+     * which fires no resize).
+     */
+    private readonly rootFontPx = signal(
+        measureRootFontPx(this.document) ?? this.uiScale.rootFontPx(),
+    );
 
     /**
      * Row height for a month in fit mode: the cell side, the same for every
@@ -343,8 +370,9 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     }
 
     /**
-     * Height of the month header in pixels (for virtual scroll calculations).
-     * Fit mode ignores it and measures the rendered header instead.
+     * Height of the month header (for virtual scroll calculations): design
+     * px at a 16px root, scaled to the live root font size. Fit mode ignores
+     * it and measures the rendered header instead.
      */
     readonly monthHeaderHeight = input<number>(DEFAULT_MONTH_HEADER_HEIGHT);
 
@@ -657,6 +685,16 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
             if (key === lastEmitted) return;
             lastEmitted = key;
             this.visibleRangeChange.emit({ startMonth: month, endMonth: month });
+        });
+
+        // A scale preference change resizes nothing, so the ResizeObserver
+        // never hears of it; the service's signal is the cue. After render,
+        // not in a plain effect: the service writes `--lib-ui-scale` to
+        // <html> from an effect of its own, and the measurement (and the
+        // rendered month header fit mode measures) has to see that write.
+        afterRenderEffect(() => {
+            this.uiScale.rootFontPx();
+            untracked(() => this.followRootFont());
         });
     }
 
@@ -1569,6 +1607,33 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     }
 
     /**
+     * The root font size changed without a resize (a scale preference
+     * change): re-read it, re-size the rows and the header from it, and keep
+     * the month the header names in view, since every block above it just
+     * changed height under the same scroll offset.
+     */
+    private followRootFont(): void {
+        const directive = this.virtualScrollDirective();
+        if (!directive || directive.resolveRootFontPx() === directive.rootFontPx) return;
+
+        const visibleKey = this.getMonthKey(this.currentVisibleMonth());
+        const anchor = this.isReady()
+            ? this.monthBlocks().findIndex(month => month.monthKey === visibleKey)
+            : -1;
+        this.calculateHeightsFromWidth();
+        if (anchor < 0) return;
+        directive.scrollToIndex(anchor, 'auto');
+        // The blocks around it are measured once they render at the new
+        // size; land again on the measured heights, as the initial scroll does.
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                if (this.fitMonth()) this.calculateHeightsFromWidth();
+                this.virtualScrollDirective()?.scrollToIndex(anchor, 'auto');
+            });
+        });
+    }
+
+    /**
      * Calculate height configuration based on actual container width.
      * This gives accurate height estimates for virtual scrolling.
      */
@@ -1579,6 +1644,13 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
 
         const element = viewport.getElementRef().nativeElement;
 
+        // What 1rem resolves to now. The directive lays its design heights
+        // out at it; when it changed, the strategy is back on those
+        // estimates and the measured sizes below must be applied again.
+        const rootPx = directive.resolveRootFontPx();
+        this.rootFontPx.set(rootPx);
+        const rootChanged = directive.setRootFontPx(rootPx);
+
         if (this.fitMonth()) {
             // Fit mode: square cells. The grid is the viewport's content width
             // (clientWidth already leaves out the classic scrollbar the
@@ -1588,16 +1660,26 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
             // inside — a cell gap narrower and a cell gap shorter — is square.
             // The strategy gets the measured header, that row height and no
             // month gap, so a block is header + weeks × cell exactly.
-            const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-            this.rootFontPx.set(rootPx);
             const gridWidth = element.clientWidth - FIT_WRAPPER_PADDING_REM * rootPx;
             const cell = Math.floor(gridWidth / DAYS_PER_WEEK);
             // Not laid out yet (a hidden tab, a zero-width host): keep the
-            // last good sizes rather than collapsing every block to nothing.
-            if (cell <= 0) return;
+            // last good sizes rather than collapsing every block to nothing,
+            // handing them back to the strategy if a root change reset it.
+            if (cell <= 0) {
+                if (rootChanged && this.fitCellSize()) {
+                    directive.updateConfig({
+                        monthHeaderHeight: this.fitHeaderHeight(),
+                        weekRowHeight: this.fitCellSize(),
+                        monthPadding: 0,
+                    });
+                }
+                return;
+            }
 
             const header = this.measureFitHeaderHeight(element, rootPx);
-            if (cell === this.fitCellSize() && header === this.fitHeaderHeight()) return;
+            if (!rootChanged && cell === this.fitCellSize() && header === this.fitHeaderHeight()) {
+                return;
+            }
             this.fitCellSize.set(cell);
             this.fitHeaderHeight.set(header);
             directive.updateConfig({
@@ -1612,9 +1694,10 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         const scrollbarWidth = 8; // --calendar-scrollbar-width
         const containerWidth = element.clientWidth - scrollbarWidth;
 
-        // CSS values: --spacing-md = 1rem = 16px, --spacing-sm = 0.5rem = 8px
-        const leftPadding = 16;
-        const rightPadding = 8;
+        // CSS values: --spacing-md = 1rem, --spacing-sm = 0.5rem (16px and
+        // 8px at a 16px root); the cell gap is px.
+        const leftPadding = scaleDesignPx(WRAPPER_PADDING_LEFT_PX, rootPx);
+        const rightPadding = scaleDesignPx(WRAPPER_PADDING_RIGHT_PX, rootPx);
         const cellGap = 2;
 
         directive.calculateHeightFromWidth(containerWidth, leftPadding, rightPadding, cellGap);

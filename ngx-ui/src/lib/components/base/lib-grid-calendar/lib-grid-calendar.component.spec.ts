@@ -1,8 +1,9 @@
-import { Component, viewChild } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Component, signal, viewChild } from '@angular/core';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { By } from '@angular/platform-browser';
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
+import { LibUiScaleService } from '../../../services/ui-scale/lib-ui-scale.service';
 import { LibGridCalendarComponent } from './lib-grid-calendar.component';
 import type { CalendarDayCell, CalendarDayContextMenuEvent } from './lib-grid-calendar.types';
 
@@ -493,3 +494,150 @@ describe('LibGridCalendarComponent (selection and fit sizing)', () => {
     });
 });
 
+
+/**
+ * The root font size, followed without a resize. A scale preference change
+ * moves `LibUiScaleService.rootFontPx` and nothing else: no viewport changes
+ * size, so the ResizeObserver never fires. jsdom resolves no root font size,
+ * so the service's figure is the root here, as it is under SSR.
+ */
+describe('LibGridCalendarComponent (root font size)', () => {
+    /** Stands in for `LibUiScaleService`: the calendar reads only `rootFontPx`. */
+    const rootFontPx = signal(16);
+    let fixture: ComponentFixture<LibGridCalendarComponent>;
+    let calendar: LibGridCalendarComponent;
+
+    const settle = async (): Promise<void> => {
+        for (let i = 0; i < 2; i++) {
+            fixture.detectChanges();
+            await fixture.whenStable();
+        }
+    };
+
+    function create(fitMonth: boolean, clientWidth: number): HTMLElement {
+        fixture = TestBed.createComponent(LibGridCalendarComponent);
+        calendar = fixture.componentInstance;
+        fixture.componentRef.setInput('fitMonth', fitMonth);
+        fixture.componentRef.setInput('dateRangeStart', new Date(2026, 7, 1));
+        fixture.componentRef.setInput('dateRangeEnd', new Date(2026, 8, 30));
+        fixture.componentRef.setInput('bufferMonths', 1);
+        fixture.detectChanges();
+        const element = calendar['virtualViewport']()!.getElementRef().nativeElement;
+        Object.defineProperty(element, 'clientWidth', { configurable: true, value: clientWidth });
+        Object.defineProperty(element, 'clientHeight', { configurable: true, value: 800 });
+        calendar['calculateHeightsFromWidth']();
+        return element;
+    }
+
+    beforeEach(() => {
+        rootFontPx.set(16);
+        document.documentElement.style.fontSize = '';
+        TestBed.configureTestingModule({
+            imports: [LibGridCalendarComponent],
+            providers: [{ provide: LibUiScaleService, useValue: { rootFontPx } }],
+        });
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        document.documentElement.style.fontSize = '';
+    });
+
+    /**
+     * 700px wide: at a 16px root the cell is (700 − 24) / 7 → 96px, exactly
+     * the 6rem roomy rung. At 20px (a 1.25 scale) the wrapper's 1.5rem is
+     * 30px, the cell (700 − 30) / 7 → 95px, and the rungs are 120 / 100 / 60:
+     * under 5rem, so compact — one line — and no longer roomy.
+     */
+    it('moves the fit thresholds, the cell and the header with the root, without a resize', async () => {
+        create(true, 700);
+        await settle();
+        const [six, five] = calendar.monthBlocks().filter(month => !month.isBuffer);
+        expect(calendar['fitCellSize']()).toBe(96);
+        expect(calendar['fitHeaderHeight']()).toBe(Math.ceil(4.3 * 16));
+        expect(calendar['fitRoomy'](six)).toBe(true);
+        expect(calendar['fitCompact'](six)).toBe(false);
+
+        rootFontPx.set(20);
+        await settle();
+
+        expect(calendar['fitCellSize']()).toBe(95);
+        expect(calendar['fitHeaderHeight']()).toBe(Math.ceil(4.3 * 20));
+        expect(calendar['fitRoomy'](six)).toBe(false);
+        expect(calendar['fitCompact'](six)).toBe(true);
+        expect(calendar['fitTiny'](six)).toBe(false);
+        // The strategy scrolls by the same blocks the DOM draws.
+        const directive = calendar['virtualScrollDirective']()!;
+        const sixIndex = calendar.monthBlocks().indexOf(six);
+        expect(directive.getMonthHeight(sixIndex)).toBe(86 + 6 * 95);
+        expect(directive.getMonthHeight(sixIndex + 1)).toBe(86 + five.weeks.length * 95);
+    });
+
+    /**
+     * Scrolling mode estimates unrendered months from the design header (56)
+     * and month gap (32) at the live root, and sizes the row from the width
+     * less the wrapper's rem paddings: at 20px a 5-week month is 70 + 5 × row
+     * + 40, the row ⌈(908 − 8 − 20 − 10) / 7⌉ + 2 = 127.
+     */
+    it('lays the scrolling-mode design heights out at the root', async () => {
+        create(false, 908);
+        await settle();
+        const directive = calendar['virtualScrollDirective']()!;
+        const five = calendar.monthBlocks().findIndex(month => month.weeks.length === 5);
+        expect(directive.getMonthHeight(five)).toBe(56 + 5 * 128 + 32);
+
+        rootFontPx.set(20);
+        await settle();
+
+        expect(directive.rootFontPx).toBe(20);
+        expect(directive.getMonthHeight(five)).toBe(70 + 5 * 127 + 40);
+    });
+
+    it('keeps the last fit sizes in the strategy when the root changes on a zero-width host', async () => {
+        const element = create(true, 700);
+        await settle();
+        const directive = calendar['virtualScrollDirective']()!;
+        const six = calendar.monthBlocks().findIndex(month => month.weeks.length === 6);
+        const header = Math.ceil(4.3 * 16);
+        expect(directive.getMonthHeight(six)).toBe(header + 6 * 96);
+
+        // A hidden tab: nothing to measure, so the blocks keep their sizes
+        // rather than falling back to the design estimates.
+        Object.defineProperty(element, 'clientWidth', { configurable: true, value: 0 });
+        rootFontPx.set(20);
+        await settle();
+
+        expect(directive.rootFontPx).toBe(20);
+        expect(calendar['fitCellSize']()).toBe(96);
+        expect(directive.getMonthHeight(six)).toBe(header + 6 * 96);
+    });
+
+    it('keeps the month the header names in view when the root changes', async () => {
+        create(true, 700);
+        await settle();
+        calendar.isReady.set(true);
+        const september = calendar.monthBlocks().findIndex(month => month.monthKey === '2026-09');
+        calendar.currentVisibleMonth.set(calendar.monthBlocks()[september].date);
+        const scrollToIndex = vi
+            .spyOn(calendar['virtualScrollDirective']()!, 'scrollToIndex')
+            .mockImplementation(() => undefined);
+
+        rootFontPx.set(18);
+        await settle();
+
+        expect(scrollToIndex).toHaveBeenCalledWith(september, 'auto');
+    });
+
+    it('prefers what the document resolves 1rem to over the service figure', async () => {
+        create(true, 700);
+        await settle();
+        // A look that rebases <html> (material's 0.875rem) is in the measured
+        // root and not in the service's figure: the document wins.
+        document.documentElement.style.fontSize = '20px';
+        rootFontPx.set(18);
+        await settle();
+
+        expect(calendar['fitCellSize']()).toBe(95);
+        expect(calendar['virtualScrollDirective']()!.rootFontPx).toBe(20);
+    });
+});

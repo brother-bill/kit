@@ -494,3 +494,122 @@ export const FitMonthTinyCells: Story = {
         await expect(cell).toBeLessThan(FIT_TINY_REM * 16);
     },
 };
+
+// ── Scrolling at a 1.25 UI scale ───────────────────────────────────────────
+
+/** A year of months, so a scroll crosses several month boundaries. */
+const YEAR_ARGS = {
+    dayData: buildDenseDayData(),
+    dateRangeStart: new Date(2026, 0, 1),
+    dateRangeEnd: new Date(2026, 11, 31),
+    initialDate: new Date(2026, 0, 1),
+    bufferMonths: 1,
+};
+
+const YEAR_TEMPLATE = `
+            <lib-grid-calendar
+                [dayData]="dayData"
+                [dateRangeStart]="dateRangeStart"
+                [dateRangeEnd]="dateRangeEnd"
+                [initialDate]="initialDate"
+                [bufferMonths]="bufferMonths"
+                [fitMonth]="fitMonth"
+                style="display: block; height: 100%;" />`;
+
+/**
+ * The proof that the virtual scroller's month heights agree with the DOM:
+ * scrolls `distancePx` in `stepPx` steps and, at every step, holds the first
+ * month block reaching below the viewport's top edge (the one under it, or
+ * the next one when the edge is in the gap between months) to the distance
+ * scrolled. When the
+ * scroller re-renders a range it places the content at the offset it
+ * computes from its heights; a height that disagrees with the block's
+ * rendered one (a 16px-root estimate under a 20px root, a 32px month gap
+ * where the stylesheet draws 2rem) moves the block by the difference — the
+ * jump at a month boundary this rules out. Also requires the scroll to
+ * have crossed at least three month boundaries, so the proof covers them.
+ */
+async function expectScrollWithoutJumps(
+    canvasElement: HTMLElement,
+    distancePx: number,
+    stepPx: number,
+): Promise<void> {
+    const { expect, waitFor } = await import('storybook/test');
+    await waitFor(async () => {
+        await expect(
+            canvasElement.querySelector('.lib-grid-calendar-scroll-container.is-ready'),
+        ).toBeTruthy();
+    });
+    const viewport = canvasElement.querySelector<HTMLElement>('.lib-grid-calendar-scroll-container')!;
+    const frames = (): Promise<void> =>
+        new Promise(resolve =>
+            requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+        );
+    const blockAtTop = (): HTMLElement | undefined => {
+        const y = viewport.getBoundingClientRect().top + 1;
+        return Array.from(canvasElement.querySelectorAll<HTMLElement>('.month-block'))
+            .filter(block => block.getBoundingClientRect().bottom > y)
+            .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0];
+    };
+
+    const crossed = new Set<string>();
+    for (let travelled = 0; travelled < distancePx; travelled += stepPx) {
+        const before = blockAtTop();
+        await expect(before).toBeTruthy();
+        const key = before!.dataset['monthKey']!;
+        crossed.add(key);
+        const top = before!.getBoundingClientRect().top;
+        const start = viewport.scrollTop;
+        viewport.scrollTop = start + stepPx;
+        await frames();
+        const moved = viewport.scrollTop - start;
+        const after = canvasElement.querySelector<HTMLElement>(`[data-month-key="${key}"]`);
+        if (after) {
+            await expect(Math.abs(after.getBoundingClientRect().top - (top - moved))).toBeLessThanOrEqual(1);
+        }
+        if (moved === 0) break;
+    }
+    await expect(crossed.size).toBeGreaterThanOrEqual(4);
+}
+
+/**
+ * Scrolling mode at `--lib-ui-scale: 1.25`, through a year of months. The
+ * scroller estimates unrendered months from its design header and month
+ * gap laid out at the root it measures (56 and 32 at 16px, 70 and 40 at
+ * 20px), and adds that gap to every block it measures, so the blocks it
+ * places match the ones the stylesheet draws in rem. Excluded from the docs
+ * page, where the scale would leak into the other stories (VRT is already
+ * off for this component).
+ */
+export const ScrollingAtScale: Story = {
+    args: { ...YEAR_ARGS },
+    globals: { uiScale: '1.25' },
+    parameters: { docs: { disable: true } },
+    render: args => ({
+        props: { ...args, fitMonth: false },
+        template: `<div style="width: 560px; height: 460px;">${YEAR_TEMPLATE}</div>`,
+    }),
+    play: async ({ canvasElement }) => {
+        await expectScrollWithoutJumps(canvasElement, 4000, 120);
+    },
+};
+
+/**
+ * Fit mode at `--lib-ui-scale: 1.25`, through a year of months: square cells
+ * from the width less the wrapper's 1.5rem at the scaled root, the header
+ * measured, and the scroller handed both, so block edges land where the
+ * scroller computes them. Every block is taller than the 460px viewport, so
+ * the month-edge snap stands down and the scroll is the test's alone.
+ */
+export const FitMonthAtScale: Story = {
+    args: { ...YEAR_ARGS },
+    globals: { uiScale: '1.25' },
+    parameters: { docs: { disable: true } },
+    render: args => ({
+        props: { ...args, fitMonth: true },
+        template: `<div style="width: 700px; height: 460px;">${YEAR_TEMPLATE}</div>`,
+    }),
+    play: async ({ canvasElement }) => {
+        await expectScrollWithoutJumps(canvasElement, 4000, 120);
+    },
+};

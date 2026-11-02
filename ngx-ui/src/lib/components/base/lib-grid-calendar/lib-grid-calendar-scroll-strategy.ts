@@ -14,17 +14,33 @@ import {
     VIRTUAL_SCROLL_STRATEGY,
     type VirtualScrollStrategy,
 } from '@angular/cdk/scrolling';
-import { Directive, forwardRef, Input, type OnChanges, type SimpleChanges } from '@angular/core';
+import {
+    DOCUMENT,
+    Directive,
+    forwardRef,
+    inject,
+    Input,
+    type OnChanges,
+    type SimpleChanges,
+} from '@angular/core';
 import { type Observable, Subject, distinctUntilChanged } from 'rxjs';
+import { LibUiScaleService } from '../../../services/ui-scale/lib-ui-scale.service';
+import { measureRootFontPx, scaleDesignPx } from '../lib-grid-table/lib-grid-table-scroll-strategy';
 import type { CalendarMonthBlock } from './lib-grid-calendar.types';
 
 // ============================================
 // Configuration Constants
 // ============================================
 
+// The three defaults below are design px at a 16px root: the strategy lays
+// them out through `scaleDesignPx` at the root font size the directive is
+// given, so a 1.25 scale (a 20px root) estimates the rem-sized blocks the
+// stylesheet draws instead of the 16px ones. Below 16px the px figure holds,
+// as it always has.
+
 /**
  * Default height for month header (year label + month name + margins).
- * Measured from actual DOM: ~56px
+ * Measured from actual DOM: ~56px at a 16px root
  * Note: margin-bottom is not included in getBoundingClientRect measurements
  */
 const DEFAULT_MONTH_HEADER_HEIGHT = 56;
@@ -32,14 +48,14 @@ const DEFAULT_MONTH_HEADER_HEIGHT = 56;
 /**
  * Default height for each week row.
  * This varies with viewport width due to aspect-ratio: 1 on cells.
- * Using a conservative estimate (~165px for 1920px width).
+ * Using a conservative estimate (~165px for 1920px width at a 16px root).
  * Actual heights are measured and cached for accuracy.
  */
 const DEFAULT_WEEK_ROW_HEIGHT = 165;
 
 /**
  * Default padding/margin for each month block.
- * This accounts for margin-bottom between months (--calendar-month-gap: 2rem = 32px).
+ * This accounts for margin-bottom between months (--calendar-month-gap: 2rem = 32px at a 16px root).
  * Note: getBoundingClientRect doesn't include margins, so we must add this explicitly.
  */
 const DEFAULT_MONTH_PADDING = 32;
@@ -76,6 +92,24 @@ const DEFAULT_HEIGHT_CONFIG: CalendarHeightConfig = {
     weekRowHeight: DEFAULT_WEEK_ROW_HEIGHT,
     monthPadding: DEFAULT_MONTH_PADDING,
 };
+
+/**
+ * Design header and row heights (px at a 16px root) and the default month
+ * gap, laid out at `rootFontPx` ({@link scaleDesignPx}): what the strategy
+ * estimates with before anything has been measured, and the header and gap
+ * it keeps estimating unrendered months with in scrolling mode.
+ */
+function designHeightConfig(
+    monthHeaderHeight: number,
+    weekRowHeight: number,
+    rootFontPx: number,
+): CalendarHeightConfig {
+    return {
+        monthHeaderHeight: scaleDesignPx(monthHeaderHeight, rootFontPx),
+        weekRowHeight: scaleDesignPx(weekRowHeight, rootFontPx),
+        monthPadding: scaleDesignPx(DEFAULT_MONTH_PADDING, rootFontPx),
+    };
+}
 
 /**
  * Cached height information for a month.
@@ -329,8 +363,8 @@ export class CalendarMonthVirtualScrollStrategy implements VirtualScrollStrategy
      * Call this after the viewport is attached and sized.
      *
      * @param containerWidth The width of the content area (viewport - scrollbar)
-     * @param leftPadding Left padding of content wrapper
-     * @param rightPadding Right padding of content wrapper
+     * @param leftPadding Left padding of content wrapper, in px (1rem in CSS)
+     * @param rightPadding Right padding of content wrapper, in px (0.5rem in CSS)
      * @param cellGap Gap between cells (from CSS --calendar-cell-gap)
      */
     calculateHeightFromWidth(
@@ -701,6 +735,12 @@ export class CalendarMonthVirtualScrollStrategy implements VirtualScrollStrategy
 /**
  * Directive that provides the CalendarMonthVirtualScrollStrategy to a viewport.
  *
+ * `monthHeaderHeight` and `weekRowHeight` are design px at a 16px root, laid
+ * out at the root font size: what `1rem` resolves to on the document when the
+ * directive is created, then whatever the host passes to
+ * {@link setRootFontPx} (the calendar does on every resize and every
+ * {@link LibUiScaleService.rootFontPx} change).
+ *
  * @example
  * ```html
  * <cdk-virtual-scroll-viewport
@@ -724,8 +764,17 @@ export class CalendarMonthVirtualScrollStrategy implements VirtualScrollStrategy
     exportAs: 'libCalendarVirtualScroll',
 })
 export class LibCalendarVirtualScrollDirective implements OnChanges {
+    private readonly document = inject(DOCUMENT);
+    private readonly uiScale = inject(LibUiScaleService);
+
+    /** The root font size, in px, the design heights are laid out at. */
+    private _rootFontPx = this.resolveRootFontPx();
+
     /** The scroll strategy instance */
-    _scrollStrategy = new CalendarMonthVirtualScrollStrategy();
+    _scrollStrategy = new CalendarMonthVirtualScrollStrategy(
+        BUFFER_PX,
+        designHeightConfig(DEFAULT_MONTH_HEADER_HEIGHT, DEFAULT_WEEK_ROW_HEIGHT, this._rootFontPx),
+    );
 
     /** The list of calendar months */
     @Input()
@@ -745,7 +794,7 @@ export class LibCalendarVirtualScrollDirective implements OnChanges {
     }
     private _bufferPx = BUFFER_PX;
 
-    /** Height of the month header in pixels */
+    /** Height of the month header: design px at a 16px root */
     @Input()
     get monthHeaderHeight(): number {
         return this._monthHeaderHeight;
@@ -755,7 +804,7 @@ export class LibCalendarVirtualScrollDirective implements OnChanges {
     }
     private _monthHeaderHeight = DEFAULT_MONTH_HEADER_HEIGHT;
 
-    /** Height of each week row in pixels */
+    /** Height of each week row: design px at a 16px root */
     @Input()
     get weekRowHeight(): number {
         return this._weekRowHeight;
@@ -777,15 +826,45 @@ export class LibCalendarVirtualScrollDirective implements OnChanges {
         // overwrote whatever `calculateHeightFromWidth` or fit mode's
         // `updateConfig` had measured and cleared the height cache with it.
         if ('monthHeaderHeight' in changes || 'weekRowHeight' in changes) {
-            this._scrollStrategy.updateConfig({
-                monthHeaderHeight: this._monthHeaderHeight,
-                weekRowHeight: this._weekRowHeight,
-                monthPadding: DEFAULT_MONTH_PADDING,
-            });
+            this.applyDesignHeights();
         }
         if ('bufferPx' in changes) {
             this._scrollStrategy.updateBufferSize(this._bufferPx);
         }
+    }
+
+    /**
+     * What `1rem` resolves to, in px: measured from the document, which
+     * includes a look's rebasing of `<html>` (material's 0.875rem) that the
+     * service's figure leaves out; the service's figure where there is
+     * nothing to measure (SSR, jsdom).
+     */
+    resolveRootFontPx(): number {
+        return measureRootFontPx(this.document) ?? this.uiScale.rootFontPx();
+    }
+
+    /** The root font size, in px, the design heights are currently laid out at. */
+    get rootFontPx(): number {
+        return this._rootFontPx;
+    }
+
+    /**
+     * Lays the design heights out at a new root font size. Returns whether
+     * it changed; when it did, the strategy is back on the scaled design
+     * estimates, and a measured row height (`calculateHeightFromWidth`, fit
+     * mode's `updateConfig`) has to be applied again after it.
+     */
+    setRootFontPx(rootFontPx: number): boolean {
+        if (rootFontPx === this._rootFontPx) return false;
+        this._rootFontPx = rootFontPx;
+        this.applyDesignHeights();
+        return true;
+    }
+
+    private applyDesignHeights(): void {
+        this._scrollStrategy.updateConfig(
+            designHeightConfig(this._monthHeaderHeight, this._weekRowHeight, this._rootFontPx),
+        );
     }
 
     /**
