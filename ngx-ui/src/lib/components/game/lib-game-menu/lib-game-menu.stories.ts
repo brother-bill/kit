@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
 import { LibGameMenuComponent } from './lib-game-menu.component';
 import { LibGameMenuItemDirective } from './lib-game-menu-item.directive';
+import { LibGameMenuRowDirective } from './lib-game-menu-row.directive';
 import type { LibGameMenuOption } from './lib-game-menu.types';
 
 /**
@@ -28,7 +29,9 @@ const meta: Meta<LibGameMenuComponent> = {
     component: LibGameMenuComponent,
     tags: ['autodocs'],
     decorators: [
-        moduleMetadata({ imports: [LibGameMenuComponent, LibGameMenuItemDirective] }),
+        moduleMetadata({
+            imports: [LibGameMenuComponent, LibGameMenuItemDirective, LibGameMenuRowDirective],
+        }),
     ],
     argTypes: {
         ariaLabel: { control: 'text', description: 'Accessible name for the menu panel' },
@@ -72,4 +75,44 @@ export const Default: Story = {};
 
 export const WithDisabledItem: Story = {
     args: { ariaLabel: 'Pause menu' },
+};
+
+const BAG: LibGameMenuOption<{ count: number }>[] = [
+    { label: 'Oran Berry', value: { count: 3 } },
+    { label: 'Max Elixir', value: { count: 1 } },
+    {
+        label: 'Sticky Orb',
+        value: { count: 1 },
+        refused: true,
+        ariaLabel: 'Sticky Orb, x1, stuck: it cannot be used',
+    },
+];
+
+/**
+ * Rows with more than a label (`libGameMenuRow`): a name and a count at
+ * either end. The refused row stays focusable and announced, and still
+ * emits `selected` (with `option.refused`) so the host can say why.
+ * `crossAxisNav` is off, as for a menu whose left/right turn a page.
+ */
+export const RichRows: Story = {
+    args: { ariaLabel: 'Bag' },
+    // No baseline yet: baselines are cut in the VRT container
+    // (scripts/vrt-in-container.sh), which this change was not made in.
+    parameters: { vrt: { disable: true } },
+    render: (args) => ({
+        props: { ...args, options: BAG },
+        template: `
+            <lib-game-menu
+                [options]="options"
+                [ariaLabel]="ariaLabel"
+                [crossAxisNav]="false"
+                [autoFocus]="autoFocus"
+                (selected)="selected($event)">
+                <ng-template [libGameMenuRow]="options" let-row>
+                    <span>{{ row.label }}</span>
+                    <span>x{{ row.value?.count }}</span>
+                </ng-template>
+            </lib-game-menu>
+        `,
+    }),
 };

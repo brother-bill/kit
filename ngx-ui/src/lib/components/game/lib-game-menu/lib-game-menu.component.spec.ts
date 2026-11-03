@@ -1,0 +1,184 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { describe, expect, it } from 'vitest';
+import { LibGameMenuComponent } from './lib-game-menu.component';
+import { LibGameMenuRowDirective } from './lib-game-menu-row.directive';
+import type { LibGameMenuOption, LibGameMenuSelectEvent } from './lib-game-menu.types';
+
+const OPTIONS: LibGameMenuOption<{ count: number }>[] = [
+    { label: 'Oran Berry', value: { count: 3 } },
+    { label: 'Max Elixir', value: { count: 1 } },
+    { label: 'Sticky Orb', value: { count: 1 }, refused: true, ariaLabel: 'Sticky Orb, stuck' },
+    { label: 'Gone', value: { count: 0 }, disabled: true },
+];
+
+@Component({
+    standalone: true,
+    imports: [LibGameMenuComponent, LibGameMenuRowDirective],
+    template: `
+        <lib-game-menu
+            [options]="options"
+            [crossAxisNav]="crossAxis()"
+            [gamepadEnabled]="false"
+            [soundsEnabled]="false"
+            [(activeIndex)]="active"
+            (selected)="picks.push($event)">
+            @if (rich()) {
+                <ng-template [libGameMenuRow]="options" let-row let-i="index">
+                    <span class="name">{{ row.label }}</span>
+                    <span class="count">x{{ row.value?.count }}#{{ i }}</span>
+                </ng-template>
+            }
+        </lib-game-menu>
+    `,
+})
+class HostComponent {
+    readonly options = OPTIONS;
+    readonly crossAxis = signal(true);
+    readonly rich = signal(true);
+    active = 0;
+    readonly picks: LibGameMenuSelectEvent<{ count: number }>[] = [];
+}
+
+async function setup(init: (host: HostComponent) => void = () => undefined) {
+    const fixture = TestBed.createComponent(HostComponent);
+    init(fixture.componentInstance);
+    document.body.appendChild(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await Promise.resolve();
+    const root = fixture.nativeElement as HTMLElement;
+    const rows = () => Array.from(root.querySelectorAll<HTMLElement>('.lib-game-menu-item'));
+    const menu = fixture.debugElement.children[0].componentInstance as LibGameMenuComponent;
+    const settle = async () => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        await Promise.resolve();
+    };
+    return { fixture, host: fixture.componentInstance, rows, menu, settle };
+}
+
+const key = (target: HTMLElement, k: string) =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+
+describe('LibGameMenuComponent', () => {
+    it('stamps a row template into every row, with the option and its index', async () => {
+        const { rows } = await setup();
+        expect(rows()[0].querySelector('.name')?.textContent).toBe('Oran Berry');
+        expect(rows()[1].querySelector('.count')?.textContent).toBe('x1#1');
+        expect(rows()[0].querySelector('.lib-game-menu-item-label')).toBeNull();
+    });
+
+    it('falls back to the label without a row template', async () => {
+        const { rows } = await setup(host => host.rich.set(false));
+        expect(rows()[0].querySelector('.lib-game-menu-item-label')?.textContent).toBe('Oran Berry');
+    });
+
+    it('names a row by its ariaLabel when it has one', async () => {
+        const { rows } = await setup();
+        expect(rows()[2].getAttribute('aria-label')).toBe('Sticky Orb, stuck');
+        expect(rows()[0].hasAttribute('aria-label')).toBe(false);
+    });
+
+    it('passes a refused row on, aria-disabled, while a disabled row is swallowed', async () => {
+        const { rows, host } = await setup();
+        expect(rows()[2].getAttribute('aria-disabled')).toBe('true');
+        rows()[2].click();
+        rows()[3].click();
+        expect(host.picks.map(p => p.index)).toEqual([2]);
+        expect(host.picks[0].option.refused).toBe(true);
+    });
+
+    it('moves the pattern with a cursor set from outside, so the next arrow steps from there', async () => {
+        const { rows, host, settle } = await setup();
+        host.active = 2;
+        await settle();
+        await settle(); // the focus lands in a microtask; the tabindex renders after
+        expect(document.activeElement).toBe(rows()[2]);
+        expect(rows()[2].getAttribute('tabindex')).toBe('0');
+        key(rows()[2], 'ArrowDown');
+        await settle();
+        expect(document.activeElement).toBe(rows()[3]);
+        expect(host.active).toBe(3);
+    });
+
+    it('leaves left/right alone with crossAxisNav off', async () => {
+        const { rows, host, settle } = await setup(h => h.crossAxis.set(false));
+        let reached = false;
+        const listener = () => (reached = true);
+        document.addEventListener('keydown', listener);
+        key(rows()[0], 'ArrowRight');
+        await settle();
+        document.removeEventListener('keydown', listener);
+        expect(host.active).toBe(0);
+        expect(reached).toBe(true);
+    });
+
+    it('steps on right with crossAxisNav on (the default)', async () => {
+        const { rows, host, settle } = await setup();
+        key(rows()[0], 'ArrowRight');
+        await settle();
+        expect(host.active).toBe(1);
+    });
+});
+
+@Component({
+    standalone: true,
+    imports: [LibGameMenuComponent],
+    template: `
+        <lib-game-menu
+            [options]="options"
+            [gamepadEnabled]="false"
+            [soundsEnabled]="false"
+            [followCursor]="true"
+            [(activeIndex)]="active"
+            [(chosenIndex)]="chosen" />
+    `,
+})
+class RadioHostComponent {
+    readonly options: LibGameMenuOption[] = [{ label: 'Follow' }, { label: 'Wait' }, { label: 'Scout' }];
+    active = 1;
+    chosen: number | null = 1;
+}
+
+describe('LibGameMenuComponent — a radio-style list', () => {
+    async function radio() {
+        const fixture = TestBed.createComponent(RadioHostComponent);
+        document.body.appendChild(fixture.nativeElement as HTMLElement);
+        const settle = async () => {
+            fixture.detectChanges();
+            await fixture.whenStable();
+            await Promise.resolve();
+            fixture.detectChanges();
+        };
+        await settle();
+        const rows = () =>
+            Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.lib-game-menu-item'));
+        return { host: fixture.componentInstance, rows, settle };
+    }
+
+    it('marks the standing choice aria-selected, apart from the cursor', async () => {
+        const { rows } = await radio();
+        expect(rows().map(r => r.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
+    });
+
+    it('chooses on a keyboard step, the radio read', async () => {
+        const { rows, host, settle } = await radio();
+        key(rows()[1], 'ArrowDown');
+        await settle();
+        expect(host.active).toBe(2);
+        expect(host.chosen).toBe(2);
+        expect(rows()[2].getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('moves only the cursor on a hover, and chooses on the click', async () => {
+        const { rows, host, settle } = await radio();
+        rows()[0].dispatchEvent(new MouseEvent('mouseenter'));
+        await settle();
+        expect(host.active).toBe(0);
+        expect(host.chosen).toBe(1);
+        rows()[0].click();
+        await settle();
+        expect(host.chosen).toBe(0);
+    });
+});

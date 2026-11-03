@@ -7,6 +7,7 @@ import {
     ViewEncapsulation,
     booleanAttribute,
     computed,
+    contentChild,
     effect,
     inject,
     input,
@@ -15,12 +16,14 @@ import {
     viewChild,
     viewChildren,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Listbox, Option } from '@angular/aria/listbox';
 import { LibGamepadService } from '../../../services/gamepad/lib-gamepad.service';
 import { LibGamepadInputDevice } from '../../../services/gamepad/lib-gamepad.types';
 import { LibSoundFxService } from '../../../services/sound-fx/lib-sound-fx.service';
 import { LibGameMenuItemDirective } from './lib-game-menu-item.directive';
+import { LibGameMenuRowDirective } from './lib-game-menu-row.directive';
 import type {
     LibGameMenuOption,
     LibGameMenuSelectEvent,
@@ -51,7 +54,9 @@ let nextId = 0;
  *
  * Left/right alias up/down so a vertical menu is fully navigable from
  * either d-pad axis — controllers and one-handed keyboard users shouldn't
- * have to know which axis a menu happens to be laid out on.
+ * have to know which axis a menu happens to be laid out on. A host whose
+ * left/right MEAN something else (a page turn) sets `[crossAxisNav]="false"`
+ * and the keys pass through untouched.
  *
  * Enter / Space confirm comes from the focused button's native click — the
  * service doesn't register them to avoid double-firing.
@@ -63,6 +68,18 @@ let nextId = 0;
  *
  * Sounds are routed through `LibSoundFxService` — provide one via
  * `provideLibSoundFx(...)` to make selection audible.
+ *
+ * A row that says more than its label (a name and a count, a glyph) takes an
+ * `<ng-template libGameMenuRow>` (see `LibGameMenuRowDirective`). An option
+ * can carry its own `ariaLabel`, and be `refused` rather than `disabled`
+ * when the host must still hear the press to say why (see
+ * `LibGameMenuOption`).
+ *
+ * A radio-style list (an order, a setting: one standing choice among the
+ * rows) binds `[(chosenIndex)]`, which marks that row `aria-selected`; the
+ * cursor is still `activeIndex`. A row is chosen by activating it, and with
+ * `followCursor` also by moving the cursor onto it from the keyboard or the
+ * pad (the radio group's own read), never by a pointer hovering over it.
  *
  * @example
  * ```html
@@ -79,7 +96,7 @@ let nextId = 0;
     standalone: true,
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [Listbox, Option, LibGameMenuItemDirective],
+    imports: [Listbox, Option, LibGameMenuItemDirective, NgTemplateOutlet],
     template: `
         <!-- @angular/aria Listbox: roving tabindex (ONE Tab stop), arrow
              nav + Home/End + typeahead handled by the library. "readonly"
@@ -92,6 +109,7 @@ let nextId = 0;
             focusMode="roving"
             selectionMode="explicit"
             readonly
+            [values]="chosenValues()"
             [attr.aria-label]="ariaLabel()"
             [attr.id]="panelId">
             @for (option of options(); track $index; let i = $index) {
@@ -103,12 +121,25 @@ let nextId = 0;
                     [value]="i"
                     [label]="option.label"
                     [class.active]="i === activeIndex()"
-                    [disabled]="option.disabled ?? false"
-                    (focus)="setActive(i, true)"
+                    [disabled]="!!(option.disabled || option.refused)"
+                    [attr.aria-label]="option.ariaLabel ?? null"
+                    (focus)="onItemFocus(i)"
                     (mouseenter)="setActive(i, true)"
                     (click)="confirm(i)">
                     <span class="lib-game-menu-item-cursor" aria-hidden="true"></span>
-                    <span class="lib-game-menu-item-label">{{ option.label }}</span>
+                    @if (rowTemplate(); as row) {
+                        <span class="lib-game-menu-item-content">
+                            <ng-container
+                                [ngTemplateOutlet]="row.template"
+                                [ngTemplateOutletContext]="{
+                                    $implicit: option,
+                                    index: i,
+                                    active: i === activeIndex()
+                                }" />
+                        </span>
+                    } @else {
+                        <span class="lib-game-menu-item-label">{{ option.label }}</span>
+                    }
                 </button>
             }
         </div>
@@ -126,6 +157,8 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
     readonly gamepadEnabled = input(true, { transform: booleanAttribute });
     readonly keyboardEnabled = input(true, { transform: booleanAttribute });
     readonly autoFocus = input(true, { transform: booleanAttribute });
+    /** Do ArrowLeft/Right and A/D step the cursor too? (See the class doc.) */
+    readonly crossAxisNav = input(true, { transform: booleanAttribute });
 
     readonly selected = output<LibGameMenuSelectEvent<T>>();
     readonly back = output<void>();
@@ -137,6 +170,18 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
      * needed if the menu manages its own selection.
      */
     readonly activeIndex = model(0);
+    /**
+     * The standing choice of a radio-style list, or null for an invoke menu
+     * (see the class doc). A list keeps a choice once it has one, or from the
+     * start with `followCursor`, so start a radio list on its current row.
+     */
+    readonly chosenIndex = model<number | null>(null);
+    /** Does a keyboard or pad cursor move choose the row it lands on? */
+    readonly followCursor = input(false, { transform: booleanAttribute });
+    protected readonly chosenValues = computed(() => {
+        const chosen = this.chosenIndex();
+        return chosen === null ? [] : [chosen];
+    });
     readonly activeOption = computed<LibGameMenuOption<T> | undefined>(
         () => this.options()[this.activeIndex()],
     );
@@ -146,6 +191,7 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
 
     private readonly itemDirectives = viewChildren(LibGameMenuItemDirective);
     private readonly listboxRef = viewChild(Listbox);
+    protected readonly rowTemplate = contentChild(LibGameMenuRowDirective);
 
     private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -163,6 +209,10 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
             if (!this.keyboardEnabled()) return;
             if (event.metaKey || event.ctrlKey || event.altKey) return;
             const key = event.key.toLowerCase();
+            if (
+                !this.crossAxisNav() &&
+                (key === 'a' || key === 'd' || key === 'arrowleft' || key === 'arrowright')
+            ) return;
             const delta =
                 key === 'w' || key === 'a' || key === 'arrowleft'
                     ? -1
@@ -191,15 +241,9 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
             this.options();
             this.activeIndex();
             if (!this.autoFocus() || !this.keyboardEnabled()) return;
-            queueMicrotask(() => {
-                // gotoFirst() drives the LISTBOX PATTERN (roving tabindex +
-                // focus together); bare element.focus() would move DOM focus
-                // while the pattern's active item — and the Tab stop — stayed
-                // behind (the pattern ignores programmatic focusin).
-                const listbox = this.listboxRef();
-                if (listbox && this.activeIndex() === 0) listbox.gotoFirst();
-                else this.focus();
-            });
+            // focus() drives the LISTBOX PATTERN (roving tabindex + focus
+            // together), not just the element: see its comment.
+            queueMicrotask(() => this.focus());
         });
 
         this.gamepad
@@ -237,9 +281,34 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
         if (this.autoFocus()) queueMicrotask(() => this.focus());
     }
 
-    /** Place focus on the active item. */
+    /**
+     * Place focus on the active item, and make it the listbox PATTERN's
+     * active item too. The pattern ignores programmatic focus, so a bare
+     * `element.focus()` on a row other than the first (a cursor restored on
+     * the way back from a submenu, a row the pointer moved to) left its
+     * roving tabindex and its next arrow step on the old row.
+     */
     focus(): void {
-        this.itemDirectives()[this.activeIndex()]?.focus();
+        const index = this.activeIndex();
+        const listbox = this.listboxRef();
+        const item = listbox?._pattern.inputs.items()[index];
+        if (listbox && item) {
+            listbox._pattern.listBehavior.goto(item);
+            return;
+        }
+        this.itemDirectives()[index]?.focus();
+    }
+
+    /**
+     * A row took focus. A hover has already made it the cursor (and the
+     * focus that follows changes nothing), so a row that was NOT the cursor
+     * got here by a key, a pad step or the typeahead: the moves a
+     * `followCursor` list chooses on.
+     */
+    protected onItemFocus(index: number): void {
+        if (index === this.activeIndex()) return;
+        this.setActive(index, true);
+        if (this.followCursor()) this.choose(index);
     }
 
     setActive(index: number, playSound: boolean): void {
@@ -252,12 +321,28 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
     }
 
     confirm(index: number): void {
-        const option = this.options()[index];
+        // An index past the end (A on an emptied menu) is no row at all.
+        const options = this.options();
+        if (index < 0 || index >= options.length) return;
+        const option = options[index];
         if (option.disabled) return;
-        if (this.soundsEnabled()) {
+        if (!option.refused) this.choose(index);
+        // A refused row is the host's to answer (with its reason, and its
+        // own sound); the menu only passes the press on.
+        if (this.soundsEnabled() && !option.refused) {
             this.sound.play(LIB_GAME_MENU_SOUNDS.confirm, { volume: 0.33 });
         }
         this.selected.emit({ index, option });
+    }
+
+    /** Make a row the standing choice, when this list keeps one. */
+    private choose(index: number): void {
+        const options = this.options();
+        if (index < 0 || index >= options.length) return;
+        const option = options[index];
+        if (option.disabled || option.refused) return;
+        if (this.chosenIndex() === null && !this.followCursor()) return;
+        this.chosenIndex.set(index);
     }
 
     private emitBack(): void {

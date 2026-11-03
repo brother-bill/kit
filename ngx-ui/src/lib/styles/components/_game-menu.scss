@@ -10,8 +10,10 @@
  *   --lib-game-menu-font-family
  *   --lib-game-menu-font-size
  *   --lib-game-menu-border-image
+ *   --lib-game-menu-border-width       (the 9-slice's band; default 20px)
  *   --lib-game-menu-radius
  *   --lib-game-menu-item-padding
+ *   --lib-game-menu-item-content-gap   (between a row template's parts)
  *   --lib-game-menu-item-min-height
  *   --lib-game-menu-item-disabled-color
  *   --lib-game-menu-item-active-bg
@@ -96,7 +98,7 @@
         font-family: var(--lib-game-menu-font-family, inherit);
         font-size: var(--lib-game-menu-font-size, 1rem);
         border-radius: var(--lib-game-menu-radius, 0);
-        border: 20px solid transparent;
+        border: var(--lib-game-menu-border-width, 20px) solid transparent;
         border-image: var(--lib-game-menu-border-image, none);
         overflow: hidden;
         image-rendering: pixelated;
@@ -186,6 +188,16 @@
                 content: var(--lib-game-menu-cursor-content, '▶');
                 display: block;
             }
+        }
+
+        // A row template's content (`libGameMenuRow`): one flex line, so a
+        // name and a right-hand fact sit at either end of the row.
+        .lib-game-menu-item-content {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--lib-game-menu-item-content-gap, 16px);
+            width: 100%;
         }
 
         &.active .lib-game-menu-item-cursor {
