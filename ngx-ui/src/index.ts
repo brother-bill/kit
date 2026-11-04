@@ -77,6 +77,7 @@ export * from './lib/components/base/lib-chip/lib-chip.component';
 export * from './lib/components/base/lib-slide-toggle/lib-slide-toggle.component';
 export * from './lib/components/base/lib-badge/lib-badge.directive';
 export * from './lib/components/base/lib-button-toggle/lib-button-toggle.component';
+export * from './lib/components/base/lib-choice-card/lib-choice-card.component';
 export * from './lib/components/base/lib-paginator/lib-paginator.component';
 export * from './lib/components/base/lib-tabs/lib-tabs.component';
 export * from './lib/components/base/lib-expansion-panel/lib-expansion-panel.component';
