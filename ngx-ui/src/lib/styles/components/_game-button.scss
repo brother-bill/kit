@@ -15,7 +15,8 @@
  *   --lib-game-btn-line-height          (default: inherited from the context)
  *   --lib-game-btn-padding
  *   --lib-game-btn-min-height
- *   --lib-game-btn-focus-ring           (ring colour)
+ *   --lib-game-btn-focus-ring           (ring colour; default
+ *                                         --lib-focus-ring-color)
  *   --lib-game-btn-active-x             (press offset on :active, default 1px)
  *   --lib-game-btn-active-y             (press offset on :active, default 1px)
  *   --lib-game-btn-display              (default inline-flex)
@@ -41,9 +42,16 @@
  *   --lib-game-btn-border-color-selected
  *   --lib-game-btn-color-selected
  *
- * The focus ring (shared with `game-focus-ring()` in _game-focus.scss):
+ * The focus ring (shared with `game-focus-ring()` in _game-focus.scss).
+ * Under a look its colour and width default to the library's one focus-ring
+ * token set, which `libBtn`'s ring reads too, so one knob restyles both
+ * buttons where they coexist; the geometry (inset, on `:focus`) stays the
+ * game ring's own:
  *
- *   --lib-game-ring-width               (default 2px)
+ *   --lib-focus-ring-color              (library-wide ring colour; default
+ *                                         --ui-primary)
+ *   --lib-focus-ring-width              (library-wide ring width; default 2px)
+ *   --lib-game-ring-width               (default --lib-focus-ring-width, 2px)
  *   --lib-game-ring-offset              (default -3px: INSIDE the border box)
  *   --lib-game-ring-clearance           (padding floor the ring needs; 6px)
  *   --lib-game-ring-strong-width        (`.lib-game-focus-strong`; default 3px)
@@ -87,7 +95,8 @@
         --lib-game-btn-font-size: var(--lib-game-menu-font-size, 1rem);
         --lib-game-btn-padding: 8px 20px;
         --lib-game-btn-min-height: 44px;
-        --lib-game-btn-focus-ring: var(--ui-primary, currentColor);
+        --lib-game-btn-focus-ring: var(--lib-focus-ring-color, var(--ui-primary, currentColor));
+        --lib-game-ring-width: var(--lib-focus-ring-width, 2px);
         --lib-game-btn-active-x: 1px;
         --lib-game-btn-active-y: 1px;
         --lib-game-btn-bg-primary: var(--ui-primary, currentColor);
@@ -104,7 +113,8 @@
         --lib-game-btn-font-size: 1rem;
         --lib-game-btn-padding: 10px 16px;
         --lib-game-btn-min-height: 44px;
-        --lib-game-btn-focus-ring: var(--ui-primary, #1976d2);
+        --lib-game-btn-focus-ring: var(--lib-focus-ring-color, var(--ui-primary, #1976d2));
+        --lib-game-ring-width: var(--lib-focus-ring-width, 2px);
         --lib-game-btn-active-x: 0;
         --lib-game-btn-active-y: 0;
         --lib-game-btn-bg-primary: var(--ui-primary, #1976d2);

@@ -78,9 +78,12 @@
         opacity: 0.12;
     }
 
+    // The library's focus-ring token set, shared with `libGameBtn` (whose
+    // ring is the same colour and width, drawn inset on `:focus`; see
+    // _game-button.scss). Unset, it is today's 2px primary ring, 2px out.
     &:focus-visible {
-        outline: 2px solid var(--ui-primary);
-        outline-offset: 2px;
+        outline: var(--lib-focus-ring-width, 2px) solid var(--lib-focus-ring-color, var(--ui-primary));
+        outline-offset: var(--lib-focus-ring-offset, 2px);
     }
 
     &:disabled,

@@ -1,4 +1,5 @@
-import { Directive, ElementRef, inject, input } from '@angular/core';
+import { Directive, input } from '@angular/core';
+import { LibButtonBaseDirective } from '../../base/lib-button/lib-button-base.directive';
 
 export type LibGameButtonVariant = 'primary' | 'secondary' | 'ghost' | 'card';
 
@@ -13,7 +14,9 @@ export type LibGameButtonVariant = 'primary' | 'secondary' | 'ghost' | 'card';
  * The states are the library's, so an app never re-styles them per component:
  * - **focus**: the game ring, on `:focus` (not `:focus-visible`) so a
  *   gamepad's programmatic `element.focus()` paints it exactly like Tab, and
- *   inset so a scrolling ancestor cannot clip it (`--lib-game-ring-*`);
+ *   inset so a scrolling ancestor cannot clip it (`--lib-game-ring-*`, whose
+ *   colour and width default to the library's `--lib-focus-ring-*`, the
+ *   token set `libBtn`'s ring reads too);
  * - **selected**: bind `[attr.aria-pressed]` on a toggle or on the picked
  *   choice of a set and it draws `--lib-game-btn-*-selected`;
  * - **disabled**: native `disabled`, or `aria-disabled="true"` for a button
@@ -22,6 +25,10 @@ export type LibGameButtonVariant = 'primary' | 'secondary' | 'ghost' | 'card';
  *   selectable cards, with the same three states;
  * - `type="button"` unless the template says otherwise, so a game button
  *   inside a form never submits it by accident.
+ *
+ * It extends `LibButtonBaseDirective`, the base `libBtn` extends too, so the
+ * two coexist: an app's `<button libBtn>` and a game panel's
+ * `<button libGameBtn>` can sit on one page.
  *
  * Put `.lib-game-focus-strong` on an overlay's root for a thicker,
  * dark-framed ring over a busy game view.
@@ -40,14 +47,11 @@ export type LibGameButtonVariant = 'primary' | 'secondary' | 'ghost' | 'card';
     host: {
         class: 'lib-game-btn',
         '[attr.data-variant]': 'variant()',
-        '[attr.type]': "type() ?? (isButton ? 'button' : null)",
     },
 })
-export class LibGameButtonDirective {
-    readonly variant = input<LibGameButtonVariant>('primary');
-    /** Defaults to "button" on a `<button>`; pass `type="submit"` to submit a form. */
-    readonly type = input<'button' | 'submit' | 'reset' | null>(null);
+export class LibGameButtonDirective extends LibButtonBaseDirective {
+    /** "button" on a `<button>`; pass `type="submit"` to submit a form. */
+    protected override readonly defaultType = 'button';
 
-    protected readonly isButton =
-        inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.tagName === 'BUTTON';
+    readonly variant = input<LibGameButtonVariant>('primary');
 }

@@ -212,8 +212,17 @@ The directive works on `<a>` elements too:
 | `[loading]` | `boolean` | `false` | Show loading spinner (via `LibBtnLoadingDirective`) |
 | `[loadingDiameter]` | `number` | global default | Spinner size override |
 | `[loadingLabel]` | `string` | — | `aria-label` while loading |
+| `type` | `'button' \| 'submit' \| 'reset' \| null` | `null` | The element's `type`; unset, a `<button>` keeps its native default (`submit` inside a form) |
 
 `exportAs: 'libBtn'`
+
+`LibBtnDirective` extends `LibButtonBaseDirective`, the base it shares with
+the game button (`libGameBtn`, which defaults `type` to `"button"` instead),
+so the two coexist on one page. Both focus rings read the library's one
+focus-ring token set: `--lib-focus-ring-color` (default `--ui-primary`),
+`--lib-focus-ring-width` (2px) and, for `libBtn`'s ring drawn outside the box,
+`--lib-focus-ring-offset` (2px). See
+[design-tokens.md](../../../../../../../guidelines/frontend/theming/design-tokens.md#focus-ring---lib-focus-ringcolorwidthoffset).
 
 Host directives applied automatically (never use directly):
 - `LibIconBtnDirective` — accessible-name validation for `appearance="icon"` buttons

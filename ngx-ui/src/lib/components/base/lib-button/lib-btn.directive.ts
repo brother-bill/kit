@@ -1,4 +1,5 @@
 import { Directive, inject, input } from '@angular/core';
+import { LibButtonBaseDirective } from './lib-button-base.directive';
 import { LibIconBtnDirective } from './lib-icon-btn.directive';
 import { LibBtnLoadingDirective } from './lib-btn-loading.directive';
 import type {
@@ -18,6 +19,9 @@ import { LIB_BUTTON_CONFIG, DEFAULT_LIB_BUTTON_CONFIG } from './lib-button.confi
  * - Accessibility validation for ALL button types
  * - Icon button accessibility via hostDirectives
  * - Respects global configuration
+ * - Extends `LibButtonBaseDirective`, the base it shares with `libGameBtn`:
+ *   `type` is an input there, and unset it stays the element's native
+ *   default (`submit` inside a form), as on a plain `<button>`
  *
  * Usage:
  * ```html
@@ -98,7 +102,9 @@ import { LIB_BUTTON_CONFIG, DEFAULT_LIB_BUTTON_CONFIG } from './lib-button.confi
         },
     ],
 })
-export class LibBtnDirective {
+export class LibBtnDirective extends LibButtonBaseDirective {
+    protected override readonly defaultType = null;
+
     private readonly config = inject(LIB_BUTTON_CONFIG, { optional: true });
 
     /**
