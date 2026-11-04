@@ -1,0 +1,103 @@
+// Coach mark — a ring around a target plus a callout. --ui-* tokens.
+
+lib-coach-mark {
+    display: none; // zero-footprint anchor; ring and panel lift into overlays
+}
+
+// The ring's pane is decoration: the page under the spotlight stays usable.
+.cdk-overlay-pane.lib-coach-mark-ring-pane {
+    pointer-events: none;
+}
+
+.lib-coach-mark__ring {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    border: 2px solid var(--ui-primary);
+
+    // The pulse: a second ring that grows out and fades. A loop, so it rides
+    // on --ui-motion-loops: reduced motion stops it (0 iterations) and leaves
+    // the static ring above, rather than a 1ms strobe.
+    &::after {
+        content: '';
+        position: absolute;
+        inset: -2px;
+        border-radius: inherit;
+        border: 2px solid var(--ui-primary);
+        opacity: 0;
+        animation: lib-coach-mark-pulse 1.6s var(--ui-motion-ease-standard) var(--ui-motion-loops);
+    }
+}
+
+// Everything outside the ring dims. A shadow, not a backdrop element, so it
+// takes no pointer events and the target stays clickable.
+.lib-coach-mark__ring--spotlight {
+    box-shadow: 0 0 0 max(100vw, 100vh) color-mix(in srgb, var(--ui-scrim) 45%, transparent);
+}
+
+@keyframes lib-coach-mark-pulse {
+    0% {
+        opacity: 0.7;
+        transform: scale(1);
+    }
+
+    100% {
+        opacity: 0;
+        transform: scale(calc(1 + 0.12 * var(--ui-motion-shift)));
+    }
+}
+
+.lib-coach-mark__panel {
+    display: none;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: max-content;
+    // Layout bounds as `max(<px>, <px/16 rem>)`, like lib-hover-card: they
+    // grow with --lib-ui-scale and the user's font, never below today's px.
+    max-width: min(max(320px, 20rem), calc(100vw - 16px));
+    padding: 0.75rem 1rem;
+    border-radius: 12px;
+    background: var(--ui-surface-container);
+    color: var(--ui-on-surface);
+    border: 1px solid var(--ui-primary);
+    box-shadow:
+        0 4px 6px -2px rgb(0 0 0 / 0.16),
+        0 12px 28px -6px rgb(0 0 0 / 0.24);
+    box-sizing: border-box;
+
+    // The app-global focus ring is near-invisible on this container surface
+    // (WCAG 2.4.11); use the primary ring, as lib-hover-card does.
+    :focus-visible {
+        outline: 2px solid var(--ui-primary);
+        outline-offset: 2px;
+        box-shadow: none;
+    }
+}
+
+.lib-coach-mark__panel--open {
+    display: flex;
+}
+
+.lib-coach-mark__label {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.lib-coach-mark__body:empty {
+    display: none;
+}
+
+.lib-coach-mark__body {
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ui-on-surface-variant);
+}
+
+.lib-coach-mark__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
