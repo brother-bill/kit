@@ -1,58 +1,79 @@
 /**
  * ESLint Rule: prefer-lib-btn
  *
- * Suggests using libBtn directive instead of plain Material buttons
- * for consistency across the application.
+ * Flags any raw `<button>`: one that carries no ngx-ui button directive, so it
+ * is styled (and made accessible) by hand. `libBtn` gives it the shared
+ * variants, focus ring, loading state and the icon-button name check; the
+ * other allowed directives are ngx-ui parts that own a button's look in their
+ * own context (a pill-select trigger, an alert banner's action, a list row).
+ *
+ * No autofix: switching a hand-styled button to `libBtn` changes how it looks,
+ * so someone has to pick its `appearance` and variant.
  *
  * @example
- * // Suggestion
- * <button mat-button>Click me</button>
+ * // Bad
+ * <button type="button" class="my-btn" (click)="save()">Save</button>
  *
- * // Preferred
- * <button mat-button libBtn>Click me</button>
+ * // Good
+ * <button libBtn appearance="filled" type="button" (click)="save()">Save</button>
  */
+
+import { hasAnyAttr } from './template-utils.mjs';
+
+/**
+ * ngx-ui directives that own a `<button>`'s styling. A behaviour-only
+ * directive (`libTooltip`, `libDialogClose`, `libRovingToolbarItem`) does not
+ * count: the button under it is still hand-styled.
+ */
+export const LIB_BUTTON_DIRECTIVES = [
+    'libBtn',
+    'libGameBtn',
+    'libPillSelectTrigger',
+    'libPillTreeTrigger',
+    'libDateRangeSelectTrigger',
+    'libAlertAction',
+    'libInputClear',
+    'libListItem',
+    'libGameMenuItem',
+];
 
 export default {
     meta: {
         type: 'suggestion',
         docs: {
-            description: 'Prefer libBtn directive for consistent button styling',
+            description:
+                'Disallow raw <button> elements; use libBtn or another ngx-ui button directive',
             category: 'Best Practices',
-            recommended: false, // Optional rule
+            recommended: true,
         },
         messages: {
-            preferLibBtn:
-                'Consider adding libBtn directive for consistent styling across the application.',
+            rawButton:
+                'Raw <button>: add libBtn (with an appearance and variant), or the ngx-ui directive that owns this kind of button.',
         },
-        schema: [],
-        hasSuggestions: true,
+        schema: [
+            {
+                type: 'object',
+                properties: {
+                    // Extra attribute names that make a button not raw, for an
+                    // app's own button directive.
+                    allow: {
+                        type: 'array',
+                        items: { type: 'string' },
+                        uniqueItems: true,
+                    },
+                },
+                additionalProperties: false,
+            },
+        ],
     },
 
     create(context) {
+        const allowed = [...LIB_BUTTON_DIRECTIVES, ...(context.options[0]?.allow ?? [])];
+
         return {
             'Element[name="button"]'(node) {
-                const hasMatButton =
-                    node.attributes?.some(
-                        attr => attr.name === 'mat-button' || attr.name === 'mat-icon-button',
-                    ) ?? false;
-                const hasLibBtn = node.attributes?.some(attr => attr.name === 'libBtn') ?? false;
-
-                if (hasMatButton && !hasLibBtn) {
-                    context.report({
-                        node,
-                        messageId: 'preferLibBtn',
-                        suggest: [
-                            {
-                                desc: 'Add libBtn directive',
-                                fix(fixer) {
-                                    // This would need proper implementation based on AST
-                                    // For now, just report
-                                    return null;
-                                },
-                            },
-                        ],
-                    });
-                }
+                if (hasAnyAttr(node, allowed)) return;
+                context.report({ node, messageId: 'rawButton' });
             },
         };
     },
