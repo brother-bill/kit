@@ -497,9 +497,10 @@
 
 .day-all-projected .day-button {
     // The ring is the shape half of the signal: a day made only of
-    // predictions is drawn, not filled in.
-    box-shadow: inset 0 0 0 1px
-        color-mix(in srgb, var(--calendar-projected-color) 55%, transparent);
+    // predictions is drawn, not filled in. The token at full strength: it
+    // is paired with the cell for text (4.5:1), so as a mark it clears the
+    // 3:1 non-text bar too. A 55% mix fell to 2.4:1 on a light cell.
+    box-shadow: inset 0 0 0 1px var(--calendar-projected-color);
 
     :is(.day-number, .day-inflow, .day-outflow, .day-net, .day-net--up, .day-net--down) {
         color: var(--calendar-projected-color);
@@ -659,19 +660,26 @@
 }
 
 // ============================================
-// Fit mode: square days sized from the width
+// Fit mode: the whole month on screen
 // ============================================
-// Every day cell is a square whose side is a seventh of the grid's width, so
-// the week row is as tall as a column is wide. A month block is its measured
-// header plus one row per week it has (four, five or six): never padded to a
-// fixed height, never clipped, and the gap between months closes up. Both
-// sizes arrive per block as custom properties from the component
-// (`--calendar-fit-row-height`, `--calendar-fit-block-height`), which also
-// hands them to the scroll strategy, so the DOM and the scroll arithmetic
-// agree to the pixel. A block taller than the viewport scrolls; its rows are
-// never stretched or squeezed to fit.
+// The scroll viewport's height is shared by six week rows (the longest a
+// month gets), so any month is on screen whole. A row is never shorter than
+// 3rem (the one-line rung: the amounts stay legible; a viewport too short for
+// six of those scrolls instead) and never taller than a column is wide, so a
+// day is square or wider than tall. A month block is its measured header plus
+// one row per week it has (four, five or six): never padded, never clipped,
+// and the gap between months closes up. Both sizes arrive per block as custom
+// properties from the component (`--calendar-fit-row-height`,
+// `--calendar-fit-block-height`), which also hands them to the scroll
+// strategy, so the DOM and the scroll arithmetic agree to the pixel.
 .lib-grid-calendar--fit {
     --calendar-month-gap: 0px;
+
+    // Wide screens: the grid stops growing at 72rem and centres, so the days
+    // stay closer to square than to strips (the height share sets the rows,
+    // not the width). A host wanting another cap sets the token.
+    max-width: var(--calendar-fit-max-width, 72rem);
+    margin-inline: auto;
 
     // The per-day amounts: never under label-large (0.875rem) at any
     // viewport width, never over title-medium (1rem) — title-large (1.375rem)
@@ -685,10 +693,10 @@
     //            amount), from the floor up to title-medium; the breakdown
     //            is in the tooltip. One larger line beats two small ones;
     //   < 3rem   the day number and a net-direction dot.
-    // The row is the cell side, so these are width rungs: a 390px phone sits
-    // on the one-line rung, a desktop grid on roomy; the dot needs a grid
-    // under about 23rem wide. Everything in rem: the ladder follows the root
-    // font size.
+    // The row is the height share, floored at 3rem, so a short viewport sits
+    // on the one-line rung and a tall one on roomy; a 390px phone's columns
+    // cap it on the one-line rung, and the dot needs a grid under about 23rem
+    // wide. Everything in rem: the ladder follows the root font size.
     --calendar-amount-floor: var(--ui-label-large-size);
     --calendar-amount-ceiling: var(--ui-title-medium-size);
 
@@ -712,7 +720,7 @@
     }
 
     // Buttons AND placeholders: the row height is set explicitly (the cell
-    // gap narrower than the column, so the button is square), rather than by
+    // gap shorter than the row; the column sets the width), rather than by
     // `aspect-ratio`, which would let a sub-pixel column width round a row
     // up and push the sixth week out of the block. Border-box for both: the
     // placeholder is content-box with 0.5rem of padding, and an explicit

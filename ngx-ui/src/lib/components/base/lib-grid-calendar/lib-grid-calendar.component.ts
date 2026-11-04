@@ -83,10 +83,12 @@ const WRAPPER_PADDING_RIGHT_PX = 8;
 /**
  * Fit-mode row thresholds, in rem so they follow the root font size the same
  * way the amounts' CSS sizes do (the ladder is drawn in the stylesheet's fit
- * section). They are applied to the CELL size: in fit mode a day is square,
- * so the row is as tall as a column is wide and the thresholds are width
- * rungs in disguise (a 390px phone lands on compact, a wide desktop on
- * roomy). The fit-mode cell chrome is 0.6875rem: 0.4375rem of vertical
+ * section). They are applied to the ROW height, which in fit mode is the
+ * viewport's height shared by six weeks, floored at `FIT_MIN_ROW_REM` and
+ * never more than a column is wide (`fitRowFor`): a short laptop viewport
+ * lands on compact, a tall desktop on roomy, a 390px phone on compact (its
+ * columns are narrower than its height share). The fit-mode cell chrome is
+ * 0.6875rem: 0.4375rem of vertical
  * button padding, 0.125rem of day-data padding, the 0.125rem cell gap. The
  * day number is 0.3 × the row, capped at 1.5rem; an amount line is 1.25 ×
  * its size.
@@ -106,11 +108,28 @@ const FIT_COMPACT_ROW_REM = 5;
 const FIT_TINY_ROW_REM = 3;
 
 /**
+ * Fit mode's row floor: the height share never squeezes a row under the
+ * one-line rung, so the ± net stays at a readable size. When even six rows
+ * at the floor outgrow the viewport, the month scrolls a little instead.
+ * A column narrower than this (a phone under about 23rem) still wins: the
+ * row is never taller than a column is wide.
+ */
+const FIT_MIN_ROW_REM = FIT_TINY_ROW_REM;
+
+/**
+ * The weeks fit mode makes room for: the longest a month gets. Every block
+ * shares the viewport's height between six rows, so any month — four, five
+ * or six weeks — is on screen whole, and every month's rows are the same
+ * height.
+ */
+const FIT_WEEKS = 6;
+
+/**
  * Fit mode's horizontal chrome, mirroring the stylesheet: the virtual-scroll
  * content wrapper's `--spacing-md` (1rem) left and `--spacing-sm` (0.5rem)
  * right padding. The 2px `--calendar-cell-gap` needs no term here: it is
- * taken off the button's width AND height by the stylesheet, so the row is
- * the column and the button inside it is square.
+ * taken off the button's width AND height by the stylesheet, so a row as
+ * tall as its column makes a square button and a shorter one a wider one.
  */
 const FIT_WRAPPER_PADDING_REM = 1.5;
 
@@ -122,6 +141,19 @@ const FIT_WRAPPER_PADDING_REM = 1.5;
  * first frame.
  */
 const FIT_MONTH_HEADER_REM = 4.3;
+
+/**
+ * Fit mode's week row height, in whole px: the height under the month header
+ * shared by `FIT_WEEKS` rows, never under `FIT_MIN_ROW_REM` (a viewport too
+ * short for that scrolls instead of shrinking the amounts) and never over a
+ * column's width (a phone's narrow columns keep their rung; a day is never
+ * taller than it is wide).
+ */
+function fitRowFor(column: number, heightUnderHeader: number, rootPx: number): number {
+    const share = Math.floor(heightUnderHeader / FIT_WEEKS);
+    const floor = Math.ceil(FIT_MIN_ROW_REM * rootPx);
+    return Math.min(column, Math.max(floor, share));
+}
 
 /**
  * Accessible, infinitely scrollable calendar grid component.
@@ -252,23 +284,26 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     readonly weekRowHeight = input<number>(DEFAULT_WEEK_ROW_HEIGHT);
 
     /**
-     * FIT MODE: SQUARE DAYS SIZED FROM THE WIDTH. Every day cell is a square
-     * whose side is a seventh of the grid's width, so a month block is its
-     * measured header plus one cell-height per week it has (four, five or
-     * six) and no month is ever padded or clipped to a fixed height. The
-     * amounts follow the cell through the compact/tiny/roomy rungs
-     * (`FIT_*_ROW_REM`), the gaps between months close up, and the scroll
-     * settles on a month edge when a whole block fits the viewport. A block
-     * taller than the viewport simply scrolls; its rows are never squeezed.
+     * FIT MODE: THE WHOLE MONTH ON SCREEN. The scroll viewport's height is
+     * shared by six week rows (the longest month), so a month of any length
+     * is visible whole without scrolling inside it; a month block is its
+     * measured header plus one row per week it has. A row is never shorter
+     * than `FIT_MIN_ROW_REM` (the amounts stay legible; a viewport too short
+     * for six of those scrolls instead) and never taller than a column is
+     * wide, so days are as wide as they are tall or wider. The amounts follow
+     * the row through the compact/tiny/roomy rungs (`FIT_*_ROW_REM`), the
+     * gaps between months close up, and the scroll settles on a month edge.
+     * The grid's width is capped (`--calendar-fit-max-width`) and centred,
+     * so a wide screen does not stretch the days into strips.
      */
     readonly fitMonth = input<boolean>(false);
 
     /**
-     * Fit mode's cell side in px — the week row height, and the width of a
-     * column — derived from the viewport's width in
-     * `calculateHeightsFromWidth`. Zero until the viewport has been measured.
+     * Fit mode's week row height in px, from the viewport's height and width
+     * in `calculateHeightsFromWidth` (`fitRowFor`). Zero until the viewport
+     * has been measured.
      */
-    protected readonly fitCellSize = signal(0);
+    protected readonly fitRowSize = signal(0);
 
     /**
      * Fit mode's month header height in px: the distance from a block's top
@@ -289,11 +324,11 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     );
 
     /**
-     * Row height for a month in fit mode: the cell side, the same for every
-     * month (the argument is kept so the template reads per block).
+     * Row height for a month in fit mode: the same for every month (the
+     * argument is kept so the template reads per block).
      */
     protected fitRowHeight(_month: CalendarMonthBlock): number {
-        return this.fitCellSize();
+        return this.fitRowSize();
     }
 
     /**
@@ -302,7 +337,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
      * estimate, so the DOM and the scroll arithmetic agree to the pixel.
      */
     protected fitBlockHeight(month: CalendarMonthBlock): number {
-        return this.fitHeaderHeight() + month.weeks.length * this.fitCellSize();
+        return this.fitHeaderHeight() + month.weeks.length * this.fitRowSize();
     }
 
     /**
@@ -327,8 +362,9 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     /**
      * Fit mode with rows too short for even the net at the readable floor:
      * the number and a net-direction dot, amounts in tooltip + aria-label.
-     * With square cells this is a narrow-viewport rung: a column under
-     * `FIT_TINY_ROW_REM` wide is a grid under about 23rem wide.
+     * The row floor keeps the height share out of this rung, so it is a
+     * narrow-viewport one: a column under `FIT_TINY_ROW_REM` wide is a grid
+     * under about 23rem wide.
      */
     protected fitTiny(month: CalendarMonthBlock): boolean {
         return this.fitMonth() && this.fitRowHeight(month) < FIT_TINY_ROW_REM * this.rootFontPx();
@@ -490,7 +526,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
 
     /**
      * Fit mode: land on a month edge once the scrolling stops. Blocks are
-     * header + weeks × cell, so their edges come from the strategy's
+     * header + weeks × row, so their edges come from the strategy's
      * offset↔index lookups rather than a division; a smooth scrollToIndex
      * takes the viewport to the top of the month under its middle. Done here
      * rather than with CSS scroll-snap, which fought the virtual scroller's
@@ -499,7 +535,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     private snapToMonth(): void {
         const viewport = this.virtualViewport();
         const directive = this.virtualScrollDirective();
-        if (!viewport || !directive || !this.fitCellSize() || !this.isReady()) return;
+        if (!viewport || !directive || !this.fitRowSize() || !this.isReady()) return;
         const index = this.fitMonthIndexAtViewportMiddle();
         const blocks = this.monthBlocks();
         if (index < 0 || !blocks[index]) return;
@@ -508,11 +544,10 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         // last one it processed, so the final event of a smooth scroll can
         // go unreported and leave the label on a month the grid has left.
         this.currentVisibleMonth.set(blocks[index].date);
-        // A block taller than the viewport scrolls internally (square cells on
-        // a wide grid make a six-week month taller than most viewports), and
-        // snapping to its top edge would yank the bottom rows back out of
-        // reach — so the snap stands down and the viewport stays where the
-        // user, or a focused day, left it.
+        // A block taller than the viewport scrolls internally (a viewport too
+        // short for six rows at the floor), and snapping to its top edge would
+        // yank the bottom rows back out of reach — so the snap stands down and
+        // the viewport stays where the user, or a focused day, left it.
         const viewportSize = viewport.getViewportSize();
         if (directive.getMonthHeight(index) > viewportSize + 2) return;
         // A block that fits is top-aligned: its header lands at the top.
@@ -1302,7 +1337,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
                 // month behind the grid. The midpoint form stays right when a
                 // six-week block outgrows the viewport.
                 const fitIndex =
-                    this.fitMonth() && this.fitCellSize() ? this.fitMonthIndexAtViewportMiddle() : -1;
+                    this.fitMonth() && this.fitRowSize() ? this.fitMonthIndexAtViewportMiddle() : -1;
                 const index = fitIndex >= 0 ? fitIndex : emitted;
                 if (index >= 0 && index < blocks.length) {
                     const visibleMonth = blocks[index];
@@ -1432,30 +1467,36 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
 
     /**
      * Setup ResizeObserver to recalculate heights when calendar resizes.
-     * Cell heights change with width due to aspect-ratio: 1.
+     * Both modes size their rows from the width (scrolling mode's square
+     * cells, fit mode's column cap); fit mode shares the height too.
      */
     private setupResizeObserver(): void {
         const viewport = this.virtualViewport();
         if (!viewport) return;
 
         let lastWidth = 0;
+        let lastHeight = 0;
 
         this.resizeObserver = new ResizeObserver(entries => {
             const entry = entries[0];
 
             const currentWidth = entry.contentRect.width;
+            const currentHeight = entry.contentRect.height;
 
-            // Only recalculate if width changed significantly (more than 10px).
-            // Both modes size their rows from the width — fit mode's cells are
-            // square — so the height never asks for a recalculation. A fluid
-            // root font size changes with the width too, and this re-measures
-            // the month header along with it.
-            if (Math.abs(currentWidth - lastWidth) > 10) {
+            // Only recalculate if width changed significantly (more than
+            // 10px), or, in fit mode, the height at all: six rows share it,
+            // so a pixel of height is a sixth of a pixel of row. A fluid root
+            // font size changes with the width too, and this re-measures the
+            // month header along with it.
+            const heightChanged = this.fitMonth() && Math.abs(currentHeight - lastHeight) > 1;
+            if (Math.abs(currentWidth - lastWidth) > 10 || heightChanged) {
                 lastWidth = currentWidth;
+                lastHeight = currentHeight;
 
                 if (this.debugMode()) {
                     console.info('[LibGridCalendar] resize detected, recalculating heights', {
                         width: currentWidth,
+                        height: currentHeight,
                     });
                 }
 
@@ -1652,24 +1693,24 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         const rootChanged = directive.setRootFontPx(rootPx);
 
         if (this.fitMonth()) {
-            // Fit mode: square cells. The grid is the viewport's content width
-            // (clientWidth already leaves out the classic scrollbar the
-            // stylesheet draws — subtracting it again would make every row a
-            // pixel shorter than its column) less the wrapper's rem paddings;
-            // a seventh of that, floored, is the row height, and the button
-            // inside — a cell gap narrower and a cell gap shorter — is square.
-            // The strategy gets the measured header, that row height and no
-            // month gap, so a block is header + weeks × cell exactly.
+            // Fit mode: six rows share the viewport's height under the
+            // measured header, floored at the readable minimum and capped at
+            // a column's width (`fitRowFor`). The column is the viewport's
+            // content width (clientWidth already leaves out the classic
+            // scrollbar the stylesheet draws) less the wrapper's rem
+            // paddings, a seventh of it, floored. The strategy gets the
+            // header, that row height and no month gap, so a block is
+            // header + weeks × row exactly.
             const gridWidth = element.clientWidth - FIT_WRAPPER_PADDING_REM * rootPx;
-            const cell = Math.floor(gridWidth / DAYS_PER_WEEK);
+            const column = Math.floor(gridWidth / DAYS_PER_WEEK);
             // Not laid out yet (a hidden tab, a zero-width host): keep the
             // last good sizes rather than collapsing every block to nothing,
             // handing them back to the strategy if a root change reset it.
-            if (cell <= 0) {
-                if (rootChanged && this.fitCellSize()) {
+            if (column <= 0) {
+                if (rootChanged && this.fitRowSize()) {
                     directive.updateConfig({
                         monthHeaderHeight: this.fitHeaderHeight(),
-                        weekRowHeight: this.fitCellSize(),
+                        weekRowHeight: this.fitRowSize(),
                         monthPadding: 0,
                     });
                 }
@@ -1677,14 +1718,15 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
             }
 
             const header = this.measureFitHeaderHeight(element, rootPx);
-            if (!rootChanged && cell === this.fitCellSize() && header === this.fitHeaderHeight()) {
+            const row = fitRowFor(column, element.clientHeight - header, rootPx);
+            if (!rootChanged && row === this.fitRowSize() && header === this.fitHeaderHeight()) {
                 return;
             }
-            this.fitCellSize.set(cell);
+            this.fitRowSize.set(row);
             this.fitHeaderHeight.set(header);
             directive.updateConfig({
                 monthHeaderHeight: header,
-                weekRowHeight: cell,
+                weekRowHeight: row,
                 monthPadding: 0,
             });
             return;

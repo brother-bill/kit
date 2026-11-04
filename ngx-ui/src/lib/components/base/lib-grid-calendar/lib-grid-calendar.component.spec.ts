@@ -310,13 +310,14 @@ describe('LibGridCalendarComponent (selection and fit sizing)', () => {
     });
 
     /**
-     * Fit mode: the cell is a seventh of the grid's width — the viewport's
-     * clientWidth less the wrapper's 1.5rem of padding, at the 16px root jsdom
-     * reports — floored, whatever the height is. The rungs follow the cell:
-     * 390px is a phone (52px cells: compact, one line); 900px (125px) and
-     * 2200px (310px) are desktops, past the 6rem roomy rung.
+     * Fit mode: six rows share the viewport's height under the month header,
+     * floored at 3rem (48px at the 16px root jsdom reports) and capped at a
+     * column — the viewport's clientWidth less the wrapper's 1.5rem of
+     * padding, a seventh, floored. The rungs follow the row.
      */
-    const fitCell = (clientWidth: number): number => Math.floor((clientWidth - 1.5 * 16) / 7);
+    const fitColumn = (clientWidth: number): number => Math.floor((clientWidth - 1.5 * 16) / 7);
+    const fitRow = (clientWidth: number, clientHeight: number, header: number): number =>
+        Math.min(fitColumn(clientWidth), Math.max(48, Math.floor((clientHeight - header) / 6)));
 
     function fitFixture(clientWidth: number, clientHeight: number) {
         const fixture = calendarFixture(true);
@@ -328,39 +329,50 @@ describe('LibGridCalendarComponent (selection and fit sizing)', () => {
         return { fixture, calendar, element };
     }
 
+    // [width, height, row, compact, tiny, roomy]. With the 69px header
+    // estimate: a short 900px-wide viewport is held at the 48px floor; a
+    // 1100 × 600 laptop shares 88px rows (two lines, not roomy); a tall one
+    // is capped at the column (125px, roomy); a 390px phone is capped at its
+    // 52px column however tall, and a short phone floors at 48; a 2200px
+    // monitor 480px tall gets 68px rows (one line) — wider than tall.
     it.each([
-        [900, 164, false, false, true],
-        [900, 2000, false, false, true],
-        [390, 844, true, false, false],
-        [390, 300, true, false, false],
-        [2200, 480, false, false, true],
-        [2200, 1400, false, false, true],
+        [900, 164, 48, true, false, false],
+        [1100, 600, 88, false, false, false],
+        [900, 2000, 125, false, false, true],
+        [390, 844, 52, true, false, false],
+        [390, 300, 48, true, false, false],
+        [2200, 480, 68, true, false, false],
+        [2200, 1400, 221, false, false, true],
     ])(
-        'sizes square cells from a %ipx-wide viewport, whatever its height (%i)',
-        (width, height, compact, tiny, roomy) => {
+        'shares a %ipx × %ipx viewport between six rows of %ipx, never taller than a column',
+        (width, height, row, compact, tiny, roomy) => {
             const { calendar } = fitFixture(width, height);
-            const cell = fitCell(width);
             const months = calendar.monthBlocks().filter(month => !month.isBuffer);
             expect(months.map(month => month.weeks.length)).toEqual([6, 5]);
             // No header rendered yet in jsdom's zero-size layout: the rem
             // estimate stands in, rounded up.
             const header = Math.ceil(4.3 * 16);
             expect(calendar['fitHeaderHeight']()).toBe(header);
+            expect(fitRow(width, height, header)).toBe(row);
+            expect(row).toBeLessThanOrEqual(fitColumn(width));
             for (const month of months) {
-                expect(calendar['fitRowHeight'](month)).toBe(cell);
-                expect(calendar['fitBlockHeight'](month)).toBe(header + month.weeks.length * cell);
+                expect(calendar['fitRowHeight'](month)).toBe(row);
+                expect(calendar['fitBlockHeight'](month)).toBe(header + month.weeks.length * row);
                 expect(calendar['fitCompact'](month)).toBe(compact);
                 expect(calendar['fitTiny'](month)).toBe(tiny);
                 expect(calendar['fitRoomy'](month)).toBe(roomy);
             }
+            // The whole six-week month is on screen unless the floor held
+            // the rows up.
+            if (row > 48) expect(header + 6 * row).toBeLessThanOrEqual(height);
             // And the strategy scrolls by the same numbers.
             const directive = calendar['virtualScrollDirective']()!;
             const [six, five] = months;
             const sixIndex = calendar.monthBlocks().indexOf(six);
-            expect(directive.getMonthHeight(sixIndex)).toBe(header + 6 * cell);
-            expect(directive.getMonthHeight(sixIndex + 1)).toBe(header + 5 * cell);
+            expect(directive.getMonthHeight(sixIndex)).toBe(header + 6 * row);
+            expect(directive.getMonthHeight(sixIndex + 1)).toBe(header + 5 * row);
             expect(directive.getOffsetForIndex(sixIndex + 1) - directive.getOffsetForIndex(sixIndex)).toBe(
-                header + 6 * cell,
+                header + 6 * row,
             );
             expect(five.weeks.length).toBe(5);
         },
@@ -383,7 +395,9 @@ describe('LibGridCalendarComponent (selection and fit sizing)', () => {
 
         calendar['calculateHeightsFromWidth']();
 
-        const cell = fitCell(900);
+        // The measured header is what the height is shared under: (600 − 72) / 6.
+        const cell = fitRow(900, 600, 72);
+        expect(cell).toBe(88);
         expect(calendar['fitHeaderHeight']()).toBe(72);
         const [six] = calendar.monthBlocks().filter(month => !month.isBuffer);
         expect(calendar['fitBlockHeight'](six)).toBe(72 + 6 * cell);
@@ -405,8 +419,10 @@ describe('LibGridCalendarComponent (selection and fit sizing)', () => {
         const { calendar } = fitFixture(900, 1000);
         const directive = calendar['virtualScrollDirective']()!;
         const viewport = calendar['virtualViewport']()!;
-        const cell = fitCell(900);
         const header = Math.ceil(4.3 * 16);
+        // Tall enough that the column caps the row.
+        const cell = fitRow(900, 1000, header);
+        expect(cell).toBe(fitColumn(900));
         const six = header + 6 * cell;
         const five = header + 5 * cell;
         expect(calendar.monthBlocks().map(month => month.weeks.length)).toEqual([5, 6, 5, 5]);
@@ -544,8 +560,8 @@ describe('LibGridCalendarComponent (root font size)', () => {
     });
 
     /**
-     * 700px wide: at a 16px root the cell is (700 − 24) / 7 → 96px, exactly
-     * the 6rem roomy rung. At 20px (a 1.25 scale) the wrapper's 1.5rem is
+     * 700 × 800: tall enough that the column caps the row. At a 16px root
+     * the row is (700 − 24) / 7 → 96px, exactly the 6rem roomy rung. At 20px (a 1.25 scale) the wrapper's 1.5rem is
      * 30px, the cell (700 − 30) / 7 → 95px, and the rungs are 120 / 100 / 60:
      * under 5rem, so compact — one line — and no longer roomy.
      */
@@ -553,7 +569,7 @@ describe('LibGridCalendarComponent (root font size)', () => {
         create(true, 700);
         await settle();
         const [six, five] = calendar.monthBlocks().filter(month => !month.isBuffer);
-        expect(calendar['fitCellSize']()).toBe(96);
+        expect(calendar['fitRowSize']()).toBe(96);
         expect(calendar['fitHeaderHeight']()).toBe(Math.ceil(4.3 * 16));
         expect(calendar['fitRoomy'](six)).toBe(true);
         expect(calendar['fitCompact'](six)).toBe(false);
@@ -561,7 +577,7 @@ describe('LibGridCalendarComponent (root font size)', () => {
         rootFontPx.set(20);
         await settle();
 
-        expect(calendar['fitCellSize']()).toBe(95);
+        expect(calendar['fitRowSize']()).toBe(95);
         expect(calendar['fitHeaderHeight']()).toBe(Math.ceil(4.3 * 20));
         expect(calendar['fitRoomy'](six)).toBe(false);
         expect(calendar['fitCompact'](six)).toBe(true);
@@ -608,7 +624,7 @@ describe('LibGridCalendarComponent (root font size)', () => {
         await settle();
 
         expect(directive.rootFontPx).toBe(20);
-        expect(calendar['fitCellSize']()).toBe(96);
+        expect(calendar['fitRowSize']()).toBe(96);
         expect(directive.getMonthHeight(six)).toBe(header + 6 * 96);
     });
 
@@ -637,7 +653,7 @@ describe('LibGridCalendarComponent (root font size)', () => {
         rootFontPx.set(18);
         await settle();
 
-        expect(calendar['fitCellSize']()).toBe(95);
+        expect(calendar['fitRowSize']()).toBe(95);
         expect(calendar['virtualScrollDirective']()!.rootFontPx).toBe(20);
     });
 });

@@ -402,6 +402,23 @@ function buildScheme(seedHex, opts, isDark, contrast) {
     });
 }
 
+// An app may move a role to another tone of the palette it already comes from
+// (`"tones": { "dark": { "on-surface": 96 } }` in its config): the hue and
+// chroma stay the palette's, so the look holds, and the result goes through
+// the same contrast gate as every other role. Standard contrast only — the
+// high-contrast axis keeps mcu's contrast-1.0 roles. tt-budget uses it to lift
+// its dark-mode text towards white without turning on high contrast.
+function applyTones(out, scheme, tones, modeName) {
+    for (const [token, tone] of Object.entries(tones ?? {})) {
+        const role = ROLES.find(r => kebab(r) === token);
+        if (!role) throw new Error(`tones.${modeName}: "${token}" is not a colour role (one of: ${ROLES.map(kebab).join(', ')})`);
+        if (typeof tone !== 'number' || tone < 0 || tone > 100) {
+            throw new Error(`tones.${modeName}.${token}: ${tone} is not a tone from 0 to 100`);
+        }
+        out[token] = hexFromArgb(MaterialDynamicColors[role].palette(scheme).tone(tone));
+    }
+}
+
 function colorsFor(isDark, cfg, contrastOverride) {
     const contrast = contrastOverride ?? cfg.contrast ?? 0;
     const scheme = buildScheme(cfg.seed, cfg, isDark, contrast);
@@ -415,6 +432,10 @@ function colorsFor(isDark, cfg, contrastOverride) {
     }
     // Hand-authored semantics follow the contrast axis like the mcu roles do.
     const hc = contrast >= 1;
+    if (!hc) {
+        const mode = isDark ? 'dark' : 'light';
+        applyTones(out, scheme, cfg.tones?.[mode], mode);
+    }
     Object.assign(out, SEMANTIC[isDark ? (hc ? 'darkHc' : 'dark') : hc ? 'lightHc' : 'light']);
     return out;
 }

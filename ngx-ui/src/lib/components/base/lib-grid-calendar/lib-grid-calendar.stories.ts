@@ -213,6 +213,9 @@ const FIT_ROOMY_REM = 6;
 const FIT_COMPACT_REM = 5;
 const FIT_TINY_REM = 3;
 
+/** The fit-mode row floor, in rem — the component's FIT_MIN_ROW_REM. */
+const FIT_MIN_ROW_REM = 3;
+
 /**
  * The proof for fit mode, shared by every fit story (VRT is off for this
  * component — the "today" highlight changes the pixels daily — so the play
@@ -220,23 +223,28 @@ const FIT_TINY_REM = 3;
  * scroll, then, for the six-week August block (and September's five-week one
  * when it is rendered):
  *
- * - the cell is the width formula — a seventh of the viewport's content
- *   width less the wrapper's 1.5rem of padding, floored;
- * - every `.day-button` is square, to the pixel;
+ * - the row is the height formula — the viewport's height under the
+ *   measured month header shared by six rows, floored, never under 3rem and
+ *   never over a column (a seventh of the viewport's content width less the
+ *   wrapper's 1.5rem of padding, floored);
+ * - every `.day-button` is as wide as its column and a row tall: square or
+ *   wider, never taller than wide;
  * - every week row's bottom edge sits inside its month block (the sixth
  *   included), and the block's bottom is inside the viewport's scroll range,
  *   so it can be reached;
- * - the compact / tiny / roomy rung the cells render in is the one the cell
- *   size earns.
+ * - unless the floor held the rows up, the six-week block fits the viewport:
+ *   the whole month is on screen;
+ * - the compact / tiny / roomy rung the cells render in is the one the row
+ *   earns.
  *
  * `viewportWidth` is the pinned story viewport to wait for (null for a story
- * on the runner's default). Returns the cell size, for the story's own
- * assertions.
+ * on the runner's default). Returns the row height and whether the six-week
+ * month fits, for the story's own assertions.
  */
-async function expectSquareFit(
+async function expectFit(
     canvasElement: HTMLElement,
     viewportWidth: number | null,
-): Promise<number> {
+): Promise<{ row: number; fits: boolean }> {
     const { expect, waitFor } = await import('storybook/test');
     if (viewportWidth !== null) await waitFor(() => expect(window.innerWidth).toBe(viewportWidth));
     await waitFor(async () => {
@@ -246,47 +254,57 @@ async function expectSquareFit(
     });
     const viewport = canvasElement.querySelector<HTMLElement>('.lib-grid-calendar-scroll-container')!;
     const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    let cell = 0;
+    let row = 0;
+    let fits = false;
     await waitFor(async () => {
         const august = canvasElement.querySelector<HTMLElement>('[data-month-key="2026-08"]');
         await expect(august).toBeTruthy();
         const september = canvasElement.querySelector<HTMLElement>('[data-month-key="2026-09"]');
         const blocks = [august!, ...(september ? [september] : [])];
         const column = (viewport.clientWidth - 1.5 * rootPx) / 7;
-        cell = Math.floor(column);
-        await expect(cell).toBeGreaterThan(0);
+        const header = Math.ceil(
+            august!.querySelector<HTMLElement>('.month-grid')!.getBoundingClientRect().top -
+                august!.getBoundingClientRect().top,
+        );
+        const floor = Math.ceil(FIT_MIN_ROW_REM * rootPx);
+        const share = Math.floor((viewport.clientHeight - header) / 6);
+        row = Math.min(Math.floor(column), Math.max(floor, share));
+        fits = header + 6 * row <= viewport.clientHeight;
+        await expect(row).toBeGreaterThan(0);
         const viewportRect = viewport.getBoundingClientRect();
         for (const [index, block] of blocks.entries()) {
             const rows = Array.from(block.querySelectorAll<HTMLElement>('tr'));
             await expect(rows.length).toBe(index === 0 ? 6 : 5);
-            await expect(parseFloat(block.style.getPropertyValue('--calendar-fit-row-height'))).toBe(cell);
+            await expect(parseFloat(block.style.getPropertyValue('--calendar-fit-row-height'))).toBe(row);
             const blockRect = block.getBoundingClientRect();
-            // Header + weeks × cell, and nothing clipped: the last row ends
+            // Header + weeks × row, and nothing clipped: the last row ends
             // inside the block.
-            for (const row of rows) {
-                await expect(row.getBoundingClientRect().height).toBeCloseTo(cell, 0);
-                await expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(blockRect.bottom + 0.5);
+            for (const tr of rows) {
+                await expect(tr.getBoundingClientRect().height).toBeCloseTo(row, 0);
+                await expect(tr.getBoundingClientRect().bottom).toBeLessThanOrEqual(blockRect.bottom + 0.5);
             }
             await expect(rows[rows.length - 1].getBoundingClientRect().bottom).toBeGreaterThan(
-                blockRect.bottom - cell,
+                blockRect.bottom - row,
             );
             // Reachable: the block's bottom is within the scrollable content.
             const bottomInContent = blockRect.bottom - viewportRect.top + viewport.scrollTop;
             await expect(bottomInContent).toBeLessThanOrEqual(viewport.scrollHeight + 0.5);
-            // Square days, up to the row height's floor: a day is its
-            // column's width wide and the floored cell tall, so it is wider
-            // by the fraction the floor dropped (0.96px at a 17.5px root).
+            // The whole month on screen, whenever the floor allows it.
+            if (fits) await expect(blockRect.height).toBeLessThanOrEqual(viewport.clientHeight + 0.5);
+            // A day is its column wide and its row tall (each less the 2px
+            // cell gap): square at most, wider than tall otherwise.
             const buttons = Array.from(block.querySelectorAll<HTMLElement>('.day-button'));
             await expect(buttons.length).toBeGreaterThan(27);
             for (const button of buttons) {
                 const rect = button.getBoundingClientRect();
-                await expect(rect.width - rect.height).toBeCloseTo(column - cell, 0);
-                await expect(rect.height).toBeCloseTo(cell - 2, 0);
+                await expect(rect.height).toBeCloseTo(row - 2, 0);
+                await expect(rect.width - rect.height).toBeCloseTo(column - row, 0);
+                await expect(rect.width).toBeGreaterThanOrEqual(rect.height - 0.5);
             }
-            // The rung follows the cell.
-            const roomy = cell >= FIT_ROOMY_REM * rootPx;
-            const compact = cell < FIT_COMPACT_REM * rootPx;
-            const tiny = cell < FIT_TINY_REM * rootPx;
+            // The rung follows the row.
+            const roomy = row >= FIT_ROOMY_REM * rootPx;
+            const compact = row < FIT_COMPACT_REM * rootPx;
+            const tiny = row < FIT_TINY_REM * rootPx;
             await expect(block.classList.contains('month-block--roomy')).toBe(roomy);
             const withData = Array.from(block.querySelectorAll<HTMLElement>('.day-has-data .day-button'));
             if (index === 0) await expect(withData.length).toBeGreaterThan(0);
@@ -297,7 +315,7 @@ async function expectSquareFit(
             }
         }
     });
-    return cell;
+    return { row, fits };
 }
 
 /**
@@ -317,10 +335,10 @@ async function expectAmountsAtLeast(canvasElement: HTMLElement, minFontPx: numbe
 
 /**
  * The transactions view's configuration: multi-select with checkboxes, one
- * buffer month, fit mode. In a 560px-wide container the days are 75px
- * squares — the compact rung, one ± net line per day — and a six-week month
- * is taller than its 420px container, so the month scrolls rather than
- * squeezing its rows.
+ * buffer month, fit mode. A 420px-tall container shared by six rows is under
+ * the 3rem floor, so the rows hold at it — the compact rung, one ± net line
+ * per day, days wider than tall — and the six-week month scrolls a little
+ * rather than shrinking its amounts.
  */
 export const FitMonth: Story = {
     args: FIT_ARGS,
@@ -329,17 +347,17 @@ export const FitMonth: Story = {
         template: `<div style="width: 560px; height: 420px;">${FIT_TEMPLATE}</div>`,
     }),
     play: async ({ canvasElement }) => {
-        await expectSquareFit(canvasElement, null);
+        await expectFit(canvasElement, null);
     },
 };
 
 /**
  * fitMonth on a 2560×1440 monitor: the calendar's realistic share of the
  * viewport once browser chrome (~110px) and the transactions page's bands and
- * fixed chrome are spent — 1200px wide, about 840px tall. The width makes
- * 166px squares: past the 6rem roomy rung, so two amount lines at the
- * title-large ceiling (22px), which the play function holds them to. The
- * six-week block (header + 6 × 166) outgrows the viewport and scrolls.
+ * fixed chrome are spent — 1200px wide, about 840px tall. The grid stops at
+ * its 72rem cap (1152px), centred; six rows share the height, past the 6rem
+ * roomy rung, so two amount lines at the title-large ceiling (22px), which
+ * the play function holds them to. The whole six-week month is on screen.
  */
 export const FitMonthAt1440p: Story = {
     parameters: { rootFontSize: '16px' },
@@ -350,17 +368,21 @@ export const FitMonthAt1440p: Story = {
         template: `<div style="width: 1200px; height: 840px;">${FIT_TEMPLATE}</div>`,
     }),
     play: async ({ canvasElement }) => {
-        await expectSquareFit(canvasElement, 2560);
+        const { expect } = await import('storybook/test');
+        const { fits } = await expectFit(canvasElement, 2560);
+        await expect(fits).toBe(true);
+        const host = canvasElement.querySelector<HTMLElement>('lib-grid-calendar')!;
+        await expect(host.getBoundingClientRect().width).toBeCloseTo(72 * 16, 0);
         await expectAmountsAtLeast(canvasElement, 22);
     },
 };
 
 /**
  * fitMonth at 1920×1080: the page leaves the calendar 1100px wide and about
- * 480px tall. The cells are 152px squares (roomy, two lines at 22px), so a
- * month is far taller than the 480px — the viewport shows a few rows at a
- * time and scrolls through the month. Days 8 and 11 are selected, so their
- * amounts render as container chips.
+ * 480px tall. Six rows share that height — about 4rem each, the compact
+ * rung, one line per day at no less than label-large — so the whole month
+ * is on screen, its days much wider than tall. Days 8 and 11 are selected,
+ * so their amounts render as container chips.
  */
 export const FitMonthAt1080p: Story = {
     parameters: { rootFontSize: '16px' },
@@ -371,17 +393,19 @@ export const FitMonthAt1080p: Story = {
         template: `<div style="width: 1100px; height: 480px;">${FIT_TEMPLATE}</div>`,
     }),
     play: async ({ canvasElement }) => {
-        await expectSquareFit(canvasElement, 1920);
-        await expectAmountsAtLeast(canvasElement, 22);
+        const { expect } = await import('storybook/test');
+        const { fits } = await expectFit(canvasElement, 1920);
+        await expect(fits).toBe(true);
+        await expectAmountsAtLeast(canvasElement, 14);
     },
 };
 
 /**
- * fitMonth at 1366×768: 900px wide and only 260px tall. The width still
- * makes 124px squares (roomy), so the block is several times the viewport's
- * height; the proof here is that the sixth week is in the block and the
- * block's bottom is inside the scroll range, however little of the month is
- * on screen at once.
+ * fitMonth at 1366×768: 900px wide and only 260px tall — too short for six
+ * rows at the 3rem floor, so the rows hold at it (one line per day, at no
+ * less than label-large) and the month scrolls. The proof here is that the
+ * sixth week is in the block and the block's bottom is inside the scroll
+ * range, however little of the month is on screen at once.
  */
 export const FitMonthAt768: Story = {
     parameters: { rootFontSize: '16px' },
@@ -392,20 +416,22 @@ export const FitMonthAt768: Story = {
         template: `<div style="width: 900px; height: 260px;">${FIT_TEMPLATE}</div>`,
     }),
     play: async ({ canvasElement }) => {
-        await expectSquareFit(canvasElement, 1366);
-        await expectAmountsAtLeast(canvasElement, 22);
+        const { expect } = await import('storybook/test');
+        const { row, fits } = await expectFit(canvasElement, 1366);
+        await expect(fits).toBe(false);
+        await expect(row).toBe(Math.ceil(FIT_MIN_ROW_REM * 16));
+        await expectAmountsAtLeast(canvasElement, 14);
     },
 };
 
 /**
- * A six-week month on a 1440×700 laptop: 1200px wide, 640px tall. The cells
- * are 166px squares, so the block (header + 6 rows) is taller than the
- * viewport and the month scrolls. Besides the shared proof, the keyboard
- * path: ArrowDown from Sunday the 23rd (week five) reaches Sunday the 30th
- * (week six), which is below the fold; the browser scrolls it into view, it
- * stays there once the month-edge snap has had its chance to fire (it stands
- * down for a block taller than the viewport), and its focus ring — an inset
- * box-shadow — is painted inside the block, not clipped by it.
+ * A six-week month on a 1440×700 laptop: 1200px wide, 640px tall — the
+ * owner's case (2026-11-03): square days showed about two weeks of it. Six
+ * rows now share the height, so the whole month is on screen with nothing to
+ * scroll. Besides the shared proof, the keyboard path: ArrowDown from Sunday
+ * the 23rd (week five) reaches Sunday the 30th (week six), which is already
+ * in view, so the viewport does not move — the month-edge snap included —
+ * and its focus ring, an inset box-shadow, is painted inside the block.
  */
 export const FitMonthSixWeeksAt1440x700: Story = {
     parameters: { rootFontSize: '16px' },
@@ -416,32 +442,34 @@ export const FitMonthSixWeeksAt1440x700: Story = {
         template: `<div style="width: 1200px; height: 640px;">${FIT_TEMPLATE}</div>`,
     }),
     play: async ({ canvasElement }) => {
-        const cell = await expectSquareFit(canvasElement, 1440);
+        const { fits } = await expectFit(canvasElement, 1440);
         const { expect, userEvent, waitFor } = await import('storybook/test');
-        await expect(cell).toBeGreaterThanOrEqual(FIT_ROOMY_REM * 16);
+        await expect(fits).toBe(true);
         const viewport = canvasElement.querySelector<HTMLElement>('.lib-grid-calendar-scroll-container')!;
         const block = canvasElement.querySelector<HTMLElement>('[data-month-key="2026-08"]')!;
-        await expect(block.getBoundingClientRect().height).toBeGreaterThan(viewport.clientHeight);
 
         const day = (key: string): HTMLButtonElement =>
             canvasElement.querySelector<HTMLButtonElement>(`[data-date-key="${key}"]`)!;
-        day('2026-08-23').focus();
-        await expect(document.activeElement).toBe(day('2026-08-23'));
-        await userEvent.keyboard('{ArrowDown}');
-        await waitFor(() => expect(document.activeElement).toBe(day('2026-08-30')));
-
-        const inView = async (): Promise<void> => {
-            const rect = day('2026-08-30').getBoundingClientRect();
+        const inView = async (key: string): Promise<void> => {
+            const rect = day(key).getBoundingClientRect();
             const view = viewport.getBoundingClientRect();
             await expect(rect.top).toBeGreaterThanOrEqual(view.top - 0.5);
             await expect(rect.bottom).toBeLessThanOrEqual(view.bottom + 0.5);
             await expect(rect.bottom).toBeLessThanOrEqual(block.getBoundingClientRect().bottom + 0.5);
         };
-        await waitFor(inView);
-        // The snap debounce is 140ms; a block taller than the viewport must
-        // leave the scroll where the focused day put it.
+        // The first and the last day of the month, on screen together.
+        await inView('2026-08-01');
+        await inView('2026-08-30');
+
+        day('2026-08-23').focus();
+        await expect(document.activeElement).toBe(day('2026-08-23'));
+        const scrollTop = viewport.scrollTop;
+        await userEvent.keyboard('{ArrowDown}');
+        await waitFor(() => expect(document.activeElement).toBe(day('2026-08-30')));
+        // The snap debounce is 140ms; nothing should have moved by then.
         await new Promise(resolve => setTimeout(resolve, 400));
-        await inView();
+        await inView('2026-08-30');
+        await expect(viewport.scrollTop).toBeCloseTo(scrollTop, 0);
         await expect(document.activeElement).toBe(day('2026-08-30'));
         await expect(getComputedStyle(day('2026-08-30')).boxShadow).toContain('inset');
     },
@@ -449,10 +477,11 @@ export const FitMonthSixWeeksAt1440x700: Story = {
 
 /**
  * A six-week month on a 390×844 phone, edge to edge (no canvas padding, so
- * the calendar has the full 390px). The cells are 51px squares: the compact
- * rung, one line per day. Both a six-week and a five-week block fit the
- * viewport here, so the scroll settles on month edges, and the month that
- * follows August starts right under its sixth week — no padding to six rows.
+ * the calendar has the full 390px). The height share is far more than the
+ * 51px columns, so the column caps the rows: square days, the compact rung,
+ * one line per day. Both a six-week and a five-week block fit the viewport
+ * here, so the scroll settles on month edges, and the month that follows
+ * August starts right under its sixth week — no padding to six rows.
  */
 export const FitMonthSixWeeksAt390: Story = {
     parameters: { rootFontSize: '16px', layout: 'fullscreen' },
@@ -463,8 +492,10 @@ export const FitMonthSixWeeksAt390: Story = {
         template: `<div style="width: 100%; height: 844px;">${FIT_TEMPLATE}</div>`,
     }),
     play: async ({ canvasElement }) => {
-        const cell = await expectSquareFit(canvasElement, 390);
+        const { row: cell, fits } = await expectFit(canvasElement, 390);
         const { expect } = await import('storybook/test');
+        await expect(fits).toBe(true);
+        await expect(cell).toBe(Math.floor((390 - 1.5 * 16) / 7));
         await expect(cell).toBeLessThan(FIT_COMPACT_REM * 16);
         await expect(cell).toBeGreaterThanOrEqual(FIT_TINY_REM * 16);
         const august = canvasElement.querySelector<HTMLElement>('[data-month-key="2026-08"]')!;
@@ -481,9 +512,10 @@ export const FitMonthSixWeeksAt390: Story = {
 };
 
 /**
- * The tiny rung: a 320px-wide container makes 41px squares, under the 3rem
- * one-line floor, so a day keeps its number and a net-direction dot and the
- * figures live in the tooltip and the accessible name.
+ * The tiny rung: a 320px-wide container makes 41px columns, under the 3rem
+ * row floor, and the column caps the row — square days too small for a
+ * line, so a day keeps its number and a net-direction dot and the figures
+ * live in the tooltip and the accessible name.
  */
 export const FitMonthTinyCells: Story = {
     args: FIT_ARGS,
@@ -492,9 +524,9 @@ export const FitMonthTinyCells: Story = {
         template: `<div style="width: 320px; height: 600px;">${FIT_TEMPLATE}</div>`,
     }),
     play: async ({ canvasElement }) => {
-        const cell = await expectSquareFit(canvasElement, null);
+        const { row } = await expectFit(canvasElement, null);
         const { expect } = await import('storybook/test');
-        await expect(cell).toBeLessThan(FIT_TINY_REM * 16);
+        await expect(row).toBeLessThan(FIT_TINY_REM * 16);
     },
 };
 
@@ -598,11 +630,12 @@ export const ScrollingAtScale: Story = {
 };
 
 /**
- * Fit mode at `--lib-ui-scale: 1.25`, through a year of months: square cells
- * from the width less the wrapper's 1.5rem at the scaled root, the header
- * measured, and the scroller handed both, so block edges land where the
- * scroller computes them. Every block is taller than the 460px viewport, so
- * the month-edge snap stands down and the scroll is the test's alone.
+ * Fit mode at `--lib-ui-scale: 1.25`, through a year of months: rows from
+ * the height share at the scaled root (held at the 3rem floor here), the
+ * header measured, and the scroller handed both, so block edges land where
+ * the scroller computes them. Every block is taller than the 400px viewport
+ * (six 60px rows and the header), so the month-edge snap stands down and the
+ * scroll is the test's alone.
  */
 export const FitMonthAtScale: Story = {
     args: { ...YEAR_ARGS },
@@ -610,7 +643,7 @@ export const FitMonthAtScale: Story = {
     parameters: { docs: { disable: true } },
     render: args => ({
         props: { ...args, fitMonth: true },
-        template: `<div style="width: 700px; height: 460px;">${YEAR_TEMPLATE}</div>`,
+        template: `<div style="width: 700px; height: 400px;">${YEAR_TEMPLATE}</div>`,
     }),
     play: async ({ canvasElement }) => {
         await expectScrollWithoutJumps(canvasElement, 4000, 120);
