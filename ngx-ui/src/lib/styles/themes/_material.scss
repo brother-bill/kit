@@ -27,9 +27,13 @@
 @use './static-tokens' as static;
 @use '../components/game-menu' as game-menu;
 @use '../components/game-button' as game-button;
+@use '../components/game-states' as game-states;
 @use '../components/game-range' as game-range;
 // Opt-in, app-wide game focus ring: `@include theme.game-focus-ring()`.
 @forward '../components/game-focus' show game-focus-ring, game-focus-roles;
+@forward '../components/game-scrollbar' show game-scrollbar, game-scrollbar-tokens;
+@forward '../components/game-check' show game-checkbox;
+@forward '../components/game-states' show game-interactive-states;
 
 // ==========================================
 // MATERIAL LOOK MIXIN
@@ -184,6 +188,7 @@
     @include game-menu.game-menu-component();
     @include game-button.game-button-tokens();
     @include game-button.game-button-component();
+    @include game-states.game-states-component();
     @include game-range.game-range-component();
 }
 

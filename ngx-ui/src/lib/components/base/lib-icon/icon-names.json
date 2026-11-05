@@ -100,12 +100,15 @@
     "pie_chart",
     "play_arrow",
     "receipt_long",
+    "recenter",
     "refresh",
     "remove",
     "remove_circle_outline",
     "request_quote",
     "restaurant",
     "restore",
+    "rotate_left",
+    "rotate_right",
     "savings",
     "schedule",
     "search",
@@ -138,5 +141,7 @@
     "videogame_asset",
     "visibility",
     "warning",
-    "work"
+    "work",
+    "zoom_in",
+    "zoom_out"
 ]

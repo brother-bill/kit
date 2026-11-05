@@ -1,0 +1,100 @@
+/**
+ * The game checkbox — OPT-IN, a native `<input type="checkbox">` that reads
+ * on a dark game panel.
+ *
+ * The browser's own box is white with a thin black edge and a system-blue
+ * tick, drawn at whatever size the pane's zoom makes it: on PMD's navy it was
+ * a glaring white square, and the world map's "Story" box was "very hard to
+ * read [...] bad contrast" (owner, 2026-11-03). This keeps the NATIVE input
+ * (keyboard, forms, screen readers and `:checked` all untouched) and draws
+ * it from tokens:
+ *
+ *   --lib-game-check-size       (the box; default 1em, so it follows the label)
+ *   --lib-game-check-bg         (unchecked fill)
+ *   --lib-game-check-border     (unchecked edge: 3:1 against the panel, 1.4.11)
+ *   --lib-game-check-border-width (default 2px)
+ *   --lib-game-check-radius     (default 3px)
+ *   --lib-game-check-bg-checked (checked fill)
+ *   --lib-game-check-mark       (the tick's colour on the checked fill)
+ *   --lib-game-check-hover-bg   (pointer hover fill; default: the game
+ *                                button's hover wash)
+ *
+ * Checked is a filled box AND a tick, never colour alone (1.4.1); disabled is
+ * dimmed with no hover. The focus ring stays the app-wide one.
+ *
+ * `role="switch"` checkboxes get the same box: a switch is a checkbox that
+ * says "on/off", and drawing it as a track and knob is a separate look an app
+ * can layer on top.
+ *
+ * Include once, where the app's game UI lives:
+ *
+ * ```scss
+ * @include theme.game-checkbox();
+ * ```
+ */
+
+@mixin game-checkbox($scope: ':root') {
+    #{$scope} input[type='checkbox']:not([data-lib-native]) {
+        appearance: none;
+        -webkit-appearance: none;
+        box-sizing: border-box;
+        display: inline-grid;
+        place-content: center;
+        flex: none;
+        width: var(--lib-game-check-size, 1em);
+        height: var(--lib-game-check-size, 1em);
+        margin: 0;
+        // The lib's ring paints INSIDE the border box, and a box this small
+        // has no room for a clearance pad: the padding floor some apps apply
+        // to every pane control would collapse the box to its border.
+        padding: 0 !important;
+        border: var(--lib-game-check-border-width, 2px) solid var(--lib-game-check-border, rgb(255 255 255 / 0.75));
+        border-radius: var(--lib-game-check-radius, 3px);
+        background: var(--lib-game-check-bg, rgb(0 0 0 / 0.45));
+        cursor: pointer;
+        vertical-align: middle;
+        transition:
+            background-color var(--ui-motion-state, 0s),
+            border-color var(--ui-motion-state, 0s);
+
+        // The tick: a mask, so its colour is a token and it scales with the box.
+        &::before {
+            content: '';
+            width: 70%;
+            height: 70%;
+            transform: scale(0);
+            background: var(--lib-game-check-mark, #1a1206);
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 5.2 3.8 8 9 2' fill='none' stroke='black' stroke-width='2' stroke-linecap='square'/%3E%3C/svg%3E")
+                center / contain no-repeat;
+        }
+
+        &:checked {
+            background: var(--lib-game-check-bg-checked, #ffd76a);
+            border-color: var(--lib-game-check-bg-checked, #ffd76a);
+
+            &::before {
+                transform: scale(1);
+            }
+        }
+
+        &:hover:not(:disabled) {
+            background-color: var(--lib-game-check-hover-bg, var(--lib-game-btn-bg-hover, rgb(255 255 255 / 0.2)));
+            border-color: var(--lib-game-btn-border-color-hover, rgb(255 255 255 / 0.9));
+        }
+
+        &:checked:hover:not(:disabled) {
+            background-color: var(--lib-game-check-bg-checked-hover, #ffe49a);
+            border-color: var(--lib-game-check-bg-checked-hover, #ffe49a);
+        }
+
+        &:disabled {
+            cursor: not-allowed;
+            opacity: 0.45;
+        }
+
+        @media (forced-colors: active) {
+            appearance: auto;
+            -webkit-appearance: auto;
+        }
+    }
+}

@@ -1,0 +1,134 @@
+/**
+ * Game interaction states for controls that are NOT a `libGameBtn`.
+ *
+ * `libGameBtn` draws its own state ladder (_game-button.scss). A game screen
+ * also has list rows, icon-grid cells, option tiles and other roving
+ * controls that are built from plain elements, and a pointer player needs
+ * the same answers from them: "this is under the pointer", "this is being
+ * pressed", "this is the picked one", "this is the picked one AND under the
+ * pointer", "this cannot be used". This is that ladder as one mixin, read
+ * from the SAME tokens the button reads, so a theme that restyles the
+ * button restyles every row and cell with it and nothing drifts:
+ *
+ *   --lib-game-state-hover-bg      (default: --lib-game-btn-bg-hover)
+ *   --lib-game-state-hover-border  (default: --lib-game-btn-border-color-hover)
+ *   --lib-game-state-active-bg     (default: --lib-game-btn-bg-active)
+ *   --lib-game-state-selected-bg   (default: --lib-game-btn-bg-selected)
+ *   --lib-game-state-selected-hover-bg (default: --lib-game-btn-bg-selected-hover)
+ *   --lib-game-state-selected-border (default: --lib-game-btn-border-color-selected)
+ *   --lib-game-state-stripe-color  (default: --lib-game-btn-selected-stripe-color)
+ *   --lib-game-selected-hover-stripe (stripe width; default 3px)
+ *   --lib-game-state-disabled-opacity (default 0.45)
+ *
+ * Focus is NOT here: it is the app-wide ring (`game-focus-ring()`), which
+ * composes with every state below because it is an outline and these are
+ * fills, edges and an inset stripe.
+ *
+ * Two ways in:
+ *
+ * ```scss
+ * // 1. In a lib-owned or app-owned PRIMITIVE's own stylesheet:
+ * .my-row { @include game.game-interactive-states(); }
+ * ```
+ *
+ * ```html
+ * <!-- 2. From a template, with no stylesheet at all (emitted once by
+ *         game-states-component(), included by the retro and material looks): -->
+ * <li role="option" data-lib-state [attr.aria-selected]="picked">…</li>
+ * ```
+ *
+ * `$selected` is the selector list that means "picked": by default the three
+ * ARIA states a control can carry (`aria-pressed`, `aria-selected`,
+ * `aria-checked`) plus `aria-current`, so the look can never drift from what
+ * assistive tech is told.
+ */
+
+$-default-selected: (
+    "[aria-pressed='true']",
+    "[aria-selected='true']",
+    "[aria-checked='true']",
+    "[aria-current]:not([aria-current='false'])"
+);
+
+@function -join($list) {
+    $out: '';
+    @each $item in $list {
+        @if $out == '' {
+            $out: $item;
+        } @else {
+            $out: '#{$out}, #{$item}';
+        }
+    }
+    @return $out;
+}
+
+/// The whole ladder on the current selector.
+/// @param $selected selector list that marks the picked state
+/// @param $stripe   draw the leading-edge stripe on selected + hover
+@mixin game-interactive-states($selected: $-default-selected, $stripe: true) {
+    $picked: -join($selected);
+    $off: ":disabled, [aria-disabled='true']";
+
+    cursor: pointer;
+    transition:
+        background-color var(--ui-motion-state, 0s),
+        border-color var(--ui-motion-state, 0s);
+
+    &:hover:not(#{$off}) {
+        background-color: var(--lib-game-state-hover-bg, var(--lib-game-btn-bg-hover, rgb(255 255 255 / 0.2)));
+        border-color: var(
+            --lib-game-state-hover-border,
+            var(--lib-game-btn-border-color-hover, currentColor)
+        );
+    }
+
+    &:active:not(#{$off}) {
+        background-color: var(
+            --lib-game-state-active-bg,
+            var(--lib-game-btn-bg-active, var(--lib-game-btn-bg-hover, rgb(255 255 255 / 0.3)))
+        );
+    }
+
+    &:is(#{$picked}) {
+        background-color: var(
+            --lib-game-state-selected-bg,
+            var(--lib-game-btn-bg-selected, rgb(255 255 255 / 0.25))
+        );
+        border-color: var(
+            --lib-game-state-selected-border,
+            var(--lib-game-btn-border-color-selected, currentColor)
+        );
+    }
+
+    &:is(#{$picked}):hover:not(#{$off}) {
+        background-color: var(
+            --lib-game-state-selected-hover-bg,
+            var(--lib-game-btn-bg-selected-hover, var(--lib-game-btn-bg-selected, rgb(255 255 255 / 0.35)))
+        );
+        @if $stripe {
+            box-shadow: inset var(--lib-game-selected-hover-stripe, 3px) 0 0
+                var(
+                    --lib-game-state-stripe-color,
+                    var(--lib-game-btn-selected-stripe-color, currentColor)
+                );
+        }
+    }
+
+    &:is(#{$off}) {
+        cursor: not-allowed;
+        opacity: var(--lib-game-state-disabled-opacity, 0.45);
+    }
+}
+
+/// The template hook: `[data-lib-state]` takes the ladder with no stylesheet.
+///
+/// The hook sets only STATES, never the resting look, which stays the
+/// component's. The attribute is stated twice on purpose: an Angular
+/// component's own `.row[_ngcontent-x]` weighs (0,2,0), and a state must beat
+/// a resting background or the hover never shows; (0,2,0) plus the state
+/// pseudo-class does that without `!important`.
+@mixin game-states-component() {
+    [data-lib-state][data-lib-state] {
+        @include game-interactive-states();
+    }
+}

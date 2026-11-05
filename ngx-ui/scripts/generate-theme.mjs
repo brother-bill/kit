@@ -248,10 +248,10 @@ function brandTokens(cfg) {
 //     "ring":     { "color", "strongWidth", "strongFrame", "strongFrameColor" },
 //     "selected": { "bg", "bgHover", "border", "text", "stripe", "stripeWidth" },
 //     "button": {
-//       "secondary": { "bg", "bgHover", "border", "text", "borderWidth", "radius", "padding" },
-//       "primary":   { "bg", "bgHover", "border", "text", "borderWidth", "radius" },
+//       "secondary": { "bg", "bgHover", "bgActive", "border", "borderHover", "text", "borderWidth", "radius", "padding" },
+//       "primary":   { "bg", "bgHover", "border", "borderHover", "text", "borderWidth", "radius" },
 //       "card":      { "padding", "gap", "borderWidth", "radius" },
-//       "minHeight", "display", "gap", "activeX", "activeY"
+//       "minHeight", "lineHeight", "display", "gap", "activeX", "activeY"
 //     },
 //     "range": { "accent", "minHeight" }
 //   }
@@ -270,6 +270,8 @@ const GAME_KEYS = {
     'selected.stripeWidth': '--lib-game-selected-stripe',
     'button.secondary.bg': '--lib-game-btn-bg',
     'button.secondary.bgHover': '--lib-game-btn-bg-hover',
+    'button.secondary.borderHover': '--lib-game-btn-border-color-hover',
+    'button.secondary.bgActive': '--lib-game-btn-bg-active',
     'button.secondary.border': '--lib-game-btn-border-color',
     'button.secondary.text': '--lib-game-btn-color',
     'button.secondary.borderWidth': '--lib-game-btn-border-width',
@@ -277,6 +279,7 @@ const GAME_KEYS = {
     'button.secondary.padding': '--lib-game-btn-padding',
     'button.primary.bg': '--lib-game-btn-bg-primary',
     'button.primary.bgHover': '--lib-game-btn-bg-primary-hover',
+    'button.primary.borderHover': '--lib-game-btn-border-color-primary-hover',
     'button.primary.border': '--lib-game-btn-border-color-primary',
     'button.primary.text': '--lib-game-btn-color-primary',
     'button.primary.borderWidth': '--lib-game-btn-border-width-primary',
@@ -286,6 +289,7 @@ const GAME_KEYS = {
     'button.card.borderWidth': '--lib-game-btn-card-border-width',
     'button.card.radius': '--lib-game-btn-card-radius',
     'button.minHeight': '--lib-game-btn-min-height',
+    'button.lineHeight': '--lib-game-btn-line-height',
     'button.display': '--lib-game-btn-display',
     'button.gap': '--lib-game-btn-gap',
     'button.activeX': '--lib-game-btn-active-x',
@@ -345,6 +349,7 @@ function validateGame(cfg) {
     const fills = [
         ['secondary', sec.bg, sec.text],
         ['secondary hover', sec.bgHover ?? sec.bg, sec.text],
+        ['secondary pressed', sec.bgActive ?? sec.bg, sec.text],
         ['primary', pri.bg, pri.text],
         ['primary hover', pri.bgHover ?? pri.bg, pri.text],
         ['selected', sel.bg, sel.text],

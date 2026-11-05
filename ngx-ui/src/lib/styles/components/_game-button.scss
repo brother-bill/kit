@@ -6,6 +6,8 @@
  *
  *   --lib-game-btn-bg
  *   --lib-game-btn-bg-hover             (pointer hover fill; default: no change)
+ *   --lib-game-btn-border-color-hover   (pointer hover edge; default: no change)
+ *   --lib-game-btn-bg-active            (pressed fill; default: the hover fill)
  *   --lib-game-btn-color
  *   --lib-game-btn-border-color
  *   --lib-game-btn-border-width
@@ -26,6 +28,7 @@
  *
  *   --lib-game-btn-bg-primary           (filled background)
  *   --lib-game-btn-bg-primary-hover
+ *   --lib-game-btn-border-color-primary-hover
  *   --lib-game-btn-color-primary        (text on filled background)
  *   --lib-game-btn-border-color-primary (default: transparent)
  *   --lib-game-btn-border-width-primary
@@ -35,7 +38,9 @@
  *   --lib-game-btn-card-border-width
  *   --lib-game-btn-card-radius
  *
- * Selected (`aria-pressed="true"`: a toggle, or the picked card of a set):
+ * Selected (`aria-pressed="true"`: a toggle, or the picked card of a set;
+ * `aria-selected="true"` on a `role="tab"` / `role="option"` button, which is
+ * what a tab strip or a listbox says instead):
  *
  *   --lib-game-btn-bg-selected
  *   --lib-game-btn-bg-selected-hover
@@ -60,6 +65,20 @@
  *   --lib-game-selected-stripe          (strong scope's selected stripe width)
  *   --lib-game-btn-selected-stripe-color (its colour; default: the selected
  *                                         text colour, which reads on the fill)
+ *   --lib-game-selected-hover-stripe    (selected AND hovered: the stripe
+ *                                         down the leading edge; default 3px)
+ *
+ * ## The state ladder (one look for every game control)
+ *
+ * rest -> hover (a lighter fill AND a brighter edge, so it never rests on a
+ * subtle wash alone) -> pressed (a stronger fill) -> selected (the selected
+ * fill and edge) -> selected + hovered (the selected hover fill plus a solid
+ * stripe down the leading edge, like a dropdown's checked-and-hovered row)
+ * -> disabled (dimmed, `not-allowed`, and NO hover or press: the states
+ * above all carry `:not(:disabled, [aria-disabled='true'])`). Focus is the
+ * separate inset ring and composes with every one of them. Non-button
+ * controls (a list row, a grid cell) take the same ladder from
+ * `game-interactive-states()` in _game-states.scss.
  *
  * Every var() has an inline fallback so the button renders correctly without
  * any theme class on <html>. `.look-retro` / `.look-material` blocks set
@@ -151,6 +170,17 @@
 
         &:hover:not(:disabled, [aria-disabled='true']) {
             background: var(--lib-game-btn-bg-hover, var(--lib-game-btn-bg, transparent));
+            border-color: var(
+                --lib-game-btn-border-color-hover,
+                var(--lib-game-btn-border-color, currentColor)
+            );
+        }
+
+        &:active:not(:disabled, [aria-disabled='true']) {
+            background: var(
+                --lib-game-btn-bg-active,
+                var(--lib-game-btn-bg-hover, var(--lib-game-btn-bg, transparent))
+            );
         }
 
         &:focus {
@@ -200,12 +230,23 @@
                     --lib-game-btn-bg-primary-hover,
                     var(--lib-game-btn-bg-primary, var(--lib-game-btn-color, currentColor))
                 );
+                border-color: var(
+                    --lib-game-btn-border-color-primary-hover,
+                    var(--lib-game-btn-border-color-primary, transparent)
+                );
             }
         }
 
+        // No fill and no edge at rest (a close X, an inline action); hover
+        // and press give it the secondary fill, so it still says "this is a
+        // button" under the pointer.
         &:where([data-variant='ghost']) {
             border-color: transparent;
             background: transparent;
+
+            &:hover:not(:disabled, [aria-disabled='true']) {
+                border-color: transparent;
+            }
         }
 
         // A choice tile: a bet side, a loot piece, anything a grid of cards
@@ -228,18 +269,29 @@
         // and this draws it. A border AND a fill, so it never rests on colour
         // alone (1.4.1), and it reads apart from the focus ring, which is a
         // separate inset line. Listed after the variants so it wins over them.
-        &[aria-pressed='true'] {
+        &[aria-pressed='true'],
+        &[aria-selected='true'] {
             background: var(--lib-game-btn-bg-selected, var(--lib-game-btn-bg-primary, currentColor));
             border-color: var(--lib-game-btn-border-color-selected, var(--lib-game-btn-focus-ring, currentColor));
             // Unthemed, selected borrows the primary fill, so it borrows the
             // text colour made for that fill too.
             color: var(--lib-game-btn-color-selected, var(--lib-game-btn-color-primary, currentColor));
 
+            // Selected AND hovered: the stronger fill plus a stripe down the
+            // leading edge, so hovering the picked item still visibly
+            // answers the pointer (a fill change alone on an already-filled
+            // button is easy to miss).
             &:hover:not(:disabled, [aria-disabled='true']) {
                 background: var(
                     --lib-game-btn-bg-selected-hover,
                     var(--lib-game-btn-bg-selected, var(--lib-game-btn-bg-primary, currentColor))
                 );
+                border-color: var(--lib-game-btn-border-color-selected, var(--lib-game-btn-focus-ring, currentColor));
+                box-shadow: inset var(--lib-game-selected-hover-stripe, 3px) 0 0
+                    var(
+                        --lib-game-btn-selected-stripe-color,
+                        var(--lib-game-btn-color-selected, var(--lib-game-btn-color-primary, currentColor))
+                    );
             }
         }
     }
@@ -247,6 +299,14 @@
     // The retro look restyles every `button` with `!important` (shadow,
     // casing, tracking, font). Beat it only there, so outside the retro look
     // a component can still size its own button's text.
+    .look-retro .lib-game-btn:is([aria-pressed='true'], [aria-selected='true']):hover:not(:disabled, [aria-disabled='true']) {
+        box-shadow: inset var(--lib-game-selected-hover-stripe, 3px) 0 0
+            var(
+                --lib-game-btn-selected-stripe-color,
+                var(--lib-game-btn-color-selected, var(--lib-game-btn-color-primary, currentColor))
+            ) !important;
+    }
+
     .look-retro .lib-game-btn {
         font-family: var(--lib-game-btn-font-family, inherit) !important;
         font-size: var(--lib-game-btn-font-size, inherit) !important;
@@ -284,15 +344,15 @@
     // plus a solid stripe down the left edge, with the button's own resting
     // border kept. Focus stays the framed ring all round; a button that is
     // both shows the stripe over the frame.
-    .lib-game-focus-strong .lib-game-btn[aria-pressed='true'],
-    .look-retro .lib-game-focus-strong .lib-game-btn[aria-pressed='true'] {
+    .lib-game-focus-strong .lib-game-btn:is([aria-pressed='true'], [aria-selected='true']),
+    .look-retro .lib-game-focus-strong .lib-game-btn:is([aria-pressed='true'], [aria-selected='true']) {
         border-color: var(--lib-game-btn-border-color, currentColor);
         box-shadow: inset var(--lib-game-selected-stripe) 0 0
             var(--lib-game-btn-selected-stripe-color, var(--lib-game-btn-color-selected, var(--lib-game-btn-color-primary, currentColor))) !important;
     }
 
-    .lib-game-focus-strong .lib-game-btn[aria-pressed='true']:focus:not(:disabled),
-    .look-retro .lib-game-focus-strong .lib-game-btn[aria-pressed='true']:focus:not(:disabled) {
+    .lib-game-focus-strong .lib-game-btn:is([aria-pressed='true'], [aria-selected='true']):focus:not(:disabled),
+    .look-retro .lib-game-focus-strong .lib-game-btn:is([aria-pressed='true'], [aria-selected='true']):focus:not(:disabled) {
         box-shadow:
             inset var(--lib-game-selected-stripe) 0 0
                 var(--lib-game-btn-selected-stripe-color, var(--lib-game-btn-color-selected, var(--lib-game-btn-color-primary, currentColor))),

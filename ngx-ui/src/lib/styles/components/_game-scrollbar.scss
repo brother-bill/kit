@@ -1,0 +1,56 @@
+/**
+ * The game scrollbar — OPT-IN, one look for every scroll container.
+ *
+ * A scroll region that does not look scrollable hides its tail (the owner,
+ * 2026-11-03: "Scrollable regions must look scrollable"). Two pieces, one set
+ * of tokens:
+ *
+ * - `game-scrollbar()` themes the NATIVE scrollbars of everything under the
+ *   selector it is included in (`scrollbar-color` / `scrollbar-width` are
+ *   inherited, so including it once at `:root` covers the whole app): a
+ *   chat log, a HUD list, a debug panel. `$thin: true` is the slim variant
+ *   for a HUD panel over the game view.
+ * - An app's own custom scrollbar element (pmd-online's `app-pmd-scroll-shell`,
+ *   which a gamepad can focus and drive) reads the SAME tokens, so the
+ *   drawn bar and the native one cannot drift apart.
+ *
+ *   --lib-game-scrollbar-thumb         (thumb fill)
+ *   --lib-game-scrollbar-thumb-hover   (thumb under the pointer / pressed)
+ *   --lib-game-scrollbar-thumb-edge    (thumb outline; custom bar only)
+ *   --lib-game-scrollbar-track         (track fill)
+ *   --lib-game-scrollbar-track-edge    (track outline; custom bar only)
+ *   --lib-game-scrollbar-size          (custom bar width; default 10px)
+ *   --lib-game-scrollbar-size-thin     (custom thin bar width; default 6px)
+ *   --lib-game-scrollbar-radius        (custom bar corner; default 999px)
+ *
+ * Native scrollbars cannot take a width in px (`scrollbar-width` is
+ * auto | thin | none), which is why the custom bar's sizes are tokens of
+ * their own. The thumb must hold 3:1 against the track (SC 1.4.11: it is the
+ * only cue that there is more), which the defaults do: gold on near-black is
+ * ~11:1.
+ *
+ * Why opt-in rather than part of `look()`: it restyles every scrollbar on the
+ * page, which a form app may not want.
+ */
+
+@mixin game-scrollbar-tokens() {
+    --lib-game-scrollbar-thumb: #f6d66f;
+    --lib-game-scrollbar-thumb-hover: #fff0a6;
+    --lib-game-scrollbar-thumb-edge: rgb(72 43 30 / 0.9);
+    --lib-game-scrollbar-track: rgb(0 0 0 / 0.45);
+    --lib-game-scrollbar-track-edge: rgb(227 202 130 / 0.55);
+    --lib-game-scrollbar-size: 10px;
+    --lib-game-scrollbar-size-thin: 6px;
+    --lib-game-scrollbar-radius: 999px;
+}
+
+/// Native scrollbars under the current selector.
+/// @param $thin the slim variant (`scrollbar-width: thin`)
+@mixin game-scrollbar($thin: false) {
+    scrollbar-color: var(--lib-game-scrollbar-thumb, #f6d66f) var(--lib-game-scrollbar-track, rgb(0 0 0 / 0.45));
+    @if $thin {
+        scrollbar-width: thin;
+    } @else {
+        scrollbar-width: auto;
+    }
+}
