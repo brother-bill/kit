@@ -1,0 +1,668 @@
+import { PLATFORM_ID } from '@angular/core';
+import type { Provider } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_LIB_GAMEPAD_CONFIG, provideLibGamepad } from './lib-gamepad.config';
+import { libGamepadDeviceFamily } from './lib-gamepad-family';
+import { LibGamepadService } from './lib-gamepad.service';
+import type { LibAnalogState, LibGamepadButtonEvent } from './lib-gamepad.types';
+import { LibGamepadButton, LibGamepadInputDevice } from './lib-gamepad.types';
+
+const XBOX = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)';
+const DUALSENSE = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
+
+/**
+ * A synthetic W3C standard-mapping `Gamepad`: jsdom has no Gamepad API.
+ * `pressed` lists the buttons down; `values` sets a button's travel (the
+ * triggers).
+ */
+function pad({
+    index = 0,
+    id = XBOX,
+    pressed = [],
+    axes = [0, 0, 0, 0],
+    values = {},
+}: {
+    index?: number;
+    id?: string;
+    pressed?: number[];
+    axes?: number[];
+    values?: Record<number, number>;
+} = {}): Gamepad {
+    const buttons = Array.from({ length: 17 }, (_, i) => {
+        const down = pressed.includes(i);
+        return { pressed: down, touched: down, value: values[i] ?? (down ? 1 : 0) };
+    });
+    return { id, index, connected: true, mapping: 'standard', timestamp: 0, axes, buttons } as unknown as Gamepad;
+}
+
+/** What the browser would hand back from `navigator.getGamepads()`. */
+let pads: (Gamepad | null)[] = [];
+let hidden = false;
+/** Queued animation-frame callbacks, run by `frame()`. */
+const queued = new Map<number, FrameRequestCallback>();
+let nextFrameId = 0;
+const requestFrame = vi.fn((cb: FrameRequestCallback) => {
+    queued.set(++nextFrameId, cb);
+    return nextFrameId;
+});
+const cancelFrame = vi.fn((id: number) => {
+    queued.delete(id);
+});
+
+const originals = {
+    getGamepads: Object.getOwnPropertyDescriptor(navigator, 'getGamepads'),
+    requestAnimationFrame: Object.getOwnPropertyDescriptor(window, 'requestAnimationFrame'),
+    cancelAnimationFrame: Object.getOwnPropertyDescriptor(window, 'cancelAnimationFrame'),
+    hidden: Object.getOwnPropertyDescriptor(document, 'hidden'),
+};
+
+function restore(target: object, key: string, descriptor: PropertyDescriptor | undefined): void {
+    if (descriptor) Object.defineProperty(target, key, descriptor);
+    else Reflect.deleteProperty(target, key);
+}
+
+function installGamepadApi(): void {
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
+}
+
+/** Run every queued animation frame once (the ones they queue wait for the next call). */
+function frame(): void {
+    const callbacks = [...queued.values()];
+    queued.clear();
+    for (const cb of callbacks) cb(performance.now());
+}
+
+function setHidden(value: boolean): void {
+    hidden = value;
+    document.dispatchEvent(new Event('visibilitychange'));
+}
+
+/** `start: false` leaves the service as constructed; otherwise a signal read starts it. */
+function setup(providers: Provider[] = [], { start = true } = {}) {
+    TestBed.configureTestingModule({ providers });
+    const service = TestBed.inject(LibGamepadService);
+    if (start) service.connected();
+    const events: LibGamepadButtonEvent[] = [];
+    return {
+        service,
+        events,
+        /** Subscribe to every button event (which also starts the service). */
+        listen: () => service.buttonEvents().subscribe(e => events.push(e)),
+        downs: (action: string) => events.filter(e => e.action === action && e.type === 'down').length,
+    };
+}
+
+const key = (type: 'keydown' | 'keyup', k: string, init: KeyboardEventInit = {}, target: EventTarget = document.body) =>
+    target.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true, ...init }));
+
+beforeEach(() => {
+    pads = [];
+    hidden = false;
+    queued.clear();
+    requestFrame.mockClear();
+    cancelFrame.mockClear();
+    installGamepadApi();
+    Object.defineProperty(window, 'requestAnimationFrame', { configurable: true, value: requestFrame });
+    Object.defineProperty(window, 'cancelAnimationFrame', { configurable: true, value: cancelFrame });
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+});
+
+afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.useRealTimers();
+    restore(navigator, 'getGamepads', originals.getGamepads);
+    restore(window, 'requestAnimationFrame', originals.requestAnimationFrame);
+    restore(window, 'cancelAnimationFrame', originals.cancelAnimationFrame);
+    restore(document, 'hidden', originals.hidden);
+});
+
+describe('LibGamepadService — lazy lifecycle', () => {
+    it('does nothing when constructed', () => {
+        const added = vi.spyOn(document, 'addEventListener');
+        setup([], { start: false });
+        expect(requestFrame).not.toHaveBeenCalled();
+        expect(added).not.toHaveBeenCalled();
+        added.mockRestore();
+    });
+
+    it('starts on the first registerAction', () => {
+        const { service } = setup([], { start: false });
+        service.registerAction('confirm', { gamepad: { buttons: [0] } });
+        expect(requestFrame).toHaveBeenCalledOnce();
+    });
+
+    it('starts on the first subscriber, not on asking for the stream', () => {
+        const { service } = setup([], { start: false });
+        const stream = service.buttonEvents();
+        const analog = service.analog();
+        expect(requestFrame).not.toHaveBeenCalled();
+        stream.subscribe();
+        analog.subscribe();
+        expect(requestFrame).toHaveBeenCalledOnce();
+    });
+
+    it('starts on the first signal read', () => {
+        const { service } = setup([], { start: false });
+        expect(service.deviceFamily()).toBe('generic');
+        expect(requestFrame).toHaveBeenCalledOnce();
+    });
+
+    it('looks once, stops with no pad connected, and restarts on the connect event', () => {
+        const { service } = setup([], { start: false });
+        service.registerAction('confirm', { gamepad: { buttons: [0] } });
+        frame();
+        expect(queued.size).toBe(0);
+        expect(service.connected()).toBe(false);
+
+        pads = [pad()];
+        window.dispatchEvent(new Event('gamepadconnected'));
+        expect(service.connected()).toBe(true);
+        frame();
+        frame();
+        expect(queued.size).toBe(1);
+    });
+
+    it('stops its loop when the last pad goes', () => {
+        pads = [pad()];
+        const { service } = setup([], { start: false });
+        service.registerAction('confirm', { gamepad: { buttons: [0] } });
+        frame();
+        expect(queued.size).toBe(1);
+        pads = [];
+        window.dispatchEvent(new Event('gamepaddisconnected'));
+        expect(service.connected()).toBe(false);
+        expect(queued.size).toBe(0);
+    });
+
+    it('never polls without the Gamepad API (jsdom), and the keyboard still works', () => {
+        Reflect.deleteProperty(navigator, 'getGamepads');
+        const { service, listen, downs } = setup([], { start: false });
+        listen();
+        service.registerAction('up', { keyboard: ['w'] });
+        expect(requestFrame).not.toHaveBeenCalled();
+        key('keydown', 'w');
+        expect(downs('up')).toBe(1);
+    });
+
+    it('does nothing at all on the server', () => {
+        pads = [pad({ pressed: [0] })];
+        const { service, listen, events } = setup([{ provide: PLATFORM_ID, useValue: 'server' }], { start: false });
+        listen();
+        service.registerAction('confirm', { keyboard: ['enter'], gamepad: { buttons: [0] } });
+        key('keydown', 'Enter');
+        expect(requestFrame).not.toHaveBeenCalled();
+        expect(events).toEqual([]);
+    });
+});
+
+describe('LibGamepadService — pause while hidden', () => {
+    it('cancels its frame when the page hides and looks again when it shows', () => {
+        pads = [pad()];
+        const { service } = setup();
+        service.registerAction('confirm', { gamepad: { buttons: [0] } });
+        frame();
+        expect(queued.size).toBe(1);
+
+        setHidden(true);
+        expect(cancelFrame).toHaveBeenCalled();
+        expect(queued.size).toBe(0);
+
+        setHidden(false);
+        expect(queued.size).toBe(1);
+    });
+
+    it('does not start its loop while hidden', () => {
+        hidden = true;
+        pads = [pad()];
+        const { service } = setup();
+        service.registerAction('confirm', { gamepad: { buttons: [0] } });
+        expect(requestFrame).not.toHaveBeenCalled();
+    });
+});
+
+describe('LibGamepadService — several pads', () => {
+    it('makes the first connected pad active until another is touched', () => {
+        pads = [pad({ index: 0 }), pad({ index: 1, id: DUALSENSE })];
+        const { service } = setup();
+        frame();
+        expect(service.activePadIndex()).toBe(0);
+        expect(service.deviceFamily()).toBe('xbox');
+
+        pads = [pad({ index: 0 }), pad({ index: 1, id: DUALSENSE, pressed: [LibGamepadButton.A] })];
+        frame();
+        expect(service.activePadIndex()).toBe(1);
+        expect(service.deviceFamily()).toBe('playstation');
+    });
+
+    it('switches on a stick pushed past the deadzone, not on drift', () => {
+        pads = [pad({ index: 0 }), pad({ index: 1, pressed: [0] })];
+        const { service } = setup();
+        frame();
+        expect(service.activePadIndex()).toBe(1);
+
+        pads = [pad({ index: 0, axes: [0.1, 0.05, 0, 0] }), pad({ index: 1, pressed: [0] })];
+        frame();
+        expect(service.activePadIndex()).toBe(1);
+
+        pads = [pad({ index: 0, axes: [0.8, 0, 0, 0] }), pad({ index: 1, pressed: [0] })];
+        frame();
+        expect(service.activePadIndex()).toBe(0);
+    });
+
+    it('feeds analog() from the active pad only', () => {
+        pads = [pad({ index: 0, axes: [0.5, 0, 0, 0] }), pad({ index: 1, axes: [0, 0, 0, 0] })];
+        const { service } = setup();
+        frame();
+        expect(service.analogState().leftStick.x).toBe(0.5);
+
+        pads = [pad({ index: 0, axes: [0.5, 0, 0, 0] }), pad({ index: 1, axes: [0, -0.9, 0, 0] })];
+        frame();
+        expect(service.activePadIndex()).toBe(1);
+        expect(service.analogState().leftStick).toEqual({ x: 0, y: -0.9 });
+    });
+
+    it('takes actions from every pad', () => {
+        pads = [pad({ index: 0 }), pad({ index: 1 })];
+        const { service, listen, downs } = setup();
+        listen();
+        service.registerAction('confirm', { gamepad: { buttons: [0] } });
+        frame();
+        pads = [pad({ index: 0, pressed: [0] }), pad({ index: 1 })];
+        frame();
+        pads = [pad({ index: 0 }), pad({ index: 1, pressed: [0] })];
+        frame();
+        expect(downs('confirm')).toBe(2);
+    });
+
+    it('stays connected while any pad is, and lets go of what a removed pad held', () => {
+        pads = [pad({ index: 0, pressed: [0], axes: [0.7, 0, 0, 0] }), pad({ index: 1, id: DUALSENSE })];
+        const { service, listen, events } = setup();
+        listen();
+        service.registerAction('confirm', { gamepad: { buttons: [0] } });
+        frame();
+        expect(service.heldActions().has('confirm')).toBe(true);
+
+        pads = [null, pad({ index: 1, id: DUALSENSE })];
+        frame();
+        expect(events.at(-1)).toMatchObject({ action: 'confirm', type: 'up', button: 0 });
+        expect(service.connected()).toBe(true);
+        expect(service.activePadIndex()).toBe(1);
+        expect(service.deviceFamily()).toBe('playstation');
+        expect(service.heldActions().size).toBe(0);
+        expect(service.analogState().leftStick.x).toBe(0);
+
+        pads = [];
+        window.dispatchEvent(new Event('gamepaddisconnected'));
+        expect(service.connected()).toBe(false);
+        expect(service.activePadIndex()).toBeNull();
+        expect(service.deviceFamily()).toBe('generic');
+    });
+
+    it('treats a different pad in the same slot as a new pad', () => {
+        pads = [pad({ index: 0, pressed: [0] })];
+        const { service, listen, events } = setup();
+        listen();
+        service.registerAction('confirm', { gamepad: { buttons: [0] } });
+        frame();
+        pads = [pad({ index: 0, id: DUALSENSE, pressed: [0] })];
+        frame();
+        expect(events.map(e => e.type)).toEqual(['down', 'up', 'down']);
+    });
+
+    it('settles the sticks to neutral when the last pad goes mid-push', () => {
+        pads = [pad({ axes: [0.9, 0, 0, 0] })];
+        const { service } = setup();
+        const seen: LibAnalogState[] = [];
+        service.analog().subscribe(a => seen.push(a));
+        frame();
+        pads = [];
+        window.dispatchEvent(new Event('gamepaddisconnected'));
+        expect(seen.map(a => a.leftStick.x)).toEqual([0.9, 0]);
+    });
+});
+
+describe('libGamepadDeviceFamily', () => {
+    const cases: [string, string][] = [
+        // Chromium
+        [DUALSENSE, 'playstation'],
+        ['Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)', 'playstation'],
+        [XBOX, 'xbox'],
+        ['Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', 'xbox'],
+        ['Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', 'nintendo'],
+        ['HORI Pad for Nintendo Switch (Vendor: 0f0d Product: 00c1)', 'nintendo'],
+        ['8BitDo SN30 Pro (Vendor: 2dc8 Product: 6101)', 'generic'],
+        ['USB Gamepad (STANDARD GAMEPAD Vendor: 0079 Product: 0011)', 'generic'],
+        // Firefox: hex vendor-product prefix, leading zeros dropped
+        ['54c-ce6-DualSense Wireless Controller', 'playstation'],
+        ['45e-28e-Controller', 'xbox'],
+        ['57e-2006-Joy-Con (L)', 'nintendo'],
+        ['79-11-USB Gamepad', 'generic'],
+        // Safari: the name alone
+        ['DualShock 4 Wireless Controller', 'playstation'],
+        ['Joy-Con (L/R)', 'nintendo'],
+        ['Xbox Wireless Controller', 'xbox'],
+        ['Generic USB Joystick', 'generic'],
+        ['', 'generic'],
+    ];
+
+    it.each(cases)('reads %j as %s', (id, family) => {
+        expect(libGamepadDeviceFamily(id)).toBe(family);
+    });
+
+    it('lets the vendor beat the name', () => {
+        expect(libGamepadDeviceFamily('Xbox-style pad (Vendor: 054c Product: 0001)')).toBe('playstation');
+    });
+});
+
+describe('LibGamepadService — signals mirror the streams', () => {
+    it('analogState is the latest analog() emission', () => {
+        pads = [pad()];
+        const { service } = setup();
+        const seen: LibAnalogState[] = [];
+        service.analog().subscribe(a => seen.push(a));
+        expect(service.analogState()).toEqual({
+            leftStick: { x: 0, y: 0 },
+            rightStick: { x: 0, y: 0 },
+            triggers: { left: 0, right: 0 },
+        });
+        for (const axes of [[0.5, 0, 0, 0], [0.5, 0.3, -0.6, 0], [0, 0, 0, 0]]) {
+            pads = [pad({ axes, values: { 7: 0.8 } })];
+            frame();
+            expect(service.analogState()).toEqual(seen.at(-1));
+        }
+        service.setVirtualStick(0.4, -0.4);
+        expect(service.analogState()).toEqual(seen.at(-1));
+        expect(service.analogState().leftStick).toEqual({ x: 0.4, y: -0.4 });
+    });
+
+    it('heldActions follows the down/up events of every source', () => {
+        pads = [pad()];
+        const { service } = setup();
+        service.registerAction('up', { keyboard: ['W'], gamepad: { buttons: [12] } });
+        service.registerAction('confirm', { gamepad: { buttons: [0] } });
+        frame();
+        expect([...service.heldActions()]).toEqual([]);
+
+        key('keydown', 'w');
+        expect([...service.heldActions()]).toEqual(['up']);
+        pads = [pad({ pressed: [0] })];
+        frame();
+        expect([...service.heldActions()].sort()).toEqual(['confirm', 'up']);
+        key('keyup', 'w');
+        expect([...service.heldActions()]).toEqual(['confirm']);
+        pads = [pad()];
+        frame();
+        expect(service.heldActions().size).toBe(0);
+
+        service.setVirtualButton(12, true);
+        expect([...service.heldActions()]).toEqual(['up']);
+        service.setVirtualButton(12, false);
+        expect(service.heldActions().size).toBe(0);
+    });
+
+    it('heldActions keeps its identity when nothing changed', () => {
+        pads = [pad({ pressed: [0] })];
+        const { service } = setup();
+        service.registerAction('confirm', { gamepad: { buttons: [0] } });
+        frame();
+        const before = service.heldActions();
+        frame();
+        expect(service.heldActions()).toBe(before);
+    });
+
+    it('bindings is the registered map, keys lower-cased', () => {
+        const { service } = setup();
+        service.registerAction('up', { keyboard: ['ArrowUp', 'W'], gamepad: { buttons: [12] } });
+        service.registerAction('back', { keyboard: ['Escape'] });
+        expect(Object.fromEntries(service.bindings())).toEqual({
+            up: { keyboard: ['arrowup', 'w'], gamepad: { buttons: [12] } },
+            back: { keyboard: ['escape'], gamepad: undefined },
+        });
+        service.unregisterAction('back');
+        expect([...service.bindings().keys()]).toEqual(['up']);
+        service.clearActions();
+        expect(service.bindings().size).toBe(0);
+    });
+});
+
+describe('LibGamepadService — the v1 API, as before', () => {
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    });
+
+    it('emits keyboard down/up for a registered action, matching keys case-insensitively', () => {
+        const { service, listen, events } = setup();
+        listen();
+        service.registerAction('up', { keyboard: ['ArrowUp', 'w'] });
+        key('keydown', 'W');
+        key('keyup', 'W');
+        key('keydown', 'ArrowUp');
+        expect(events).toEqual([
+            { action: 'up', type: 'down', button: -1, device: LibGamepadInputDevice.KEYBOARD, timestamp: Date.now() },
+            { action: 'up', type: 'up', button: -1, device: LibGamepadInputDevice.KEYBOARD, timestamp: Date.now() },
+            { action: 'up', type: 'down', button: -1, device: LibGamepadInputDevice.KEYBOARD, timestamp: Date.now() },
+        ]);
+    });
+
+    it('auto-repeats a held key every 250 ms until it is let go, ignoring the OS key repeat', () => {
+        const { service, listen, downs } = setup();
+        listen();
+        service.registerAction('up', { keyboard: ['w'] });
+        key('keydown', 'w');
+        key('keydown', 'w', { repeat: true });
+        vi.advanceTimersByTime(249);
+        expect(downs('up')).toBe(1);
+        vi.advanceTimersByTime(1);
+        expect(downs('up')).toBe(2);
+        vi.advanceTimersByTime(250);
+        expect(downs('up')).toBe(3);
+        key('keyup', 'w');
+        vi.advanceTimersByTime(1000);
+        expect(downs('up')).toBe(3);
+    });
+
+    it('auto-repeats a held pad button the same way, tagged GAMEPAD with its index', () => {
+        pads = [pad()];
+        const { service, listen, events, downs } = setup();
+        listen();
+        service.registerAction('confirm', { gamepad: { buttons: [0] } });
+        frame();
+        pads = [pad({ pressed: [0] })];
+        frame();
+        vi.advanceTimersByTime(500);
+        expect(downs('confirm')).toBe(3);
+        expect(events[0]).toMatchObject({ button: 0, device: LibGamepadInputDevice.GAMEPAD });
+        pads = [pad()];
+        frame();
+        vi.advanceTimersByTime(1000);
+        expect(downs('confirm')).toBe(3);
+        expect(events.at(-1)).toMatchObject({ type: 'up', button: 0 });
+    });
+
+    it('counts a button already down on the first frame as a press', () => {
+        pads = [pad({ pressed: [LibGamepadButton.SELECT] })];
+        const { service, listen, downs } = setup();
+        listen();
+        service.registerAction('report', { gamepad: { buttons: [LibGamepadButton.SELECT] } });
+        frame();
+        expect(downs('report')).toBe(1);
+    });
+
+    it('reads one frame when its poll is called directly, as pmd-online specs do', () => {
+        const { service, listen, downs } = setup();
+        listen();
+        service.registerAction('page', { gamepad: { buttons: [LibGamepadButton.LT] } });
+        const poll = () => (service as unknown as { poll(): void }).poll();
+        pads = [pad()];
+        poll();
+        pads = [pad({ pressed: [LibGamepadButton.LT], values: { [LibGamepadButton.LT]: 0.4 } })];
+        poll();
+        expect(downs('page')).toBe(1);
+        // Called by hand or by the loop, there is only ever one frame pending.
+        expect(queued.size).toBe(1);
+    });
+
+    it('ignores keys typed into a text field', () => {
+        const { service, listen, events } = setup();
+        listen();
+        service.registerAction('up', { keyboard: ['w'] });
+        const input = document.createElement('input');
+        document.body.append(input);
+        key('keydown', 'w', {}, input);
+        input.remove();
+        expect(events).toEqual([]);
+    });
+
+    it('onAction emits only the downs of its action', () => {
+        const { service } = setup();
+        const seen: LibGamepadButtonEvent[] = [];
+        service.onAction('up').subscribe(e => seen.push(e));
+        service.registerAction('up', { keyboard: ['w'] });
+        service.registerAction('down', { keyboard: ['s'] });
+        key('keydown', 'w');
+        key('keyup', 'w');
+        key('keydown', 's');
+        expect(seen.map(e => [e.action, e.type])).toEqual([['up', 'down']]);
+    });
+
+    it('setVirtualButton presses like a pad, once per press', () => {
+        const { service, listen, events } = setup();
+        listen();
+        service.registerAction('confirm', { gamepad: { buttons: [0] } });
+        service.setVirtualButton(0, true);
+        service.setVirtualButton(0, true);
+        expect(service.lastDevice()).toBe(LibGamepadInputDevice.GAMEPAD);
+        service.setVirtualButton(0, false);
+        service.setVirtualButton(0, false);
+        expect(events.map(e => [e.type, e.button, e.device])).toEqual([
+            ['down', 0, LibGamepadInputDevice.GAMEPAD],
+            ['up', 0, LibGamepadInputDevice.GAMEPAD],
+        ]);
+    });
+
+    it('setVirtualStick emits through analog(), deadzoned, only on change', () => {
+        const { service } = setup();
+        const seen: LibAnalogState[] = [];
+        service.analog().subscribe(a => seen.push(a));
+        service.setVirtualStick(0.1, -0.5);
+        service.setVirtualStick(0.12, -0.5);
+        service.setVirtualStick(0.6, -0.5);
+        expect(seen.map(a => a.leftStick)).toEqual([
+            { x: 0, y: -0.5 },
+            { x: 0.6, y: -0.5 },
+        ]);
+    });
+
+    it('reads sticks and triggers from the pad, deadzoned, only on change', () => {
+        pads = [pad({ axes: [0.1, -0.5, 0.2, 0.9], values: { 6: 0.1, 7: 0.5 } })];
+        const { service } = setup();
+        const seen: LibAnalogState[] = [];
+        service.analog().subscribe(a => seen.push(a));
+        frame();
+        frame();
+        expect(seen).toEqual([
+            { leftStick: { x: 0, y: -0.5 }, rightStick: { x: 0.2, y: 0.9 }, triggers: { left: 0, right: 0.5 } },
+        ]);
+    });
+
+    it('unregisterAction and clearActions stop a running repeat', () => {
+        const { service, listen, downs } = setup();
+        listen();
+        service.registerAction('up', { keyboard: ['w'] });
+        service.registerAction('down', { keyboard: ['s'] });
+        key('keydown', 'w');
+        service.unregisterAction('up');
+        key('keydown', 's');
+        service.clearActions();
+        vi.advanceTimersByTime(1000);
+        expect(downs('up')).toBe(1);
+        expect(downs('down')).toBe(1);
+    });
+
+    it('lastDevice follows the latest press', () => {
+        pads = [pad()];
+        const { service } = setup();
+        expect(service.lastDevice()).toBe(LibGamepadInputDevice.KEYBOARD);
+        frame();
+        pads = [pad({ pressed: [3] })];
+        frame();
+        expect(service.lastDevice()).toBe(LibGamepadInputDevice.GAMEPAD);
+        key('keydown', 'x');
+        expect(service.lastDevice()).toBe(LibGamepadInputDevice.KEYBOARD);
+    });
+
+    it('keeps the standard button indices', () => {
+        expect(LibGamepadButton).toEqual({
+            A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, SELECT: 8, START: 9,
+            L3: 10, R3: 11, DPAD_UP: 12, DPAD_DOWN: 13, DPAD_LEFT: 14, DPAD_RIGHT: 15, META: 16,
+        });
+    });
+});
+
+describe('LibGamepadService — keys that never stick (pmd-online HeldKeys rules)', () => {
+    it('releases a key on its physical code when Shift changed its key in between', () => {
+        const { service, listen, events } = setup();
+        listen();
+        service.registerAction('one', { keyboard: ['1'] });
+        key('keydown', '1', { code: 'Digit1' });
+        key('keyup', '!', { code: 'Digit1' });
+        expect(events.map(e => e.type)).toEqual(['down', 'up']);
+    });
+
+    it('honours a keyup that lands in a text field', () => {
+        const { service, listen, events } = setup();
+        listen();
+        service.registerAction('up', { keyboard: ['w'] });
+        key('keydown', 'w');
+        const input = document.createElement('input');
+        document.body.append(input);
+        key('keyup', 'w', {}, input);
+        input.remove();
+        expect(events.map(e => e.type)).toEqual(['down', 'up']);
+    });
+
+    it('lets go of every key when the window loses focus', () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+        const { service, listen, downs, events } = setup();
+        listen();
+        service.registerAction('up', { keyboard: ['w'] });
+        key('keydown', 'w');
+        window.dispatchEvent(new Event('blur'));
+        vi.advanceTimersByTime(1000);
+        expect(downs('up')).toBe(1);
+        expect(events.at(-1)?.type).toBe('up');
+        expect(service.heldActions().size).toBe(0);
+    });
+});
+
+describe('provideLibGamepad', () => {
+    it('defaults to v1', () => {
+        expect(DEFAULT_LIB_GAMEPAD_CONFIG).toEqual({
+            deadzone: 0.15,
+            repeatDelayMs: 250,
+            repeatIntervalMs: 250,
+            confirmGraceMs: 0,
+            confirmRequiresFreshPress: false,
+        });
+    });
+
+    it('tunes the deadzone and the repeat', () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+        const { service, listen, downs } = setup([
+            provideLibGamepad({ deadzone: 0.3, repeatDelayMs: 400, repeatIntervalMs: 100 }),
+        ]);
+        listen();
+        service.registerAction('up', { keyboard: ['w'] });
+        key('keydown', 'w');
+        vi.advanceTimersByTime(399);
+        expect(downs('up')).toBe(1);
+        vi.advanceTimersByTime(1);
+        expect(downs('up')).toBe(2);
+        vi.advanceTimersByTime(200);
+        expect(downs('up')).toBe(4);
+
+        service.setVirtualStick(0.25, 0.35);
+        expect(service.analogState().leftStick).toEqual({ x: 0, y: 0.35 });
+    });
+});

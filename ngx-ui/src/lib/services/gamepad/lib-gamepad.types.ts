@@ -3,6 +3,9 @@ export enum LibGamepadInputDevice {
     GAMEPAD = 'gamepad',
 }
 
+/** Which maker's layout a pad has, for glyphs (`libGamepadDeviceFamily`). */
+export type LibGamepadDeviceFamily = 'xbox' | 'playstation' | 'nintendo' | 'generic';
+
 export interface LibAnalogState {
     leftStick: { x: number; y: number };
     rightStick: { x: number; y: number };

@@ -154,4 +154,6 @@ export * from './lib/components/game/lib-game-range/lib-game-range.directive';
 // ========================================
 export * from './lib/services/gamepad/lib-gamepad.service';
 export * from './lib/services/gamepad/lib-gamepad.types';
+export * from './lib/services/gamepad/lib-gamepad.config';
+export * from './lib/services/gamepad/lib-gamepad-family';
 export * from './lib/services/sound-fx/lib-sound-fx.service';
