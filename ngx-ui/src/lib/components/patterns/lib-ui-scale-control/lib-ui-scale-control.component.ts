@@ -31,7 +31,7 @@ let nextId = 0;
 /**
  * The shared settings control for high-DPI scaling: a single-select of
  * presets bound to {@link LibUiScaleService.preference}, inside a group
- * labelled by its visible caption, with the effective size underneath.
+ * labeled by its visible caption, with the effective size underneath.
  *
  * ```html
  * <lib-ui-scale-control />

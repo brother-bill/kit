@@ -300,7 +300,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     /**
      * The word for a projected (predicted, not yet settled) occurrence. It
      * names the gold marker in the tooltip and in each day's accessible
-     * label, so the distinction survives without colour — the consumer owns
+     * label, so the distinction survives without color — the consumer owns
      * the translation, as it does for `ariaLabel`.
      */
     readonly projectedLabel = input<string>('Projected');
@@ -322,7 +322,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
      * wide, so days are as wide as they are tall or wider. The amounts follow
      * the row through the compact/tiny/roomy rungs (`FIT_*_ROW_REM`), the
      * gaps between months close up, and the scroll settles on a month edge.
-     * The grid's width is capped (`--calendar-fit-max-width`) and centred,
+     * The grid's width is capped (`--calendar-fit-max-width`) and centered,
      * so a wide screen does not stretch the days into strips.
      */
     readonly fitMonth = input<boolean>(false);
@@ -825,7 +825,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         // the one month the component tracks — in fit mode that is literally
         // the whole viewport, and in scrolling mode it is the block the
         // header names — so both ends of the event describe it. Consumers
-        // summarising "the visible month" need this; without it the output
+        // summarizing "the visible month" need this; without it the output
         // was declared and never fired.
         // Nothing until the months exist: before that the month is only the
         // field's default (today), not one the calendar is showing.
@@ -1838,7 +1838,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
                 return;
             }
 
-            // The day as drawn: the grid is centred under its width cap.
+            // The day as drawn: the grid is centered under its width cap.
             this.columnSize.set(Math.floor(Math.min(gridWidth, FIT_MAX_WIDTH_REM * rootPx) / DAYS_PER_WEEK));
             const header = this.measureFitHeaderHeight(element, rootPx);
             const row = fitRowFor(column, element.clientHeight - header, rootPx);

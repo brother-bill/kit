@@ -14,9 +14,9 @@ import type { LibIconName } from '../lib-icon/icon-sprite.generated';
 import { LibLiveDotComponent } from '../lib-live-dot/lib-live-dot.component';
 
 /**
- * How an event went. `neutral` is the resting ink; `good`/`bad` colour the
+ * How an event went. `neutral` is the resting ink; `good`/`bad` color the
  * marker only — the label's words must already say succeeded/failed, because
- * colour is never the sole carrier of meaning (WCAG 1.4.1).
+ * color is never the sole carrier of meaning (WCAG 1.4.1).
  */
 export type LibTimelineTone = 'neutral' | 'good' | 'bad';
 
@@ -43,7 +43,7 @@ export interface LibTimelineEntry {
      * this — a sequence with three "now"s has no now.
      */
     readonly current?: boolean;
-    /** How it went. Colours the marker; the label carries it in words. */
+    /** How it went. Colors the marker; the label carries it in words. */
     readonly tone?: LibTimelineTone;
 }
 
@@ -99,7 +99,7 @@ export class LibTimelineDetailDirective {
  * `--ui-motion-loops` obedience under reduced motion, and the lamp's label
  * (`currentLabel`, spoken only) tells assistive tech the entry is in progress.
  *
- * ## It renders; it does not virtualise
+ * ## It renders; it does not virtualize
  *
  * Deliberate, and the opposite of `lib-log-view`'s answer. Virtual scroll
  * needs two things a timeline refuses to give: a fixed row height (the
@@ -227,7 +227,7 @@ export class LibTimelineDetailDirective {
         }
 
         /* The marker column: as wide as the connector geometry assumes
-           (1.5em, centre at 0.75em) and as tall as the head's first line
+           (1.5em, center at 0.75em) and as tall as the head's first line
            (1.5em line-height), so the dot sits beside the text that names
            its event at any text size. */
         .lib-timeline__marker {

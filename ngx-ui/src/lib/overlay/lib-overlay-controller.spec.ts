@@ -56,7 +56,7 @@ describe('LibOverlayController — closeOnOutsidePointer', () => {
     });
 
     describe("'pointerdown'", () => {
-        it('closes on pointerdown outside, without restoring focus or cancelling the click', () => {
+        it('closes on pointerdown outside, without restoring focus or canceling the click', () => {
             const onClosed = vi.fn();
             const fixture = setUp({ closeOnOutsidePointer: 'pointerdown', onClosed });
             const host = fixture.componentInstance;

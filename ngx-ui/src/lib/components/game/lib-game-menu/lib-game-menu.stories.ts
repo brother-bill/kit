@@ -12,7 +12,7 @@ import type { LibGameMenuOption } from './lib-game-menu.types';
  * `LibGamepadService` and `LibSoundFxService` are both `providedIn: 'root'`, so
  * no provider wiring is needed — the sound player is optional and no-ops when
  * absent. Each item gets its accessible name from its visible label, and the
- * panel is labelled via `ariaLabel`.
+ * panel is labeled via `ariaLabel`.
  *
  * Best viewed with the **retro** look from the toolbar.
  */

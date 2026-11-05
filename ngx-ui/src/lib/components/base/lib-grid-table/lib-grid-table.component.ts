@@ -873,7 +873,7 @@ export class LibGridTableComponent<T> {
      * every rendered row, which is the tab order a screen-reader user actually
      * has to sit through — the pointer path alone never shows it.
      *
-     * Runs after render against the rows the virtual scroller has materialised.
+     * Runs after render against the rows the virtual scroller has materialized.
      */
     private syncRowTabbability(): void {
         if (this.rowActivation() !== 'two-stage') return;
@@ -2027,7 +2027,7 @@ export class LibGridTableComponent<T> {
         });
 
         // Keep the per-row tab order in step with selection and with whatever
-        // rows the virtual scroller currently has materialised.
+        // rows the virtual scroller currently has materialized.
         afterRenderEffect(() => {
             this.renderedRowsTick();
             this.selectionService.selectedKeys();
@@ -2037,7 +2037,7 @@ export class LibGridTableComponent<T> {
     }
 
     /**
-     * Bump {@link renderedRowsTick} whenever the virtual scroller materialises
+     * Bump {@link renderedRowsTick} whenever the virtual scroller materializes
      * or recycles a row, so the tab-order pass re-runs against the DOM that is
      * actually there.
      *

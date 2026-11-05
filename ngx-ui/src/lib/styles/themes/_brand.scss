@@ -6,7 +6,7 @@
 // seam between the two, so an app never writes one of those selectors itself.
 //
 // Without it, an app wanting its own palette has to include a look and then
-// override the colours after it, which emits two full palettes and leaves the
+// override the colors after it, which emits two full palettes and leaves the
 // app guessing at the library's selector shape. With it:
 //
 //   @use '@singularity/ngx-ui/styles/themes/material' as theme;
@@ -43,12 +43,12 @@
     @return $found;
 }
 
-/// Emit the non-colour half of a brand: type families, radius scale, control
+/// Emit the non-color half of a brand: type families, radius scale, control
 /// density. Keys are complete custom-property names, because this repo's token
 /// namespace is mixed — `--ui-*` for roles and type, bare for shape and sizing.
 ///
 /// Emits nothing when the app supplied no brand, or a brand that names only
-/// colour. That is the common case and it must stay free.
+/// color. That is the common case and it must stay free.
 ///
 /// Only the material look calls this. Retro's shape and type are the look
 /// itself — see the note in `_retro.scss`.

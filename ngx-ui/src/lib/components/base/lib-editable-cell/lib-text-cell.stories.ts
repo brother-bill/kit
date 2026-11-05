@@ -4,7 +4,7 @@ import { LibTextCellComponent } from './lib-text-cell.component';
 
 /**
  * Inline-editable text cell. The whole cell is a button; clicking (or Enter /
- * Space) turns it into a labelled text input with a CDK-overlay action panel.
+ * Space) turns it into a labeled text input with a CDK-overlay action panel.
  * Rendered inside a sized box so the cell has somewhere to fill.
  */
 const meta: Meta<LibTextCellComponent> = {

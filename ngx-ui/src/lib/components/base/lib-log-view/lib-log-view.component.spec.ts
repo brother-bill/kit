@@ -112,7 +112,7 @@ describe('LibLogViewComponent', () => {
         expect(renderedLines()[0]?.hasAttribute('data-line')).toBe(false);
     });
 
-    it('carries each tone as a data attribute, styled with more than colour', async () => {
+    it('carries each tone as a data attribute, styled with more than color', async () => {
         const { renderedLines } = await setup();
         const tones = renderedLines().map(l => l.getAttribute('data-tone'));
         expect(tones.slice(0, 4)).toEqual(['default', 'error', 'muted', 'accent']);
@@ -127,7 +127,7 @@ describe('LibLogViewComponent', () => {
         );
     });
 
-    it('copies only the from/to slice, clamped and order-normalised', async () => {
+    it('copies only the from/to slice, clamped and order-normalized', async () => {
         const { fixture, fields, copyButton } = await setup();
         const [from, to] = fields();
         // Reversed on purpose: 3 down to 2 must mean lines 2–3.

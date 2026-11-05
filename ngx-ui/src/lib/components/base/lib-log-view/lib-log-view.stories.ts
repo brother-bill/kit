@@ -3,7 +3,7 @@ import { Component, signal } from '@angular/core';
 import { LibLogViewComponent, type LibLogLine } from './lib-log-view.component';
 
 /**
- * A virtualised, tail-following log surface. Only the visible window is in the
+ * A virtualized, tail-following log surface. Only the visible window is in the
  * DOM, so a five-figure line count costs what a screen of text costs. Pinned
  * to the bottom by default; scrolling up detaches and holds your place while
  * output keeps arriving; "Jump to latest" (or scrolling back down, or pressing
@@ -24,7 +24,7 @@ import { LibLogViewComponent, type LibLogLine } from './lib-log-view.component';
  * "Following live output", "Copied N lines". The running line count is plain
  * toolbar text, readable on demand.
  *
- * The honest trade-off of virtualisation: only the rendered window exists in
+ * The honest trade-off of virtualization: only the rendered window exists in
  * the DOM, so browsing with a virtual cursor covers roughly a screenful
  * around the scroll position. "Copy all" is the reliable path to the complete
  * log — it copies from data, not from the DOM.

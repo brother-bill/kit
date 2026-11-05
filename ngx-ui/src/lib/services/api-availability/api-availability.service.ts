@@ -169,7 +169,7 @@ export class ApiAvailabilityService {
                 return response;
             } catch (error) {
                 const aborted = error instanceof DOMException && error.name === 'AbortError';
-                settle(aborted ? 'cancelled' : 'failed');
+                settle(aborted ? 'canceled' : 'failed');
                 this.recordResponse(0);
                 throw error;
             }
@@ -298,7 +298,7 @@ export const apiAvailabilityInterceptor: HttpInterceptorFn = (request, next) => 
             }
             return throwError(() => error);
         }),
-        finalize(() => settle('cancelled')),
+        finalize(() => settle('canceled')),
     );
 };
 

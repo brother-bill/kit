@@ -212,7 +212,7 @@ export class LibGridTableSelectionService<T = unknown> {
     }
 
     /**
-     * The header checkbox's whole behaviour, in one place.
+     * The header checkbox's whole behavior, in one place.
      *
      * Driven by the checkbox's own new state rather than by a toggle of the
      * current one, which is what makes the tri-state land: a native
@@ -311,7 +311,7 @@ export class LibGridTableSelectionService<T = unknown> {
      * row is selected — from then on the cell owns its own clicks.
      *
      * In the default `immediate` mode nothing is ever claimed, so existing
-     * consumers keep today's behaviour.
+     * consumers keep today's behavior.
      */
     claimsInteraction(rowKey: string | number, modifiers: SelectionModifiers): boolean {
         if (this.activationMode() !== 'two-stage') return false;

@@ -29,7 +29,7 @@
     //
     // A percentage of the user's default rather than a px value: `100%` is
     // whatever the user set in their browser or OS, so an enlarged default
-    // font is still honoured and browser zoom still compounds on top
+    // font is still honored and browser zoom still compounds on top
     // (WCAG 2.2 SC 1.4.4). An `html { font-size: 20px }` would silently cancel
     // both. Set on `:root` so an app, a service or a Storybook toolbar can
     // override the token without touching the `html` rule, and so media

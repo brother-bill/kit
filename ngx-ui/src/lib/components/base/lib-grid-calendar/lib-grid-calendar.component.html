@@ -176,13 +176,13 @@
                             @if (hasData(cell) && !fitTiny(month)) { @if (getDayData(cell); as data) {
                             <div class="day-data" [class.day-data--single]="fitCompact(month)">
                                 <!-- Every figure wears ONE sign: + money in, − money
-                                     out. The sign is the direction, never colour alone
+                                     out. The sign is the direction, never color alone
                                      (WCAG 1.4.1); a figure too wide for the cell is
                                      abbreviated ($3.2K), loses its symbol (−115) or
                                      is set smaller — never cut. -->
                                 @if (fitCompact(month)) {
                                 <!-- One line. Both kinds present: the net, its sign
-                                     and colour from which way it went, the breakdown
+                                     and color from which way it went, the breakdown
                                      in the tooltip. One kind: that one. -->
                                 @if (showInflow() && showOutflow() && data.inflow !== 0 && data.outflow !== 0) {
                                 @let net = dayNet(data);

@@ -242,7 +242,7 @@ export class LibSelectComponent implements LibFormFieldControl, ControlValueAcce
 
     ngOnInit(): void {
         // Subscribe post-init: the control's status/value streams aren't bound
-        // until after the FormControlName/NgModel directive initialises.
+        // until after the FormControlName/NgModel directive initializes.
         const control = this.ngControl?.control;
         if (!control) return;
         merge(control.statusChanges, control.valueChanges)

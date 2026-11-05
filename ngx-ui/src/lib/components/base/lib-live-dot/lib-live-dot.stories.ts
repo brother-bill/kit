@@ -14,7 +14,7 @@ import { LibLiveDotComponent } from './lib-live-dot.component';
  * replaced.
  *
  * `label` is required. There is no configuration in which the meaning lives
- * only in the colour (WCAG 2.2 AA 1.4.1); either the label renders or it is
+ * only in the color (WCAG 2.2 AA 1.4.1); either the label renders or it is
  * read to assistive tech.
  *
  * **`attention` is the only warm state**, reserved for things that cannot
@@ -115,7 +115,7 @@ export const PulseNominal: Story = {
 /**
  * `pulse="fault"`, the services-board reading: steady green for healthy, a
  * pulsing red alarm for down, amber held still for degraded. The alarm has its
- * own keyframes, a halo in the error colour and a shorter period than the
+ * own keyframes, a halo in the error color and a shorter period than the
  * heartbeat, and it stops under reduced motion just as the heartbeat does.
  */
 export const PulseFault: Story = {

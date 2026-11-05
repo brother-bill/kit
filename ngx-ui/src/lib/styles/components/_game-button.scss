@@ -17,7 +17,7 @@
  *   --lib-game-btn-line-height          (default: inherited from the context)
  *   --lib-game-btn-padding
  *   --lib-game-btn-min-height
- *   --lib-game-btn-focus-ring           (ring colour; default
+ *   --lib-game-btn-focus-ring           (ring color; default
  *                                         --lib-focus-ring-color)
  *   --lib-game-btn-active-x             (press offset on :active, default 1px)
  *   --lib-game-btn-active-y             (press offset on :active, default 1px)
@@ -48,12 +48,12 @@
  *   --lib-game-btn-color-selected
  *
  * The focus ring (shared with `game-focus-ring()` in _game-focus.scss).
- * Under a look its colour and width default to the library's one focus-ring
+ * Under a look its color and width default to the library's one focus-ring
  * token set, which `libBtn`'s ring reads too, so one knob restyles both
  * buttons where they coexist; the geometry (inset, on `:focus`) stays the
  * game ring's own:
  *
- *   --lib-focus-ring-color              (library-wide ring colour; default
+ *   --lib-focus-ring-color              (library-wide ring color; default
  *                                         --ui-primary)
  *   --lib-focus-ring-width              (library-wide ring width; default 2px)
  *   --lib-game-ring-width               (default --lib-focus-ring-width, 2px)
@@ -63,8 +63,8 @@
  *   --lib-game-ring-strong-frame        (its dark flank; default 2px)
  *   --lib-game-ring-strong-frame-color
  *   --lib-game-selected-stripe          (strong scope's selected stripe width)
- *   --lib-game-btn-selected-stripe-color (its colour; default: the selected
- *                                         text colour, which reads on the fill)
+ *   --lib-game-btn-selected-stripe-color (its color; default: the selected
+ *                                         text color, which reads on the fill)
  *   --lib-game-selected-hover-stripe    (selected AND hovered: the stripe
  *                                         down the leading edge; default 3px)
  *
@@ -88,7 +88,7 @@
  *
  * A game is driven by a gamepad, and a pad press is neither a key nor a
  * pointer event: the `element.focus()` LibGamepadService performs carries no
- * modality `:focus-visible` recognises, so whether a `:focus-visible` ring
+ * modality `:focus-visible` recognizes, so whether a `:focus-visible` ring
  * paints is the browser's guess. A menu navigated by pad then has an audible
  * cursor and an invisible one (WCAG 2.4.7). `:focus` is the cursor, always.
  *
@@ -187,7 +187,7 @@
             outline: var(--lib-game-ring-width, 2px) solid var(--lib-game-btn-focus-ring, currentColor) !important;
             outline-offset: var(--lib-game-ring-offset, -3px) !important;
 
-            // Windows High Contrast: the system's own focus colour.
+            // Windows High Contrast: the system's own focus color.
             @media (forced-colors: active) {
                 outline-color: Highlight !important;
             }
@@ -266,7 +266,7 @@
         }
 
         // The ONE selected state: a toggle or a choice binds `aria-pressed`
-        // and this draws it. A border AND a fill, so it never rests on colour
+        // and this draws it. A border AND a fill, so it never rests on color
         // alone (1.4.1), and it reads apart from the focus ring, which is a
         // separate inset line. Listed after the variants so it wins over them.
         &[aria-pressed='true'],
@@ -274,7 +274,7 @@
             background: var(--lib-game-btn-bg-selected, var(--lib-game-btn-bg-primary, currentColor));
             border-color: var(--lib-game-btn-border-color-selected, var(--lib-game-btn-focus-ring, currentColor));
             // Unthemed, selected borrows the primary fill, so it borrows the
-            // text colour made for that fill too.
+            // text color made for that fill too.
             color: var(--lib-game-btn-color-selected, var(--lib-game-btn-color-primary, currentColor));
 
             // Selected AND hovered: the stronger fill plus a stripe down the
@@ -339,7 +339,7 @@
     }
 
     // Selected, in the strong scope, is a different SHAPE from focus, not
-    // only a different colour (pmd-online, 2026-10-26: a picked move and the
+    // only a different color (pmd-online, 2026-10-26: a picked move and the
     // focused button beside it both read as "the cursor"): the selected wash
     // plus a solid stripe down the left edge, with the button's own resting
     // border kept. Focus stays the framed ring all round; a button that is

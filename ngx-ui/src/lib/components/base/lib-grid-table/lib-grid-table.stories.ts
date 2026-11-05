@@ -100,7 +100,7 @@ export const Default: Story = {};
  * is symmetric: checking it selects every selectable row, unchecking clears
  * them. The play function walks none → all → none, which is the regression
  * this story exists to hold — "checking checks them all, unchecking does
- * nothing" was live behaviour.
+ * nothing" was live behavior.
  */
 export const MultiSelect: Story = {
     args: { selectionMode: 'multi' },

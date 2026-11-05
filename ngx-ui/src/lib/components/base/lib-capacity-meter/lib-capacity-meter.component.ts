@@ -12,7 +12,7 @@ import {
  *
  * Segmented rather than continuous, because the things this measures come in
  * whole units — CPU budget against agents that each cost four, seats against a
- * licence, slots against a queue. A smooth bar at 75% invites the question
+ * license, slots against a queue. A smooth bar at 75% invites the question
  * "three of four, or six of eight?"; eight cells answer it without a tooltip.
  *
  * Above `maxSegments` it falls back to a continuous bar, because past a dozen

@@ -23,7 +23,7 @@ import { LibExternalLinkDirective } from './lib-external-link/lib-external-link.
  * **`LibIconComponent` sets `aria-hidden="true"` on its own host unless the
  * author passes an `ariaLabel`** (see `lib-icon/lib-icon.component.ts`).
  * Decorative behavior is the component default; meaningful icons opt in with
- * an `ariaLabel`, which exposes a labelled `role="img"`.
+ * an `ariaLabel`, which exposes a labeled `role="img"`.
  *
  * Runtime dev validation of icon-button accessible-name wiring is already
  * provided by `iconButtonRule` (see `libs/ngx-ui/src/lib/a11y/`), registered

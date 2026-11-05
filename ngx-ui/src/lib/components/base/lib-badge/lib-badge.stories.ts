@@ -17,7 +17,7 @@ const meta: Meta<LibBadgeDirective> = {
         color: {
             control: 'inline-radio',
             options: ['primary', 'warn', 'accent'],
-            description: 'Colour variant',
+            description: 'Color variant',
         },
         size: {
             control: 'inline-radio',

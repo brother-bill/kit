@@ -4,7 +4,7 @@ import { LibCurrencyCellComponent } from './lib-currency-cell.component';
 
 /**
  * Inline-editable currency cell. Displays a formatted amount (color-coded for
- * sign) and becomes a labelled number input on activation.
+ * sign) and becomes a labeled number input on activation.
  */
 const meta: Meta<LibCurrencyCellComponent> = {
     title: 'Base/Editable Cell/Currency Cell',

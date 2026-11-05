@@ -249,8 +249,8 @@ import type {
             }
 
             /* Section title styling — a quiet group label: label-large size
-               (the readable floor for informational text), muted colour, wide
-               tracking. Quiet comes from colour and tracking, never from
+               (the readable floor for informational text), muted color, wide
+               tracking. Quiet comes from color and tracking, never from
                dropping below the floor. */
             .lib-sidenav-nav-section-title {
                 font-size: var(--ui-label-large-size);

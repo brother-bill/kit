@@ -93,7 +93,7 @@ export class LibInputDirective implements LibFormFieldControl, OnInit {
     /**
      * Date-like inputs show `mm/dd/yyyy` (or its time/month/week equivalent)
      * even when empty, so the label floats clear of it at rest. Read off the
-     * element rather than an input so a `[type]` binding is honoured; the tick
+     * element rather than an input so a `[type]` binding is honored; the tick
      * re-reads it after first render, when that binding has landed.
      */
     readonly alwaysFloats = computed(() => {

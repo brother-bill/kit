@@ -72,7 +72,7 @@ describe('LibCoachMarkComponent', () => {
         expect(ring()).toBeNull();
     });
 
-    it('lifts the ring and a labelled, non-modal dialog into overlays on open', async () => {
+    it('lifts the ring and a labeled, non-modal dialog into overlays on open', async () => {
         const fixture = setUp();
         await openMark(fixture);
 

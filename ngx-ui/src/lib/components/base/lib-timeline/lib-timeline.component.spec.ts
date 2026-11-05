@@ -163,7 +163,7 @@ describe('LibTimelineComponent', () => {
         ]);
     });
 
-    it('renders 500 entries flat — the documented ceiling for not virtualising', () => {
+    it('renders 500 entries flat — the documented ceiling for not virtualizing', () => {
         const { fixture, host, items } = setup();
         const many: LibTimelineEntry[] = Array.from({ length: 500 }, (_, i) => ({
             id: i,

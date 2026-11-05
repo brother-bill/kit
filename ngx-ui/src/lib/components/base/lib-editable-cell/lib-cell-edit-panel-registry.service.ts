@@ -28,7 +28,7 @@ export interface CellEditPanelHandle {
  *
  * Every editable cell used to install its own document listeners while its
  * panel was open, and they raced: the payee panel listened for `mousedown`,
- * which a grid in two-stage mode suppresses by cancelling `pointerdown` — so
+ * which a grid in two-stage mode suppresses by canceling `pointerdown` — so
  * clicking another row selected it and left the old panel hanging open. Now
  * there is one editor at a time and one set of listeners for it:
  *

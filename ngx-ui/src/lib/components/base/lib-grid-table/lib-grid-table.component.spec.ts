@@ -90,8 +90,8 @@ describe('LibGridTableComponent selection', () => {
     let el: HTMLElement;
 
     /**
-     * The grid virtualises its body, so the rows only materialise after the
-     * viewport has measured itself — two synchronisation rounds, not one.
+     * The grid virtualizes its body, so the rows only materialize after the
+     * viewport has measured itself — two synchronization rounds, not one.
      */
     const settle = async () => {
         for (let i = 0; i < 3; i++) {
@@ -109,7 +109,7 @@ describe('LibGridTableComponent selection', () => {
         await settle();
     });
 
-    /** The select-all checkbox in the (non-virtualised) header table. */
+    /** The select-all checkbox in the (non-virtualized) header table. */
     const headerCheckbox = (): HTMLInputElement => {
         const input = el.querySelector<HTMLInputElement>(
             'thead .checkbox-cell input[type="checkbox"]',

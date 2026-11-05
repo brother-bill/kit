@@ -41,7 +41,7 @@ export interface CalendarDayData {
      * How many of `count` are PROJECTED rather than settled — a recurring
      * stream's predicted occurrence, not a transaction that happened. Cells
      * mark these distinctly (see `--calendar-projected-color` and the
-     * `.day-projected-mark` glyph); colour is never the only channel.
+     * `.day-projected-mark` glyph); color is never the only channel.
      */
     projectedCount?: number;
     /** The part of `inflow` that is projected rather than settled. */
@@ -91,7 +91,7 @@ export interface CalendarDayActivateEvent {
  * Shift+F10, or the ContextMenu key on the focused day.
  *
  * The calendar only reports the request — what the menu offers is the
- * consumer's business. It has already cancelled the browser's own menu.
+ * consumer's business. It has already canceled the browser's own menu.
  */
 export interface CalendarDayContextMenuEvent {
     /** The date the menu is for */

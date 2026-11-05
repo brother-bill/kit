@@ -84,7 +84,7 @@ describe('the focus-ring token set', () => {
         );
     });
 
-    it("libGameBtn's ring takes its colour and width from the same tokens in every look", () => {
+    it("libGameBtn's ring takes its color and width from the same tokens in every look", () => {
         for (const look of ['.look-retro', '.look-material']) {
             const block = new RegExp(`\\${look} \\{([^}]*)\\}`).exec(gameBtn)?.[1] ?? '';
             expect(block).toMatch(/--lib-game-btn-focus-ring: var\(--lib-focus-ring-color, /);

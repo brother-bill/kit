@@ -106,7 +106,7 @@ export class LibSnackbarComponent {
 }
 
 /**
- * Toast notifications (CDK Overlay, bottom-centre).
+ * Toast notifications (CDK Overlay, bottom-center).
  * `open(message, action?, config?)` returns a {@link LibSnackbarRef}.
  */
 @Injectable({ providedIn: 'root' })

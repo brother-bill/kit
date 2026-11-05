@@ -307,7 +307,7 @@ describe('API latency feeds ConnectionQualityService', () => {
         expect(quality.slow()).toBe(false);
     });
 
-    it('counts network failures, but not cancelled requests or other hosts', () => {
+    it('counts network failures, but not canceled requests or other hosts', () => {
         const { http, backend, quality } = setup();
 
         http.get('/api/a').subscribe({ error: () => undefined });

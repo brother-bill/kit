@@ -11,7 +11,7 @@ function setViewportWidth(width: number): void {
     Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width });
 }
 
-/** The accessible name of an element labelled by text content or `aria-labelledby`. */
+/** The accessible name of an element labeled by text content or `aria-labelledby`. */
 function accessibleName(el: Element): string {
     const labelledBy = el.getAttribute('aria-labelledby');
     if (labelledBy) {
@@ -44,7 +44,7 @@ describe('LibUiScaleControlComponent', () => {
     const press = (target: HTMLElement, key: string) =>
         target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 
-    it('renders the five presets with 100% labelled Default, and the group named by the visible label', () => {
+    it('renders the five presets with 100% labeled Default, and the group named by the visible label', () => {
         const { group, options } = make();
         expect(accessibleName(group)).toBe('Text size');
         expect(options.map(accessibleName)).toEqual([

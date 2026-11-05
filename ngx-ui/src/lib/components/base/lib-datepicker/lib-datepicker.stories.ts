@@ -17,7 +17,7 @@ import { LibIconComponent } from '../lib-icon/lib-icon.component';
  * a `lib-datepicker-toggle` icon button, and the `lib-datepicker` popup that hosts
  * a calendar in a CDK overlay. Uses native `Date` — no `DateAdapter`.
  *
- * The input is labelled by a native `<label>` and the icon-only toggle carries an
+ * The input is labeled by a native `<label>` and the icon-only toggle carries an
  * `aria-label`, so the trio passes the axe gate.
  */
 const meta: Meta<LibDatepickerComponent> = {

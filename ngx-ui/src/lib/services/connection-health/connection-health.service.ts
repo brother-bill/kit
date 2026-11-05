@@ -74,7 +74,7 @@ const CHUNK_FAILURE =
 /** One request being timed. End it once; a second end is ignored. */
 export interface ConnectionTicket {
     end(outcome: ConnectionSampleOutcome): void;
-    /** Cancelled by the caller: no sample, unless it had already stalled. */
+    /** Canceled by the caller: no sample, unless it had already stalled. */
     cancel(): void;
 }
 
@@ -372,7 +372,7 @@ export const connectionHealthInterceptor: HttpInterceptorFn = (request, next) =>
             else ticket.cancel();
             return throwError(() => error);
         }),
-        // Unsubscribed before an answer (a cancelled request): no sample.
+        // Unsubscribed before an answer (a canceled request): no sample.
         finalize(() => ticket.cancel()),
     );
 };

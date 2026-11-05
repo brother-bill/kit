@@ -2,7 +2,7 @@
 // A directive can't ship CSS via styleUrl, so these rules are exposed as a
 // mixin and emitted globally by `styles/_components.scss` → `components()`.
 //
-// Colour and motion come from tokens only. There is deliberately no
+// Color and motion come from tokens only. There is deliberately no
 // `prefers-reduced-motion` block here: the `--ui-motion-*` durations already
 // resolve to 1ms under the OS setting, `.ui-motion-reduced`, and
 // `data-ui-motion="reduced"` (see `styles/_motion.scss`).

@@ -73,13 +73,13 @@ describe('ConnectionQualityService', () => {
         expect(quality.slow()).toBe(false);
     });
 
-    it('ignores cancelled operations and repeated settles', () => {
+    it('ignores canceled operations and repeated settles', () => {
         const quality = setup();
         const settle = quality.begin('api');
         vi.advanceTimersByTime(1_000);
         expect(quality.slow()).toBe(true);
 
-        settle('cancelled');
+        settle('canceled');
         settle('failed');
         quality.begin('api')('failed');
         expect(quality.slow()).toBe(false);

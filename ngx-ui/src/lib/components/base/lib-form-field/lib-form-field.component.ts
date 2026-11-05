@@ -99,7 +99,7 @@ export class LibFormFieldComponent implements LibOverlayOrigin {
     /**
      * Multi-line fields need their own box/label geometry — a top-aligned box
      * and a label that floats out of the FIRST line rather than up from the
-     * box's centre. Derived from the control's `controlType` so a consumer
+     * box's center. Derived from the control's `controlType` so a consumer
      * never has to remember a modifier class; see the textarea section of the
      * stylesheet for what the class drives.
      */

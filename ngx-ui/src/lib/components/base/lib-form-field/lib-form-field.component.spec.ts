@@ -223,7 +223,7 @@ describe('LibFormFieldComponent + LibInputDirective', () => {
 
 /**
  * The multi-line geometry (top-aligned box, label floating out of the first
- * line rather than 24px up from the box's centre, room under the control for
+ * line rather than 24px up from the box's center, room under the control for
  * the native resize grip) is all CSS keyed off one host class. jsdom paints
  * nothing, so what is worth asserting here is that the class is derived from
  * the control's type — including for a control that never registered through

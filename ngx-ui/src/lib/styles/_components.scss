@@ -111,7 +111,7 @@
             0 2px 8px rgb(0 0 0 / 0.12);
         outline: none;
         // Form-field floating labels notch their outline by painting the
-        // dialog's own surface colour; tell them what that is.
+        // dialog's own surface color; tell them what that is.
         --lff-notch-bg: var(--ui-surface-container-high, var(--ui-surface));
     }
 

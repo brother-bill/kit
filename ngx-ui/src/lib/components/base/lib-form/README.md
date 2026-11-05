@@ -1,6 +1,6 @@
 # Form Components & Directives
 
-This form system is a self-contained part of ngx-ui built on Angular Aria and CDK with `--ui-*` design tokens. It provides the `<lib-form-field>` wrapper, its content parts, and a set of directives for common input behaviours.
+This form system is a self-contained part of ngx-ui built on Angular Aria and CDK with `--ui-*` design tokens. It provides the `<lib-form-field>` wrapper, its content parts, and a set of directives for common input behaviors.
 
 ## Features
 

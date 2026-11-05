@@ -57,7 +57,7 @@ export const WithDisabledOption: Story = {
 
 /**
  * `--lib-button-toggle-radius` reshapes the group's outline; unset it keeps
- * 8px. `--lib-button-toggle-selected-focus-color` recolours the ring on a
+ * 8px. `--lib-button-toggle-selected-focus-color` recolors the ring on a
  * selected toggle; unset, material draws on-primary inside the fill and retro
  * primary outside it, both visible. Asserted in a real browser because jsdom
  * does not resolve `var()`; the themed host is not a look, so no VRT baseline.
@@ -100,7 +100,7 @@ export const ShapeTokens: Story = {
             await expect(button).toHaveFocus();
             await expect(button.matches(':focus-visible')).toBe(true);
             const style = getComputedStyle(button);
-            // Selected: the themed colour, or the look's visible default — on-primary
+            // Selected: the themed color, or the look's visible default — on-primary
             // inside material's inset ring, primary around retro's outset one.
             const selectedRing = retro ? primary : selectedText;
             const expectedRing = index === 2 ? 'rgb(123, 45, 67)' : index % 2 === 0 ? selectedRing : primary;
@@ -114,7 +114,7 @@ export const ShapeTokens: Story = {
                 await expect(style.color).toBe(selectedText);
             }
         }
-        // Space selects the focused native button; focus colour follows selection.
+        // Space selects the focused native button; focus color follows selection.
         await userEvent.keyboard(' ');
         await expect(buttons[3]).toHaveAttribute('aria-checked', 'true');
         await expect(getComputedStyle(buttons[3]).outlineColor).toBe('rgb(123, 45, 67)');

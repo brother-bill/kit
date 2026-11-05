@@ -246,7 +246,7 @@ describe('LibGridCalendarComponent (one sign per figure)', () => {
         expect(amounts('2026-08-01')[0].classList).toContain('day-net--up');
         expect(text('2026-08-03')).toEqual(['−$30']);
         expect(amounts('2026-08-03')[0].classList).toContain('day-net--down');
-        // A zero net went neither way: no sign and no direction colour.
+        // A zero net went neither way: no sign and no direction color.
         expect(text('2026-08-04')).toEqual(['$0']);
         expect(amounts('2026-08-04')[0].className).toBe('day-net');
         // One kind only: that kind, with its own sign.

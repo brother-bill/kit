@@ -175,7 +175,7 @@ export class LibOverlayController {
      * Which files share a worker depends on the host's core count, so the
      * damage moved around and never reproduced where anyone was looking.
      *
-     * So the frames are tracked and cancelled on dispose, and the callback is
+     * So the frames are tracked and canceled on dispose, and the callback is
      * not run at all once the overlay is gone.
      */
     private readonly pendingFrames = new Set<number>();

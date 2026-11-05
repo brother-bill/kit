@@ -37,7 +37,7 @@ describe('LibLiveDotComponent', () => {
 
     it('keeps the label reachable when it is not rendered visibly', () => {
         // The whole point of the component: there is no configuration in which
-        // the meaning exists only in the colour (WCAG 2.2 AA 1.4.1).
+        // the meaning exists only in the color (WCAG 2.2 AA 1.4.1).
         const { fixture, host, visibleLabel, srLabel } = setup();
         host.showLabel.set(false);
         fixture.detectChanges();

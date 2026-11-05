@@ -60,7 +60,7 @@ describe('LibSparklineComponent', () => {
         expect(last()).toBeNull();
     });
 
-    it('centres a flat series instead of dividing by a zero range', () => {
+    it('centers a flat series instead of dividing by a zero range', () => {
         const { fixture, host, line } = setup();
         host.values.set([5, 5, 5]);
         fixture.detectChanges();

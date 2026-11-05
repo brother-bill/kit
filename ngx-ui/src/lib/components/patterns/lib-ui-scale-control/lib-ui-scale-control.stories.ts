@@ -10,7 +10,7 @@ import { LibUiScaleControlComponent } from './lib-ui-scale-control.component';
 
 /**
  * `lib-ui-scale-control` is the shared settings control for high-DPI scaling:
- * five presets (87.5% to 150%, with 100% labelled "Default") bound to
+ * five presets (87.5% to 150%, with 100% labeled "Default") bound to
  * `LibUiScaleService.preference`, and the effective size underneath. It is a
  * `radiogroup` named by its visible caption; Tab reaches every option,
  * Space/Enter selects, the arrow keys and Home/End move and select.

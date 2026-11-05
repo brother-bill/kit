@@ -46,10 +46,10 @@ describe('LibIconBtnDirective', () => {
             imports: [LibBtnDirective, LibBtnDirective],
             template: `<button appearance="icon" libBtn aria-label="Delete">X</button>`,
         })
-        class LabelledIconHost {}
+        class LabeledIconHost {}
 
-        TestBed.configureTestingModule({ imports: [LabelledIconHost] });
-        const fixture = TestBed.createComponent(LabelledIconHost);
+        TestBed.configureTestingModule({ imports: [LabeledIconHost] });
+        const fixture = TestBed.createComponent(LabeledIconHost);
         fixture.detectChanges();
         await fixture.whenStable();
         await Promise.resolve();

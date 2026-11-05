@@ -15,7 +15,7 @@ import { LibIconComponent } from '../lib-icon/lib-icon.component';
  * `lib-form-field` is the outlined container (floating label, focus ring, hint/error
  * subscript, prefix/suffix slots) that wraps a control implementing
  * `LIB_FORM_FIELD_CONTROL` — here a native `<input libInput>`. The projected
- * `<lib-label>` is wired to the control's id, so the input is always labelled.
+ * `<lib-label>` is wired to the control's id, so the input is always labeled.
  */
 const meta: Meta<LibFormFieldComponent> = {
     title: 'Base/Form Field',
@@ -57,7 +57,7 @@ export default meta;
 type Story = StoryObj<LibFormFieldComponent>;
 
 /**
- * Reads the effective `::placeholder` colour off a control. Returns the
+ * Reads the effective `::placeholder` color off a control. Returns the
  * computed string so a caller can assert on transparency either way.
  */
 async function placeholderColor(el: Element): Promise<string> {
@@ -68,7 +68,7 @@ const TRANSPARENT = /transparent|rgba\([^)]*,\s*0\)/;
 
 export const Default: Story = {
     /**
-     * The other half of the NoLabelPlaceholderOnly guard below: a LABELLED
+     * The other half of the NoLabelPlaceholderOnly guard below: a LABELED
      * single-line field must keep hiding its placeholder at rest, because the
      * resting label sits in the same place. Only the label-less case was
      * guarded, so nothing would have caught the policy being inverted.
@@ -138,7 +138,7 @@ export const NoLabelPlaceholderOnly: Story = {
 /**
  * Multi-line usage. A textarea gets its own box/label geometry: the box
  * top-aligns, the resting label sits on the first line of text, and floating
- * lifts it onto the outline instead of a flat 24px from the box's centre —
+ * lifts it onto the outline instead of a flat 24px from the box's center —
  * which on a 3-row control landed it in the middle of the body, on top of the
  * placeholder it had just revealed.
  *
@@ -192,13 +192,13 @@ export const TextareaFocused: Story = {
             await expect(field!.classList.contains('lib-form-field--floating')).toBe(true);
             // Revealed, and readable rather than transparent.
             await expect(await placeholderColor(textarea!)).not.toMatch(TRANSPARENT);
-            // Notched onto the box's TOP outline. The flat 24px-from-centre
+            // Notched onto the box's TOP outline. The flat 24px-from-center
             // lift put this ~45px lower — mid-body, over the placeholder's
             // first line — on a 3-row control.
             const labelBox = label!.getBoundingClientRect();
             const boxBox = box!.getBoundingClientRect();
-            const labelCentre = labelBox.top + labelBox.height / 2;
-            await expect(Math.abs(labelCentre - boxBox.top)).toBeLessThan(4);
+            const labelCenter = labelBox.top + labelBox.height / 2;
+            await expect(Math.abs(labelCenter - boxBox.top)).toBeLessThan(4);
         });
     },
 };

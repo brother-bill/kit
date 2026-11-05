@@ -13,7 +13,7 @@ import { LibIconComponent } from '../lib-icon/lib-icon.component';
  * reactive control. The button needs its own accessible name — the directive does
  * NOT add one — so an `.sr-only` text alternative is provided here (the library's
  * visually-hidden utility from `a11y-utilities()`; `cdk-visually-hidden` is a
- * class name only, CDK ships no CSS for it). The input itself is labelled by the
+ * class name only, CDK ships no CSS for it). The input itself is labeled by the
  * `lib-form-field` `<lib-label>`.
  */
 @Component({

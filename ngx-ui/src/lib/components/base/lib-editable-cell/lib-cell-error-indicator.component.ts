@@ -9,7 +9,7 @@ import { LibIconComponent } from '../lib-icon/lib-icon.component';
  * exposed as the button's description) and sets `aria-invalid`, so the
  * failure reaches a screen reader and a sighted keyboard user alike. This
  * component draws the icon and, through `.lib-cell-has-error` on that
- * button, an error outline — shape and words as well as colour (WCAG 1.4.1).
+ * button, an error outline — shape and words as well as color (WCAG 1.4.1).
  *
  * Usage (inside the cell's button):
  * ```html

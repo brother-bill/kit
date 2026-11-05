@@ -275,8 +275,8 @@ describe('LibDatePaginatorComponent', () => {
             imports: [LibDatePaginatorComponent],
             template: `<lib-date-paginator [value]="null" allTimeLabel="Todo el tiempo" />`,
         })
-        class LabelledHost {}
-        const fixture = TestBed.createComponent(LabelledHost);
+        class LabeledHost {}
+        const fixture = TestBed.createComponent(LabeledHost);
         fixture.detectChanges();
         const label = (fixture.nativeElement as HTMLElement).querySelector('.label-text');
         expect(label?.textContent).toContain('Todo el tiempo');

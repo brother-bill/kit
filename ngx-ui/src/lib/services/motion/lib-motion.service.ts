@@ -77,7 +77,7 @@ export class LibMotionService {
     /**
      * App-level opt-out, for a settings toggle of your own. Setting this also
      * puts {@link LIB_MOTION_REDUCED_CLASS} on the document element, so CSS
-     * transitions honour it too — one switch, both worlds.
+     * transitions honor it too — one switch, both worlds.
      *
      * It cannot switch motion back *on* against the user's OS preference, and
      * that asymmetry is deliberate.

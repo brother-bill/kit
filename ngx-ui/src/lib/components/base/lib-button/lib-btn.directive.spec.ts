@@ -30,7 +30,7 @@ describe('LibBtnDirective', () => {
         expect(button().classList.contains('lib-btn')).toBe(true);
     });
 
-    it('applies the BEM variant modifier for the colour intent', () => {
+    it('applies the BEM variant modifier for the color intent', () => {
         const { fixture, button } = setup();
         fixture.detectChanges();
         expect(button().classList.contains('lib-btn--primary')).toBe(true);

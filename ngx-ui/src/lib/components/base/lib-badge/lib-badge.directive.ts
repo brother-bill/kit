@@ -28,7 +28,7 @@ export class LibBadgeDirective {
 
     /** Badge content (number or short string). */
     readonly content = input<string | number | null | undefined>(undefined, { alias: 'libBadge' });
-    /** Colour variant. */
+    /** Color variant. */
     readonly color = input<'primary' | 'warn' | 'accent'>('primary', { alias: 'libBadgeColor' });
     /** Size variant. */
     readonly size = input<'small' | 'medium' | 'large'>('medium', { alias: 'libBadgeSize' });

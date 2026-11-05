@@ -52,7 +52,7 @@
     // Note this look deliberately ignores an app's `shape`, `density` and
     // `type` brand tokens, unlike material. Pixel corners, the 0px radius and
     // Press Start 2P ARE the retro look — an app overriding them would be
-    // asking for a look and then removing the thing that makes it one. Colour
+    // asking for a look and then removing the thing that makes it one. Color
     // still comes from the app's brand, because a palette is not an identity.
     .look-retro {
         // Typography - Pixel/monospace fonts

@@ -10,7 +10,7 @@
 // Hairlines stay px: the 1px borders, the 2px focus outlines and their offsets,
 // the 4px focus radii, and `--scrollbar-width`, which is a measured px figure.
 
-// The row checkbox and the select-all checkbox, centred in their cell.
+// The row checkbox and the select-all checkbox, centered in their cell.
 //
 // The cell draws no ring of its own: the grid hands focus straight to the
 // checkbox input (focusCellOrWidget) and the td carries no tabindex, so the
@@ -18,9 +18,9 @@
 // focus target and lib-checkbox's own ring on the box is the indicator. A
 // ring on this wrapper as well drew a second, cell-sized outline around it.
 //
-// Centred on the box, not on the label: lib-checkbox's label is an
+// Centered on the box, not on the label: lib-checkbox's label is an
 // inline-flex with a gap before its text slot, and that slot is empty here —
-// the gap alone pushed the box 4px left of centre.
+// the gap alone pushed the box 4px left of center.
 @mixin grid-checkbox {
     display: flex;
     align-items: center;

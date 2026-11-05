@@ -9,8 +9,8 @@ import {
 
 /**
  * Indeterminate circular progress spinner. Pure CSS, sized by `diameter` /
- * `strokeWidth`, coloured by `currentColor` so it inherits the surrounding text
- * colour (ideal inside buttons). For a linear indicator use
+ * `strokeWidth`, colored by `currentColor` so it inherits the surrounding text
+ * color (ideal inside buttons). For a linear indicator use
  * {@link LibProgressBarComponent} instead.
  *
  * `diameter` is a design px figure, rendered as `max(<px>, <px/16 rem>)` (see

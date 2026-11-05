@@ -35,11 +35,11 @@ function ensureSprite(doc: Document): void {
 /**
  * Framework-neutral icon, rendered from an inline SVG sprite of Material
  * Symbols Rounded, wght 400 / opsz 24 (see `icon-sprite.generated.ts`). No
- * icon-font dependency. Inherits colour from `currentColor` and sizes via
+ * icon-font dependency. Inherits color from `currentColor` and sizes via
  * `font-size` (1em).
  *
  * Decorative by default (`aria-hidden`). Provide `ariaLabel` to expose it as
- * a labelled `img` to assistive tech.
+ * a labeled `img` to assistive tech.
  *
  * @example
  * ```html
@@ -93,7 +93,7 @@ export class LibIconComponent {
     name = input<LibIconName | string>('');
 
     /**
-     * When set, the icon is exposed to assistive tech as a labelled image.
+     * When set, the icon is exposed to assistive tech as a labeled image.
      * Leave empty for decorative icons (the default), which are `aria-hidden`.
      */
     ariaLabel = input<string>('');

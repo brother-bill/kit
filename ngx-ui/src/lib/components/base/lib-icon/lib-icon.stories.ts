@@ -5,7 +5,7 @@ import { LibIconComponent } from './lib-icon.component';
 /**
  * `lib-icon` renders a classic Material icon from an inline SVG sprite.
  * Icons are decorative by default (`aria-hidden`); supply `ariaLabel`
- * to expose the icon as a labelled `img` to assistive tech.
+ * to expose the icon as a labeled `img` to assistive tech.
  */
 const meta: Meta<LibIconComponent> = {
     title: 'Base/Icon',
@@ -20,7 +20,7 @@ const meta: Meta<LibIconComponent> = {
         },
         ariaLabel: {
             control: 'text',
-            description: 'Accessible label — when set, the icon is exposed as a labelled image',
+            description: 'Accessible label — when set, the icon is exposed as a labeled image',
         },
     },
     args: { name: 'delete', ariaLabel: '' },
@@ -37,4 +37,4 @@ type Story = StoryObj<LibIconComponent>;
 export const Decorative: Story = {};
 
 /** Standalone meaningful icon exposed to screen readers via `ariaLabel`. */
-export const Labelled: Story = { args: { name: 'error', ariaLabel: 'Error' } };
+export const Labeled: Story = { args: { name: 'error', ariaLabel: 'Error' } };

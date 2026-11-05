@@ -5,7 +5,7 @@ import { LibIconComponent } from '../lib-icon/lib-icon.component';
 export type LibStatDirection = 'up' | 'down' | 'flat';
 
 /**
- * A single labelled figure: label, value, optional unit, optional delta.
+ * A single labeled figure: label, value, optional unit, optional delta.
  *
  * The console renders dozens of these as ad-hoc markup, which is why every one
  * is slightly different. This is the one shape for all of them.
@@ -22,9 +22,9 @@ export type LibStatDirection = 'up' | 'down' | 'flat';
  * ## The delta has a direction, not a mood
  *
  * Direction is carried by a `lib-icon` trend arrow plus a text sign — never by
- * colour alone (WCAG 1.4.1) — and the delta stays in the neutral ink, because
+ * color alone (WCAG 1.4.1) — and the delta stays in the neutral ink, because
  * this component cannot know whether up is good: spend up is bad, uptime up is
- * good. A consumer that does know may colour it via `[data-direction]`.
+ * good. A consumer that does know may color it via `[data-direction]`.
  *
  * ## Text scaling is part of the contract
  *
@@ -136,7 +136,7 @@ export type LibStatDirection = 'up' | 'down' | 'flat';
     `,
 })
 export class LibStatComponent {
-    /** What the figure measures. Required — an unlabelled number is decoration. */
+    /** What the figure measures. Required — an unlabeled number is decoration. */
     readonly label = input.required<string>();
 
     /**

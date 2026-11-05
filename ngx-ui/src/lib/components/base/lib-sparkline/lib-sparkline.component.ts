@@ -25,7 +25,7 @@ import {
  * describes nothing to someone who cannot see it. Pass `label` naming the
  * series; the summary is appended for you.
  *
- * Nothing here uses colour alone — the shape carries the meaning, and the
+ * Nothing here uses color alone — the shape carries the meaning, and the
  * accent is emphasis rather than encoding.
  *
  * @example

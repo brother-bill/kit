@@ -226,7 +226,7 @@ describe('LibPillTreePanelComponent', () => {
         expect(group.classList.contains('is-expanded')).toBe(false);
     });
 
-    it('displayValue summarises multi-selection by leaf count, ignoring parent values', () => {
+    it('displayValue summarizes multi-selection by leaf count, ignoring parent values', () => {
         setup();
         const fixture = TestBed.createComponent(HostComponent);
         // Two leaves under different parents — neither parent is selected so no cascading.

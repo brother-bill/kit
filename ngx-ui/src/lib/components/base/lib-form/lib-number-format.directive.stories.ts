@@ -9,8 +9,8 @@ import { LibLabelComponent, LibHintComponent } from '../lib-form-field/lib-form-
 
 /**
  * `libNumberFormat` rounds a reactive numeric control to a fixed number of decimals
- * (on blur and on external value changes). Applied to a labelled `<input libInput>`
- * inside a `lib-form-field`. Type a value and blur to see it normalise to 2 decimals.
+ * (on blur and on external value changes). Applied to a labeled `<input libInput>`
+ * inside a `lib-form-field`. Type a value and blur to see it normalize to 2 decimals.
  */
 @Component({
     selector: 'lib-number-format-demo',

@@ -48,7 +48,7 @@ describe('LibCommandBarComponent', () => {
         return { fixture, input, panel, bar };
     };
 
-    it('expands on focus with valid textbox attributes and a labelled region', () => {
+    it('expands on focus with valid textbox attributes and a labeled region', () => {
         const { fixture, input, panel } = make();
         expect(input.type).toBe('text');
         expect(input.getAttribute('role')).toBeNull();

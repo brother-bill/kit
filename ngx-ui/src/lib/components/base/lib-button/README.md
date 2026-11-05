@@ -4,7 +4,7 @@ The `libBtn` directive applies self-contained ngx-ui styling to native `<button>
 
 ## Features
 
-- 🎨 **Variant System**: `primary`, `secondary`, `tertiary`, `warn`, `neutral` colour intents
+- 🎨 **Variant System**: `primary`, `secondary`, `tertiary`, `warn`, `neutral` color intents
 - 🖼️ **Appearance System**: `text`, `filled`, `outlined`, `elevated`, `tonal`, `icon`, `fab`, `mini-fab`
 - ♿ **Automatic Accessibility**: Icon buttons automatically enforce an accessible label at dev time
 - ⏳ **Loading State**: Built-in spinner with `[loading]`, automatic `disabled` + `aria-busy` management
@@ -67,7 +67,7 @@ export const appConfig: ApplicationConfig = {
 
 ### Basic Button Variants
 
-The directive value sets the colour intent. Bare `libBtn` resolves to the configured default (`'primary'`).
+The directive value sets the color intent. Bare `libBtn` resolves to the configured default (`'primary'`).
 
 ```html
 <!-- Primary (default) -->
@@ -207,7 +207,7 @@ The directive works on `<a>` elements too:
 
 | Input | Type | Default | Description |
 |---|---|---|---|
-| `libBtn` | `LibButtonVariant \| ''` | `'primary'` | Colour intent: `'primary'` \| `'secondary'` \| `'tertiary'` \| `'warn'` \| `'neutral'` |
+| `libBtn` | `LibButtonVariant \| ''` | `'primary'` | Color intent: `'primary'` \| `'secondary'` \| `'tertiary'` \| `'warn'` \| `'neutral'` |
 | `appearance` | `LibButtonAppearance` | `'text'` | Visual style: `'text'` \| `'filled'` \| `'outlined'` \| `'elevated'` \| `'tonal'` \| `'icon'` \| `'fab'` \| `'mini-fab'` |
 | `[loading]` | `boolean` | `false` | Show loading spinner (via `LibBtnLoadingDirective`) |
 | `[loadingDiameter]` | `number` | global default | Spinner size override |
@@ -248,7 +248,7 @@ When `appearance="icon"` and `enforceIconButtonTooltips` is `true` (the default)
 2. `aria-label`
 3. `aria-labelledby`
 
-Violation behaviour depends on `a11yMode`:
+Violation behavior depends on `a11yMode`:
 
 | Mode | Effect |
 |---|---|
@@ -274,7 +274,7 @@ Violation behaviour depends on `a11yMode`:
    - `secondary` — alternative / neutral action (Cancel, Back)
    - `tertiary` — low-emphasis action (Learn More, Skip)
    - `warn` — destructive action (Delete, Remove)
-   - `neutral` — de-emphasised (Dismiss, Later)
+   - `neutral` — de-emphasized (Dismiss, Later)
 
 3. **Use semantic HTML.**
    ```html

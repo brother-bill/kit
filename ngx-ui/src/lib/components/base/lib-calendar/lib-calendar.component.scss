@@ -104,7 +104,7 @@
     &.is-other-month {
         // `opacity` would blend the text toward the background and drop contrast
         // below WCAG AA (2.49:1). on-surface-variant alone (8.9:1) keeps the
-        // de-emphasised look while staying accessible.
+        // de-emphasized look while staying accessible.
         color: var(--ui-on-surface-variant);
     }
     // The neutral hover must not apply to the selected day: :hover's higher

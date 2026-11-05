@@ -1,11 +1,11 @@
 export interface LibGameMenuOption<T = unknown> {
     label: string;
     description?: string;
-    /** Out of reach: skipped by `selected`, and greyed. */
+    /** Out of reach: skipped by `selected`, and grayed. */
     disabled?: boolean;
     /**
      * Refused, for a reason the row has to be able to say: `aria-disabled`
-     * and greyed like `disabled`, but `selected` still emits (with
+     * and grayed like `disabled`, but `selected` still emits (with
      * `option.refused` set) so the host can answer with the reason. Use it
      * where a disabled row would hide the very thing the player needs to
      * read (a cooldown, a full bag, a foe next to you).

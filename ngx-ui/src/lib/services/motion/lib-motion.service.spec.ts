@@ -66,7 +66,7 @@ describe('LibMotionService', () => {
         expect(svc.duration('base')).toBe(1);
     });
 
-    it('reflects the app-level opt-out onto the document so CSS honours it too', () => {
+    it('reflects the app-level opt-out onto the document so CSS honors it too', () => {
         const svc = TestBed.inject(LibMotionService);
         TestBed.tick();
         expect(root.classList.contains(LIB_MOTION_REDUCED_CLASS)).toBe(false);

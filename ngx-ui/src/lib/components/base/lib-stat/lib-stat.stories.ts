@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/angular';
 import { LibStatComponent } from './lib-stat.component';
 
 /**
- * A single labelled figure: label, value, optional unit, optional delta.
+ * A single labeled figure: label, value, optional unit, optional delta.
  *
  * The value is machine output and renders in the display face with
  * `tabular-nums`, so a live figure does not reflow its row as it ticks; the
@@ -10,9 +10,9 @@ import { LibStatComponent } from './lib-stat.component';
  * theme tokens, not from this component.
  *
  * The delta's direction is carried by a trend arrow plus a text sign — never
- * by colour alone (WCAG 1.4.1) — and stays in the neutral ink, because the
+ * by color alone (WCAG 1.4.1) — and stays in the neutral ink, because the
  * component cannot know whether up is good: spend up is bad, uptime up is
- * good. Consumers that do know may colour via `[data-direction]`.
+ * good. Consumers that do know may color via `[data-direction]`.
  */
 const meta: Meta<LibStatComponent> = {
     title: 'Instrument/Stat',

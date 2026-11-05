@@ -18,7 +18,7 @@ import { LibBtnDirective } from '../lib-button';
 
 /**
  * The visual channel of a line. `muted` is also italic and `accent` is only
- * emphasis, so colour is never the sole carrier of meaning (WCAG 1.4.1).
+ * emphasis, so color is never the sole carrier of meaning (WCAG 1.4.1).
  */
 export type LibLogTone = 'default' | 'muted' | 'error' | 'accent';
 
@@ -43,7 +43,7 @@ interface LogRow {
 }
 
 /**
- * A virtualised, tail-following log surface.
+ * A virtualized, tail-following log surface.
  *
  * Built for logs that stream while you watch them — an agent job over SSE, a
  * deploy, a test run. Only the visible window is in the DOM (CDK virtual
@@ -72,7 +72,7 @@ interface LogRow {
  *
  * Line numbers live in CSS generated content, so native drag-selection always
  * yields plain text without them. For ranges longer than the rendered window
- * (which native selection cannot cross in a virtualised list), the toolbar
+ * (which native selection cannot cross in a virtualized list), the toolbar
  * takes a from/to line pair — clicking a line fills it, shift-click extends —
  * and the Copy button writes that slice (or everything) to the clipboard as
  * plain text.
@@ -314,7 +314,7 @@ interface LogRow {
             color: var(--ui-primary);
         }
 
-        /* Selection is a wash plus an edge bar — never colour alone. */
+        /* Selection is a wash plus an edge bar — never color alone. */
         .lib-log-view__line.is-selected {
             background: color-mix(in srgb, var(--ui-primary) 12%, transparent);
             box-shadow: inset 2px 0 0 var(--ui-primary);
@@ -434,7 +434,7 @@ export class LibLogViewComponent implements AfterViewInit {
         this.following() ? 0 : Math.max(0, this.count() - this.detachedAt()),
     );
 
-    /** The 1-based, clamped, order-normalised copy range, or null for "all". */
+    /** The 1-based, clamped, order-normalized copy range, or null for "all". */
     protected readonly range = computed<readonly [number, number] | null>(() => {
         const n = this.count();
         const from = this.rangeFrom();

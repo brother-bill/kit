@@ -116,8 +116,8 @@ const SEMANTIC = {
 };
 
 
-// --- Non-colour brand tokens -------------------------------------------------
-// Colour alone does not make two apps look like different products. Shape,
+// --- Non-color brand tokens -------------------------------------------------
+// Color alone does not make two apps look like different products. Shape,
 // density and type carry at least as much of an identity, and leaving them out
 // is why an app that wanted a different radius had to write CSS after the
 // include -- which is how the fleet console accumulated 2,624 lines of its own.
@@ -193,7 +193,7 @@ const DENSITY = {
 };
 
 /**
- * The non-colour half of a brand, as complete custom-property names.
+ * The non-color half of a brand, as complete custom-property names.
  *
  * Names are written out in full rather than prefixed on emit, because this
  * repo's token namespace is genuinely mixed: the M3 roles and type are
@@ -202,7 +202,7 @@ const DENSITY = {
  * `--ui-radius-md`, which nothing reads.
  *
  * Returns {} when the config names none of these, so an app that only cares
- * about colour emits nothing and behaves exactly as it did before.
+ * about color emits nothing and behaves exactly as it did before.
  */
 function brandTokens(cfg) {
     const out = {};
@@ -239,7 +239,7 @@ function brandTokens(cfg) {
 // by `--lib-game-*` custom properties. An app that has them names its values
 // here instead of hand-setting them, so they pass the same contrast gate as
 // its palette. Every key is optional; an omitted one keeps the library's
-// neutral default. Colours are hex or rgba(); a translucent fill is checked
+// neutral default. Colors are hex or rgba(); a translucent fill is checked
 // composited over each of `backdrops` (what the game's panels sit on).
 //
 //   "game": {
@@ -312,24 +312,24 @@ function gameTokens(cfg) {
 }
 
 /** `#rrggbb` or `rgba(r, g, b, a)` -> [r, g, b, a]. */
-function parseColour(value) {
+function parseColor(value) {
     const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(value);
     if (hex) return [parseInt(hex[1], 16), parseInt(hex[2], 16), parseInt(hex[3], 16), 1];
     const rgba = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/i.exec(value);
     if (rgba) return [Number(rgba[1]), Number(rgba[2]), Number(rgba[3]), rgba[4] == null ? 1 : Number(rgba[4])];
-    throw new Error(`game: "${value}" is not a #rrggbb or rgba() colour (the contrast gate has to read it)`);
+    throw new Error(`game: "${value}" is not a #rrggbb or rgba() color (the contrast gate has to read it)`);
 }
 
 /** `value` composited over the opaque `under`, as #rrggbb. */
 function over(value, underHex) {
-    const [r, g, b, a] = parseColour(value);
-    const [ur, ug, ub] = parseColour(underHex);
+    const [r, g, b, a] = parseColor(value);
+    const [ur, ug, ub] = parseColor(underHex);
     const mix = (c, u) => Math.round(c * a + u * (1 - a)).toString(16).padStart(2, '0');
     return `#${mix(r, ur)}${mix(g, ug)}${mix(b, ub)}`;
 }
 
 /**
- * The game block's contrast gate, refusing a failing palette like the colour
+ * The game block's contrast gate, refusing a failing palette like the color
  * gate does: text 4.5:1 on every fill it sits on (1.4.3), and 3:1 for the
  * non-text cues a player steers by (1.4.11, 2.4.11) — the focus ring on every
  * button fill, the selected stripe on the selected fill, the range accent on
@@ -416,7 +416,7 @@ function buildScheme(seedHex, opts, isDark, contrast) {
 function applyTones(out, scheme, tones, modeName) {
     for (const [token, tone] of Object.entries(tones ?? {})) {
         const role = ROLES.find(r => kebab(r) === token);
-        if (!role) throw new Error(`tones.${modeName}: "${token}" is not a colour role (one of: ${ROLES.map(kebab).join(', ')})`);
+        if (!role) throw new Error(`tones.${modeName}: "${token}" is not a color role (one of: ${ROLES.map(kebab).join(', ')})`);
         if (typeof tone !== 'number' || tone < 0 || tone > 100) {
             throw new Error(`tones.${modeName}.${token}: ${tone} is not a tone from 0 to 100`);
         }
@@ -613,7 +613,7 @@ ${emitMap('colors-light-hc', lightHc)}
 
 ${emitMap('colors-dark-hc', darkHc)}
 
-// Non-colour brand tokens: type families, radius scale, control density.
+// Non-color brand tokens: type families, radius scale, control density.
 // Empty when the config names none of them, in which case the library's own
 // values stand and nothing is emitted.
 ${emitMap('tokens', tokens)}

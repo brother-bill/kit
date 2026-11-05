@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * The game interaction-state primitives (owner, 2026-11-03: hover is a fill,
- * selected + hover is that fill plus a stripe, disabled is greyed with no
+ * selected + hover is that fill plus a stripe, disabled is grayed with no
  * hover, one system for buttons, tabs, rows and cells). These are SCSS
- * mixins, so the spec pins their sources: the browser behaviour behind each
+ * mixins, so the spec pins their sources: the browser behavior behind each
  * selector is the platform's, the selector list is ours.
  */
 const read = (file: string) => readFileSync(join(__dirname, file), 'utf8');
@@ -60,10 +60,10 @@ describe('game scrollbar and checkbox', () => {
         expect(SCROLLBAR).toContain('scrollbar-color: var(--lib-game-scrollbar-thumb');
     });
 
-    it('keeps the native checkbox, opt-out per input, and hands forced colours back to the system', () => {
+    it('keeps the native checkbox, opt-out per input, and hands forced colors back to the system', () => {
         expect(CHECK).toContain("input[type='checkbox']:not([data-lib-native])");
         expect(CHECK).toMatch(/@media \(forced-colors: active\)\s*\{\s*appearance: auto;/);
-        // Checked is a fill AND a tick, never colour alone (1.4.1).
+        // Checked is a fill AND a tick, never color alone (1.4.1).
         expect(CHECK).toMatch(/&:checked\s*\{[^}]*background:[\s\S]*?&::before\s*\{\s*transform: scale\(1\)/);
     });
 });

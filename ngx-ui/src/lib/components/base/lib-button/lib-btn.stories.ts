@@ -43,7 +43,7 @@ export const Outlined: Story = { args: { appearance: 'outlined' } };
 export const Warn: Story = { args: { libBtn: 'warn', appearance: 'filled' } };
 
 /**
- * Dense variant. Same colour and appearance API — only the control shrinks, so a
+ * Dense variant. Same color and appearance API — only the control shrinks, so a
  * row of them does not dominate the row they sit in.
  */
 export const Small: Story = {

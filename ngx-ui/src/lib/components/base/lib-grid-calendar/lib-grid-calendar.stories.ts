@@ -355,7 +355,7 @@ export const FitMonth: Story = {
  * fitMonth on a 2560×1440 monitor: the calendar's realistic share of the
  * viewport once browser chrome (~110px) and the transactions page's bands and
  * fixed chrome are spent — 1200px wide, about 840px tall. The grid stops at
- * its 72rem cap (1152px), centred; six rows share the height, past the 6rem
+ * its 72rem cap (1152px), centered; six rows share the height, past the 6rem
  * roomy rung, so two amount lines at the title-large ceiling (22px), which
  * the play function holds them to. The whole six-week month is on screen.
  */
@@ -588,7 +588,7 @@ async function expectScrollWithoutJumps(
     };
 
     const crossed = new Set<string>();
-    for (let travelled = 0; travelled < distancePx; travelled += stepPx) {
+    for (let traveled = 0; traveled < distancePx; traveled += stepPx) {
         const before = blockAtTop();
         await expect(before).toBeTruthy();
         const key = before!.dataset['monthKey']!;

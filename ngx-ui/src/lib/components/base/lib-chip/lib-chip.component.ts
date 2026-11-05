@@ -8,9 +8,9 @@ import {
 
 /**
  * Static display chip for read-only tag/status/badge usage.
- * (Display-only: no listbox/grid/remove behaviour.) Visual
+ * (Display-only: no listbox/grid/remove behavior.) Visual
  * variants via `color`; `highlighted`/`selected` give the filled emphasis style.
- * Consumers may still target `lib-chip` (with their own classes) for bespoke colours.
+ * Consumers may still target `lib-chip` (with their own classes) for bespoke colors.
  *
  * @example
  * ```html
@@ -35,7 +35,7 @@ import {
     },
 })
 export class LibChipComponent {
-    /** Colour variant. Empty = neutral surface chip. */
+    /** Color variant. Empty = neutral surface chip. */
     readonly color = input<'primary' | 'warn' | 'accent' | ''>('');
     /** Filled emphasis style. */
     readonly highlighted = input(false, { transform: booleanAttribute });
@@ -45,7 +45,7 @@ export class LibChipComponent {
      * Let a long label wrap onto more lines instead of running past its
      * container: the chip keeps its height as a floor and grows with the
      * text. For chips in a narrow, width-bound box (a board card), where a
-     * single line would be clipped by the box rather than ellipsised.
+     * single line would be clipped by the box rather than ellipsized.
      */
     readonly wrap = input(false, { transform: booleanAttribute });
 }

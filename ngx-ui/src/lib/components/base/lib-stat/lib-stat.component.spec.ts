@@ -54,7 +54,7 @@ describe('LibStatComponent', () => {
         expect(delta()).toBeNull();
     });
 
-    it('carries an upward delta as arrow plus text sign, never colour alone', () => {
+    it('carries an upward delta as arrow plus text sign, never color alone', () => {
         const { fixture, host, delta, icon, spoken } = setup();
         host.delta.set(8.28);
         fixture.detectChanges();
@@ -94,7 +94,7 @@ describe('LibStatComponent', () => {
         expect(delta()).toBeNull();
     });
 
-    it('hides the sign glyph from assistive tech in favour of the spoken form', () => {
+    it('hides the sign glyph from assistive tech in favor of the spoken form', () => {
         const { fixture, host, delta } = setup();
         host.delta.set(3);
         fixture.detectChanges();

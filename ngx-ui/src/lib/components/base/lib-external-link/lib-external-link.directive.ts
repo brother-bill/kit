@@ -17,7 +17,7 @@ type ExternalOverride = boolean | 'auto' | '';
 
 /**
  * Global directive that augments every `<a>` element with correct external-link
- * semantics and accessibility. Modelled on Oblique's `ObExternalLinkDirective`
+ * semantics and accessibility. Modeled on Oblique's `ObExternalLinkDirective`
  * (Swiss federal government's Angular framework, github.com/oblique-bit/oblique).
  *
  * Behavior:

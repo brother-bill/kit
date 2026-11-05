@@ -108,7 +108,7 @@ export class LibBtnDirective extends LibButtonBaseDirective {
     private readonly config = inject(LIB_BUTTON_CONFIG, { optional: true });
 
     /**
-     * Button colour intent. Set as the attribute value: `libBtn="secondary"`.
+     * Button color intent. Set as the attribute value: `libBtn="secondary"`.
      * Bare `libBtn` coerces to the configured default ('primary').
      */
     libBtn = input<LibButtonVariant, LibButtonVariant | ''>(
@@ -130,7 +130,7 @@ export class LibBtnDirective extends LibButtonBaseDirective {
      * Density. `sm` shrinks the control for dense surfaces (a table row, a card
      * footer, an admin toolbar) where the default 40px height dominates the row
      * it sits in. Orthogonal to `libBtn` and `appearance` — a small button is
-     * still whatever colour and appearance you asked for.
+     * still whatever color and appearance you asked for.
      */
     size = input<LibButtonSize>('md');
 }

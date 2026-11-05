@@ -9,7 +9,7 @@ const DURATIONS = [
 ] as const;
 
 const EASINGS = [
-    ['standard', 'Starts and ends on screen — position, size, colour.'],
+    ['standard', 'Starts and ends on screen — position, size, color.'],
     ['enter', 'Entrances. Fast out of the gate, settles gently.'],
     ['exit', 'Exits. Starts gently, leaves quickly.'],
     ['emphasis', 'The one moment on a screen that should feel deliberate.'],

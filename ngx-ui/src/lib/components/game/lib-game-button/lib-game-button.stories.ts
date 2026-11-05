@@ -67,7 +67,7 @@ export const CardChoices: Story = {
     }),
 };
 
-/** `aria-pressed="true"` on a toggle: a border and a fill, not colour alone. */
+/** `aria-pressed="true"` on a toggle: a border and a fill, not color alone. */
 export const Selected: Story = {
     render: () => ({
         template: onPanel(`
@@ -110,7 +110,7 @@ export const ProgrammaticFocus: Story = {
 
 /**
  * In `.lib-game-focus-strong`, selected and focused differ in SHAPE, not only
- * colour: the selected card keeps its resting border and wears a stripe down
+ * color: the selected card keeps its resting border and wears a stripe down
  * its left edge; the focused card wears the framed ring all round. A card
  * that is both shows the stripe over the frame (see Programmatic Focus).
  */

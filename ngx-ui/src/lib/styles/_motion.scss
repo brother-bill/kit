@@ -49,7 +49,7 @@
         // Asymmetric by design: things arriving decelerate so the eye can catch
         // them, things leaving accelerate so they get out of the way.
 
-        /// Anything that starts and ends on screen — position, size, colour.
+        /// Anything that starts and ends on screen — position, size, color.
         --ui-motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
         /// Entrances. Fast out of the gate, settles gently.
         --ui-motion-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);

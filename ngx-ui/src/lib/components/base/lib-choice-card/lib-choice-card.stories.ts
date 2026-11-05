@@ -69,7 +69,7 @@ const kindCards = (maxWidth: string) => `
  * disabled cards skipped) and the screen-reader announcement. Give the group
  * an `aria-label` or `aria-labelledby`.
  *
- * Selected is a filled check plus a 2px primary border, never colour alone.
+ * Selected is a filled check plus a 2px primary border, never color alone.
  *
  * **Animated art.** The card sets `--lib-choice-card-play-state` to
  * `running` while it is hovered or has keyboard focus, `paused` otherwise. Animate the

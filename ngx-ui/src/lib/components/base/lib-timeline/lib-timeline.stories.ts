@@ -12,13 +12,13 @@ import {
  * order for free; the in-progress entry borrows the `lib-live-dot` heartbeat
  * and carries `aria-current="step"`.
  *
- * It renders; it does not virtualise. The projection slot makes entries
+ * It renders; it does not virtualize. The projection slot makes entries
  * arbitrary heights and a timeline reads in the page's flow, both of which
  * are the opposite of what virtual scroll needs — and the unit suite renders
  * 500 entries flat. A five-figure event stream is a log: use `lib-log-view`.
  *
- * Tone colours the marker only; the label's words must already say
- * succeeded/failed, because colour is never the sole carrier (WCAG 1.4.1).
+ * Tone colors the marker only; the label's words must already say
+ * succeeded/failed, because color is never the sole carrier (WCAG 1.4.1).
  */
 const meta: Meta<LibTimelineComponent> = {
     title: 'Instrument/Timeline',
@@ -177,7 +177,7 @@ function longJourney(total: number): LibTimelineEntry[] {
 
 /**
  * Two hundred events — ten times the "ticket with twenty runs" the component
- * calls ordinary — rendered flat, no virtualisation. The panel scrolls here
+ * calls ordinary — rendered flat, no virtualization. The panel scrolls here
  * because a story needs an edge; in an app the page's own scroll is the right
  * gesture. The unit suite pushes the same rendering to 500.
  */

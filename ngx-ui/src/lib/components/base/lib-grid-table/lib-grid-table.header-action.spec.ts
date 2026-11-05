@@ -316,7 +316,7 @@ describe('LibGridTableComponent header cells', () => {
             );
         });
 
-        it('centres the checkbox in both td and th', () => {
+        it('centers the checkbox in both td and th', () => {
             const styles = css();
             for (const scope of [
                 /td\.checkbox-cell lib-checkbox/,
@@ -327,7 +327,7 @@ describe('LibGridTableComponent header cells', () => {
                 expect(rule![1]).toMatch(/justify-content:\s*center/);
                 expect(rule![1]).toMatch(/width:\s*100%/);
             }
-            // The label's gap before its (empty) text slot pushed the box off centre.
+            // The label's gap before its (empty) text slot pushed the box off center.
             expect(styles).toMatch(
                 /td\.checkbox-cell lib-checkbox \.lib-checkbox__label\s*\{[^}]*gap:\s*0/,
             );

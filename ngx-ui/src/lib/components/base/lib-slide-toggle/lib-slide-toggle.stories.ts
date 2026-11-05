@@ -43,8 +43,8 @@ export const Default: Story = {};
 export const Checked: Story = { args: { checkedInput: true } };
 export const Disabled: Story = { args: { checkedInput: true, disabledInput: true } };
 
-/** No projected text — labelled via `aria-label` instead. */
-export const AriaLabelled: Story = {
+/** No projected text — labeled via `aria-label` instead. */
+export const AriaLabeled: Story = {
     render: (args) => ({
         props: args,
         template: `

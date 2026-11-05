@@ -39,7 +39,7 @@ export type ConnectionOutcome =
     /** No answer at all: a network error, a timeout, a chunk that failed. */
     | 'failed'
     /** The caller gave up (an unsubscribed request): says nothing either way. */
-    | 'cancelled';
+    | 'canceled';
 
 export type ConnectionOperation = 'api' | 'chunk';
 
@@ -107,7 +107,7 @@ export class ConnectionQualityService {
             clearTimeout(timer);
             this.timers.delete(timer);
             if (stalled) this.stalled.update(count => count - 1);
-            if (outcome === 'cancelled') return;
+            if (outcome === 'canceled') return;
 
             if (operation === 'chunk') this.chunkFailed.set(outcome === 'failed');
             const slow = outcome === 'failed' || Date.now() - startedAt >= this.slowAfterMs;

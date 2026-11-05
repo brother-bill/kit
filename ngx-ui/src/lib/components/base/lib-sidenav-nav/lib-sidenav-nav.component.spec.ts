@@ -305,7 +305,7 @@ describe('LibSidenavNavComponent', () => {
                 root.querySelector('.lib-sidenav-nav-secondary-action')?.getAttribute('aria-label'),
             ).toBe('More options for Checking');
 
-            // navLabel is still honoured, as the literal text given.
+            // navLabel is still honored, as the literal text given.
             fixture.componentInstance.navLabel.set('Admin');
             fixture.detectChanges();
             expect(root.querySelector('lib-list')?.getAttribute('aria-label')).toBe('Admin');

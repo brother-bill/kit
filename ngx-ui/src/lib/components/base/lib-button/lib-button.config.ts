@@ -1,7 +1,7 @@
 import { InjectionToken } from '@angular/core';
 
 /**
- * Button variant types (colour intent). `warn` maps to the error role and is used
+ * Button variant types (color intent). `warn` maps to the error role and is used
  * for destructive actions.
  */
 export type LibButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'warn' | 'neutral';
@@ -9,7 +9,7 @@ export type LibButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'warn' | '
 /**
  * Button density. `sm` is for dense operator surfaces — toolbars, table rows,
  * card footers — where a 40px control per row is most of the row. It changes
- * height, padding and type scale only; colour and appearance are orthogonal.
+ * height, padding and type scale only; color and appearance are orthogonal.
  */
 export type LibButtonSize = 'sm' | 'md';
 

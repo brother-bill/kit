@@ -15,11 +15,11 @@
  *   --lib-game-check-border-width (default 2px)
  *   --lib-game-check-radius     (default 3px)
  *   --lib-game-check-bg-checked (checked fill)
- *   --lib-game-check-mark       (the tick's colour on the checked fill)
+ *   --lib-game-check-mark       (the tick's color on the checked fill)
  *   --lib-game-check-hover-bg   (pointer hover fill; default: the game
  *                                button's hover wash)
  *
- * Checked is a filled box AND a tick, never colour alone (1.4.1); disabled is
+ * Checked is a filled box AND a tick, never color alone (1.4.1); disabled is
  * dimmed with no hover. The focus ring stays the app-wide one.
  *
  * `role="switch"` checkboxes get the same box: a switch is a checkbox that
@@ -57,7 +57,7 @@
             background-color var(--ui-motion-state, 0s),
             border-color var(--ui-motion-state, 0s);
 
-        // The tick: a mask, so its colour is a token and it scales with the box.
+        // The tick: a mask, so its color is a token and it scales with the box.
         &::before {
             content: '';
             width: 70%;

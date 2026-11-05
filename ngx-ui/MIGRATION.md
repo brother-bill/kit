@@ -135,8 +135,8 @@ Changed:
         positions the host — no Material-internal dependency). Spec rewritten
         (6 tests). ngx-ui + tt-budget build green.
       - [x] `lib-spinner` (NEW primitive). Pure-CSS indeterminate ring sized by
-        `diameter`/`strokeWidth`, coloured by `currentColor` (inherits button text
-        colour), `role="progressbar"` + `aria-busy`. Replaces `MatProgressSpinner`.
+        `diameter`/`strokeWidth`, colored by `currentColor` (inherits button text
+        color), `role="progressbar"` + `aria-busy`. Replaces `MatProgressSpinner`.
         **`lib-btn`'s loading directive rewired to it** (`createComponent` +
         `setInput`), so `lib-btn-loading` is now Material-free ahead of the full
         `lib-button` rebuild. Exported via `index.ts`. Spec added (3 tests);
@@ -298,7 +298,7 @@ uninstall.
 ## Button module — DONE ✅ (2026-06-01)
 
 `libBtn` is now **self-sufficient** (no Material). Modern signals API:
-- `libBtn` input = colour **variant**: `primary` (default) | `secondary` | `tertiary` |
+- `libBtn` input = color **variant**: `primary` (default) | `secondary` | `tertiary` |
   `warn` (error/destructive) | `neutral` (Material buttons that had no `color=`).
 - `appearance` input = visual style, replacing the `mat-*-button` selectors:
   `text`=mat-button, `filled`=mat-flat-button, `outlined`=mat-stroked-button,
@@ -442,7 +442,7 @@ Also eliminated: **`toolbar`** (lib-toolbar existed), **`checkbox`** (new lib-ch
 native input + CVA + self-wired NgControl + `[checked]`/`[indeterminate]`/`change`).
 
 ## snack-bar + bottom-sheet — DONE via CDK (2026-06-01)
-- **`LibSnackbarService`** (CDK Overlay, bottom-centre) replaces `MatSnackBar`.
+- **`LibSnackbarService`** (CDK Overlay, bottom-center) replaces `MatSnackBar`.
   `open(message, action?, config?)` → `LibSnackbarRef` with `dismiss()`/`afterDismissed()`/
   `onAction()`. `LibSnackbarComponent` is `role="status"`, themed inverse-surface. Migrated
   app.component + transactions-view; dropped `MAT_SNACK_BAR_DEFAULT_OPTIONS` provider.
@@ -602,7 +602,7 @@ not in node_modules.** All three apps build clean; ngx-ui **228/228**, tt-budget
   `MAT_DATE_FORMATS` — same method names, so its ~70 call sites were untouched.
 - **Theming cutover (Phase E):** `_material.scss`/`_retro.scss` drop `@use '@angular/material'`
   and `mat.theme()`; non-color scaffolding now comes from `_static-tokens.scss`
-  (`typography()` + `elevation()`), colours from `generated-colors` (+ the `--mat-sys-*`→`--ui-*`
+  (`typography()` + `elevation()`), colors from `generated-colors` (+ the `--mat-sys-*`→`--ui-*`
   alias layer, retained for the remaining token refs). App `custom-theme.scss` files drop
   `@use mat` + the palette arg (`ui.theme()`) + all dead `mat.*-overrides()`. `_components.scss`
   dropped its `mat.button/fab/icon-button-overrides`. `lib-ui.providers` dropped the

@@ -118,7 +118,7 @@ test('parseStoriesFile reads the meta title, not a nested or templated one', () 
     );
 });
 
-test('parseStoriesFile honours per-story vrt opt-out', () => {
+test('parseStoriesFile honors per-story vrt opt-out', () => {
     const { stories } = parseStoriesFile(`
         const meta = { title: 'Instrument/Live dot' };
         export default meta;

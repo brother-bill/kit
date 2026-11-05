@@ -146,11 +146,11 @@ describe('ConnectionHealthService', () => {
         expect(health.state()).toBe('unreachable');
     });
 
-    it('ignores requests to origins it does not watch, and a cancelled request', () => {
+    it('ignores requests to origins it does not watch, and a canceled request', () => {
         const { health, http, backend } = setup();
         for (let i = 0; i < 3; i++) http.get(`https://elsewhere.example.org/x${i}`).subscribe();
-        const cancelled = http.get('/api/slow').subscribe();
-        cancelled.unsubscribe();
+        const canceled = http.get('/api/slow').subscribe();
+        canceled.unsubscribe();
         vi.advanceTimersByTime(T.stallMs * 2);
         expect(health.state()).toBe('ok');
         backend.match(() => true);

@@ -16,7 +16,7 @@ import { _IdGenerator } from '@angular/cdk/a11y';
 /**
  * Bottom-edge command bar: one input, expandable panel.
  *
- * A textbox + labelled region composition: the resting state is a
+ * A textbox + labeled region composition: the resting state is a
  * single input line; focusing it expands a projected panel that grows upward
  * from the bar. Focus never leaves the input on expand.
  *
@@ -33,7 +33,7 @@ import { _IdGenerator } from '@angular/cdk/a11y';
  * - Escape collapses the panel and is consumed (a containing dialog/page
  *   handler never sees it) — mirrors the library-wide Escape-LIFO contract.
  * - Outside pointerdown or focus leaving the bar collapses it.
- * - The textbox uses `aria-controls` to reference the labelled `role="region"`.
+ * - The textbox uses `aria-controls` to reference the labeled `role="region"`.
  *   Expansion is reflected by panel visibility and `expandedChange`, not
  *   `aria-expanded`, which is unsupported on a plain textbox.
  *

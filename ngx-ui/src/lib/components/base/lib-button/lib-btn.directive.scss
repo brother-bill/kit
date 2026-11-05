@@ -1,5 +1,5 @@
 // Self-sufficient button styling for the `libBtn` directive — no Angular Material
-// dependency. Colour comes from the generated `--ui-*` token layer; per-variant
+// dependency. Color comes from the generated `--ui-*` token layer; per-variant
 // roles are exposed as `--lb-*` custom properties consumed by each appearance.
 //
 // `[libBtn]` is a directive, so it cannot ship CSS via `styleUrl`. Instead these
@@ -79,7 +79,7 @@
     }
 
     // The library's focus-ring token set, shared with `libGameBtn` (whose
-    // ring is the same colour and width, drawn inset on `:focus`; see
+    // ring is the same color and width, drawn inset on `:focus`; see
     // _game-button.scss). Unset, it is today's 2px primary ring, 2px out.
     &:focus-visible {
         outline: var(--lib-focus-ring-width, 2px) solid var(--lib-focus-ring-color, var(--ui-primary));
@@ -167,7 +167,7 @@
     }
 }
 
-// Icon buttons: square, circular, no min-width. Neutral icon colour by default
+// Icon buttons: square, circular, no min-width. Neutral icon color by default
 // (on-surface-variant); explicit variants tint via --lb-main.
 .lib-btn--icon {
     min-width: 0;
@@ -278,7 +278,7 @@
     }
 }
 
-// Icon / FAB buttons centre the spinner and hide the icon while loading.
+// Icon / FAB buttons center the spinner and hide the icon while loading.
 .lib-btn--icon.lib-btn-loading,
 .lib-btn--fab.lib-btn-loading,
 .lib-btn--mini-fab.lib-btn-loading {

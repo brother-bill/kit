@@ -26,7 +26,7 @@ const chromeError = () =>
 class TransactionsPage {}
 
 describe('isChunkLoadError', () => {
-    it('recognises every browser’s failed-import message and webpack’s named error', () => {
+    it('recognizes every browser’s failed-import message and webpack’s named error', () => {
         expect(isChunkLoadError(chromeError())).toBe(true);
         expect(
             isChunkLoadError(new TypeError('error loading dynamically imported module: x.js')),

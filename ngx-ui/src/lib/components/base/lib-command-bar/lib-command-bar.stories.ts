@@ -5,7 +5,7 @@ import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { LibBtnDirective } from '../lib-button/lib-btn.directive';
 
 /**
- * `lib-command-bar` composes a textbox and labelled region: input focus
+ * `lib-command-bar` composes a textbox and labeled region: input focus
  * expands a projected panel that grows upward (search ⇄ AI command bar in
  * tt-budget). Escape collapses and is consumed; outside pointerdown or focus
  * leaving the bar collapses it.

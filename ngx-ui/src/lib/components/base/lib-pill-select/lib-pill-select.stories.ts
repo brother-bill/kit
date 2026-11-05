@@ -10,7 +10,7 @@ import type { PillSelectOption } from './lib-pill-select.types';
  * the popup; a `button[libPillSelectTrigger]` opens it and the panel is anchored
  * to that button via `[triggerElement]`. The panel is absolutely positioned, so
  * the trigger lives inside a `position: relative` wrapper. Options render lazily
- * on open, so axe sees the labelled trigger button at load.
+ * on open, so axe sees the labeled trigger button at load.
  */
 const options: PillSelectOption[] = [
     { value: 'income', label: 'Income', icon: 'trending_up' },

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, input 
 
 /**
  * What a lamp can say. Deliberately five, not a free string: an operator learns
- * five colours, and the sixth is where a palette stops meaning anything.
+ * five colors, and the sixth is where a palette stops meaning anything.
  */
 export type LibLiveDotState = 'nominal' | 'attention' | 'fault' | 'idle' | 'offline';
 
@@ -32,10 +32,10 @@ export type LibLiveDotPulse = 'nominal' | 'fault' | 'none';
  * runs on `--ui-motion-loops`, so reduced motion stops it rather than
  * shortening it into a strobe.
  *
- * ## Colour is never the only channel
+ * ## Color is never the only channel
  *
- * `label` is required and is not decoration. WCAG 2.2 AA 1.4.1 forbids colour
- * as the sole carrier of meaning, and a bare coloured dot is the textbook
+ * `label` is required and is not decoration. WCAG 2.2 AA 1.4.1 forbids color
+ * as the sole carrier of meaning, and a bare colored dot is the textbook
  * violation. Either the label renders beside the dot (`showLabel`, the default)
  * or it is read to assistive tech — there is no configuration where the meaning
  * exists only in the hue.
@@ -90,7 +90,7 @@ export type LibLiveDotPulse = 'nominal' | 'fault' | 'none';
             box-shadow: 0 0 0 0.2em var(--lib-live-dot-halo);
         }
 
-        /* One state per colour, and the halo is the same hue at low alpha so a
+        /* One state per color, and the halo is the same hue at low alpha so a
            lamp reads as lit rather than as a bordered circle. */
         .lib-live-dot__lamp[data-state='nominal'] {
             --lib-live-dot-color: var(--ui-primary);
@@ -119,7 +119,7 @@ export type LibLiveDotPulse = 'nominal' | 'fault' | 'none';
         }
 
         /* The alarm. Faster than the heartbeat and never fully at rest, because
-           it exists to be found: the halo swells in the error colour and
+           it exists to be found: the halo swells in the error color and
            brightens as it does. Still a loop, so reduced motion stops it. */
         .lib-live-dot__lamp[data-state='fault'][data-pulse='fault'] {
             animation-name: lib-live-dot-alarm;
@@ -133,7 +133,7 @@ export type LibLiveDotPulse = 'nominal' | 'fault' | 'none';
             --lib-live-dot-halo: transparent;
         }
 
-        /* Offline is the absence of a lamp, not another colour: an unlit socket
+        /* Offline is the absence of a lamp, not another color: an unlit socket
            reads as "nothing here" faster than any hue does. */
         .lib-live-dot__lamp[data-state='offline'] {
             --lib-live-dot-color: transparent;
@@ -179,7 +179,7 @@ export class LibLiveDotComponent {
     readonly state = input.required<LibLiveDotState>();
 
     /**
-     * What the lamp means, in words. Required: the colour alone would be a
+     * What the lamp means, in words. Required: the color alone would be a
      * 1.4.1 failure, and a lamp nobody can name is not a status.
      */
     readonly label = input.required<string>();

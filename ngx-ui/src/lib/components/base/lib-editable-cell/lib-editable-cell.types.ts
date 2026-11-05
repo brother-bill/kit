@@ -34,7 +34,7 @@ export interface CellEditSaveEvent<T = unknown> {
 }
 
 /**
- * Event emitted when a cell edit is cancelled
+ * Event emitted when a cell edit is canceled
  */
 export interface CellEditCancelEvent {
     /** The value that was being edited (if any) */

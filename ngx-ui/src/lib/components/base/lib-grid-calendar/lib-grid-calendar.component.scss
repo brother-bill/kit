@@ -451,10 +451,10 @@
     color: var(--calendar-outflow-color);
 }
 
-// The compact one-liner for a day with both kinds: the net, coloured by its
+// The compact one-liner for a day with both kinds: the net, colored by its
 // sign. The + or − in front says which way it went, so direction is never
-// carried by colour alone (WCAG 1.4.1) — on today's filled cell the colour
-// is gone entirely. A zero net has no sign and no colour.
+// carried by color alone (WCAG 1.4.1) — on today's filled cell the color
+// is gone entirely. A zero net has no sign and no color.
 .day-net {
     &--up {
         color: var(--calendar-inflow-color);
@@ -468,13 +468,13 @@
 // ============================================
 // Projected (recurring / predicted) occurrences
 // ============================================
-// Three channels, never colour alone (WCAG 1.4.1):
+// Three channels, never color alone (WCAG 1.4.1):
 //   1. the recurrence glyph, present on every projected day;
 //   2. a ring around a day that is ENTIRELY projection;
 //   3. the word itself, in the button's aria-label and its tooltip.
 // The gold is the fourth, and the only one that can fail a theme — which is
 // why the ink falls back to the cell's own foreground on the filled today
-// and selected cells, where an accent colour has no contrast guarantee.
+// and selected cells, where an accent color has no contrast guarantee.
 .day-projected-mark {
     display: flex;
     align-items: center;
@@ -562,7 +562,7 @@
 
 // Tiny fit rows: no room for any amount line, so the day keeps its number
 // and a net-direction dot; the figures live in the tooltip and the button's
-// aria-label. Colour is not the only channel for that reason (WCAG 1.4.1).
+// aria-label. Color is not the only channel for that reason (WCAG 1.4.1).
 .day-dot {
     position: absolute;
     right: 0.25rem;
@@ -579,7 +579,7 @@
         background-color: var(--calendar-outflow-color);
     }
 
-    // On the filled cells the finance colours lose contrast (today always,
+    // On the filled cells the finance colors lose contrast (today always,
     // selected in high contrast); the dot falls back to the cell's own ink.
     .day-selected:not(.day-today) & {
         background-color: var(--calendar-selected-color);
@@ -671,7 +671,7 @@
 .lib-grid-calendar--fit {
     --calendar-month-gap: 0px;
 
-    // Wide screens: the grid stops growing at 72rem and centres, so the days
+    // Wide screens: the grid stops growing at 72rem and centers, so the days
     // stay closer to square than to strips (the height share sets the rows,
     // not the width). A host wanting another cap sets the token.
     max-width: var(--calendar-fit-max-width, 72rem);

@@ -4,7 +4,7 @@ import { LibAlertBannerComponent } from './lib-alert-banner.component';
 import { LibBtnDirective } from '../lib-button/lib-btn.directive';
 
 /**
- * `lib-alert-banner` shows a prominent, variant-coloured message. Content is
+ * `lib-alert-banner` shows a prominent, variant-colored message. Content is
  * projected into `[libAlertTitle]`, `[libAlertDescription]`, and an optional
  * `[libAlertAction]` button. `dismissible` adds an icon close button with a
  * translated `aria-label`. Error/warn variants render `role="alert"`; the rest
@@ -48,7 +48,7 @@ export const Success: Story = {
         template: `
             <lib-alert-banner [variant]="variant" [dismissible]="dismissible">
                 <span libAlertTitle>All caught up</span>
-                <span libAlertDescription>Every transaction has been categorised.</span>
+                <span libAlertDescription>Every transaction has been categorized.</span>
             </lib-alert-banner>
         `,
     }),

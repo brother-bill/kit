@@ -57,7 +57,7 @@ export class LibDisclosureDirective {
         CSS.supports('selector(::details-content)') &&
         CSS.supports('interpolate-size', 'allow-keywords');
 
-    /** In-flight fallback animation, if any — cancelled by a re-toggle. */
+    /** In-flight fallback animation, if any — canceled by a re-toggle. */
     private animation: Animation | null = null;
 
     /** Direction of the in-flight animation; meaningless while `animation` is null. */

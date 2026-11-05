@@ -47,7 +47,7 @@ describe('LibIconComponent', () => {
         expect(host().hasAttribute('role')).toBe(false);
     });
 
-    it('exposes a labelled img when ariaLabel is set', () => {
+    it('exposes a labeled img when ariaLabel is set', () => {
         const { fixture, host } = setup();
         fixture.componentInstance.ariaLabel.set('Delete');
         fixture.detectChanges();

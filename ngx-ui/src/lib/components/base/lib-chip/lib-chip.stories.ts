@@ -4,7 +4,7 @@ import { LibChipComponent } from './lib-chip.component';
 
 /**
  * `lib-chip` is a static, read-only display chip for tag/status/badge usage.
- * Colour variants via `color`; `highlighted`/`selected`
+ * Color variants via `color`; `highlighted`/`selected`
  * apply the filled emphasis style.
  */
 const meta: Meta<LibChipComponent> = {
@@ -16,7 +16,7 @@ const meta: Meta<LibChipComponent> = {
         color: {
             control: 'inline-radio',
             options: ['', 'primary', 'warn', 'accent'],
-            description: 'Colour variant (empty = neutral surface chip)',
+            description: 'Color variant (empty = neutral surface chip)',
         },
         highlighted: { control: 'boolean', description: 'Filled emphasis style' },
         selected: { control: 'boolean', description: 'Filled emphasis style' },

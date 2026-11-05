@@ -119,7 +119,7 @@ describe('LibSelectComponent', () => {
 class GroupedHostComponent {}
 
 describe('LibSelectComponent (grouped)', () => {
-    it('stamps optgroups as labelled role=group wrappers in declaration order', () => {
+    it('stamps optgroups as labeled role=group wrappers in declaration order', () => {
         TestBed.configureTestingModule({ imports: [GroupedHostComponent] });
         const fixture = TestBed.createComponent(GroupedHostComponent);
         fixture.detectChanges();

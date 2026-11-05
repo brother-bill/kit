@@ -4,7 +4,7 @@ import { LibInfoPillComponent } from './lib-info-pill.component';
 
 /**
  * `lib-info-pill` is a compact rounded status pill. The semantic `variant` drives
- * the colour scheme; `showDot` adds a small leading colour indicator (the dot is
+ * the color scheme; `showDot` adds a small leading color indicator (the dot is
  * decorative / `aria-hidden`, so the text carries the meaning).
  */
 const meta: Meta<LibInfoPillComponent> = {

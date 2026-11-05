@@ -3,7 +3,7 @@
  * as long as the cell can hold it and abbreviated when it cannot.
  *
  * The sign is the direction (+ money in, − money out), and it is the part
- * that must survive any width: colour is a second channel and goes entirely
+ * that must survive any width: color is a second channel and goes entirely
  * on the filled today cell (WCAG 1.4.1). So a figure too wide for its cell
  * is abbreviated ("+$3,243" → "+$3.2K" → "+$3K") rather than cut, and if
  * even the shortest form overflows, the ellipsis eats the end of the number,

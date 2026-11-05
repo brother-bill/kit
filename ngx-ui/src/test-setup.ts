@@ -43,7 +43,7 @@ Object.defineProperty(window, 'matchMedia', {
 
 /**
  * jsdom's ResizeObserver shim. Used by CDK overlay positioning and lib-grid-calendar
- * virtual scrolling. (Real ResizeObserver-driven behaviour is now covered in the
+ * virtual scrolling. (Real ResizeObserver-driven behavior is now covered in the
  * browser by the Storybook test-runner; this shim only keeps jsdom unit tests from
  * crashing when those components instantiate.)
  *

@@ -15,7 +15,7 @@ export type LibGameButtonVariant = 'primary' | 'secondary' | 'ghost' | 'card';
  * - **focus**: the game ring, on `:focus` (not `:focus-visible`) so a
  *   gamepad's programmatic `element.focus()` paints it exactly like Tab, and
  *   inset so a scrolling ancestor cannot clip it (`--lib-game-ring-*`, whose
- *   colour and width default to the library's `--lib-focus-ring-*`, the
+ *   color and width default to the library's `--lib-focus-ring-*`, the
  *   token set `libBtn`'s ring reads too);
  * - **selected**: bind `[attr.aria-pressed]` on a toggle or on the picked
  *   choice of a set and it draws `--lib-game-btn-*-selected`;
