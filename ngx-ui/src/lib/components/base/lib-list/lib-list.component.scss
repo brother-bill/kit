@@ -56,27 +56,3 @@
     flex-shrink: 0;
     color: var(--ui-on-surface-variant);
 }
-
-.lib-list-item__text {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-.lib-list-item__title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.lib-list-item__line {
-    font-size: 0.75rem;
-    color: var(--ui-on-surface-variant);
-}
-
-.lib-list-item__meta {
-    flex-shrink: 0;
-    margin-left: auto;
-    text-align: right;
-}

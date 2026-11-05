@@ -196,7 +196,7 @@ export class LibFormFieldComponent implements LibOverlayOrigin {
 
     /**
      * The outlined box. Panels opened by a projected control (lib-select,
-     * lib-autocomplete, lib-datepicker) anchor here via
+     * lib-datepicker) anchor here via
      * {@link LIB_OVERLAY_ORIGIN}, so they sit flush with the visible border
      * instead of inset by the box padding and any prefix.
      */

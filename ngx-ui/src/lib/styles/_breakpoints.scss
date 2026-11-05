@@ -3,12 +3,12 @@
 // =============================================================================
 //
 // Keep these values in lockstep with
-// `libs/ngx-ui/src/lib/services/breakpoint/breakpoint.service.ts`. Three layers
+// `libs/ngx-ui/src/lib/services/breakpoint/breakpoint.service.ts`. Two layers
 // share this contract:
 //
 //   1. TypeScript: `BreakpointService.isPhone()`, `isCompact()`, `isDesktop()` …
-//   2. Templates:  `*libIfBreakpoint="'phone'"`, `*libIfBreakpoint="'desktop'"`
-//   3. CSS (this): `@include below(md) { … }`, `@include at-or-above(lg) { … }`
+//      (templates branch on them with `@if`)
+//   2. CSS (this): `@include below(md) { … }`, `@include at-or-above(lg) { … }`
 //
 // The `xs: 320` floor matches WCAG 2.1 SC 1.4.10 Reflow — every UI must remain
 // functional at 320×256 CSS px without horizontal scrolling (except for content

@@ -5,7 +5,6 @@ import {
     LibCardActionsComponent,
     LibCardContentComponent,
     LibCardHeaderComponent,
-    LibCardSubtitleComponent,
     LibCardTitleComponent,
 } from './lib-card.component';
 
@@ -18,7 +17,6 @@ const meta: Meta<LibCardComponent> = {
             imports: [
                 LibCardHeaderComponent,
                 LibCardTitleComponent,
-                LibCardSubtitleComponent,
                 LibCardContentComponent,
                 LibCardActionsComponent,
             ],
@@ -39,7 +37,6 @@ const meta: Meta<LibCardComponent> = {
             <lib-card [appearance]="appearance" [frosted]="frosted" style="max-width: 320px;">
                 <lib-card-header>
                     <lib-card-title>Card title</lib-card-title>
-                    <lib-card-subtitle>Supporting subtitle</lib-card-subtitle>
                 </lib-card-header>
                 <lib-card-content>
                     A themed ngx-ui card rendered in a real browser by Storybook.

@@ -137,7 +137,6 @@
 // ===== Rail variant =====
 .lib-sidenav--rail .lib-sidenav-nav-item-trailing,
 .lib-sidenav--rail .lib-sidenav-nav-section-trailing,
-.lib-sidenav--rail .lib-list-item__meta,
 .lib-sidenav--rail .lib-sidenav-nav-secondary-action,
 .lib-sidenav--rail .lib-expansion-panel__chevron,
 .lib-sidenav--rail .lib-resize-handle,
@@ -167,19 +166,12 @@
 .lib-sidenav--rail .lib-sidenav-nav .lib-list-item lib-icon[libListItemIcon] {
     margin: 0;
 }
-.lib-sidenav--rail .lib-sidenav-nav .lib-list-item__text {
-    flex: 0 0 auto;
-    text-align: center;
-    width: 100%;
-    align-items: center;
-}
 
 // Rail captions: the icon above one line of label-large text — never
 // wrapped, never ellipsed, never revealed on hover. Each label box is exactly
 // its text (max-content), which is what the component measures to size the
 // rail; only a label past the 9rem ceiling can overflow, and the nav wrapper
 // clips it.
-.lib-sidenav--rail .lib-list-item__title,
 .lib-sidenav--rail .lib-sidenav-nav-item-label,
 .lib-sidenav--rail .lib-sidenav-nav-expansion-label {
     flex: none;

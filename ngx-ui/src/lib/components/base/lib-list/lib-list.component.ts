@@ -3,7 +3,11 @@ import { ChangeDetectionStrategy, Component, Directive, ViewEncapsulation } from
 /**
  * List container for plain, navigation, and action lists.
  * Items are any element carrying `libListItem` (`<a>`, `<button>`, `<div>`).
- * `--ui-*` themed; layout slots via the marker directives below.
+ * `--ui-*` themed; a leading icon slot via `libListItemIcon`.
+ *
+ * Internal to ngx-ui (not exported from the package): `lib-sidenav-nav`
+ * renders its rows with it. Apps style those rows through the `lib-list-item`
+ * class and its `--lib-list-item-*` custom properties.
  *
  * Emits `role="list"` / `role="listitem"` so the grouping is programmatically
  * determinable — **WCAG 2.2 SC 1.3.1 Info and Relationships (Level A)**:
@@ -27,7 +31,7 @@ import { ChangeDetectionStrategy, Component, Directive, ViewEncapsulation } from
  * <lib-list>
  *   <a libListItem [routerLink]="…">
  *     <lib-icon libListItemIcon name="home" />
- *     <span libListItemText><span libListItemTitle>Home</span></span>
+ *     Home
  *   </a>
  * </lib-list>
  * ```
@@ -54,19 +58,3 @@ export class LibListItemDirective {}
 /** Leading icon slot. */
 @Directive({ selector: '[libListItemIcon]', standalone: true, host: { class: 'lib-list-item__icon' } })
 export class LibListItemIconDirective {}
-
-/** Stacked text column wrapping title + line(s). */
-@Directive({ selector: '[libListItemText]', standalone: true, host: { class: 'lib-list-item__text' } })
-export class LibListItemTextDirective {}
-
-/** Primary text. */
-@Directive({ selector: '[libListItemTitle]', standalone: true, host: { class: 'lib-list-item__title' } })
-export class LibListItemTitleDirective {}
-
-/** Secondary text. */
-@Directive({ selector: '[libListItemLine]', standalone: true, host: { class: 'lib-list-item__line' } })
-export class LibListItemLineDirective {}
-
-/** Trailing content (right-aligned). */
-@Directive({ selector: '[libListItemMeta]', standalone: true, host: { class: 'lib-list-item__meta' } })
-export class LibListItemMetaDirective {}

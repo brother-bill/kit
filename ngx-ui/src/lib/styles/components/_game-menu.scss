@@ -1,9 +1,9 @@
 /**
  * Game Menu component styles.
  *
- * Drives `<lib-game-menu>` and its `[libGameMenuItem]` items, plus
- * `<lib-game-typed-text>` for dialog. All visual properties are CSS custom
- * properties so consumers (pmd-online, tt-budget, etc.) can override per-app:
+ * Drives `<lib-game-menu>` and its `[libGameMenuItem]` items. All visual
+ * properties are CSS custom properties so consumers (pmd-online, tt-budget,
+ * etc.) can override per-app:
  *
  *   --lib-game-menu-bg
  *   --lib-game-menu-color
@@ -218,35 +218,4 @@
     // `--lib-game-menu-item-active-bg` tint already gives a motion-free
     // selection signal, so the blink stays on for everyone. Rate is 2Hz, well
     // under the WCAG 2.3.1 three-flashes-per-second seizure threshold.
-
-    // ---- Typed text --------------------------------------------------------
-    .lib-game-typed-text {
-        display: inline;
-        font-family: var(--lib-game-menu-font-family, inherit);
-        color: var(--lib-game-menu-color, inherit);
-    }
-
-    .lib-game-typed-text-caret {
-        display: inline-block;
-        animation: lib-game-typed-caret-blink 0.6s steps(1);
-        // Loop token: resolves to 0 under reduced motion, so the caret holds steady.
-        animation-iteration-count: var(--ui-motion-loops);
-    }
-
-    @keyframes lib-game-typed-caret-blink {
-        50% { opacity: 0; }
-    }
-
-    .lib-game-typed-text-sr {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        padding: 0;
-        margin: -1px;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
-        border-width: 0;
-    }
-
 }

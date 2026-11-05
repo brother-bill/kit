@@ -1,24 +1,19 @@
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, type ElementRef, signal, viewChild } from '@angular/core';
 import {
     LibRovingToolbarDirective,
     LibRovingToolbarItemDirective,
 } from '../directives/lib-roving-toolbar.directive';
-import { LibIconRailComponent } from '../components/base/lib-icon-rail';
 import { LibIconComponent } from '../components/base/lib-icon/lib-icon.component';
-import {
-    LibHoverCardComponent,
-    LibHoverCardTriggerDirective,
-} from '../components/base/lib-hover-card';
 
 /**
- * Regression harness for LibRovingToolbarDirective in the exact structure
- * tt-budget's category carousel uses: items nested in section wrapper divs
- * from nested `@for` loops, inside an icon-rail scroll viewport, with one
- * shared hover card opened by every trigger's focus. (Angular Aria's
- * ngToolbar failed here — it never resyncs its roving state on external
- * focus, e.g. the hover card's pin/close focus restore.)
+ * Regression harness for LibRovingToolbarDirective in the structure
+ * tt-budget's category carousel used: items nested in section wrapper divs
+ * from nested `@for` loops, inside a horizontal scroll viewport, with one
+ * shared panel that Tab pins focus into and Close restores focus from.
+ * (Angular Aria's ngToolbar failed here — it never resyncs its roving state
+ * on external focus, e.g. a panel's pin/close focus restore.)
  * Arrow traversal must follow visual (document) order:
  * Fast Food → Coffee → Gas → Transit → Vacation Fund.
  */
@@ -54,17 +49,10 @@ const SECTIONS: ProbeSection[] = [
 
 @Component({
     selector: 'lib-story-toolbar-sectioned',
-    imports: [
-        LibRovingToolbarDirective,
-        LibRovingToolbarItemDirective,
-        LibIconRailComponent,
-        LibIconComponent,
-        LibHoverCardComponent,
-        LibHoverCardTriggerDirective,
-    ],
+    imports: [LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibIconComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <lib-icon-rail prevLabel="Scroll back" nextLabel="Scroll forward">
+        <div style="overflow-x: auto;">
             <div libRovingToolbar aria-label="Sectioned toolbar probe" style="display: flex; gap: 12px;">
                 @for (section of sections; track section.key) {
                     <div style="display: flex; flex-direction: column; gap: 4px;">
@@ -79,10 +67,9 @@ const SECTIONS: ProbeSection[] = [
                                     type="button"
                                     libRovingToolbarItem
                                     [attr.data-probe]="item.key"
-                                    [libHoverCardTrigger]="card"
                                     (focus)="active.set(item.label)"
                                     (pointerenter)="active.set(item.label)"
-                                    (keydown.tab)="tabIntoCard($event, card)"
+                                    (keydown.tab)="tabIntoPanel($event)"
                                     style="padding: 8px 12px;">
                                     {{ item.label }}
                                 </button>
@@ -91,55 +78,69 @@ const SECTIONS: ProbeSection[] = [
                     </div>
                 }
             </div>
-        </lib-icon-rail>
+        </div>
 
-        <!-- Decoy tab stop between rail and panel (mirrors the app's rail
-             scroll buttons): if Tab from a card lands HERE, the
+        <!-- Decoy tab stop between toolbar and panel (mirrors the app's
+             scroll buttons): if Tab from an item lands HERE, the
              (keydown.tab) handler did not fire and native order won. -->
         <button type="button" data-probe-decoy style="margin-top: 8px;">Decoy stop</button>
 
-        <!-- Panel content mirrors the app's category hover card: focusable
-             scrollable transaction region FIRST, then the actions button. -->
-        <lib-hover-card #card [ariaLabel]="active() ?? ''">
-            @if (active(); as label) {
-                <div style="padding: 12px; min-width: 200px;" data-probe-card>
-                    <!-- Leading icon matters: the sprite's <svg><use href> once
-                         matched the tabbable query's bare [href] and silently
-                         swallowed focus (refused by SVG) — keep an icon FIRST
-                         so the harness guards that selector bug. -->
-                    <lib-icon name="theaters" />
-                    <strong>{{ label }}</strong>
-                    <div
-                        role="region"
-                        tabindex="0"
-                        data-probe-region
-                        [attr.aria-label]="'Recent transactions for ' + label"
-                        style="max-height: 96px; overflow-y: auto; margin-top: 8px;">
-                        @for (n of txRows; track n) {
-                            <div style="padding: 2px 0;">Transaction {{ n }} — $12.{{ n }}0</div>
-                        }
-                    </div>
-                    <button type="button" data-probe-setcap style="display: block; margin-top: 8px;">
-                        Set cap
-                    </button>
+        <!-- Panel content mirrors the app's category card: focusable
+             scrollable transaction region FIRST, then the action buttons. -->
+        @if (active(); as label) {
+            <div
+                #panel
+                role="group"
+                [attr.aria-label]="label"
+                style="padding: 12px; min-width: 200px;"
+                data-probe-card>
+                <lib-icon name="theaters" />
+                <strong>{{ label }}</strong>
+                <div
+                    role="region"
+                    tabindex="0"
+                    data-probe-region
+                    [attr.aria-label]="'Recent transactions for ' + label"
+                    style="max-height: 96px; overflow-y: auto; margin-top: 8px;">
+                    @for (n of txRows; track n) {
+                        <div style="padding: 2px 0;">Transaction {{ n }} — $12.{{ n }}0</div>
+                    }
                 </div>
-            }
-        </lib-hover-card>
+                <button type="button" data-probe-setcap style="display: block; margin-top: 8px;">
+                    Set cap
+                </button>
+                <button
+                    type="button"
+                    data-probe-close
+                    (click)="closePanel()"
+                    style="display: block; margin-top: 8px;">
+                    Close
+                </button>
+            </div>
+        }
     `,
 })
 class StoryToolbarSectionedComponent {
     protected readonly sections = SECTIONS;
     protected readonly active = signal<string | null>(null);
     protected readonly txRows = [1, 2, 3, 4, 5, 6, 7, 8];
+    private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+    private trigger: HTMLElement | null = null;
 
-    /** Rail = one Tab stop → Tab enters the open panel (see the carousel). */
-    protected tabIntoCard(event: Event, card: LibHoverCardComponent): void {
+    /** Toolbar = one Tab stop → Tab enters the open panel (see the carousel). */
+    protected tabIntoPanel(event: Event): void {
         const key = event as KeyboardEvent;
-        if (key.shiftKey || !card.isOpen()) return;
-        const trigger = key.target instanceof HTMLElement ? key.target : null;
-        if (trigger && card.pinAndFocus(trigger)) {
-            key.preventDefault();
-        }
+        const region = this.panel()?.nativeElement.querySelector<HTMLElement>('[data-probe-region]');
+        if (key.shiftKey || !region) return;
+        this.trigger = key.target instanceof HTMLElement ? key.target : null;
+        key.preventDefault();
+        region.focus();
+    }
+
+    /** External focus restore: the toolbar must re-anchor on the trigger. */
+    protected closePanel(): void {
+        this.trigger?.focus();
+        this.trigger = null;
     }
 }
 

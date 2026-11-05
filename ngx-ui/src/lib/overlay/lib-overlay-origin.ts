@@ -5,7 +5,7 @@ import { InjectionToken } from '@angular/core';
  * trigger — {@link LibFormFieldComponent}, whose outlined box wraps the
  * control with padding and optional prefix/suffix slots.
  *
- * Panel-opening controls (lib-select, lib-autocomplete, lib-datepicker)
+ * Panel-opening controls (lib-select, lib-datepicker)
  * inject it optionally and anchor their overlay to `overlayOrigin()` instead
  * of their own element, so the panel lines up with the outlined border on
  * both edges rather than with the inset control. Used bare, they fall back

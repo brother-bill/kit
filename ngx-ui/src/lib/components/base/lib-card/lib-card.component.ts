@@ -5,8 +5,7 @@ export type LibCardAppearance = 'outlined' | 'raised' | 'filled';
 /**
  * A framework-neutral presentational card, built on `--ui-*` tokens with no
  * Angular Material dependency. Compose with the slot components below:
- * `lib-card-header`, `lib-card-title`, `lib-card-subtitle`, `lib-card-content`,
- * `lib-card-actions`, `lib-card-footer`.
+ * `lib-card-header`, `lib-card-title`, `lib-card-content`, `lib-card-actions`.
  *
  * @example
  * ```html
@@ -31,7 +30,6 @@ export type LibCardAppearance = 'outlined' | 'raised' | 'filled';
         <ng-content select="lib-card-header" />
         <ng-content select="lib-card-content" />
         <ng-content select="lib-card-actions" />
-        <ng-content select="lib-card-footer" />
         <ng-content />
     `,
     styleUrl: './lib-card.component.scss',
@@ -77,18 +75,6 @@ export class LibCardHeaderComponent {}
 })
 export class LibCardTitleComponent {}
 
-/** Secondary subtitle text inside a {@link LibCardHeaderComponent}. */
-@Component({
-    selector: 'lib-card-subtitle',
-    standalone: true,
-    template: `<ng-content />`,
-    styleUrl: './lib-card.component.scss',
-    encapsulation: ViewEncapsulation.None,
-    changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { class: 'lib-card-subtitle' },
-})
-export class LibCardSubtitleComponent {}
-
 /** Main body content region of a {@link LibCardComponent}. */
 @Component({
     selector: 'lib-card-content',
@@ -112,15 +98,3 @@ export class LibCardContentComponent {}
     host: { class: 'lib-card-actions' },
 })
 export class LibCardActionsComponent {}
-
-/** Footer region of a {@link LibCardComponent}. */
-@Component({
-    selector: 'lib-card-footer',
-    standalone: true,
-    template: `<ng-content />`,
-    styleUrl: './lib-card.component.scss',
-    encapsulation: ViewEncapsulation.None,
-    changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { class: 'lib-card-footer' },
-})
-export class LibCardFooterComponent {}

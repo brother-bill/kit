@@ -1,11 +1,6 @@
 import { Component, type Type } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-    LibAutocompleteComponent,
-    LibAutocompleteOptionComponent,
-    LibAutocompleteTriggerDirective,
-} from '../components/base/lib-autocomplete/lib-autocomplete.component';
 import { LibDatepickerComponent } from '../components/base/lib-datepicker/lib-datepicker.component';
 import { LibDatepickerInputDirective } from '../components/base/lib-datepicker/lib-datepicker-input.directive';
 import { LibFormFieldComponent } from '../components/base/lib-form-field/lib-form-field.component';
@@ -88,30 +83,6 @@ class SelectHostComponent {}
         LibLabelComponent,
         LibPrefixDirective,
         LibInputDirective,
-        LibAutocompleteComponent,
-        LibAutocompleteOptionComponent,
-        LibAutocompleteTriggerDirective,
-    ],
-    template: `
-        <lib-form-field>
-            <span libPrefix>@</span>
-            <lib-label>Payee</lib-label>
-            <input libInput [libAutocomplete]="auto" />
-        </lib-form-field>
-        <lib-autocomplete #auto>
-            <lib-autocomplete-option value="Alpha">Alpha</lib-autocomplete-option>
-        </lib-autocomplete>
-    `,
-})
-class AutocompleteHostComponent {}
-
-@Component({
-    standalone: true,
-    imports: [
-        LibFormFieldComponent,
-        LibLabelComponent,
-        LibPrefixDirective,
-        LibInputDirective,
         LibDatepickerInputDirective,
         LibDatepickerComponent,
     ],
@@ -140,17 +111,6 @@ describe('panels opened from a lib-form-field anchor to its outlined box', () =>
         const pane = paneOf('.lib-select__panel');
         expect(pane.style.width).toBe('400px'); // box width, not the control's 348px
         expect(pane.style.top).toBe('148px'); // box bottom, not the control's 140px
-    });
-
-    it('lib-autocomplete', async () => {
-        fixture = await openInField(AutocompleteHostComponent, 'input', f =>
-            (f.nativeElement.querySelector('input') as HTMLInputElement).dispatchEvent(
-                new Event('focus'),
-            ),
-        );
-        const pane = paneOf('.lib-autocomplete-panel');
-        expect(pane.style.width).toBe('400px');
-        expect(pane.style.top).toBe('148px');
     });
 
     it('lib-datepicker (at least the box width — never narrower than the calendar)', async () => {

@@ -61,13 +61,6 @@
     color: var(--ui-on-surface);
 }
 
-.lib-card-subtitle {
-    display: block;
-    margin: 0;
-    font: var(--ui-body-medium, 400 0.875rem / 1.25 inherit);
-    color: var(--ui-on-surface-variant);
-}
-
 .lib-card-content {
     display: block;
     padding: max(16px, 1rem);
@@ -84,10 +77,6 @@
     gap: max(8px, 0.5rem);
     min-height: max(52px, 3.25rem);
     padding: max(8px, 0.5rem);
-}
-
-.lib-card-footer {
-    display: block;
 }
 
 // --- Frosted glass effect --------------------------------------------------

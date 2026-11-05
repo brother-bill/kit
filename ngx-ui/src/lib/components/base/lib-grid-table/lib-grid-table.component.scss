@@ -171,7 +171,6 @@
 
                 // Editable cells - remove padding so button fills entire cell
                 &:has(.lib-currency-cell-host),
-                &:has(.lib-text-cell-host),
                 &:has(.lib-date-cell-host),
                 &:has(.lib-object-cell-host) {
                     padding: 0;
@@ -190,7 +189,6 @@
                         outline: none;
 
                         .lib-currency-cell,
-                        .lib-text-cell,
                         .lib-date-cell,
                         .lib-object-cell {
                             outline: 2px solid var(--ui-primary);
@@ -501,7 +499,7 @@ th.checkbox-cell {
     }
 
     td:focus,
-    td:focus :is(.lib-currency-cell, .lib-text-cell, .lib-date-cell, .lib-object-cell) {
+    td:focus :is(.lib-currency-cell, .lib-date-cell, .lib-object-cell) {
         outline-width: 3px;
     }
 }

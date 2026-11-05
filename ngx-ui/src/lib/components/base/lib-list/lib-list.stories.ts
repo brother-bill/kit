@@ -4,17 +4,13 @@ import {
     LibListComponent,
     LibListItemDirective,
     LibListItemIconDirective,
-    LibListItemTextDirective,
-    LibListItemTitleDirective,
-    LibListItemLineDirective,
-    LibListItemMetaDirective,
 } from './lib-list.component';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 
 /**
  * `lib-list` is a themed list container (`role="list"`). Rows carry `libListItem`
- * (`<a>`, `<button>`, or `<div>`); the marker directives slot a leading icon,
- * stacked title/line text, and trailing meta content.
+ * (`<a>`, `<button>`, or `<div>`); `libListItemIcon` slots a leading icon.
+ * Internal to ngx-ui: `lib-sidenav-nav` renders its rows with it.
  */
 const meta: Meta<LibListComponent> = {
     title: 'Base/List',
@@ -26,10 +22,6 @@ const meta: Meta<LibListComponent> = {
                 LibListComponent,
                 LibListItemDirective,
                 LibListItemIconDirective,
-                LibListItemTextDirective,
-                LibListItemTitleDirective,
-                LibListItemLineDirective,
-                LibListItemMetaDirective,
                 LibIconComponent,
             ],
         }),
@@ -39,27 +31,15 @@ const meta: Meta<LibListComponent> = {
             <lib-list style="max-width: 360px;">
                 <button libListItem type="button">
                     <lib-icon libListItemIcon name="account_balance" />
-                    <span libListItemText>
-                        <span libListItemTitle>Checking</span>
-                        <span libListItemLine>Acme Bank</span>
-                    </span>
-                    <span libListItemMeta>$1,820.30</span>
+                    Checking
                 </button>
                 <button libListItem type="button">
                     <lib-icon libListItemIcon name="savings" />
-                    <span libListItemText>
-                        <span libListItemTitle>Savings</span>
-                        <span libListItemLine>Acme Bank</span>
-                    </span>
-                    <span libListItemMeta>$2,390.25</span>
+                    Savings
                 </button>
                 <button libListItem type="button">
                     <lib-icon libListItemIcon name="credit_card" />
-                    <span libListItemText>
-                        <span libListItemTitle>Credit card</span>
-                        <span libListItemLine>Visa ••12</span>
-                    </span>
-                    <span libListItemMeta>-$412.10</span>
+                    Credit card
                 </button>
             </lib-list>
         `,

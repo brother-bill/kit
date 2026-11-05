@@ -64,12 +64,6 @@ export interface ResponsiveState {
  * protected readonly density = computed(() => bp.isPhone() ? 'tight' : 'comfy');
  * ```
  *
- * **Declarative templates** — pair with `LibIfBreakpointDirective`:
- * ```html
- * <div *libIfBreakpoint="'desktop'">Only at md and above</div>
- * <div *libIfBreakpoint="'compact'">Phone or tablet</div>
- * ```
- *
  * **CSS** — mirror the same thresholds via SCSS mixins:
  * ```scss
  * @use '@singularity/ngx-ui/styles/breakpoints' as bp;

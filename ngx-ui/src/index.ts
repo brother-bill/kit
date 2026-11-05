@@ -3,7 +3,6 @@
 // ========================================
 export * from './lib/providers/lib-ui.providers';
 export * from './lib/providers/optional-translate';
-export * from './lib/providers/lib-translate.pipe';
 
 // ========================================
 // Configuration
@@ -14,8 +13,8 @@ export * from './lib/config/lib-a11y.config';
 // Button Feature (Directives + Config + Services)
 // ========================================
 export * from './lib/components/base/lib-button';
-// Note: LibIconBtnDirective and LibBtnLoadingDirective are automatically applied via hostDirectives
-// You only need to import LibBtnDirective in your components!
+// LibIconBtnDirective and LibBtnLoadingDirective are libBtn's hostDirectives, exported
+// only under ɵ names: import LibBtnDirective in your components.
 
 // ========================================
 // Interactive Element Directive
@@ -61,10 +60,8 @@ export * from './lib/components/base/lib-toolbar/lib-toolbar.component';
 export * from './lib/components/base/lib-tooltip/lib-tooltip.directive';
 export * from './lib/components/base/lib-panel-stack/lib-panel-stack.component';
 export * from './lib/components/base/lib-command-bar';
-export * from './lib/components/base/lib-hover-card';
 export * from './lib/components/base/lib-info-tip';
 export * from './lib/components/base/lib-coach-mark';
-export * from './lib/components/base/lib-icon-rail';
 export * from './lib/types/lib-pill-filter.types';
 export * from './lib/components/base/lib-pill-select';
 export * from './lib/components/base/lib-pill-tree';
@@ -84,8 +81,6 @@ export * from './lib/components/base/lib-paginator/lib-paginator.component';
 export * from './lib/components/base/lib-tabs/lib-tabs.component';
 export * from './lib/components/base/lib-expansion-panel/lib-expansion-panel.component';
 export * from './lib/components/base/lib-disclosure/lib-disclosure.directive';
-export * from './lib/components/base/lib-list/lib-list.component';
-export * from './lib/components/base/lib-autocomplete/lib-autocomplete.component';
 export * from './lib/components/base/lib-calendar/lib-calendar.component';
 export * from './lib/components/base/lib-datepicker';
 export * from './lib/components/base/lib-form-field';
@@ -99,9 +94,7 @@ export * from './lib/components/base/lib-card/lib-card.component';
 export * from './lib/components/base/lib-editable-cell';
 export * from './lib/components/base/lib-grid-calendar';
 export * from './lib/components/base/lib-skip-link';
-export * from './lib/components/base/lib-resizable';
 export * from './lib/components/base/lib-stacked-sections';
-export * from './lib/components/base/lib-if-breakpoint';
 
 // ========================================
 // Services
@@ -110,27 +103,30 @@ export * from './lib/services/breakpoint/breakpoint.service';
 export * from './lib/services/motion/lib-motion.service';
 export * from './lib/services/ui-scale/lib-ui-scale.service';
 export * from './lib/services/ui-scale/ui-scale-curve';
-export * from './lib/services/date/date.service';
 export * from './lib/services/responsive-dialog/responsive-dialog.service';
 export * from './lib/services/responsive-dialog/lib-dialog-ref';
 export * from './lib/services/responsive-dialog/lib-dialog.directives';
-export * from './lib/services/snackbar/lib-snackbar.service';
+export {
+    LibSnackbarService,
+    LibSnackbarRef,
+    type LibSnackbarConfig,
+} from './lib/services/snackbar/lib-snackbar.service';
 export * from './lib/services/bottom-sheet/lib-bottom-sheet.service';
 export * from './lib/services/virtual-scroll';
 export * from './lib/services/api-availability/api-availability.service';
 export * from './lib/services/api-availability/api-availability-banner.component';
-export * from './lib/services/connection-quality/connection-quality.service';
+export {
+    CONNECTION_QUALITY_CONFIG,
+    type ConnectionQualityConfig,
+    type ConnectionOutcome,
+    type ConnectionOperation,
+} from './lib/services/connection-quality/connection-quality.service';
 export * from './lib/services/chunk-load/chunk-load';
-export * from './lib/services/chunk-load/chunk-load-recovery.service';
+export { provideChunkLoadRecovery } from './lib/services/chunk-load/chunk-load-recovery.service';
 export * from './lib/services/chunk-load/page-load-error.component';
 export * from './lib/services/connection-health/connection-health';
 export * from './lib/services/connection-health/connection-health.service';
 export * from './lib/services/connection-health/connection-health-banner.component';
-
-// ========================================
-// Form Components and Directives
-// ========================================
-export * from './lib/components/base/lib-form';
 
 // ========================================
 // Overlay primitive (floating panels: positioning, focus trap, dismissal)
@@ -142,7 +138,7 @@ export * from './lib/overlay/lib-overlay-origin';
 // Accessibility
 // ========================================
 export * from './lib/a11y/lib-a11y.provider';
-export * from './lib/a11y/lib-a11y-validator.service';
+export type { ValidationRule, ValidationResult } from './lib/a11y/lib-a11y-validator.service';
 export * from './lib/a11y/icon-button.rule';
 export * from './lib/a11y/table.rule';
 
@@ -150,7 +146,6 @@ export * from './lib/a11y/table.rule';
 // Game Components (style-agnostic game UI)
 // ========================================
 export * from './lib/components/game/lib-game-menu';
-export * from './lib/components/game/lib-game-typed-text/lib-game-typed-text.component';
 export * from './lib/components/game/lib-game-button/lib-game-button.directive';
 export * from './lib/components/game/lib-game-range/lib-game-range.directive';
 

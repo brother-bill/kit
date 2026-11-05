@@ -17,7 +17,7 @@ export class LibRovingToolbarItemDirective {}
  * RTL-aware). Exists because Angular Aria's `ngToolbar` keeps its active
  * item in internal pattern state and does NOT resync it when a widget is
  * focused from outside its own navigation (its `focusin` handler only sets
- * a has-been-focused flag). Anything that moves real focus — a hover-card
+ * a has-been-focused flag). Anything that moves real focus — a popover
  * pinning focus into its panel and restoring it on close, programmatic
  * `.focus()`, overlay focus restoration — desyncs that state, after which
  * arrow keys navigate relative to a phantom position.
