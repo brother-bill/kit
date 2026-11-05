@@ -32,6 +32,16 @@ export type LibGamepadStick = 'left' | 'right';
  */
 export type LibGamepadStickDirection = `${LibGamepadStick}-${'up' | 'down' | 'left' | 'right'}`;
 
+/**
+ * One physical input, as a binding names it: a key token (`KeyboardEvent.key`,
+ * lower-cased), a pad button index, or a stick direction. What
+ * `LibGamepadBindingsService.captureNext` resolves to.
+ */
+export type LibGamepadInput =
+    | { kind: 'key'; key: string }
+    | { kind: 'button'; button: number }
+    | { kind: 'stick'; stick: LibGamepadStickDirection };
+
 /** A held input's auto-repeat: the first repeat after `delayMs`, then every `intervalMs`. */
 export interface LibGamepadRepeat {
     delayMs: number;

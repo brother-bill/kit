@@ -1137,3 +1137,103 @@ describe('LibGamepadService — confirm grace', () => {
         expect(downs('confirm')).toBe(2);
     });
 });
+
+describe('LibGamepadService — interceptPresses', () => {
+    it('hands a fresh press to the interceptor instead of the actions, release included', () => {
+        const { service, listen, events } = setup();
+        listen();
+        service.registerAction('confirm', { keyboard: ['enter'], gamepad: { buttons: [LibGamepadButton.A] } });
+        const seen: unknown[] = [];
+        const stop = service.interceptPresses(input => (seen.push(input), true));
+        const down = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+        document.body.dispatchEvent(down);
+        stop();
+        // Let go after the interceptor is gone: still nothing.
+        const up = new KeyboardEvent('keyup', { key: 'Enter', bubbles: true, cancelable: true });
+        document.body.dispatchEvent(up);
+        expect(seen).toEqual([{ kind: 'key', key: 'enter' }]);
+        expect(down.defaultPrevented).toBe(true);
+        expect(up.defaultPrevented).toBe(true);
+        expect(events).toEqual([]);
+
+        key('keydown', 'Enter');
+        expect(events.map(e => e.type)).toEqual(['down']);
+    });
+
+    it('lets a press it declines through to the actions', () => {
+        const { service, listen, downs } = setup();
+        listen();
+        service.registerAction('confirm', { keyboard: ['enter'] });
+        service.interceptPresses(() => false);
+        const down = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+        document.body.dispatchEvent(down);
+        expect(downs('confirm')).toBe(1);
+        expect(down.defaultPrevented).toBe(false);
+    });
+
+    it('sees buttons and stick directions, not inputs already held', () => {
+        const { service } = setup();
+        pads = [pad({ pressed: [LibGamepadButton.A] })];
+        frame();
+        const seen: unknown[] = [];
+        service.interceptPresses(input => (seen.push(input), true));
+        pads = [pad({ pressed: [LibGamepadButton.A, LibGamepadButton.B], axes: [0, 0, -0.9, 0] })];
+        frame();
+        expect(seen).toEqual([
+            { kind: 'button', button: LibGamepadButton.B },
+            { kind: 'stick', stick: 'right-left' },
+        ]);
+    });
+
+    it('swallows a press within graceMs without showing it to the interceptor', () => {
+        useFakeTimers();
+        const { service, listen, events } = setup();
+        listen();
+        service.registerAction('confirm', { keyboard: ['enter'] });
+        const seen: unknown[] = [];
+        service.interceptPresses(input => (seen.push(input), true), { graceMs: 200 });
+        key('keydown', 'Enter');
+        vi.advanceTimersByTime(200);
+        key('keyup', 'Enter');
+        key('keydown', 'x');
+        expect(seen).toEqual([{ kind: 'key', key: 'x' }]);
+        expect(events).toEqual([]);
+    });
+
+    it('stops running repeats, including one whose subscriber opened it', () => {
+        useFakeTimers();
+        const { service } = setup();
+        service.registerAction('up', { keyboard: ['arrowup'] });
+        service.registerAction('down', { keyboard: ['arrowdown'] });
+        let ups = 0;
+        let downs = 0;
+        // The first repeat of `up` opens an interception, as a menu opening a capture would.
+        service.onAction('up').subscribe(() => {
+            if (++ups === 2) service.interceptPresses(() => true);
+        });
+        service.onAction('down').subscribe(() => downs++);
+        key('keydown', 'ArrowUp');
+        vi.advanceTimersByTime(2000);
+        expect(ups).toBe(2);
+
+        const stop = service.interceptPresses(() => false);
+        stop();
+        key('keydown', 'ArrowDown');
+        vi.advanceTimersByTime(300);
+        service.interceptPresses(() => true);
+        vi.advanceTimersByTime(2000);
+        expect(downs).toBe(2);
+    });
+
+    it('a replaced interceptor’s stop leaves the new one installed', () => {
+        const { service } = setup();
+        const first = vi.fn(() => true);
+        const second = vi.fn(() => true);
+        const stopFirst = service.interceptPresses(first);
+        service.interceptPresses(second);
+        stopFirst();
+        key('keydown', 'x');
+        expect(first).not.toHaveBeenCalled();
+        expect(second).toHaveBeenCalledOnce();
+    });
+});

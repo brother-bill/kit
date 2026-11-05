@@ -11,6 +11,7 @@ import type {
     LibGamepadActionMapping,
     LibGamepadButtonEvent,
     LibGamepadDeviceFamily,
+    LibGamepadInput,
     LibGamepadStick,
     LibGamepadStickDirection,
 } from './lib-gamepad.types';
@@ -46,6 +47,7 @@ interface HeldInputs {
  */
 interface Input {
     source: string;
+    input: LibGamepadInput;
     button: number;
     device: LibGamepadInputDevice;
     stick?: LibGamepadStickDirection;
@@ -54,6 +56,7 @@ interface Input {
 
 const keyInput = (key: string): Input => ({
     source: `k:${key}`,
+    input: { kind: 'key', key },
     button: -1,
     device: LibGamepadInputDevice.KEYBOARD,
     matches: m => !!m.keyboard?.includes(key),
@@ -61,6 +64,7 @@ const keyInput = (key: string): Input => ({
 
 const buttonInput = (button: number): Input => ({
     source: `b:${button}`,
+    input: { kind: 'button', button },
     button,
     device: LibGamepadInputDevice.GAMEPAD,
     matches: m => !!m.gamepad?.buttons?.includes(button),
@@ -68,11 +72,19 @@ const buttonInput = (button: number): Input => ({
 
 const stickInput = (stick: LibGamepadStickDirection): Input => ({
     source: `s:${stick}`,
+    input: { kind: 'stick', stick },
     button: -1,
     device: LibGamepadInputDevice.GAMEPAD,
     stick,
     matches: m => !!m.gamepad?.stick?.includes(stick),
 });
+
+/**
+ * Handed each fresh press while installed (`interceptPresses`). True claims
+ * the press: no action fires for it, its release emits nothing either, and a
+ * key's default action is prevented. False lets it through to the actions.
+ */
+export type LibGamepadPressInterceptor = (input: LibGamepadInput) => boolean;
 
 const NO_DIRECTIONS: StickDirections = [null, null];
 
@@ -99,6 +111,10 @@ const NEUTRAL_ANALOG: LibAnalogState = {
  * held until it is let go, and for `confirmGraceMs` after arming ignores a
  * fresh press until that is let go, so the press that closed one screen
  * cannot answer the next. pmd-online's `ConfirmGrace` rule.
+ *
+ * **Interception.** `interceptPresses()` hands every fresh press to one
+ * callback instead of the actions, for a remap screen's capture
+ * (`LibGamepadBindingsService.captureNext`).
  *
  * **Lazy.** Constructing it does nothing. It starts listening on the first
  * `registerAction()`, the first subscriber to one of its streams, or the
@@ -166,6 +182,10 @@ export class LibGamepadService implements OnDestroy {
     private readonly heldOff = new Map<string, Set<string>>();
     /** Confirm grace: per action, when (`Date.now()`) its window closes. */
     private readonly graceUntil = new Map<string, number>();
+    /** The installed interceptor, and when (`Date.now()`) its grace window closes. */
+    private interceptor: { onPress: LibGamepadPressInterceptor; graceUntil: number } | null = null;
+    /** Sources whose press was swallowed (intercepted): their release emits nothing either. */
+    private readonly swallowed = new Set<string>();
     private rafId = 0;
     private started = false;
     private destroyed = false;
@@ -221,7 +241,6 @@ export class LibGamepadService implements OnDestroy {
         this.stop();
     }
 
-    /** Register an action with keyboard keys (e.g. ['ArrowUp','w']) and/or gamepad button indices. */
     /**
      * Register an action with keyboard keys (e.g. ['ArrowUp','w']), gamepad
      * button indices and/or stick directions, and optionally its own repeat.
@@ -262,6 +281,32 @@ export class LibGamepadService implements OnDestroy {
     armConfirmGrace(actions?: readonly string[], { graceMs = this.config.confirmGraceMs }: { graceMs?: number } = {}): void {
         this.ensureStarted();
         this.arm(actions ?? [...this.actions.keys()], true, graceMs);
+    }
+
+    /**
+     * Hand every fresh press (a key, pad button, stick direction or on-screen
+     * control going down) to `onPress` instead of the actions, until the
+     * returned function is called or another interceptor replaces this one.
+     * A claimed press fires nothing, and neither does its release, even after
+     * the interceptor is gone; a key's default action is prevented both ways.
+     *
+     * It works like the confirm grace: an input already held is not a press
+     * (it reaches `onPress` only once let go and pressed again), and for
+     * `graceMs` (default `confirmGraceMs`) a fresh press is swallowed without
+     * reaching `onPress`, so the press that opened a capture is not captured.
+     * Running repeats stop, and no action repeats while it is installed.
+     */
+    interceptPresses(
+        onPress: LibGamepadPressInterceptor,
+        { graceMs = this.config.confirmGraceMs }: { graceMs?: number } = {},
+    ): () => void {
+        this.ensureStarted();
+        const interceptor = { onPress, graceUntil: Date.now() + graceMs };
+        this.interceptor = interceptor;
+        for (const action of [...this.repeatTimers.keys()]) this.clearRepeat(action);
+        return () => {
+            if (this.interceptor === interceptor) this.interceptor = null;
+        };
     }
 
     /** All raw button events (down/up) with their action name and source device. */
@@ -386,22 +431,24 @@ export class LibGamepadService implements OnDestroy {
         this.heldKeys.set(slot, key);
         this.lastDeviceState.set(LibGamepadInputDevice.KEYBOARD);
 
-        this.press(keyInput(key));
+        if (this.press(keyInput(key))) event.preventDefault();
         this.syncHeld();
     };
 
     /** Honoured wherever it lands: a key pressed on the page and let go in a text field must not stick. */
     private readonly onKeyUp = (event: KeyboardEvent) => {
-        if (!this.releaseKey(keySlot(event))) return;
+        const released = this.releaseKey(keySlot(event));
+        if (released === null) return;
+        if (released) event.preventDefault();
         this.syncHeld();
     };
 
-    private releaseKey(slot: string): boolean {
+    /** Null when the slot was not held; otherwise whether its press had been swallowed. */
+    private releaseKey(slot: string): boolean | null {
         const key = this.heldKeys.get(slot);
-        if (key === undefined) return false;
+        if (key === undefined) return null;
         this.heldKeys.delete(slot);
-        this.release(keyInput(key));
-        return true;
+        return this.release(keyInput(key));
     }
 
     /** One frame: every connected pad's edges, the active pad's sticks. Also callable directly. */
@@ -546,9 +593,18 @@ export class LibGamepadService implements OnDestroy {
         this.rafId = 0;
     }
 
-    /** An input went down: every action it maps to fires and starts repeating, unless the grace holds it off. */
-    private press(input: Input): void {
+    /**
+     * An input went down: every action it maps to fires and starts repeating,
+     * unless the grace holds it off, or an interceptor takes it first.
+     * Returns whether it was swallowed.
+     */
+    private press(input: Input): boolean {
         const now = Date.now();
+        const interceptor = this.interceptor;
+        if (interceptor && (now < interceptor.graceUntil || interceptor.onPress(input.input))) {
+            this.swallowed.add(input.source);
+            return true;
+        }
         for (const [action, mapping] of this.actions) {
             if (!input.matches(mapping)) continue;
             const until = this.graceUntil.get(action);
@@ -557,12 +613,19 @@ export class LibGamepadService implements OnDestroy {
             if (this.heldOff.get(action)?.has(input.source)) continue;
             const fire = () => this.emit(action, 'down', input);
             fire();
-            this.scheduleRepeat(action, mapping, fire);
+            // A subscriber may have opened an interception on this very press.
+            if (!this.interceptor) this.scheduleRepeat(action, mapping, fire);
         }
+        return false;
     }
 
-    /** An input went up: its actions stop repeating and fire `up`, except where the grace was holding it off. */
-    private release(input: Input): void {
+    /**
+     * An input went up: its actions stop repeating and fire `up`, except
+     * where the grace was holding it off or its press was swallowed. Returns
+     * whether it was swallowed.
+     */
+    private release(input: Input): boolean {
+        const swallowed = this.swallowed.delete(input.source);
         for (const [action, mapping] of this.actions) {
             if (!input.matches(mapping)) continue;
             const off = this.heldOff.get(action);
@@ -570,9 +633,11 @@ export class LibGamepadService implements OnDestroy {
                 if (off.size === 0) this.heldOff.delete(action);
                 continue;
             }
+            if (swallowed) continue;
             this.clearRepeat(action);
             this.emit(action, 'up', input);
         }
+        return swallowed;
     }
 
     /** Confirm grace: `fresh` holds off what is held now; `graceMs` > 0 opens the window. */
@@ -627,9 +692,16 @@ export class LibGamepadService implements OnDestroy {
             intervalMs: this.config.repeatIntervalMs,
         };
         if (repeat === false) return;
+        // An interception opened by a repeat's own subscriber ends the repeat.
+        const tick = (): boolean => {
+            if (!this.interceptor) fire();
+            if (!this.interceptor) return true;
+            this.clearRepeat(action);
+            return false;
+        };
         const id = setTimeout(() => {
-            fire();
-            this.repeatTimers.set(action, { id: setInterval(fire, repeat.intervalMs), interval: true });
+            this.repeatTimers.delete(action);
+            if (tick()) this.repeatTimers.set(action, { id: setInterval(tick, repeat.intervalMs), interval: true });
         }, repeat.delayMs);
         this.repeatTimers.set(action, { id, interval: false });
     }

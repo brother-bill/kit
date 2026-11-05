@@ -159,4 +159,5 @@ export * from './lib/services/gamepad/lib-gamepad.types';
 export * from './lib/services/gamepad/lib-gamepad.config';
 export * from './lib/services/gamepad/lib-gamepad-family';
 export * from './lib/services/gamepad/haptics/lib-gamepad-haptics.service';
+export * from './lib/services/gamepad/remap/lib-gamepad-bindings.service';
 export * from './lib/services/sound-fx/lib-sound-fx.service';
