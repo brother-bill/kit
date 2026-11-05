@@ -173,6 +173,40 @@
         &:has(.lib-tabs--stable) {
             scrollbar-gutter: stable;
         }
+
+        // A sticky tab list covers the top of the body: scrolling a focused
+        // control into view (Tab into a panel) must land it below the list,
+        // not under it (WCAG 2.2 SC 2.4.11). One tab row: a line of text and
+        // 0.75rem of padding above and below it, plus a little air.
+        &:has(.lib-tabs--sticky) {
+            scroll-padding-top: 3.5rem;
+        }
+
+        // A footer inside the body pinned to its bottom edge
+        // (`.lib-dialog__sticky-footer`, below): scrolling a focused control
+        // into view must land it above the footer, not under it (WCAG 2.2
+        // SC 2.4.11). One button row and its padding, plus a little air.
+        &:has(.lib-dialog__sticky-footer) {
+            scroll-padding-bottom: 4.5rem;
+        }
+
+        // Sticky offsets count from the body's content box, under the
+        // padding-top above: pinned at 0 the list left that strip for rows to
+        // scroll through above it. Pinned at the padding edge instead.
+        .lib-tabs--sticky .lib-tabs__strip {
+            top: calc(-1 * var(--spacing-sm, 0.5rem));
+        }
+    }
+
+    // A form's own action row, kept in view while the body scrolls: pinned
+    // to the body's bottom edge on the dialog's surface, so the rows above
+    // pass behind it. Its sticky containing block is its parent, so put it
+    // last in an element that runs the body's full height (the form).
+    .lib-dialog__sticky-footer {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
+        background: var(--ui-surface-container-high, var(--ui-surface));
     }
 
     .lib-dialog__actions {

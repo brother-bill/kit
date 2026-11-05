@@ -6,6 +6,7 @@ import {
     TemplateRef,
     ViewEncapsulation,
     afterNextRender,
+    afterRenderEffect,
     booleanAttribute,
     computed,
     contentChildren,
@@ -67,6 +68,12 @@ export class LibTabComponent {
  * scrollbar. Panels also default to `keepAlive`, so a revisited tab is
  * already rendered. The switch itself only fades — height never animates.
  *
+ * **Sticky tab list.** With `stickyList` on (also the default inside a
+ * dialog), the tab list pins to the top of the scrolling body, so tabbing or
+ * scrolling down a long panel never takes the tabs out of view. Labels never
+ * wrap ("Active (5)" stays one line); a list too wide for its box scrolls
+ * sideways instead.
+ *
  * @example
  * ```html
  * <lib-tabs [(selectedIndex)]="tab">
@@ -84,11 +91,19 @@ export class LibTabComponent {
     imports: [NgTemplateOutlet, Tabs, TabList, Tab, TabPanel, TabContent],
     template: `
         <div ngTabs>
+            <!-- The strip: what a sticky list pins, on its surface. The list
+                 inside it scrolls sideways and fades its edges (a mask), and
+                 the mask must not fade that surface too. -->
+            <div class="lib-tabs__strip">
             <div
+                #list
                 class="lib-tabs__list"
                 ngTabList
                 [wrap]="true"
                 [selectedTab]="selectedValue()"
+                [class.lib-tabs__list--more-before]="moreBefore()"
+                [class.lib-tabs__list--more-after]="moreAfter()"
+                (scroll)="measureStrip()"
                 (selectedTabChange)="onSelectedValueChange($event)">
                 @for (tab of tabs(); track $index; let i = $index) {
                     <button
@@ -100,6 +115,7 @@ export class LibTabComponent {
                         {{ tab.label() }}
                     </button>
                 }
+            </div>
             </div>
             <div
                 class="lib-tabs__panels"
@@ -122,13 +138,18 @@ export class LibTabComponent {
         </div>
     `,
     styleUrl: './lib-tabs.component.scss',
-    host: { class: 'lib-tabs', '[class.lib-tabs--stable]': 'stable()' },
+    host: {
+        class: 'lib-tabs',
+        '[class.lib-tabs--stable]': 'stable()',
+        '[class.lib-tabs--sticky]': 'sticky()',
+    },
 })
 export class LibTabsComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     protected readonly tabs = contentChildren(LibTabComponent);
     private readonly panels = viewChildren<ElementRef<HTMLElement>>('panel');
+    private readonly list = viewChild.required<ElementRef<HTMLElement>>('list');
 
     /**
      * Reserve the tallest panel's height so switching tabs never shrinks the
@@ -139,9 +160,18 @@ export class LibTabsComponent {
         transform: optionalBoolean,
     });
 
+    /**
+     * Pin the tab list to the top of the scrolling container (see the class
+     * note). Unset means on inside a dialog, off elsewhere.
+     */
+    readonly stickyList = input<boolean | undefined, unknown>(undefined, {
+        transform: optionalBoolean,
+    });
+
     /** Opened through ResponsiveDialogService, or projected into a dialog body. */
     private readonly inDialog = signal(inject(LibDialogRef, { optional: true }) !== null);
     protected readonly stable = computed(() => this.stableHeight() ?? this.inDialog());
+    protected readonly sticky = computed(() => this.stickyList() ?? this.inDialog());
 
     /** Tallest visible panel (border box, px) seen during this mount. */
     protected readonly minPanelHeight = signal<number | null>(null);
@@ -156,7 +186,56 @@ export class LibTabsComponent {
     /** Aria selects by value; we use the stringified index. */
     protected readonly selectedValue = computed(() => '' + this.selectedIndex());
 
+    /**
+     * The strip scrolls sideways and has tabs out of view before / after
+     * what it shows. Each fades out its edge (`--more-before/after`): the
+     * cue that there is more to scroll to, since the strip's scrollbar is
+     * hidden.
+     */
+    protected readonly moreBefore = signal(false);
+    protected readonly moreAfter = signal(false);
+
+    protected measureStrip(): void {
+        const list = this.list().nativeElement;
+        // |scrollLeft|: it runs negative from the start edge in RTL.
+        const scrolled = Math.abs(list.scrollLeft);
+        const overflows = list.scrollWidth > list.clientWidth + 1;
+        this.moreBefore.set(overflows && scrolled > 1);
+        this.moreAfter.set(overflows && scrolled + list.clientWidth < list.scrollWidth - 1);
+    }
+
     constructor() {
+        // A tab strip wider than its box scrolls sideways: keep the selected
+        // tab in it, so a group opened on its third tab on a phone shows
+        // which tab that is. Only the strip scrolls — never the page or the
+        // dialog around it, which scrollIntoView would also move.
+        afterRenderEffect({
+            write: () => {
+                const index = this.selectedIndex();
+                const list = this.list().nativeElement;
+                const tab = list.querySelectorAll<HTMLElement>('.lib-tabs__tab')[index] as
+                    | HTMLElement
+                    | undefined;
+                if (tab && list.scrollWidth > list.clientWidth) {
+                    const box = list.getBoundingClientRect();
+                    const at = tab.getBoundingClientRect();
+                    const start = at.left - box.left + list.scrollLeft;
+                    const end = start + at.width;
+                    if (start < list.scrollLeft) list.scrollLeft = start;
+                    else if (end > list.scrollLeft + list.clientWidth) list.scrollLeft = end - list.clientWidth;
+                }
+                this.measureStrip();
+            },
+        });
+
+        // The strip's own width changes (a rotated phone, a resized dialog)
+        // can start or end its overflow without a scroll.
+        if (typeof ResizeObserver !== 'undefined') {
+            const stripObserver = new ResizeObserver(() => this.measureStrip());
+            afterNextRender(() => stripObserver.observe(this.list().nativeElement));
+            inject(DestroyRef).onDestroy(() => stripObserver.disconnect());
+        }
+
         afterNextRender(() => {
             if (!this.inDialog() && this.host.nativeElement.closest('.lib-dialog__content')) {
                 this.inDialog.set(true);

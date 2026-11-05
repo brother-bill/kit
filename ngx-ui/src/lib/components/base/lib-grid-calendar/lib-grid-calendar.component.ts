@@ -20,7 +20,7 @@ import {
 import { NativeDateHelper, NATIVE_DATE_FORMATS } from './native-date-adapter';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
 import { Grid, GridRow, GridCell, GridCellWidget } from '@angular/aria/grid';
-import { CurrencyPipe, NgClass, formatCurrency, getCurrencySymbol } from '@angular/common';
+import { NgClass, formatCurrency, getCurrencySymbol } from '@angular/common';
 import { LOCALE_ID } from '@angular/core';
 import { LibToolTipDirective } from '../lib-tooltip/lib-tooltip.directive';
 import { CdkVirtualScrollViewport, CdkVirtualForOf } from '@angular/cdk/scrolling';
@@ -36,6 +36,13 @@ import type {
     CalendarWeekday,
 } from './lib-grid-calendar.types';
 import { LibCalendarVirtualScrollDirective } from './lib-grid-calendar-scroll-strategy';
+import {
+    dayAmountFormats,
+    fitDayAmount,
+    signOf,
+    type DayAmountSign,
+    type FittedDayAmount,
+} from './lib-grid-calendar-amount';
 import { LibUiScaleService } from '../../../services/ui-scale/lib-ui-scale.service';
 import { measureRootFontPx, scaleDesignPx } from '../lib-grid-table/lib-grid-table-scroll-strategy';
 
@@ -95,7 +102,7 @@ const WRAPPER_PADDING_RIGHT_PX = 8;
  *
  * - Two amount lines only when both fit at title-medium (1rem), never at the
  *   floor: 1.5 + 2 × 1.25 + 0.0625 gap + chrome ≈ 4.75rem. Below 5rem the
- *   cell prefers ONE larger line — the ± net — over two small ones.
+ *   cell prefers ONE larger line — the signed net — over two small ones.
  * - One line at the label-large floor (0.875rem → 1.09375rem): a 0.9rem day
  *   number + 1.09375 + chrome ≈ 2.7rem. Below 3rem even that goes; the day
  *   keeps its number and a net-direction dot, with the figures in the
@@ -109,7 +116,7 @@ const FIT_TINY_ROW_REM = 3;
 
 /**
  * Fit mode's row floor: the height share never squeezes a row under the
- * one-line rung, so the ± net stays at a readable size. When even six rows
+ * one-line rung, so the signed net stays at a readable size. When even six rows
  * at the floor outgrow the viewport, the month scrolls a little instead.
  * A column narrower than this (a phone under about 23rem) still wins: the
  * row is never taller than a column is wide.
@@ -141,6 +148,29 @@ const FIT_WRAPPER_PADDING_REM = 1.5;
  * first frame.
  */
 const FIT_MONTH_HEADER_REM = 4.3;
+
+/**
+ * The room an amount line has, mirroring the stylesheet: `--calendar-cell-gap`
+ * (2px) around the button, and the button's inline padding (0.375rem a side
+ * in fit mode, at most 0.5rem in scrolling mode). A selected day's figure is
+ * a chip with 0.25rem of padding a side: fit mode lays the chip into the
+ * button's padding, scrolling mode reserves it on every day, so selecting a
+ * day never turns its figure into an ellipsis. Fit mode's grid is no wider
+ * than `--calendar-fit-max-width` (72rem).
+ */
+const CELL_GAP_PX = 2;
+const FIT_AMOUNT_INSET_REM = 2 * 0.375;
+const SCROLL_AMOUNT_INSET_REM = 2 * 0.5 + 2 * 0.25;
+const FIT_MAX_WIDTH_REM = 72;
+
+/**
+ * The amount type sizes, mirroring the stylesheet's ladder: the label-large
+ * floor, the title-medium ceiling, title-large in a roomy row; a single line
+ * is 0.3 of the row, each of two lines 0.2.
+ */
+const AMOUNT_FLOOR_REM = 0.875;
+const AMOUNT_CEILING_REM = 1;
+const AMOUNT_ROOMY_CEILING_REM = 1.375;
 
 /**
  * Fit mode's week row height, in whole px: the height under the month header
@@ -185,7 +215,6 @@ function fitRowFor(column: number, heightUnderHeader: number, rootPx: number): n
         GridRow,
         GridCell,
         GridCellWidget,
-        CurrencyPipe,
         NgClass,
         LibToolTipDirective,
         CdkVirtualScrollViewport,
@@ -314,6 +343,13 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     protected readonly fitHeaderHeight = signal(0);
 
     /**
+     * A day column's width in px, measured with the row heights in
+     * `calculateHeightsFromWidth` (both modes). Zero until the viewport has
+     * been laid out. It decides how long an amount may be (`dayAmount`).
+     */
+    protected readonly columnSize = signal(0);
+
+    /**
      * What `1rem` resolves to, in px, so the rem thresholds track the root:
      * re-read on every resize (a fluid root) and whenever
      * `LibUiScaleService.rootFontPx` changes (a scale preference change,
@@ -351,7 +387,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     /**
      * Fit mode, and the rows are too short for the day number AND two lines
      * of amounts at title-medium. Below this a day shows ONE line: the
-     * inflow or the outflow if there is only one, or a ± net when there are
+     * inflow or the outflow if there is only one, or the signed net when there are
      * both, with the breakdown in a tooltip. Above it, the two lines as
      * usual. The thresholds' arithmetic is documented at their declarations.
      */
@@ -371,6 +407,43 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     }
 
     private readonly locale = inject(LOCALE_ID);
+
+    /** The full and abbreviated money formats for the locale and currency. */
+    private readonly amountFormats = computed(() => dayAmountFormats(this.locale, this.currencyCode()));
+
+    /**
+     * A day's figure as its cell shows it: one sign (+ in, − out, none for
+     * a zero net), then the magnitude — abbreviated ("$3.2K"), then without
+     * its symbol ("−115"), then set smaller, as the column needs at the
+     * line's type size. Never cut: the number always shows whole.
+     */
+    protected dayAmount(sign: DayAmountSign, magnitude: number, month: CalendarMonthBlock): FittedDayAmount {
+        const rem = this.rootFontPx();
+        const column = this.columnSize();
+        const inset = this.fitMonth() ? FIT_AMOUNT_INSET_REM : SCROLL_AMOUNT_INSET_REM;
+        const room = column > 0 ? column - CELL_GAP_PX - inset * rem : 0;
+        return fitDayAmount(sign, magnitude, this.amountFormats(), room, this.amountFontPx(month));
+    }
+
+    /** The one-line net of a day with money both ways: its sign and size. */
+    protected dayNet(data: CalendarDayData): { sign: DayAmountSign; magnitude: number } {
+        const net = data.inflow - data.outflow;
+        return { sign: signOf(net), magnitude: Math.abs(net) };
+    }
+
+    /**
+     * The amount line's type size in px, as the stylesheet sets it: fit
+     * mode's one line is 0.3 of the row and each of two lines 0.2, between
+     * the label-large floor and the title-medium (roomy: title-large)
+     * ceiling; scrolling mode is title-medium at most.
+     */
+    private amountFontPx(month: CalendarMonthBlock): number {
+        const rem = this.rootFontPx();
+        if (!this.fitMonth()) return AMOUNT_CEILING_REM * rem;
+        const ceiling = (this.fitRoomy(month) ? AMOUNT_ROOMY_CEILING_REM : AMOUNT_CEILING_REM) * rem;
+        const share = this.fitRowHeight(month) * (this.fitCompact(month) ? 0.3 : 0.2);
+        return Math.min(ceiling, Math.max(AMOUNT_FLOOR_REM * rem, share));
+    }
 
     /** "In +$2,450 · Out −$87": the tooltip behind a compact day's one line. */
     protected dayBreakdown(data: CalendarDayData | undefined): string {
@@ -559,6 +632,18 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     /** Flag to prevent multiple infinite scroll operations */
     private isLoadingMoreMonths = false;
 
+    /**
+     * Between building the months and the scroll that lands on the month to
+     * show. The viewport is wherever it was until then — at the top on first
+     * open, where a filtered calendar keeps its buffer month — so the index
+     * the scroller reports in that window is not a month anyone is looking
+     * at. Reporting it flashed the month before the range in the header and,
+     * in a consumer that loads the month on screen, turned the period into
+     * that month (the 2026-11-03 review: Nov opened, Oct loaded). The month
+     * set alongside the blocks stands until the landing.
+     */
+    private landing = true;
+
     /** Anchor dateKey for shift-click range selection */
     private selectionAnchor: string | null = null;
 
@@ -625,6 +710,35 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         return this.dateAdapter
             .format(date, this.dateFormats.display.monthYearLabel)
             .toLocaleUpperCase();
+    });
+
+    /**
+     * The one month whose grid is in the Tab order: the month on screen,
+     * the one the header names. Every rendered month keeps a roving tab stop
+     * of its own otherwise, so Tab from the header landed in the month
+     * rendered above it (off screen), the browser scrolled that month into
+     * view, and focus alone changed the month — and, in a consumer that
+     * loads the month on screen, the filter. Focus never moves the month;
+     * only the header buttons, an arrow key past a month's edge (which
+     * scrolls on purpose) or scrolling do. When the month on screen is a
+     * buffer month (nothing in it can take focus) the nearest month in range
+     * holds the stop, so the grid is never out of reach.
+     */
+    protected readonly tabMonthKey = computed<string | null>(() => {
+        const blocks = this.monthBlocks();
+        const key = this.getMonthKey(this.currentVisibleMonth());
+        const at = blocks.findIndex(m => m.monthKey === key);
+        if (at >= 0 && !blocks[at].isBuffer) return key;
+        let nearest: string | null = null;
+        let distance = Infinity;
+        for (let i = 0; i < blocks.length; i++) {
+            const d = at >= 0 ? Math.abs(i - at) : 0;
+            if (!blocks[i].isBuffer && d < distance) {
+                distance = d;
+                nearest = blocks[i].monthKey;
+            }
+        }
+        return nearest;
     });
 
     /**
@@ -713,8 +827,11 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         // header names — so both ends of the event describe it. Consumers
         // summarising "the visible month" need this; without it the output
         // was declared and never fired.
+        // Nothing until the months exist: before that the month is only the
+        // field's default (today), not one the calendar is showing.
         let lastEmitted: string | null = null;
         effect(() => {
+            if (this.monthBlocks().length === 0) return;
             const month = this.currentVisibleMonth();
             const key = this.getMonthKey(month);
             if (key === lastEmitted) return;
@@ -1280,6 +1397,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         const rangeStart = this.dateRangeStart();
         const rangeEnd = this.dateRangeEnd();
 
+        this.landing = true;
         if (rangeStart && rangeEnd) {
             this.initializeMonthsForRange(rangeStart, rangeEnd);
 
@@ -1287,6 +1405,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
             requestAnimationFrame(() => {
                 this.calculateHeightsFromWidth();
                 requestAnimationFrame(() => {
+                    this.landing = false;
                     const directive = this.virtualScrollDirective();
                     if (directive) {
                         const targetIndex = this.bufferMonths();
@@ -1310,6 +1429,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
             requestAnimationFrame(() => {
                 this.calculateHeightsFromWidth();
                 requestAnimationFrame(() => {
+                    this.landing = false;
                     const directive = this.virtualScrollDirective();
                     if (directive) {
                         directive.scrollToIndex(MONTHS_RANGE, 'auto');
@@ -1329,6 +1449,7 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         // Subscribe to scroll index changes to update visible month header
         this.subscriptions.add(
             viewport.scrolledIndexChange.subscribe(emitted => {
+                if (this.landing) return;
                 const blocks = this.monthBlocks();
                 // Fit mode: the month on screen is the one under the middle
                 // of the viewport, by the strategy's per-month heights — not
@@ -1717,6 +1838,8 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
                 return;
             }
 
+            // The day as drawn: the grid is centred under its width cap.
+            this.columnSize.set(Math.floor(Math.min(gridWidth, FIT_MAX_WIDTH_REM * rootPx) / DAYS_PER_WEEK));
             const header = this.measureFitHeaderHeight(element, rootPx);
             const row = fitRowFor(column, element.clientHeight - header, rootPx);
             if (!rootChanged && row === this.fitRowSize() && header === this.fitHeaderHeight()) {
@@ -1740,8 +1863,10 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
         // 8px at a 16px root); the cell gap is px.
         const leftPadding = scaleDesignPx(WRAPPER_PADDING_LEFT_PX, rootPx);
         const rightPadding = scaleDesignPx(WRAPPER_PADDING_RIGHT_PX, rootPx);
-        const cellGap = 2;
+        const cellGap = CELL_GAP_PX;
 
+        const column = Math.floor((containerWidth - leftPadding - rightPadding) / DAYS_PER_WEEK);
+        if (column > 0) this.columnSize.set(column);
         directive.calculateHeightFromWidth(containerWidth, leftPadding, rightPadding, cellGap);
     }
 
@@ -1944,12 +2069,14 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
                     // measure and sized blocks from the rem estimate; now one
                     // is on screen, so take its real height before landing.
                     if (this.fitMonth()) this.calculateHeightsFromWidth();
+                    this.landing = false;
                     directive.scrollToIndex(targetIndex, 'auto');
                     // Mark as ready after position is stabilized
                     this.isReady.set(true);
                 });
             });
         } else {
+            this.landing = false;
             this.isReady.set(true);
         }
     }

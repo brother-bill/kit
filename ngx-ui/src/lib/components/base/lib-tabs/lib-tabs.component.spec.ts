@@ -34,6 +34,22 @@ class StableHostComponent {
     keepAlive = signal<boolean | undefined>(undefined);
 }
 
+@Component({
+    standalone: true,
+    imports: [LibTabsComponent, LibTabComponent],
+    template: `
+        <lib-tabs [stickyList]="sticky()" [(selectedIndex)]="index">
+            <lib-tab label="Active (5)"><p class="body">First</p></lib-tab>
+            <lib-tab label="Inactive / needs review (2)"><p class="body">Second</p></lib-tab>
+            <lib-tab label="Suggested (3)"><p class="body">Third</p></lib-tab>
+        </lib-tabs>
+    `,
+})
+class StickyHostComponent {
+    sticky = signal<boolean | undefined>(undefined);
+    index = signal(0);
+}
+
 /** Captures the observer lib-tabs creates so a spec can report panel sizes. */
 class FakeResizeObserver {
     static last: FakeResizeObserver | null = null;
@@ -216,6 +232,110 @@ describe('LibTabsComponent', () => {
             );
             selectTab(fixture, 1);
             expect(fixture.nativeElement.textContent).not.toContain('First');
+        });
+    });
+
+    /**
+     * The 2026-11-03 review: inside the Manage subscriptions dialog, tabbing
+     * into a panel scrolled the tab bar out of view. In a dialog the list is
+     * pinned (`.lib-tabs--sticky`: position sticky on the dialog's surface,
+     * and the dialog body's scroll padding keeps focus clear of it). The CSS
+     * itself is checked in the screenshots; jsdom does no layout.
+     */
+    describe('sticky tab list', () => {
+        const makeSticky = (providers: unknown[] = []) => {
+            TestBed.configureTestingModule({
+                imports: [StickyHostComponent],
+                providers: providers as never[],
+            });
+            const fixture = TestBed.createComponent(StickyHostComponent);
+            fixture.detectChanges();
+            return fixture;
+        };
+        const host = (fixture: ComponentFixture<StickyHostComponent>) =>
+            fixture.nativeElement.querySelector('lib-tabs') as HTMLElement;
+
+        it('is on by default inside a dialog, and an explicit false still wins', () => {
+            const fixture = makeSticky([{ provide: LibDialogRef, useValue: {} }]);
+            expect(host(fixture).classList).toContain('lib-tabs--sticky');
+            fixture.componentInstance.sticky.set(false);
+            fixture.detectChanges();
+            expect(host(fixture).classList).not.toContain('lib-tabs--sticky');
+        });
+
+        /**
+         * A strip wider than its box (three tabs on a phone) scrolls
+         * sideways; the selected tab is kept in view, so a dialog opened on
+         * its third tab shows it. jsdom lays nothing out, so the strip's
+         * widths and the tabs' boxes are given: 300px of a 500px strip,
+         * tabs at 0–100, 100–330 and 330–480.
+         */
+        it('scrolls the strip, and only the strip, to the selected tab', async () => {
+            const fixture = makeSticky();
+            const list = fixture.nativeElement.querySelector('.lib-tabs__list') as HTMLElement;
+            Object.defineProperty(list, 'scrollWidth', { configurable: true, value: 500 });
+            Object.defineProperty(list, 'clientWidth', { configurable: true, value: 300 });
+            const rect = (left: number, width: number) =>
+                ({ left, width, right: left + width, top: 0, bottom: 40, height: 40, x: left, y: 0 }) as DOMRect;
+            let scrollLeft = 0;
+            Object.defineProperty(list, 'scrollLeft', {
+                configurable: true,
+                get: () => scrollLeft,
+                set: (value: number) => (scrollLeft = value),
+            });
+            list.getBoundingClientRect = () => rect(0, 300);
+            const spans = [
+                [0, 100],
+                [100, 230],
+                [330, 150],
+            ];
+            list.querySelectorAll<HTMLElement>('.lib-tabs__tab').forEach((tab, i) => {
+                tab.getBoundingClientRect = () => rect(spans[i][0] - list.scrollLeft, spans[i][1]);
+            });
+
+            // At the start, more tabs lie past the end: that edge fades.
+            const fades = () => [
+                list.classList.contains('lib-tabs__list--more-before'),
+                list.classList.contains('lib-tabs__list--more-after'),
+            ];
+            list.dispatchEvent(new Event('scroll'));
+            fixture.detectChanges();
+            expect(fades()).toEqual([false, true]);
+
+            fixture.componentInstance.index.set(2);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(list.scrollLeft).toBe(480 - 300);
+            // Scrolled to the end (180 of 200): more before, and 20px after.
+            expect(fades()).toEqual([true, true]);
+            list.scrollLeft = 200;
+            list.dispatchEvent(new Event('scroll'));
+            fixture.detectChanges();
+            expect(fades()).toEqual([true, false]);
+
+            fixture.componentInstance.index.set(0);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(list.scrollLeft).toBe(0);
+            expect(fades()).toEqual([false, true]);
+        });
+
+        it('fades no edge when the tabs fit', () => {
+            const fixture = makeSticky();
+            const list = fixture.nativeElement.querySelector('.lib-tabs__list') as HTMLElement;
+            list.dispatchEvent(new Event('scroll'));
+            fixture.detectChanges();
+            expect(list.className).not.toMatch(/--more-/);
+        });
+
+        it('is off by default outside a dialog, and can be asked for', () => {
+            const fixture = makeSticky();
+            expect(host(fixture).classList).not.toContain('lib-tabs--sticky');
+            fixture.componentInstance.sticky.set(true);
+            fixture.detectChanges();
+            expect(host(fixture).classList).toContain('lib-tabs--sticky');
         });
     });
 });

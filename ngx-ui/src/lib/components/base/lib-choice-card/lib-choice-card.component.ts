@@ -58,8 +58,11 @@ let nextCardId = 0;
  * `animation-play-state: var(--lib-choice-card-play-state, paused)` and
  * `animation-iteration-count: var(--ui-motion-loops)`; the motion tokens
  * then stop them for a user who asked for reduced motion, at any scope.
- * Draw each animation's first keyframe as the resting pose: that is what a
- * paused, or a reduced-motion, card shows.
+ * Draw the art's resting pose in its base styles, and make each animation's
+ * first keyframe that same pose: a card that is not playing takes the art's
+ * animations off (`animation-name: none`), so it returns to rest rather than
+ * freezing wherever the pointer left it, and a reduced-motion card shows the
+ * first keyframe.
  *
  * Keyboard focus plays it so a keyboard or switch user sees what a mouse user
  * sees; on a touch screen a tap hovers the card. Focus without the keyboard

@@ -61,7 +61,12 @@
         [style.--calendar-fit-row-height.px]="fitMonth() ? fitRowHeight(month) : null"
         [style.--calendar-fit-block-height.px]="fitMonth() ? fitBlockHeight(month) : null"
         [attr.data-month-key]="month.monthKey"
+        [attr.inert]="month.isBuffer ? '' : null"
         [attr.aria-label]="month.label">
+        <!-- A buffer month is context, never a stop: Aria makes a grid whose
+             every cell is disabled focusable itself, and tabbing onto one
+             scrolled it into view and changed the month. Inert keeps it out
+             of the Tab order (and the pointer, which it ignored already). -->
         <!-- Month Header -->
         <div class="month-block-header">
             <span class="month-year">{{ month.year }}</span>
@@ -106,6 +111,7 @@
                             ngGridCellWidget
                             type="button"
                             class="day-button"
+                            [tabindex]="month.monthKey === tabMonthKey() ? undefined : -1"
                             [attr.aria-label]="cellAriaLabel(cell)"
                             [attr.data-day]="cell.day"
                             [attr.data-date-key]="cell.dateKey"
@@ -169,52 +175,45 @@
 
                             @if (hasData(cell) && !fitTiny(month)) { @if (getDayData(cell); as data) {
                             <div class="day-data" [class.day-data--single]="fitCompact(month)">
+                                <!-- Every figure wears ONE sign: + money in, − money
+                                     out. The sign is the direction, never colour alone
+                                     (WCAG 1.4.1); a figure too wide for the cell is
+                                     abbreviated ($3.2K), loses its symbol (−115) or
+                                     is set smaller — never cut. -->
                                 @if (fitCompact(month)) {
-                                <!-- One line. Both kinds present: a ± net, coloured by
-                                     its sign and pointed by its arrow, the breakdown in
-                                     the tooltip. One kind: that one, with its own sign. -->
+                                <!-- One line. Both kinds present: the net, its sign
+                                     and colour from which way it went, the breakdown
+                                     in the tooltip. One kind: that one. -->
                                 @if (showInflow() && showOutflow() && data.inflow !== 0 && data.outflow !== 0) {
+                                @let net = dayNet(data);
+                                @let netAmount = dayAmount(net.sign, net.magnitude, month);
                                 <span
                                     class="day-net"
-                                    [class.day-net--up]="data.inflow >= data.outflow"
-                                    [class.day-net--down]="data.inflow < data.outflow">
-                                    <lib-icon
-                                        class="day-net-arrow"
-                                        [name]="data.inflow >= data.outflow ? 'arrow_upward' : 'arrow_downward'" />±{{
-                                        (data.inflow > data.outflow ? data.inflow - data.outflow : data.outflow - data.inflow)
-                                            | currency : currencyCode() : 'symbol' : '1.0-0'
-                                    }}
-                                </span>
+                                    [class.day-net--up]="net.sign === '+'"
+                                    [class.day-net--down]="net.sign === '−'"
+                                    [style.font-size.em]="netAmount.scale < 1 ? netAmount.scale : null">{{ netAmount.text }}</span>
                                 } @else if (showInflow() && data.inflow !== 0) {
-                                <!-- The sign is the glyph, so the number is its magnitude. -->
-                                <span class="day-inflow">
-                                    +{{
-                                        (data.inflow < 0 ? -data.inflow : data.inflow)
-                                            | currency : currencyCode() : 'symbol' : '1.0-0'
-                                    }}
-                                </span>
+                                @let inAmount = dayAmount('+', data.inflow, month);
+                                <span
+                                    class="day-inflow"
+                                    [style.font-size.em]="inAmount.scale < 1 ? inAmount.scale : null">{{ inAmount.text }}</span>
                                 } @else if (showOutflow() && data.outflow !== 0) {
-                                <span class="day-outflow">
-                                    −{{
-                                        (data.outflow < 0 ? -data.outflow : data.outflow)
-                                            | currency : currencyCode() : 'symbol' : '1.0-0'
-                                    }}
-                                </span>
+                                @let outAmount = dayAmount('−', data.outflow, month);
+                                <span
+                                    class="day-outflow"
+                                    [style.font-size.em]="outAmount.scale < 1 ? outAmount.scale : null">{{ outAmount.text }}</span>
                                 }
                                 } @else {
                                 @if (showInflow() && data.inflow !== 0) {
-                                <span class="day-inflow">
-                                    +{{
-                                        data.inflow | currency : currencyCode() : 'symbol' : '1.0-0'
-                                    }}
-                                </span>
+                                @let inLine = dayAmount('+', data.inflow, month);
+                                <span
+                                    class="day-inflow"
+                                    [style.font-size.em]="inLine.scale < 1 ? inLine.scale : null">{{ inLine.text }}</span>
                                 } @if (showOutflow() && data.outflow !== 0) {
-                                <span class="day-outflow">
-                                    -{{
-                                        data.outflow
-                                            | currency : currencyCode() : 'symbol' : '1.0-0'
-                                    }}
-                                </span>
+                                @let outLine = dayAmount('−', data.outflow, month);
+                                <span
+                                    class="day-outflow"
+                                    [style.font-size.em]="outLine.scale < 1 ? outLine.scale : null">{{ outLine.text }}</span>
                                 }
                                 }
                             </div>

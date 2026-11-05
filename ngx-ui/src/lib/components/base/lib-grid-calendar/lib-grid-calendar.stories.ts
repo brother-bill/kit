@@ -169,7 +169,7 @@ const FIT_TEMPLATE = `
 /**
  * Denser data for the fit stories: single-kind and both-kind days across
  * August (six weeks) and September (five weeks) 2026, so every fit rung (two
- * lines, ± net, dot) has cells to render.
+ * lines, signed net, dot) has cells to render.
  */
 function buildDenseDayData(): Map<string, CalendarDayData> {
     const map = new Map<string, CalendarDayData>();
@@ -336,7 +336,7 @@ async function expectAmountsAtLeast(canvasElement: HTMLElement, minFontPx: numbe
 /**
  * The transactions view's configuration: multi-select with checkboxes, one
  * buffer month, fit mode. A 420px-tall container shared by six rows is under
- * the 3rem floor, so the rows hold at it — the compact rung, one ± net line
+ * the 3rem floor, so the rows hold at it — the compact rung, one signed net line
  * per day, days wider than tall — and the six-week month scrolls a little
  * rather than shrinking its amounts.
  */

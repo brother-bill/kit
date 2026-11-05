@@ -27,6 +27,17 @@
     }
 }
 
+// Not playing is AT REST, not merely paused: the art's animations are taken
+// off, so it shows its resting pose. Paused alone froze it wherever the
+// pointer left it (a half-shrunk bar, a half-drawn check). The selector is
+// the playing one negated, and specific enough to outrank the consumer's own
+// `animation-name` while the card is still; it never matches while it plays.
+.lib-choice-card:not(:hover:not(.is-disabled)):not(:has(.lib-choice-card__input:focus-visible))
+    .lib-choice-card__art
+    * {
+    animation-name: none;
+}
+
 .lib-choice-card__surface {
     position: relative;
     flex: 1 1 auto;

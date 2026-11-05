@@ -7,7 +7,75 @@
 .lib-tabs__list {
     display: flex;
     gap: 0.25rem;
-    border-bottom: 1px solid var(--ui-outline-variant);
+    // The rule under the tabs is drawn in the list's own 1px of bottom
+    // padding, not as a border: the list scrolls sideways (below), and a
+    // scroll box clips at its padding edge, so the active indicator can still
+    // lie over the rule. Same geometry, same pixels as the border it replaces.
+    padding-bottom: 1px;
+    box-shadow: inset 0 -1px 0 var(--ui-outline-variant);
+    // Labels never wrap: a list too wide for its box (a phone, a long
+    // translation) scrolls sideways, and the roving focus brings each tab
+    // into view as the arrow keys reach it.
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+
+    // More tabs past an edge: that edge fades out over a tab's padding and a
+    // little more, so a half-shown label reads as "scroll for more" rather
+    // than as clipped. Both edges when scrolled into the middle.
+    --lib-tabs-fade: 2.5rem;
+
+    &--more-after {
+        mask-image: linear-gradient(to right, #000 calc(100% - var(--lib-tabs-fade)), transparent);
+    }
+
+    &--more-before {
+        mask-image: linear-gradient(to left, #000 calc(100% - var(--lib-tabs-fade)), transparent);
+    }
+
+    &.lib-tabs__list--more-before.lib-tabs__list--more-after {
+        mask-image: linear-gradient(
+            to right,
+            transparent,
+            #000 var(--lib-tabs-fade),
+            #000 calc(100% - var(--lib-tabs-fade)),
+            transparent
+        );
+    }
+
+    // Right to left, "after" is the left edge.
+    &:dir(rtl) {
+        &.lib-tabs__list--more-after {
+            mask-image: linear-gradient(to left, #000 calc(100% - var(--lib-tabs-fade)), transparent);
+        }
+
+        &.lib-tabs__list--more-before {
+            mask-image: linear-gradient(to right, #000 calc(100% - var(--lib-tabs-fade)), transparent);
+        }
+
+        &.lib-tabs__list--more-before.lib-tabs__list--more-after {
+            mask-image: linear-gradient(
+                to right,
+                transparent,
+                #000 var(--lib-tabs-fade),
+                #000 calc(100% - var(--lib-tabs-fade)),
+                transparent
+            );
+        }
+    }
+}
+
+// Pinned over a long panel scrolling beneath it, on the surface it sits on
+// (the dialog's, by default; set --lib-tabs-list-background elsewhere).
+.lib-tabs--sticky .lib-tabs__strip {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--lib-tabs-list-background, var(--ui-surface-container-high, var(--ui-surface)));
 }
 
 .lib-tabs__tab {
@@ -18,6 +86,8 @@
     font: inherit;
     font-weight: 500;
     padding: 0.75rem 1rem;
+    flex: none;
+    white-space: nowrap;
     cursor: pointer;
     position: relative;
     transition: color var(--ui-motion-state);
