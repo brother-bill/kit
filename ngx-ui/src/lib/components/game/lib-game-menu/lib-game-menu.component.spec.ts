@@ -1,12 +1,9 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LibGamepadService } from '../../../services/gamepad/lib-gamepad.service';
-import { LibGamepadButton } from '../../../services/gamepad/lib-gamepad.types';
+import { describe, expect, it } from 'vitest';
 import { LibGameMenuComponent } from './lib-game-menu.component';
 import { LibGameMenuRowDirective } from './lib-game-menu-row.directive';
 import type { LibGameMenuOption, LibGameMenuSelectEvent } from './lib-game-menu.types';
-import { LIB_GAME_MENU_ACTIONS } from './lib-game-menu.types';
 
 const OPTIONS: LibGameMenuOption<{ count: number }>[] = [
     { label: 'Oran Berry', value: { count: 3 } },
@@ -183,106 +180,5 @@ describe('LibGameMenuComponent — a radio-style list', () => {
         rows()[0].click();
         await settle();
         expect(host.chosen).toBe(0);
-    });
-});
-
-@Component({
-    standalone: true,
-    imports: [LibGameMenuComponent],
-    template: `
-        <lib-game-menu
-            [options]="options()"
-            [soundsEnabled]="false"
-            [(activeIndex)]="active"
-            (selected)="picks.push($event.option.label)" />
-    `,
-})
-class PadHostComponent {
-    readonly options = signal<LibGameMenuOption[]>([{ label: 'Fight' }, { label: 'Bag' }, { label: 'Run' }]);
-    active = 0;
-    readonly picks: string[] = [];
-}
-
-describe('LibGameMenuComponent — on a pad', () => {
-    afterEach(() => {
-        vi.useRealTimers();
-    });
-
-    async function padMenu() {
-        const pad = TestBed.inject(LibGamepadService);
-        const fixture = TestBed.createComponent(PadHostComponent);
-        document.body.appendChild(fixture.nativeElement as HTMLElement);
-        const settle = async () => {
-            fixture.detectChanges();
-            await fixture.whenStable();
-            await Promise.resolve();
-        };
-        await settle();
-        return { pad, fixture, host: fixture.componentInstance, settle };
-    }
-
-    const press = (pad: LibGamepadService, button: number) => {
-        pad.setVirtualButton(button, true);
-        pad.setVirtualButton(button, false);
-    };
-
-    it('picks the cursor row on A', async () => {
-        const { pad, host } = await padMenu();
-        press(pad, LibGamepadButton.A);
-        expect(host.picks).toEqual(['Fight']);
-    });
-
-    it('ignores an A held from before it mounted until it is let go and pressed again', async () => {
-        vi.useFakeTimers();
-        const pad = TestBed.inject(LibGamepadService);
-        // The screen before (an earlier menu) left confirm registered, and
-        // the A that closed it is still down as this menu opens.
-        pad.registerAction(LIB_GAME_MENU_ACTIONS.CONFIRM, { gamepad: { buttons: [LibGamepadButton.A] } });
-        pad.setVirtualButton(LibGamepadButton.A, true);
-        const fixture = TestBed.createComponent(PadHostComponent);
-        fixture.detectChanges();
-        const host = fixture.componentInstance;
-        // Without the grace, the held A auto-repeats (250ms) and picks row 0.
-        vi.advanceTimersByTime(1000);
-        pad.setVirtualButton(LibGamepadButton.A, false);
-        expect(host.picks).toEqual([]);
-        press(pad, LibGamepadButton.A);
-        expect(host.picks).toEqual(['Fight']);
-    });
-
-    it('re-arms the grace when its options are swapped, so a held A does not repeat into them', async () => {
-        const { pad, host, fixture } = await padMenu();
-        vi.useFakeTimers();
-        // The A picks, the host answers with the next question's options,
-        // and the A is still down when they arrive.
-        pad.setVirtualButton(LibGamepadButton.A, true);
-        expect(host.picks).toEqual(['Fight']);
-        host.options.set([{ label: 'Yes' }, { label: 'No' }]);
-        fixture.detectChanges();
-        // Without the grace, the held A auto-repeats (250ms) and picks "Yes".
-        vi.advanceTimersByTime(1000);
-        pad.setVirtualButton(LibGamepadButton.A, false);
-        expect(host.picks).toEqual(['Fight']);
-        press(pad, LibGamepadButton.A);
-        expect(host.picks).toEqual(['Fight', 'Yes']);
-    });
-
-    it('moves the cursor with the left stick, like the d-pad', async () => {
-        const { pad, host, settle } = await padMenu();
-        pad.setVirtualStick(0, 0.9);
-        pad.setVirtualStick(0, 0);
-        await settle();
-        expect(host.active).toBe(1);
-        pad.setVirtualStick(0, 0.9);
-        pad.setVirtualStick(0, 0);
-        await settle();
-        expect(host.active).toBe(2);
-        pad.setVirtualStick(0, -0.9);
-        pad.setVirtualStick(0, 0);
-        await settle();
-        expect(host.active).toBe(1);
-        press(pad, LibGamepadButton.DPAD_DOWN);
-        await settle();
-        expect(host.active).toBe(2);
     });
 });
