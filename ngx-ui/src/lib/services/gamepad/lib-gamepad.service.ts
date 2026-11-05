@@ -11,6 +11,8 @@ import type {
     LibGamepadActionMapping,
     LibGamepadButtonEvent,
     LibGamepadDeviceFamily,
+    LibGamepadStick,
+    LibGamepadStickDirection,
 } from './lib-gamepad.types';
 import { LibGamepadInputDevice } from './lib-gamepad.types';
 
@@ -24,13 +26,55 @@ interface PadFrame {
      * stick's jitter does not.
      */
     sticks: number[];
+    /** Each stick's direction pressed as a d-pad (left, right), with hysteresis. */
+    directions: StickDirections;
 }
 
-/** What is held right now, by source: keyboard tokens and pad buttons (any pad, or on-screen). */
+type StickDirections = readonly [LibGamepadStickDirection | null, LibGamepadStickDirection | null];
+
+/** What is held right now, by source: keyboard tokens, pad buttons and stick directions (any pad, or on-screen). */
 interface HeldInputs {
     keys: ReadonlySet<string>;
     buttons: ReadonlySet<number>;
+    sticks: ReadonlySet<LibGamepadStickDirection>;
 }
+
+/**
+ * One physical input, as the action map sees it. `source` names it for the
+ * confirm grace (`k:enter`, `b:0`, `s:left-up`): an action holds off a
+ * source until that source is let go.
+ */
+interface Input {
+    source: string;
+    button: number;
+    device: LibGamepadInputDevice;
+    stick?: LibGamepadStickDirection;
+    matches(mapping: LibGamepadActionMapping): boolean;
+}
+
+const keyInput = (key: string): Input => ({
+    source: `k:${key}`,
+    button: -1,
+    device: LibGamepadInputDevice.KEYBOARD,
+    matches: m => !!m.keyboard?.includes(key),
+});
+
+const buttonInput = (button: number): Input => ({
+    source: `b:${button}`,
+    button,
+    device: LibGamepadInputDevice.GAMEPAD,
+    matches: m => !!m.gamepad?.buttons?.includes(button),
+});
+
+const stickInput = (stick: LibGamepadStickDirection): Input => ({
+    source: `s:${stick}`,
+    button: -1,
+    device: LibGamepadInputDevice.GAMEPAD,
+    stick,
+    matches: m => !!m.gamepad?.stick?.includes(stick),
+});
+
+const NO_DIRECTIONS: StickDirections = [null, null];
 
 const NEUTRAL_ANALOG: LibAnalogState = {
     leftStick: { x: 0, y: 0 },
@@ -43,7 +87,18 @@ const NEUTRAL_ANALOG: LibAnalogState = {
  *
  * Polls `navigator.getGamepads()` each animation frame and emits unified
  * down/up events for actions that were registered via `registerAction()`.
- * Auto-repeats while a key or button is held (`LIB_GAMEPAD_CONFIG`).
+ * Auto-repeats while a key or button is held (`LIB_GAMEPAD_CONFIG`, or the
+ * action's own `repeat`).
+ *
+ * **Sticks as a d-pad.** A mapping's `gamepad.stick` directions press it like
+ * a button, with press/release hysteresis and the same auto-repeat. Each
+ * stick presses at most one direction at a time, the dominant axis's.
+ *
+ * **Confirm grace.** An armed action (`armConfirmGrace()`, or every
+ * registration with `confirmRequiresFreshPress`) ignores an input already
+ * held until it is let go, and for `confirmGraceMs` after arming ignores a
+ * fresh press until that is let go, so the press that closed one screen
+ * cannot answer the next. pmd-online's `ConfirmGrace` rule.
  *
  * **Lazy.** Constructing it does nothing. It starts listening on the first
  * `registerAction()`, the first subscriber to one of its streams, or the
@@ -70,7 +125,7 @@ export class LibGamepadService implements OnDestroy {
     private readonly activePadIndexState = signal<number | null>(null);
     private readonly activePadId = signal<string | null>(null);
     private readonly analogSnapshot = signal<LibAnalogState>(NEUTRAL_ANALOG);
-    private readonly held = signal<HeldInputs>({ keys: new Set(), buttons: new Set() });
+    private readonly held = signal<HeldInputs>({ keys: new Set(), buttons: new Set(), sticks: new Set() });
     private readonly bindingsState = signal<ReadonlyMap<string, Readonly<LibGamepadActionMapping>>>(new Map());
 
     private readonly activePadIndexView = this.activePadIndexState.asReadonly();
@@ -81,12 +136,13 @@ export class LibGamepadService implements OnDestroy {
     private readonly analogView = this.analogSnapshot.asReadonly();
     private readonly heldActionsView = computed<ReadonlySet<string>>(
         () => {
-            const { keys, buttons } = this.held();
+            const { keys, buttons, sticks } = this.held();
             const actions = new Set<string>();
             for (const [action, mapping] of this.bindingsState()) {
                 if (
                     mapping.keyboard?.some(k => keys.has(k)) ||
-                    mapping.gamepad?.buttons?.some(b => buttons.has(b))
+                    mapping.gamepad?.buttons?.some(b => buttons.has(b)) ||
+                    mapping.gamepad?.stick?.some(d => sticks.has(d))
                 ) {
                     actions.add(action);
                 }
@@ -103,7 +159,13 @@ export class LibGamepadService implements OnDestroy {
     /** `KeyboardEvent.code` (or the key, for a synthetic event with none) → the key token it pressed. */
     private readonly heldKeys = new Map<string, string>();
     private readonly heldVirtualButtons = new Set<number>();
+    /** The on-screen joystick's direction, as the left stick's. */
+    private virtualDirection: LibGamepadStickDirection | null = null;
     private readonly pads = new Map<number, PadFrame>();
+    /** Confirm grace: per action, the sources held when it was armed (or pressed in its window), until let go. */
+    private readonly heldOff = new Map<string, Set<string>>();
+    /** Confirm grace: per action, when (`Date.now()`) its window closes. */
+    private readonly graceUntil = new Map<string, number>();
     private rafId = 0;
     private started = false;
     private destroyed = false;
@@ -138,7 +200,11 @@ export class LibGamepadService implements OnDestroy {
         return this.analogView;
     }
 
-    /** Registered actions held right now, by any key, pad button or on-screen button. */
+    /**
+     * Registered actions held right now, by any key, pad button, stick
+     * direction or on-screen control (physically: an input the confirm grace
+     * is holding off still counts).
+     */
     get heldActions(): Signal<ReadonlySet<string>> {
         this.ensureStarted();
         return this.heldActionsView;
@@ -156,25 +222,46 @@ export class LibGamepadService implements OnDestroy {
     }
 
     /** Register an action with keyboard keys (e.g. ['ArrowUp','w']) and/or gamepad button indices. */
+    /**
+     * Register an action with keyboard keys (e.g. ['ArrowUp','w']), gamepad
+     * button indices and/or stick directions, and optionally its own repeat.
+     * Registering again replaces the mapping; either way it arms the confirm
+     * grace when `confirmRequiresFreshPress` or `confirmGraceMs` is set.
+     */
     registerAction(action: string, mapping: LibGamepadActionMapping): void {
         this.ensureStarted();
         this.actions.set(action, {
             keyboard: mapping.keyboard?.map(k => k.toLowerCase()),
             gamepad: mapping.gamepad,
+            repeat: mapping.repeat,
         });
         this.syncBindings();
+        this.arm([action], this.config.confirmRequiresFreshPress, this.config.confirmGraceMs);
     }
 
     unregisterAction(action: string): void {
         this.actions.delete(action);
-        this.clearRepeat(action);
+        this.forget(action);
         this.syncBindings();
     }
 
     clearActions(): void {
-        for (const action of this.actions.keys()) this.clearRepeat(action);
+        for (const action of this.actions.keys()) this.forget(action);
         this.actions.clear();
         this.syncBindings();
+    }
+
+    /**
+     * Arm the confirm grace on these registered actions (every registered
+     * action when omitted): an input already held emits nothing for them,
+     * release included, until it is let go, and a running repeat stops. For
+     * `graceMs` (default `confirmGraceMs`) a fresh press is held off the same
+     * way. Call it when a prompt opens, so the press that opened it, or a
+     * mash aimed at what came before, does not answer it.
+     */
+    armConfirmGrace(actions?: readonly string[], { graceMs = this.config.confirmGraceMs }: { graceMs?: number } = {}): void {
+        this.ensureStarted();
+        this.arm(actions ?? [...this.actions.keys()], true, graceMs);
     }
 
     /** All raw button events (down/up) with their action name and source device. */
@@ -210,23 +297,27 @@ export class LibGamepadService implements OnDestroy {
             if (this.heldVirtualButtons.has(button)) return;
             this.heldVirtualButtons.add(button);
             this.lastDeviceState.set(LibGamepadInputDevice.GAMEPAD);
-            this.fireGamepadButton(button, 'down');
+            this.press(buttonInput(button));
         } else {
             if (!this.heldVirtualButtons.delete(button)) return;
-            this.fireGamepadButton(button, 'up');
+            this.release(buttonInput(button));
         }
         this.syncHeld();
     }
 
     /**
      * On-screen joystick impersonating the left stick. Emits through the
-     * same analog() stream as hardware. (If a physical pad is connected at
-     * the same time, its per-frame snapshots win — acceptable: nobody
-     * drives both at once.)
+     * same analog() stream as hardware, and presses `left-*` stick
+     * directions like it. (If a physical pad is connected at the same time,
+     * its per-frame snapshots win — acceptable: nobody drives both at once.)
      */
     setVirtualStick(x: number, y: number): void {
+        const direction = stickDirection('left', x, y, this.virtualDirection, this.config);
+        this.changeDirection(this.virtualDirection, direction);
+        this.virtualDirection = direction;
+        this.syncHeld();
         this.emitAnalog({
-            leftStick: { x: this.deadzone(x), y: this.deadzone(y) },
+            leftStick: this.deadzoneStick(x, y),
             rightStick: { x: 0, y: 0 },
             triggers: { left: 0, right: 0 },
         });
@@ -295,14 +386,7 @@ export class LibGamepadService implements OnDestroy {
         this.heldKeys.set(slot, key);
         this.lastDeviceState.set(LibGamepadInputDevice.KEYBOARD);
 
-        for (const [action, mapping] of this.actions) {
-            if (mapping.keyboard?.includes(key)) {
-                this.emit(action, 'down', -1, LibGamepadInputDevice.KEYBOARD);
-                this.scheduleRepeat(action, () =>
-                    this.emit(action, 'down', -1, LibGamepadInputDevice.KEYBOARD),
-                );
-            }
-        }
+        this.press(keyInput(key));
         this.syncHeld();
     };
 
@@ -316,12 +400,7 @@ export class LibGamepadService implements OnDestroy {
         const key = this.heldKeys.get(slot);
         if (key === undefined) return false;
         this.heldKeys.delete(slot);
-        for (const [action, mapping] of this.actions) {
-            if (mapping.keyboard?.includes(key)) {
-                this.clearRepeat(action);
-                this.emit(action, 'up', -1, LibGamepadInputDevice.KEYBOARD);
-            }
-        }
+        this.release(keyInput(key));
         return true;
     }
 
@@ -355,15 +434,23 @@ export class LibGamepadService implements OnDestroy {
                 if (isPressed && !wasPressed) {
                     touched = pad.index;
                     this.lastDeviceState.set(LibGamepadInputDevice.GAMEPAD);
-                    this.fireGamepadButton(i, 'down');
+                    this.press(buttonInput(i));
                 } else if (!isPressed && wasPressed) {
-                    this.fireGamepadButton(i, 'up');
+                    this.release(buttonInput(i));
                 }
             }
 
+            const prevDirections = prev?.directions ?? NO_DIRECTIONS;
+            const directions: StickDirections = [
+                stickDirection('left', pad.axes[0] ?? 0, pad.axes[1] ?? 0, prevDirections[0], this.config),
+                stickDirection('right', pad.axes[2] ?? 0, pad.axes[3] ?? 0, prevDirections[1], this.config),
+            ];
+            this.changeDirection(prevDirections[0], directions[0]);
+            this.changeDirection(prevDirections[1], directions[1]);
+
             const sticks = this.observeSticks(pad.axes, prev?.sticks ?? []);
             if (sticks.moved) touched = pad.index;
-            this.pads.set(pad.index, { id: pad.id, pressed, sticks: sticks.positions });
+            this.pads.set(pad.index, { id: pad.id, pressed, sticks: sticks.positions, directions });
         }
 
         for (const [index, prev] of this.pads) {
@@ -382,14 +469,8 @@ export class LibGamepadService implements OnDestroy {
         const pad = pads.find(p => p.index === active);
         if (pad) {
             this.emitAnalog({
-                leftStick: {
-                    x: this.deadzone(pad.axes[0] ?? 0),
-                    y: this.deadzone(pad.axes[1] ?? 0),
-                },
-                rightStick: {
-                    x: this.deadzone(pad.axes[2] ?? 0),
-                    y: this.deadzone(pad.axes[3] ?? 0),
-                },
+                leftStick: this.deadzoneStick(pad.axes[0] ?? 0, pad.axes[1] ?? 0),
+                rightStick: this.deadzoneStick(pad.axes[2] ?? 0, pad.axes[3] ?? 0),
                 triggers: {
                     left: this.deadzone(pad.buttons[6]?.value ?? 0),
                     right: this.deadzone(pad.buttons[7]?.value ?? 0),
@@ -426,8 +507,19 @@ export class LibGamepadService implements OnDestroy {
     /** A pad that went away (or lost its slot) lets go of what it held. */
     private releasePad(frame: PadFrame): void {
         frame.pressed.forEach((pressed, button) => {
-            if (pressed) this.fireGamepadButton(button, 'up');
+            if (pressed) this.release(buttonInput(button));
         });
+        for (const direction of frame.directions) this.changeDirection(direction, null);
+    }
+
+    /** A stick's d-pad direction moved from `prev` to `next` (either may be none). */
+    private changeDirection(prev: LibGamepadStickDirection | null, next: LibGamepadStickDirection | null): void {
+        if (prev === next) return;
+        if (prev) this.release(stickInput(prev));
+        if (next) {
+            this.lastDeviceState.set(LibGamepadInputDevice.GAMEPAD);
+            this.press(stickInput(next));
+        }
     }
 
     private connectedPads(): Gamepad[] {
@@ -454,40 +546,91 @@ export class LibGamepadService implements OnDestroy {
         this.rafId = 0;
     }
 
-    private fireGamepadButton(button: number, type: 'down' | 'up'): void {
+    /** An input went down: every action it maps to fires and starts repeating, unless the grace holds it off. */
+    private press(input: Input): void {
+        const now = Date.now();
         for (const [action, mapping] of this.actions) {
-            if (mapping.gamepad?.buttons?.includes(button)) {
-                if (type === 'down') {
-                    this.emit(action, 'down', button, LibGamepadInputDevice.GAMEPAD);
-                    this.scheduleRepeat(action, () =>
-                        this.emit(action, 'down', button, LibGamepadInputDevice.GAMEPAD),
-                    );
-                } else {
-                    this.clearRepeat(action);
-                    this.emit(action, 'up', button, LibGamepadInputDevice.GAMEPAD);
-                }
-            }
+            if (!input.matches(mapping)) continue;
+            const until = this.graceUntil.get(action);
+            if (until !== undefined && now >= until) this.graceUntil.delete(action);
+            else if (until !== undefined) this.holdOff(action, input.source);
+            if (this.heldOff.get(action)?.has(input.source)) continue;
+            const fire = () => this.emit(action, 'down', input);
+            fire();
+            this.scheduleRepeat(action, mapping, fire);
         }
     }
 
-    private emit(
-        action: string,
-        type: 'down' | 'up',
-        button: number,
-        device: LibGamepadInputDevice,
-    ): void {
-        this.buttonEvents$$.next({ action, type, button, device, timestamp: Date.now() });
+    /** An input went up: its actions stop repeating and fire `up`, except where the grace was holding it off. */
+    private release(input: Input): void {
+        for (const [action, mapping] of this.actions) {
+            if (!input.matches(mapping)) continue;
+            const off = this.heldOff.get(action);
+            if (off?.delete(input.source)) {
+                if (off.size === 0) this.heldOff.delete(action);
+                continue;
+            }
+            this.clearRepeat(action);
+            this.emit(action, 'up', input);
+        }
     }
 
-    private scheduleRepeat(action: string, fire: () => void): void {
+    /** Confirm grace: `fresh` holds off what is held now; `graceMs` > 0 opens the window. */
+    private arm(actions: readonly string[], fresh: boolean, graceMs: number): void {
+        const held = fresh ? this.currentHeld() : null;
+        const until = Date.now() + graceMs;
+        for (const action of actions) {
+            const mapping = this.actions.get(action);
+            if (!mapping) continue;
+            if (graceMs > 0) this.graceUntil.set(action, until);
+            if (!held) continue;
+            const sources = [
+                ...[...held.keys].map(keyInput),
+                ...[...held.buttons].map(buttonInput),
+                ...[...held.sticks].map(stickInput),
+            ].filter(input => input.matches(mapping));
+            if (sources.length === 0) continue;
+            for (const input of sources) this.holdOff(action, input.source);
+            this.clearRepeat(action);
+        }
+    }
+
+    private holdOff(action: string, source: string): void {
+        let off = this.heldOff.get(action);
+        if (!off) this.heldOff.set(action, (off = new Set()));
+        off.add(source);
+    }
+
+    /** An action going away takes its repeat and grace with it. */
+    private forget(action: string): void {
         this.clearRepeat(action);
+        this.heldOff.delete(action);
+        this.graceUntil.delete(action);
+    }
+
+    private emit(action: string, type: 'down' | 'up', input: Input): void {
+        const event: LibGamepadButtonEvent = {
+            action,
+            type,
+            button: input.button,
+            device: input.device,
+            timestamp: Date.now(),
+        };
+        if (input.stick) event.stick = input.stick;
+        this.buttonEvents$$.next(event);
+    }
+
+    private scheduleRepeat(action: string, mapping: LibGamepadActionMapping, fire: () => void): void {
+        this.clearRepeat(action);
+        const repeat = mapping.repeat ?? {
+            delayMs: this.config.repeatDelayMs,
+            intervalMs: this.config.repeatIntervalMs,
+        };
+        if (repeat === false) return;
         const id = setTimeout(() => {
             fire();
-            this.repeatTimers.set(action, {
-                id: setInterval(fire, this.config.repeatIntervalMs),
-                interval: true,
-            });
-        }, this.config.repeatDelayMs);
+            this.repeatTimers.set(action, { id: setInterval(fire, repeat.intervalMs), interval: true });
+        }, repeat.delayMs);
         this.repeatTimers.set(action, { id, interval: false });
     }
 
@@ -503,21 +646,38 @@ export class LibGamepadService implements OnDestroy {
         this.bindingsState.set(new Map(this.actions));
     }
 
-    private syncHeld(): void {
+    private currentHeld(): HeldInputs {
         const keys = new Set(this.heldKeys.values());
         const buttons = new Set(this.heldVirtualButtons);
+        const sticks = new Set<LibGamepadStickDirection>();
+        if (this.virtualDirection) sticks.add(this.virtualDirection);
         for (const frame of this.pads.values()) {
             frame.pressed.forEach((pressed, button) => {
                 if (pressed) buttons.add(button);
             });
+            for (const direction of frame.directions) if (direction) sticks.add(direction);
         }
-        const prev = this.held();
-        if (sameSet(prev.keys, keys) && sameSet(prev.buttons, buttons)) return;
-        this.held.set({ keys, buttons });
+        return { keys, buttons, sticks };
     }
 
+    private syncHeld(): void {
+        const next = this.currentHeld();
+        const prev = this.held();
+        if (sameSet(prev.keys, next.keys) && sameSet(prev.buttons, next.buttons) && sameSet(prev.sticks, next.sticks)) {
+            return;
+        }
+        this.held.set(next);
+    }
+
+    /** A trigger's value, or one stick axis under the `axial` shape. */
     private deadzone(v: number): number {
         return Math.abs(v) < this.config.deadzone ? 0 : v;
+    }
+
+    /** One stick, under `deadzoneShape`: per axis, or radial and rescaled to ramp from the circle's edge. */
+    private deadzoneStick(x: number, y: number): { x: number; y: number } {
+        if (this.config.deadzoneShape !== 'radial') return { x: this.deadzone(x), y: this.deadzone(y) };
+        return radialDeadzone(x, y, this.config.deadzone);
     }
 
     private lastAnalog: LibAnalogState | null = null;
@@ -538,6 +698,43 @@ export class LibGamepadService implements OnDestroy {
         this.analogSnapshot.set(next);
         this.analog$$.next(next);
     }
+}
+
+/**
+ * The d-pad direction a stick presses, with hysteresis: the held direction
+ * stays until the stick falls back below `stickRelease` along it; otherwise
+ * the dominant axis presses once it reaches `stickPress`. Raw axes (no
+ * deadzone), so the thresholds mean the same under either deadzone shape.
+ */
+function stickDirection(
+    stick: LibGamepadStick,
+    x: number,
+    y: number,
+    held: LibGamepadStickDirection | null,
+    { stickPress, stickRelease }: { stickPress: number; stickRelease: number },
+): LibGamepadStickDirection | null {
+    if (held) {
+        const along = held.endsWith('-up') ? -y : held.endsWith('-down') ? y : held.endsWith('-left') ? -x : x;
+        if (along >= stickRelease) return held;
+    }
+    const ax = Math.abs(x);
+    const ay = Math.abs(y);
+    if (Math.max(ax, ay) < stickPress) return null;
+    if (ax > ay) return x > 0 ? `${stick}-right` : `${stick}-left`;
+    return y > 0 ? `${stick}-down` : `${stick}-up`;
+}
+
+/**
+ * Zero inside a circle of radius `deadzone`; outside it, keep the direction
+ * and map the magnitude from [deadzone, 1] onto [0, 1] (capped at 1: some
+ * pads report a corner past the unit circle).
+ */
+function radialDeadzone(x: number, y: number, deadzone: number): { x: number; y: number } {
+    const magnitude = Math.hypot(x, y);
+    if (magnitude === 0 || magnitude < deadzone || deadzone >= 1) return { x: 0, y: 0 };
+    const scale = Math.min(1, (magnitude - deadzone) / (1 - deadzone)) / magnitude;
+    // `+ 0` turns -0 into 0.
+    return { x: x * scale + 0, y: y * scale + 0 };
 }
 
 /** Filed under the physical key, so its keyup clears it even when Shift changed `key` in between. */

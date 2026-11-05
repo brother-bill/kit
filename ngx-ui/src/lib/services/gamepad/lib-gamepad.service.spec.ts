@@ -640,6 +640,9 @@ describe('provideLibGamepad', () => {
     it('defaults to v1', () => {
         expect(DEFAULT_LIB_GAMEPAD_CONFIG).toEqual({
             deadzone: 0.15,
+            deadzoneShape: 'axial',
+            stickPress: 0.6,
+            stickRelease: 0.4,
             repeatDelayMs: 250,
             repeatIntervalMs: 250,
             confirmGraceMs: 0,
@@ -664,5 +667,473 @@ describe('provideLibGamepad', () => {
 
         service.setVirtualStick(0.25, 0.35);
         expect(service.analogState().leftStick).toEqual({ x: 0, y: 0.35 });
+    });
+});
+
+const useFakeTimers = () =>
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+
+/** Each event as `[action, type]`, for reading a sequence at a glance. */
+const seq = (events: LibGamepadButtonEvent[]) => events.map(e => [e.action, e.type]);
+
+describe('LibGamepadService — repeat curves', () => {
+    beforeEach(() => {
+        useFakeTimers();
+    });
+
+    it('gives an action its own delay, then its own interval', () => {
+        const { service, listen, downs } = setup();
+        listen();
+        service.registerAction('up', { keyboard: ['w'], repeat: { delayMs: 500, intervalMs: 100 } });
+        service.registerAction('down', { keyboard: ['s'] });
+        key('keydown', 'w');
+        key('keydown', 's');
+        vi.advanceTimersByTime(499);
+        expect(downs('up')).toBe(1);
+        expect(downs('down')).toBe(2);
+        vi.advanceTimersByTime(1);
+        expect(downs('up')).toBe(2);
+        vi.advanceTimersByTime(100);
+        expect(downs('up')).toBe(3);
+        vi.advanceTimersByTime(300);
+        expect(downs('up')).toBe(6);
+        expect(downs('down')).toBe(4);
+        key('keyup', 'w');
+        vi.advanceTimersByTime(1000);
+        expect(downs('up')).toBe(6);
+    });
+
+    it('lets an action’s curve beat the global one', () => {
+        const { service, listen, downs } = setup([provideLibGamepad({ repeatDelayMs: 400, repeatIntervalMs: 400 })]);
+        listen();
+        service.registerAction('up', { keyboard: ['w'], repeat: { delayMs: 100, intervalMs: 50 } });
+        key('keydown', 'w');
+        vi.advanceTimersByTime(100);
+        expect(downs('up')).toBe(2);
+        vi.advanceTimersByTime(100);
+        expect(downs('up')).toBe(4);
+    });
+
+    it('repeat: false is one down per press, however long it is held', () => {
+        pads = [pad()];
+        const { service, listen, events } = setup();
+        listen();
+        service.registerAction('confirm', { keyboard: ['enter'], gamepad: { buttons: [0] }, repeat: false });
+        key('keydown', 'Enter');
+        vi.advanceTimersByTime(2000);
+        key('keyup', 'Enter');
+        frame();
+        pads = [pad({ pressed: [0] })];
+        frame();
+        vi.advanceTimersByTime(2000);
+        pads = [pad()];
+        frame();
+        expect(seq(events)).toEqual([
+            ['confirm', 'down'],
+            ['confirm', 'up'],
+            ['confirm', 'down'],
+            ['confirm', 'up'],
+        ]);
+    });
+
+    it('repeats a held pad button on its action’s curve', () => {
+        pads = [pad()];
+        const { service, listen, downs } = setup();
+        listen();
+        service.registerAction('page', { gamepad: { buttons: [LibGamepadButton.RB] }, repeat: { delayMs: 450, intervalMs: 220 } });
+        frame();
+        pads = [pad({ pressed: [LibGamepadButton.RB] })];
+        frame();
+        vi.advanceTimersByTime(449);
+        expect(downs('page')).toBe(1);
+        vi.advanceTimersByTime(1);
+        expect(downs('page')).toBe(2);
+        vi.advanceTimersByTime(440);
+        expect(downs('page')).toBe(4);
+    });
+
+    it('stores the repeat in bindings', () => {
+        const { service } = setup();
+        service.registerAction('confirm', { gamepad: { buttons: [0] }, repeat: false });
+        expect(service.bindings().get('confirm')?.repeat).toBe(false);
+    });
+});
+
+describe('LibGamepadService — radial deadzone', () => {
+    const radial = () => setup([provideLibGamepad({ deadzoneShape: 'radial' })]);
+    const left = (service: LibGamepadService, x: number, y: number) => {
+        pads = [pad({ axes: [x, y, 0, 0] })];
+        frame();
+        return service.analogState().leftStick;
+    };
+
+    it('zeroes everything inside the circle, diagonals included', () => {
+        const { service } = radial();
+        expect(left(service, 0.1, -0.1)).toEqual({ x: 0, y: 0 });
+        expect(left(service, 0, 0.149)).toEqual({ x: 0, y: 0 });
+    });
+
+    it('reads exactly 0 at the circle’s edge and ramps from there, not from the deadzone', () => {
+        const { service } = radial();
+        expect(left(service, 0.15, 0)).toEqual({ x: 0, y: 0 });
+        expect(left(service, 0, -0.15)).toEqual({ x: 0, y: 0 });
+        const justPast = left(service, 0.16, 0);
+        expect(justPast.x).toBeCloseTo(0.01 / 0.85, 10);
+        expect(justPast.y).toBe(0);
+        expect(left(service, 0.575, 0).x).toBeCloseTo(0.5, 10);
+    });
+
+    it('reaches 1 at full tilt and caps a corner past the unit circle', () => {
+        const { service } = radial();
+        expect(left(service, 1, 0)).toEqual({ x: 1, y: 0 });
+        expect(left(service, 0, -1)).toEqual({ x: 0, y: -1 });
+        const corner = left(service, 1, 1);
+        expect(corner.x).toBeCloseTo(Math.SQRT1_2, 10);
+        expect(corner.y).toBeCloseTo(Math.SQRT1_2, 10);
+    });
+
+    it('keeps the direction, and a small diagonal the axial cut would drop', () => {
+        const { service } = radial();
+        const ramped = (0.5 - 0.15) / 0.85;
+        const pushed = left(service, 0.3, -0.4);
+        expect(pushed.x).toBeCloseTo(0.6 * ramped, 10);
+        expect(pushed.y).toBeCloseTo(-0.8 * ramped, 10);
+        const diagonal = left(service, 0.12, 0.12);
+        expect(diagonal.x).toBeGreaterThan(0);
+        expect(diagonal.x).toBeCloseTo(diagonal.y, 10);
+    });
+
+    it('applies to the right stick and the on-screen stick, not the triggers', () => {
+        const { service } = radial();
+        pads = [pad({ axes: [0, 0, 0.1, 0.1], values: { 6: 0.1, 7: 0.5 } })];
+        frame();
+        expect(service.analogState().rightStick).toEqual({ x: 0, y: 0 });
+        expect(service.analogState().triggers).toEqual({ left: 0, right: 0.5 });
+        pads = [];
+        window.dispatchEvent(new Event('gamepaddisconnected'));
+        service.setVirtualStick(0, 1);
+        expect(service.analogState().leftStick).toEqual({ x: 0, y: 1 });
+        service.setVirtualStick(0.1, 0.1);
+        expect(service.analogState().leftStick).toEqual({ x: 0, y: 0 });
+    });
+
+    it('honours a tuned deadzone', () => {
+        const { service } = setup([provideLibGamepad({ deadzoneShape: 'radial', deadzone: 0.25 })]);
+        expect(left(service, 0.2, 0.1)).toEqual({ x: 0, y: 0 });
+        expect(left(service, 0.625, 0).x).toBeCloseTo(0.5, 10);
+    });
+});
+
+describe('LibGamepadService — stick as d-pad', () => {
+    beforeEach(() => {
+        useFakeTimers();
+    });
+
+    function walker(providers: Provider[] = [], repeat?: false) {
+        pads = [pad()];
+        const harness = setup(providers);
+        harness.listen();
+        const { service } = harness;
+        service.registerAction('up', { keyboard: ['arrowup'], gamepad: { buttons: [12], stick: ['left-up'] }, repeat });
+        service.registerAction('down', { gamepad: { buttons: [13], stick: ['left-down'] }, repeat });
+        service.registerAction('left', { gamepad: { stick: ['left-left'] }, repeat });
+        service.registerAction('right', { gamepad: { stick: ['left-right'] }, repeat });
+        frame();
+        const stick = (x: number, y: number, rx = 0, ry = 0) => {
+            pads = [pad({ axes: [x, y, rx, ry] })];
+            frame();
+        };
+        return { ...harness, stick };
+    }
+
+    it('presses an action when the stick is pushed its way, tagged with the direction', () => {
+        const { stick, events, service } = walker();
+        stick(0, -0.59);
+        expect(events).toEqual([]);
+        stick(0, -0.6);
+        expect(events).toEqual([
+            { action: 'up', type: 'down', button: -1, device: LibGamepadInputDevice.GAMEPAD, timestamp: Date.now(), stick: 'left-up' },
+        ]);
+        expect(service.lastDevice()).toBe(LibGamepadInputDevice.GAMEPAD);
+        expect([...service.heldActions()]).toEqual(['up']);
+        stick(0, 0);
+        expect(events.at(-1)).toMatchObject({ action: 'up', type: 'up', stick: 'left-up' });
+        expect(service.heldActions().size).toBe(0);
+    });
+
+    it('does not chatter at the threshold: in at stickPress, out below stickRelease', () => {
+        const { stick, events } = walker();
+        for (const y of [0.55, 0.6, 0.58, 0.45, 0.62, 0.41, 0.6, 0.4]) stick(0, y);
+        expect(seq(events)).toEqual([['down', 'down']]);
+        stick(0, 0.39);
+        expect(seq(events)).toEqual([['down', 'down'], ['down', 'up']]);
+        for (const y of [0.45, 0.59, 0.5]) stick(0, y);
+        expect(events).toHaveLength(2);
+        stick(0, 0.6);
+        expect(seq(events)).toEqual([['down', 'down'], ['down', 'up'], ['down', 'down']]);
+    });
+
+    it('takes the dominant axis, and keeps a held direction across the diagonal', () => {
+        const { stick, events } = walker();
+        stick(0.7, 0.69);
+        stick(0.69, 0.7);
+        stick(0.7, 0.69);
+        expect(seq(events)).toEqual([['right', 'down']]);
+        // Rolled round to up: right holds until it falls below release.
+        stick(0.5, -0.8);
+        expect(seq(events)).toEqual([['right', 'down']]);
+        stick(0.3, -0.9);
+        expect(seq(events)).toEqual([
+            ['right', 'down'],
+            ['right', 'up'],
+            ['up', 'down'],
+        ]);
+    });
+
+    it('tunes the thresholds', () => {
+        const { stick, events } = walker([provideLibGamepad({ stickPress: 0.8, stickRelease: 0.2 })]);
+        stick(-0.79, 0);
+        expect(events).toEqual([]);
+        stick(-0.8, 0);
+        stick(-0.21, 0);
+        expect(seq(events)).toEqual([['left', 'down']]);
+        stick(-0.19, 0);
+        expect(seq(events)).toEqual([['left', 'down'], ['left', 'up']]);
+    });
+
+    it('repeats a held direction like a held button', () => {
+        const { stick, downs } = walker();
+        stick(0, 0.9);
+        vi.advanceTimersByTime(749);
+        expect(downs('down')).toBe(3);
+        vi.advanceTimersByTime(1);
+        expect(downs('down')).toBe(4);
+        stick(0, 0);
+        vi.advanceTimersByTime(1000);
+        expect(downs('down')).toBe(4);
+    });
+
+    it('steps once per deflection with repeat: false (pmd-online’s menu stick)', () => {
+        const { stick, downs } = walker([], false);
+        stick(0, 0.9);
+        vi.advanceTimersByTime(2000);
+        stick(0, 0);
+        stick(0, 0.9);
+        expect(downs('down')).toBe(2);
+    });
+
+    it('reads the right stick only for right-* directions', () => {
+        const { stick, events, service } = walker();
+        service.registerAction('camera', { gamepad: { stick: ['right-left'] } });
+        stick(0, 0, -0.9, 0);
+        expect(seq(events)).toEqual([['camera', 'down']]);
+        stick(-0.9, 0, -0.9, 0);
+        expect(seq(events)).toEqual([['camera', 'down'], ['left', 'down']]);
+    });
+
+    it('ignores directions no action binds', () => {
+        pads = [pad()];
+        const { service, listen, events } = setup();
+        listen();
+        service.registerAction('confirm', { gamepad: { buttons: [0] } });
+        frame();
+        pads = [pad({ axes: [0.9, 0, 0, 0] })];
+        frame();
+        expect(events).toEqual([]);
+    });
+
+    it('lets go of a held direction when its pad goes', () => {
+        const { stick, events, service } = walker();
+        stick(0, -0.9);
+        pads = [];
+        window.dispatchEvent(new Event('gamepaddisconnected'));
+        expect(seq(events)).toEqual([['up', 'down'], ['up', 'up']]);
+        expect(service.heldActions().size).toBe(0);
+    });
+
+    it('walks with the on-screen stick too', () => {
+        const { service, listen, events } = setup();
+        listen();
+        service.registerAction('up', { gamepad: { stick: ['left-up'] } });
+        service.setVirtualStick(0, -0.7);
+        service.setVirtualStick(0, -0.5);
+        service.setVirtualStick(0, -0.3);
+        expect(seq(events)).toEqual([['up', 'down'], ['up', 'up']]);
+    });
+});
+
+describe('LibGamepadService — confirm grace', () => {
+    beforeEach(() => {
+        useFakeTimers();
+    });
+
+    it('holds a button already down when armed, repeats and release included, until it is let go', () => {
+        pads = [pad()];
+        const { service, listen, events } = setup();
+        listen();
+        service.registerAction('confirm', { gamepad: { buttons: [0] } });
+        frame();
+        pads = [pad({ pressed: [0] })];
+        frame();
+        expect(seq(events)).toEqual([['confirm', 'down']]);
+
+        // The A that closed one screen is still down as the next one opens.
+        service.armConfirmGrace();
+        vi.advanceTimersByTime(1000);
+        frame();
+        pads = [pad()];
+        frame();
+        expect(seq(events)).toEqual([['confirm', 'down']]);
+
+        pads = [pad({ pressed: [0] })];
+        frame();
+        pads = [pad()];
+        frame();
+        expect(seq(events)).toEqual([['confirm', 'down'], ['confirm', 'down'], ['confirm', 'up']]);
+    });
+
+    it('holds a key already down the same way, and lets a fresh key through', () => {
+        const { service, listen, events } = setup();
+        listen();
+        service.registerAction('confirm', { keyboard: ['enter', ' '] });
+        key('keydown', 'Enter');
+        service.armConfirmGrace(['confirm']);
+        vi.advanceTimersByTime(1000);
+        key('keydown', ' ');
+        key('keyup', ' ');
+        key('keyup', 'Enter');
+        key('keydown', 'Enter');
+        expect(seq(events)).toEqual([
+            ['confirm', 'down'],
+            ['confirm', 'down'],
+            ['confirm', 'up'],
+            ['confirm', 'down'],
+        ]);
+    });
+
+    it('holds a stick direction already pushed', () => {
+        pads = [pad()];
+        const { service, listen, events } = setup();
+        listen();
+        service.registerAction('down', { gamepad: { stick: ['left-down'] } });
+        pads = [pad({ axes: [0, 0.9, 0, 0] })];
+        frame();
+        service.armConfirmGrace();
+        vi.advanceTimersByTime(1000);
+        pads = [pad()];
+        frame();
+        pads = [pad({ axes: [0, 0.9, 0, 0] })];
+        frame();
+        expect(seq(events)).toEqual([['down', 'down'], ['down', 'down']]);
+    });
+
+    it('arms only the actions it is given', () => {
+        const { service, listen, downs } = setup();
+        listen();
+        service.registerAction('confirm', { keyboard: ['enter'] });
+        service.registerAction('attack', { keyboard: ['enter'] });
+        key('keydown', 'Enter');
+        service.armConfirmGrace(['confirm']);
+        vi.advanceTimersByTime(250);
+        expect(downs('confirm')).toBe(1);
+        expect(downs('attack')).toBe(2);
+    });
+
+    it('with confirmRequiresFreshPress, (re)registering arms the action', () => {
+        pads = [pad({ pressed: [0] })];
+        const { service, listen, events } = setup([provideLibGamepad({ confirmRequiresFreshPress: true })]);
+        listen();
+        service.registerAction('close', { gamepad: { buttons: [0] } });
+        frame();
+        expect(seq(events)).toEqual([['close', 'down']]);
+        // The next screen takes over the same action while A is still down.
+        service.registerAction('close', { gamepad: { buttons: [0] } });
+        service.registerAction('open', { gamepad: { buttons: [0] } });
+        vi.advanceTimersByTime(1000);
+        pads = [pad()];
+        frame();
+        expect(seq(events)).toEqual([['close', 'down']]);
+        pads = [pad({ pressed: [0] })];
+        frame();
+        expect(seq(events)).toEqual([['close', 'down'], ['close', 'down'], ['open', 'down']]);
+    });
+
+    it('without it, registering leaves a held input alone (v1)', () => {
+        const { service, listen, events } = setup();
+        listen();
+        key('keydown', 'Enter');
+        service.registerAction('confirm', { keyboard: ['enter'] });
+        key('keyup', 'Enter');
+        expect(seq(events)).toEqual([['confirm', 'up']]);
+    });
+
+    it('ignores a fresh press for confirmGraceMs after arming, until that press is let go', () => {
+        const { service, listen, events } = setup([provideLibGamepad({ confirmGraceMs: 250 })]);
+        listen();
+        service.registerAction('confirm', { keyboard: ['enter'] });
+        vi.advanceTimersByTime(1000);
+        service.armConfirmGrace();
+        vi.advanceTimersByTime(249);
+        key('keydown', 'Enter');
+        // Held past the window: still the mash it was, repeats and all.
+        vi.advanceTimersByTime(1000);
+        key('keyup', 'Enter');
+        expect(events).toEqual([]);
+        key('keydown', 'Enter');
+        expect(seq(events)).toEqual([['confirm', 'down']]);
+    });
+
+    it('lets the first press at the window’s end through', () => {
+        pads = [pad()];
+        const { service, listen, downs } = setup([provideLibGamepad({ confirmGraceMs: 250 })]);
+        listen();
+        service.registerAction('confirm', { gamepad: { buttons: [0] } });
+        frame();
+        vi.advanceTimersByTime(250);
+        pads = [pad({ pressed: [0] })];
+        frame();
+        expect(downs('confirm')).toBe(1);
+    });
+
+    it('opens the window on registration when confirmGraceMs is set', () => {
+        const { service, listen, downs } = setup([provideLibGamepad({ confirmGraceMs: 250 })]);
+        listen();
+        service.registerAction('confirm', { keyboard: ['enter'] });
+        key('keydown', 'Enter');
+        key('keyup', 'Enter');
+        vi.advanceTimersByTime(250);
+        key('keydown', 'Enter');
+        expect(downs('confirm')).toBe(1);
+    });
+
+    it('takes a window per call, and none by default', () => {
+        const { service, listen, downs } = setup();
+        listen();
+        service.registerAction('confirm', { keyboard: ['enter'] });
+        service.armConfirmGrace();
+        key('keydown', 'Enter');
+        key('keyup', 'Enter');
+        expect(downs('confirm')).toBe(1);
+
+        service.armConfirmGrace(undefined, { graceMs: 400 });
+        vi.advanceTimersByTime(399);
+        key('keydown', 'Enter');
+        key('keyup', 'Enter');
+        vi.advanceTimersByTime(1);
+        key('keydown', 'Enter');
+        expect(downs('confirm')).toBe(2);
+    });
+
+    it('is forgotten with the action', () => {
+        const { service, listen, downs } = setup();
+        listen();
+        service.registerAction('confirm', { keyboard: ['enter'] });
+        key('keydown', 'Enter');
+        service.armConfirmGrace(undefined, { graceMs: 1000 });
+        service.unregisterAction('confirm');
+        key('keyup', 'Enter');
+        service.registerAction('confirm', { keyboard: ['enter'] });
+        key('keydown', 'Enter');
+        expect(downs('confirm')).toBe(2);
     });
 });

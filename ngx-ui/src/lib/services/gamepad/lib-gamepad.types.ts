@@ -15,14 +15,45 @@ export interface LibAnalogState {
 export interface LibGamepadButtonEvent {
     type: 'down' | 'up';
     action: string;
+    /** The pad button's index; -1 for a key or a stick direction. */
     button: number;
     device: LibGamepadInputDevice;
     timestamp: number;
+    /** Set when a stick direction (stick-as-d-pad) caused the event. */
+    stick?: LibGamepadStickDirection;
+}
+
+/** Standard mapping: axes 0/1 are the left stick, 2/3 the right. */
+export type LibGamepadStick = 'left' | 'right';
+
+/**
+ * A stick pushed one way, read as a d-pad press (`gamepad.stick` on a
+ * mapping). Up is the stick pushed away from the player (a negative y axis).
+ */
+export type LibGamepadStickDirection = `${LibGamepadStick}-${'up' | 'down' | 'left' | 'right'}`;
+
+/** A held input's auto-repeat: the first repeat after `delayMs`, then every `intervalMs`. */
+export interface LibGamepadRepeat {
+    delayMs: number;
+    intervalMs: number;
 }
 
 export interface LibGamepadActionMapping {
     keyboard?: string[];
-    gamepad?: { buttons?: number[] };
+    gamepad?: {
+        buttons?: number[];
+        /**
+         * Stick directions that press this action like a d-pad button, with
+         * press/release hysteresis (`LIB_GAMEPAD_CONFIG.stickPress` and
+         * `stickRelease`), so a menu walks with the stick.
+         */
+        stick?: LibGamepadStickDirection[];
+    };
+    /**
+     * This action's auto-repeat while held: `false` for none (one event per
+     * press), or its own curve. Unset, it uses `LIB_GAMEPAD_CONFIG`'s.
+     */
+    repeat?: false | LibGamepadRepeat;
 }
 
 /**
