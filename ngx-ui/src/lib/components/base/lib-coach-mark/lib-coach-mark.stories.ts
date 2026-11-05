@@ -7,6 +7,7 @@ interface CoachMarkArgs {
     label: string;
     nextLabel: string;
     skipLabel: string;
+    closeLabel: string;
     spotlight: boolean;
     autoFocus: boolean;
 }
@@ -30,6 +31,7 @@ const meta: Meta<CoachMarkArgs> = {
         label: 'Start here: add the account you spend from.',
         nextLabel: 'Got it',
         skipLabel: 'Skip',
+        closeLabel: '',
         spotlight: false,
         autoFocus: true,
     },
@@ -52,6 +54,7 @@ const meta: Meta<CoachMarkArgs> = {
                 [label]="label"
                 [nextLabel]="nextLabel"
                 [skipLabel]="skipLabel"
+                [closeLabel]="closeLabel"
                 [spotlight]="spotlight"
                 [autoFocus]="autoFocus"
                 (closed)="lastClose = $event">
@@ -74,6 +77,14 @@ export const Spotlight: Story = {
 /** Skip only — the target itself is the action. */
 export const SkipOnly: Story = {
     args: { nextLabel: '' },
+};
+
+/**
+ * A close button in the corner, and focus left where it was: the tip and its
+ * body are announced, and Tab on the target enters the callout.
+ */
+export const CloseButtonNoFocus: Story = {
+    args: { closeLabel: 'Close tip', skipLabel: 'Not now', autoFocus: false },
 };
 
 /**

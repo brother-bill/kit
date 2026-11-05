@@ -15,6 +15,7 @@ import { LibCoachMarkComponent, type LibCoachMarkCloseReason } from './lib-coach
             [(open)]="open"
             label="Start here: add an account."
             [nextLabel]="nextLabel()"
+            [closeLabel]="closeLabel()"
             [autoFocus]="autoFocus()"
             [spotlight]="spotlight()"
             (closed)="reasons.push($event)">
@@ -25,6 +26,7 @@ import { LibCoachMarkComponent, type LibCoachMarkCloseReason } from './lib-coach
 class HostComponent {
     readonly open = signal(false);
     readonly nextLabel = signal('Got it');
+    readonly closeLabel = signal('');
     readonly autoFocus = signal(true);
     readonly spotlight = signal(false);
     readonly reasons: LibCoachMarkCloseReason[] = [];
@@ -103,12 +105,37 @@ describe('LibCoachMarkComponent', () => {
         expect(document.activeElement).toBe(button('.lib-coach-mark__skip'));
     });
 
-    it('without autoFocus, leaves focus alone and announces the label politely', async () => {
+    it('without autoFocus, leaves focus alone and announces the label and body politely, once', async () => {
         const fixture = setUp(h => h.autoFocus.set(false));
         target().focus();
         await openMark(fixture);
         expect(document.activeElement).toBe(target());
-        expect(announce).toHaveBeenCalledWith('Start here: add an account.', 'polite');
+        expect(announce).toHaveBeenCalledTimes(1);
+        expect(announce).toHaveBeenCalledWith(
+            'Start here: add an account. Your budget fills in from it.',
+            'polite',
+        );
+    });
+
+    it('has no close button unless closeLabel is set; then it is named by it and closes with "close"', async () => {
+        const fixture = setUp();
+        await openMark(fixture);
+        expect(panel()!.querySelector('.lib-coach-mark__close')).toBeNull();
+        fixture.componentInstance.open.set(false);
+        fixture.detectChanges();
+
+        fixture.componentInstance.closeLabel.set('Close tip');
+        await openMark(fixture);
+        const close = button('.lib-coach-mark__close');
+        expect(close.getAttribute('aria-label')).toBe('Close tip');
+        close.focus();
+
+        close.click();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.reasons).toEqual(['close']);
+        expect(fixture.componentInstance.open()).toBe(false);
+        expect(document.activeElement).toBe(target());
     });
 
     it.each([
@@ -186,13 +213,25 @@ describe('LibCoachMarkComponent', () => {
         expect(fixture.componentInstance.reasons).toEqual([]);
     });
 
-    it('sends Tab off either edge to the target and stays open', async () => {
-        const fixture = setUp();
+    it('comes right after the target in tab order, and stays open', async () => {
+        const fixture = setUp(h => h.autoFocus.set(false));
         await openMark(fixture);
 
+        // Tab on the target enters the callout, though it is portaled away.
+        target().focus();
+        const enter = key(target(), { key: 'Tab' });
+        expect(enter.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(button('.lib-coach-mark__skip'));
+
+        // Past the last button: on to what follows the target, not back to it.
+        button('.lib-coach-mark__next').focus();
         const last = key(button('.lib-coach-mark__next'), { key: 'Tab' });
         expect(last.defaultPrevented).toBe(true);
-        expect(document.activeElement).toBe(target());
+        expect(document.activeElement).toBe(document.querySelector('.elsewhere'));
+
+        // Shift+Tab on the target is the page's own.
+        target().focus();
+        expect(key(target(), { key: 'Tab', shiftKey: true }).defaultPrevented).toBe(false);
 
         button('.lib-coach-mark__skip').focus();
         const first = key(button('.lib-coach-mark__skip'), { key: 'Tab', shiftKey: true });
@@ -229,8 +268,11 @@ describe('LibCoachMarkComponent', () => {
         fixture.detectChanges();
 
         target().click();
+        target().focus();
+        const tab = key(target(), { key: 'Tab' });
 
         expect(fixture.componentInstance.reasons).toEqual(['skip']);
+        expect(tab.defaultPrevented).toBe(false);
     });
 
     it('marks the ring as a spotlight when asked', async () => {

@@ -20,15 +20,17 @@ import { Overlay, type ConnectedPosition, type OverlayRef } from '@angular/cdk/o
 import { DomPortal } from '@angular/cdk/portal';
 import { createLibOverlay } from '../../../overlay/lib-overlay-controller';
 import { LibBtnDirective } from '../lib-button/lib-btn.directive';
+import { LibIconComponent } from '../lib-icon/lib-icon.component';
 
 /**
  * How a coach mark closed:
  * - `'next'` — the primary action (`nextLabel`), e.g. "Got it" or "Next".
  * - `'skip'` — the Skip button: the user wants no more tips.
+ * - `'close'` — the close (×) button, shown when `closeLabel` is set.
  * - `'escape'` — Escape, from inside the callout or anywhere on the page.
  * - `'target'` — the user clicked the thing the mark points at, i.e. did it.
  */
-export type LibCoachMarkCloseReason = 'next' | 'skip' | 'escape' | 'target';
+export type LibCoachMarkCloseReason = 'next' | 'skip' | 'close' | 'escape' | 'target';
 
 /** Gap between the target and the ring, px. */
 const RING_GAP = 4;
@@ -50,12 +52,14 @@ const CALLOUT_POSITIONS: ConnectedPosition[] = [
  * - The callout is a `role="dialog"` named by the label. With `autoFocus`
  *   (default) focus moves to its primary action on open, so the screen
  *   reader reads the label and Skip is one keystroke away. Without it, focus
- *   stays put and the label is announced through a polite live region.
+ *   stays put and the label and body are announced through a polite live
+ *   region.
  * - Escape closes it from anywhere — the CDK keyboard dispatcher hands the
  *   key to the topmost overlay — so it can never trap a keyboard user.
- * - Tab past the last button, or Shift+Tab before the first, moves to the
- *   target rather than off the end of the page (the callout is portaled to
- *   the end of <body>); the mark stays up, and Tab goes on from there.
+ * - In tab order the callout comes right after the target, though it is
+ *   portaled to the end of <body>: Tab on the target enters it, Shift+Tab
+ *   before its first button returns to the target, and Tab past its last
+ *   moves on to whatever follows the target on the page. The mark stays up.
  * - Closing with focus inside the callout returns focus to the target, the
  *   thing the tip was about; with focus elsewhere, closing leaves it there.
  * - The pulse loops on `--ui-motion-loops`, so reduced motion leaves a
@@ -76,7 +80,7 @@ const CALLOUT_POSITIONS: ConnectedPosition[] = [
     selector: 'lib-coach-mark',
     standalone: true,
     exportAs: 'libCoachMark',
-    imports: [LibBtnDirective],
+    imports: [LibBtnDirective, LibIconComponent],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
@@ -93,8 +97,22 @@ const CALLOUT_POSITIONS: ConnectedPosition[] = [
             [attr.aria-labelledby]="labelId"
             [attr.aria-describedby]="bodyId"
             (keydown)="onPanelKeydown($event)">
-            <p class="lib-coach-mark__label" [id]="labelId">{{ label() }}</p>
-            <div class="lib-coach-mark__body" [id]="bodyId"><ng-content /></div>
+            <div class="lib-coach-mark__header">
+                <p class="lib-coach-mark__label" [id]="labelId">{{ label() }}</p>
+                @if (closeLabel()) {
+                    <button
+                        type="button"
+                        libBtn="neutral"
+                        appearance="icon"
+                        size="sm"
+                        class="lib-coach-mark__close"
+                        [attr.aria-label]="closeLabel()"
+                        (click)="finish('close')">
+                        <lib-icon name="close" />
+                    </button>
+                }
+            </div>
+            <div #body class="lib-coach-mark__body" [id]="bodyId"><ng-content /></div>
             <div class="lib-coach-mark__actions">
                 <button
                     type="button"
@@ -132,9 +150,11 @@ export class LibCoachMarkComponent {
     readonly skipLabel = input('Skip');
     /** Text of the primary action ("Got it", "Next"). No primary button when empty. */
     readonly nextLabel = input('');
+    /** Accessible name of a close (×) button in the corner. No close button when empty. */
+    readonly closeLabel = input('');
     /** Dim everything but the target. The page stays clickable either way. */
     readonly spotlight = input(false);
-    /** Move focus into the callout on open. Off, the label is announced instead. */
+    /** Move focus into the callout on open. Off, the label and body are announced instead. */
     readonly autoFocus = input(true);
 
     /** Emitted once per close, with why. Not emitted when `open` is set false. */
@@ -142,6 +162,7 @@ export class LibCoachMarkComponent {
 
     private readonly panelRef = viewChild.required<ElementRef<HTMLElement>>('panel');
     private readonly ringRef = viewChild.required<ElementRef<HTMLElement>>('ring');
+    private readonly bodyRef = viewChild.required<ElementRef<HTMLElement>>('body');
 
     private readonly cdkOverlay = inject(Overlay);
     private readonly announcer = inject(LiveAnnouncer);
@@ -158,7 +179,7 @@ export class LibCoachMarkComponent {
     private shownOn: HTMLElement | null = null;
     private ringOverlay: OverlayRef | null = null;
     private resizeObserver: ResizeObserver | null = null;
-    private removeTargetClick: (() => void) | null = null;
+    private removeTargetListeners: (() => void) | null = null;
     /** Set by our own close paths; the controller's only own close is Escape. */
     private closingReason: LibCoachMarkCloseReason | null = null;
 
@@ -224,9 +245,24 @@ export class LibCoachMarkComponent {
             this.panelRef().nativeElement.querySelectorAll<HTMLElement>('button'),
         );
         const edge = event.shiftKey ? buttons[0] : buttons[buttons.length - 1];
-        if (document.activeElement !== edge) return;
+        if (document.activeElement !== edge || !this.shownOn) return;
+        // Back before the first button is the target; on past the last is
+        // what follows the target, not the target again, which would loop.
+        const next = event.shiftKey
+            ? this.shownOn
+            : nextTabbable(this.shownOn, this.panelRef().nativeElement);
+        if (!next) return;
         event.preventDefault();
-        this.shownOn?.focus();
+        next.focus();
+    }
+
+    /** Tab on the target enters the callout: it is next in tab order. */
+    private onTargetKeydown(event: KeyboardEvent): void {
+        if (event.key !== 'Tab' || event.shiftKey || !this._isOpen()) return;
+        const first = this.panelRef().nativeElement.querySelector<HTMLElement>('button');
+        if (!first) return;
+        event.preventDefault();
+        first.focus();
     }
 
     private resolveTarget(): HTMLElement | null {
@@ -241,8 +277,13 @@ export class LibCoachMarkComponent {
         this.callout.open({ trigger: target, element: this.panelRef().nativeElement });
 
         const onClick = (): void => this.finish('target');
+        const onKeydown = (event: KeyboardEvent): void => this.onTargetKeydown(event);
         target.addEventListener('click', onClick);
-        this.removeTargetClick = () => target.removeEventListener('click', onClick);
+        target.addEventListener('keydown', onKeydown);
+        this.removeTargetListeners = () => {
+            target.removeEventListener('click', onClick);
+            target.removeEventListener('keydown', onKeydown);
+        };
 
         if (this.autoFocus()) {
             // The panel is display:none until the open class renders.
@@ -258,8 +299,16 @@ export class LibCoachMarkComponent {
                 { injector: this.injector },
             );
         } else {
-            void this.announcer.announce(this.label(), 'polite');
+            void this.announcer.announce(this.announcement(), 'polite');
         }
+    }
+
+    /** The label, then the body as a second sentence, as focus would have read them. */
+    private announcement(): string {
+        const label = this.label().trim();
+        const body = this.bodyRef().nativeElement.textContent.replace(/\s+/g, ' ').trim();
+        if (!body) return label;
+        return /[.!?。！？]$/.test(label) ? `${label} ${body}` : `${label}. ${body}`;
     }
 
     /** Tear down without emitting: the consumer closed it, or the target went away. */
@@ -285,8 +334,8 @@ export class LibCoachMarkComponent {
     }
 
     private teardown(): void {
-        this.removeTargetClick?.();
-        this.removeTargetClick = null;
+        this.removeTargetListeners?.();
+        this.removeTargetListeners = null;
         this.resizeObserver?.disconnect();
         this.resizeObserver = null;
         this.ringOverlay?.dispose();
@@ -327,6 +376,26 @@ export class LibCoachMarkComponent {
             this.resizeObserver.observe(target);
         }
     }
+}
+
+const TABBABLE =
+    'a[href], area[href], button, input, select, textarea, iframe, summary, [tabindex], [contenteditable="true"]';
+
+/**
+ * The first element after `from` in document order that Tab would reach,
+ * outside `skip` (the portaled callout) and `from` itself. Positive
+ * tabindex is not reordered: nothing in these apps uses it.
+ */
+function nextTabbable(from: HTMLElement, skip: HTMLElement): HTMLElement | null {
+    for (const el of Array.from(from.ownerDocument.querySelectorAll<HTMLElement>(TABBABLE))) {
+        if (from.contains(el) || skip.contains(el)) continue;
+        if (!(from.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+        if (el.tabIndex < 0 || (el as HTMLButtonElement).disabled) continue;
+        if (el.closest('[hidden], [inert]')) continue;
+        if (typeof el.checkVisibility === 'function' && !el.checkVisibility()) continue;
+        return el;
+    }
+    return null;
 }
 
 function ringSize(target: HTMLElement): { width: number; height: number } {

@@ -79,6 +79,18 @@ lib-coach-mark {
     display: flex;
 }
 
+// The label, and the close button in the corner when there is one.
+.lib-coach-mark__header {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.lib-coach-mark__close {
+    flex-shrink: 0;
+    margin: -0.25rem -0.5rem 0 auto;
+}
+
 .lib-coach-mark__label {
     margin: 0;
     font-size: 0.9375rem;
