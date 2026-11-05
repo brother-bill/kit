@@ -3,6 +3,11 @@
 // ============================================
 // Themed with --ui-* design tokens.
 // Supports both material and retro themes via CSS custom properties.
+//
+// Size budget: pmd-online fails its production build on a component
+// stylesheet over 12 kB compiled (`anyComponentStyle` in its angular.json),
+// and PR checks do not run that build. Before adding rules, measure with
+// `pnpm run build:pmd-online`, or fold the new rule into an existing one.
 
 // Accessibility utility
 .visually-hidden {
@@ -140,10 +145,9 @@
     top: var(--calendar-header-height);
     z-index: 9;
     // Match content wrapper padding + scrollbar + cell padding (1px each side)
-    padding-left: calc(var(--spacing-md, 1rem) + calc(var(--calendar-cell-gap) / 2));
+    padding-left: calc(var(--spacing-md, 1rem) + var(--calendar-cell-gap) / 2);
     padding-right: calc(
-        var(--spacing-sm, 0.5rem) + var(--calendar-scrollbar-width) +
-            calc(var(--calendar-cell-gap) / 2)
+        var(--spacing-sm, 0.5rem) + var(--calendar-scrollbar-width) + var(--calendar-cell-gap) / 2
     );
 }
 
@@ -238,28 +242,15 @@
     opacity: 0.4;
     pointer-events: none;
 
-    .month-block-header {
-        color: var(--ui-on-surface-variant);
-    }
-
+    // `pointer-events: none` is inherited, so a buffer day is never hovered
+    // and shows no cursor of its own: only its fill needs restating.
+    .month-block-header,
     .month-name {
         color: var(--ui-on-surface-variant);
     }
 
     .day-button {
-        cursor: default;
         background-color: var(--ui-surface-container);
-
-        &:hover {
-            background-color: var(--ui-surface-container);
-        }
-    }
-}
-
-// Buffer day cells (individual day styling)
-.day-buffer {
-    .day-button {
-        cursor: not-allowed;
     }
 }
 
@@ -282,14 +273,6 @@
     box-sizing: border-box;
     // Use padding on cell to create gaps (instead of border-spacing which causes overflow)
     padding: calc(var(--calendar-cell-gap) / 2);
-
-    &.day-empty,
-    &.day-previous-month,
-    &.day-next-month {
-        .day-placeholder {
-            background-color: transparent;
-        }
-    }
 }
 
 .day-button {
@@ -326,13 +309,8 @@
             background-color: color-mix(in srgb, var(--calendar-today-bg) 90%, black);
         }
 
-        .day-inflow {
-            color: var(--calendar-today-color);
-            opacity: 0.9;
-        }
-
-        .day-outflow {
-            color: var(--calendar-today-color);
+        // Their ink is the filled-cell fallback's, below.
+        :is(.day-inflow, .day-outflow) {
             opacity: 0.9;
         }
     }
@@ -498,7 +476,7 @@
     // 3:1 non-text bar too. A 55% mix fell to 2.4:1 on a light cell.
     box-shadow: inset 0 0 0 1px var(--calendar-projected-color);
 
-    :is(.day-number, .day-inflow, .day-outflow, .day-net, .day-net--up, .day-net--down) {
+    :is(.day-number, .day-inflow, .day-outflow, .day-net) {
         color: var(--calendar-projected-color);
     }
 }
@@ -509,16 +487,16 @@
 // gives way, to the foreground those fills are paired with.
 //
 // Written at the same specificity as the rules above and placed after them,
-// so the fallback is what lands.
+// so the fallback is what lands. The net figure always carries `.day-net`
+// beside its --up/--down modifier, so `.day-net` covers both.
 .day-today .day-button {
-    :is(.day-projected-mark, .day-number, .day-inflow, .day-outflow, .day-net, .day-net--up, .day-net--down) {
+    :is(.day-projected-mark, .day-number, .day-inflow, .day-outflow, .day-net) {
         color: var(--calendar-today-color);
     }
 }
 
 .day-selected:not(.day-today) .day-button {
-    .day-projected-mark,
-    .day-number {
+    :is(.day-projected-mark, .day-number) {
         color: var(--calendar-selected-color);
     }
 }
@@ -529,21 +507,17 @@
 // the + and − still say the direction without the tint. A day that
 // is all projection keeps its own treatment (the fill's ink, below).
 .day-selected:not(.day-today):not(.day-all-projected) .day-button {
-    .day-inflow,
-    .day-outflow,
-    .day-net {
+    :is(.day-inflow, .day-outflow, .day-net) {
         padding-inline: 0.25rem;
         border-radius: var(--radius-sm);
     }
 
-    .day-inflow,
-    .day-net--up {
+    :is(.day-inflow, .day-net--up) {
         background-color: var(--ui-success-container);
         color: var(--ui-on-success-container);
     }
 
-    .day-outflow,
-    .day-net--down {
+    :is(.day-outflow, .day-net--down) {
         background-color: var(--ui-error-container);
         color: var(--ui-on-error-container);
     }
@@ -555,7 +529,7 @@
 .day-all-projected.day-selected .day-button {
     box-shadow: inset 0 0 0 1px currentcolor;
 
-    :is(.day-inflow, .day-outflow, .day-net, .day-net--up, .day-net--down) {
+    :is(.day-inflow, .day-outflow, .day-net) {
         color: currentcolor;
     }
 }
@@ -638,22 +612,9 @@
     }
 }
 
-// ============================================
-// Dark Mode Adjustments
-// ============================================
-// Keyed off the app's ThemeService `.dark` class, not
-// prefers-color-scheme — the OS preference must not override an explicit
-// in-app light theme choice.
-:host-context(.dark) {
-    .lib-grid-calendar {
-        // Use higher elevation surface for visible hover effect
-        --calendar-hover-bg: var(--ui-surface-container-high);
-    }
-
-    .day-button {
-        background-color: var(--ui-surface-container);
-    }
-}
+// No dark-mode block: the dark palette arrives through the --ui-* tokens.
+// The component is ViewEncapsulation.None, where Angular passes
+// `:host-context(.dark)` through unshimmed and it never matches.
 
 // ============================================
 // Fit mode: the whole month on screen
@@ -796,9 +757,7 @@
     // than inside the figure's room: selecting a day never shortens its
     // figure to an ellipsis, and the figure stays aligned with the number.
     .day-selected:not(.day-today):not(.day-all-projected) .day-button {
-        .day-inflow,
-        .day-outflow,
-        .day-net {
+        :is(.day-inflow, .day-outflow, .day-net) {
             margin-inline: -0.25rem;
         }
     }
