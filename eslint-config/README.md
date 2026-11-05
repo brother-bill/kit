@@ -1,7 +1,8 @@
 # ESLint Plugin - ngx-ui template rules
 
 Shared ESLint plugin that keeps Angular templates on the `libs/ngx-ui`
-primitives and gives every icon button an accessible name.
+primitives and gives every icon button an accessible name, and keeps every
+Angular package's type sizes relative (`no-fixed-type`).
 
 ## Usage
 
@@ -58,6 +59,42 @@ without `libInput`/`libDatepicker`/`libAutocomplete` (add `libInput` inside a
 have no ngx-ui primitive and are left alone. Takes `allow` like
 `prefer-lib-btn`.
 
+### `no-fixed-type`
+Type is sized in `rem` or a type token, never an absolute unit
+([`responsive.md`](../guidelines/frontend/responsive.md#type-scales-with-the-user-not-with-the-viewport),
+WCAG 2.2 SC 1.4.4). Reports a bare `px`/`pt`/… size (no `rem`, `em`, `%`,
+`var()` beside it) in `font-size`, a `--…font-size` custom property, or the
+size of a `font` shorthand, in `.scss`/`.css` files and in a component's
+inline `styles`. `max(14px, 0.875rem)` and `var(--x, 12px)` pass. Template
+`style` attributes and `[style.font-size.px]` bindings are not read.
+
+**Every Angular package gets it from the shared base**
+(`createAngularConfig` in `eslint.angular-base.config.mjs`); nothing to add to
+an app's config. Existing violations live in the package's
+`fixed-type-allowlist.json`, `{ "<package-relative path>": count }`, a
+counted list that **only shrinks**: a file over its count reports every
+violation, a file under it reports once until the count is lowered.
+
+- **A package of this repository**: the rule is an error. With no allowlist
+  file the allowance is empty.
+- **A package that is its own repository** (a submodule: pmd-online,
+  brobot-*, apexbio; or a client site): it warns until the package commits
+  its allowlist, because it lints against whatever commit of the base its
+  superproject has and cannot adopt the rule in the commit that adds it.
+  Adopting is one command in that package, then commit the file (`{}` when
+  clean):
+
+  ```bash
+  node ../../scripts/fixed-type-allowlist.mjs . --write
+  ```
+
+After fixing some, run the same command to lower the counts; it refuses to
+raise one or add a file.
+
+The CSS reader (`lib/css.mjs`) is pmd-online's from
+`pmd/no-component-interaction-styles`, lifted here so every package can lint
+its styles.
+
 ## The baseline: `eslint-suppressions.json`
 
 The raw-element rules landed on apps that already had raw buttons and inputs.
@@ -73,14 +110,21 @@ existing ones are counted, not hidden:
 - Never regrow it with `--suppress-rule` to get a new raw element past lint.
 
 Only `prefer-lib-btn` and `prefer-lib-form-control` are baselined;
-`icon-button-label` had no violations and has none suppressed.
+`icon-button-label` had no violations and has none suppressed, and
+`no-fixed-type` counts its own in `fixed-type-allowlist.json` (above).
 
 ## Tests
 
-`pnpm run test:eslint-plugin` (`node --test eslint-plugin/rules.test.mjs`).
+`pnpm run test:eslint-plugin`: `eslint-plugin/rules.test.mjs` for the template
+rules and `eslint-plugin/rules/no-fixed-type.test.mjs` for `no-fixed-type`, its
+wiring in the shared base and the allowlist script. Pre-push runs both when
+this folder, the base or the allowlist script changes.
 
 ## Adding New Rules
 
-1. Create `eslint-plugin/rules/my-rule.mjs` (helpers in `template-utils.mjs`)
-2. Register it in `eslint-plugin/index.mjs` and add it to a config
-3. Add cases to `rules.test.mjs`
+1. Create `eslint-plugin/rules/my-rule.mjs` (template helpers in
+   `template-utils.mjs`, the CSS reader in `lib/css.mjs`)
+2. Register it in `eslint-plugin/index.mjs` and add it to a config, or to
+   `createAngularConfig` for every package (the plugin is vendored with the
+   base into client sites: `scripts/new-site/vendor.mjs`, `site-tools`)
+3. Add cases to `rules.test.mjs`, or to a `rules/my-rule.test.mjs` beside it
