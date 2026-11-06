@@ -149,6 +149,7 @@ export * from './lib/a11y/table.rule';
 export * from './lib/components/game/lib-game-menu';
 export * from './lib/components/game/lib-game-button/lib-game-button.directive';
 export * from './lib/components/game/lib-game-range/lib-game-range.directive';
+export * from './lib/components/game/lib-game-scroll-strip/lib-game-scroll-strip.component';
 export * from './lib/components/game/lib-game-glyph/lib-game-glyph.component';
 export * from './lib/components/game/lib-game-glyph/lib-game-glyph.tables';
 
