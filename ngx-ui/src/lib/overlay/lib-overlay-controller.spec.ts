@@ -414,3 +414,28 @@ describe('LibOverlayController — keyboard containment', () => {
         expect(document.querySelector('.cdk-focus-trap-anchor')).toBeNull();
     });
 });
+
+describe('LibOverlayController — direction, positions, onPositionChange', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('opens with the direction and positions passed, and reports the position used', () => {
+        const below = { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top' } as const;
+        const onPositionChange = vi.fn();
+        config = { trapFocus: false, initialFocus: 'none', onPositionChange };
+        TestBed.configureTestingModule({ imports: [HostComponent] });
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.detectChanges();
+        const host = fixture.componentInstance;
+
+        host.overlay.open({
+            trigger: host.trigger().nativeElement,
+            element: host.panel().nativeElement,
+            direction: 'rtl',
+            positions: [below],
+        });
+        host.overlay.updatePosition();
+
+        expect(host.panel().nativeElement.closest('[dir]')?.getAttribute('dir')).toBe('rtl');
+        expect(onPositionChange).toHaveBeenCalledWith(below);
+    });
+});

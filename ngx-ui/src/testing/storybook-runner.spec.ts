@@ -33,6 +33,7 @@ describe('Storybook failure gate', () => {
         evaluate,
         viewportSize: vi.fn(() => ({ width: 1280, height: 720 })),
         setViewportSize: vi.fn(),
+        emulateMedia: vi.fn(),
     } as unknown as Page;
 
     beforeEach(() => {
@@ -89,6 +90,16 @@ describe('Storybook failure gate', () => {
         expect(page.setViewportSize).toHaveBeenLastCalledWith({ width: 1920, height: 1080 });
         await config.preVisit!(page, context);
         expect(page.setViewportSize).toHaveBeenLastCalledWith({ width: 1280, height: 720 });
+    });
+
+    it('renders a vrt.reducedMotion story with prefers-reduced-motion and clears it for the next story', async () => {
+        vi.mocked(getStoryContext).mockResolvedValueOnce({
+            parameters: { vrt: { reducedMotion: true } },
+        } as unknown as Awaited<ReturnType<typeof getStoryContext>>);
+        await config.preVisit!(page, context);
+        expect(page.emulateMedia).toHaveBeenLastCalledWith({ reducedMotion: 'reduce' });
+        await config.preVisit!(page, context);
+        expect(page.emulateMedia).toHaveBeenLastCalledWith({ reducedMotion: null });
     });
 
     it.each(['accessibility violation', 'original runner error'])(
@@ -152,6 +163,7 @@ describe('Storybook UI scale (STORYBOOK_UI_SCALE)', () => {
         evaluate: vi.fn(async (fn: (arg?: unknown) => unknown, arg?: unknown) => fn(arg)),
         viewportSize: vi.fn(() => ({ width: 1280, height: 720 })),
         setViewportSize: vi.fn(),
+        emulateMedia: vi.fn(),
         locator: vi.fn(() => ({ screenshot: vi.fn(async () => new Uint8Array()) })),
     } as unknown as Page;
 

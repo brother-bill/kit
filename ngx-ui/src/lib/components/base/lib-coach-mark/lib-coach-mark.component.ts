@@ -32,28 +32,74 @@ import { LibIconComponent } from '../lib-icon/lib-icon.component';
  */
 export type LibCoachMarkCloseReason = 'next' | 'skip' | 'close' | 'escape' | 'target';
 
+/**
+ * The edge of the callout its arrow sits on, physical: the side facing the
+ * target. `'top'` means the callout is below the target.
+ */
+export type LibCoachMarkArrowEdge = 'top' | 'bottom' | 'left' | 'right';
+
 /** Gap between the target and the ring, px. */
 const RING_GAP = 4;
 
-/** The callout sits centered below the target, or above when there's no room. */
-const CALLOUT_POSITIONS: ConnectedPosition[] = [
-    { originX: 'center', originY: 'bottom', overlayX: 'center', overlayY: 'top', offsetY: 14 },
-    { originX: 'center', originY: 'top', overlayX: 'center', overlayY: 'bottom', offsetY: -14 },
-];
+/** Gap between the target and the callout, px: room for the ring and the arrow. */
+const CALLOUT_GAP = 14;
+
+/**
+ * Keep the arrow this far from the callout's ends, px: clear of its 12px
+ * corners, with room for the arrow's own half-width.
+ */
+const ARROW_INSET = 20;
+
+/**
+ * Where the callout goes, in order: centered below the target, above it,
+ * then beside it — after it in reading order (as in tab order), then before.
+ * CDK mirrors `start` and `end` right-to-left but never `offsetX`, so the
+ * side gaps are mirrored here, or an RTL callout would overlap its target.
+ */
+function calloutPositions(rtl: boolean): ConnectedPosition[] {
+    const gap = rtl ? -CALLOUT_GAP : CALLOUT_GAP;
+    return [
+        { originX: 'center', originY: 'bottom', overlayX: 'center', overlayY: 'top', offsetY: CALLOUT_GAP },
+        { originX: 'center', originY: 'top', overlayX: 'center', overlayY: 'bottom', offsetY: -CALLOUT_GAP },
+        { originX: 'end', originY: 'center', overlayX: 'start', overlayY: 'center', offsetX: gap },
+        { originX: 'start', originY: 'center', overlayX: 'end', overlayY: 'center', offsetX: -gap },
+    ];
+}
+
+/** The callout edge that faces the target, for the position CDK picked. */
+function arrowEdgeFor(position: ConnectedPosition, rtl: boolean): LibCoachMarkArrowEdge {
+    if (position.overlayY === 'top' && position.originY === 'bottom') return 'top';
+    if (position.overlayY === 'bottom' && position.originY === 'top') return 'bottom';
+    // Beside the target: its start edge faces the target when it comes after.
+    const startEdge = rtl ? 'right' : 'left';
+    const endEdge = rtl ? 'left' : 'right';
+    return position.overlayX === 'start' ? startEdge : endEdge;
+}
 
 /**
  * One step of a first-run tour: a pulsing ring (optionally a spotlight that
  * dims the rest of the page) around a target element, and a small callout
  * beside it with a label, a Skip button and an optional primary action.
- * A multi-step tour is the consumer chaining marks on `(closed)`.
+ * A multi-step tour is the consumer chaining marks on `(closed)`, with
+ * `stepLabel` saying where the user is ("1 of 3").
+ *
+ * The callout goes below the target, else above, else beside it — after it
+ * in reading order, else before — and an arrow on the facing edge points at
+ * the target's center, even when the callout is pushed along to stay on
+ * screen. Right-to-left is the target's own direction (`:dir(rtl)`), so a
+ * mark in an RTL subtree of an LTR page mirrors too. The callout is portaled
+ * to the end of <body>, out of that subtree, so it takes the target's
+ * direction and `lang` along (WCAG 3.1.2).
  *
  * Accessibility (non-modal: the page stays usable, the target clickable):
  *
- * - The callout is a `role="dialog"` named by the label. With `autoFocus`
- *   (default) focus moves to its primary action on open, so the screen
- *   reader reads the label and Skip is one keystroke away. Without it, focus
- *   stays put and the label and body are announced through a polite live
- *   region.
+ * - The callout is a `role="dialog"` with `aria-modal="false"`, named by
+ *   the label and described by the body, then the step label. With
+ *   `autoFocus` (default) focus moves to its primary action on open, so the
+ *   screen reader reads the label and Skip is one keystroke away. Without
+ *   it, focus stays put and the label, body and step are announced through
+ *   a polite live region.
+ * - The ring and the arrow are `aria-hidden`: decoration.
  * - Escape closes it from anywhere — the CDK keyboard dispatcher hands the
  *   key to the topmost overlay — so it can never trap a keyboard user.
  * - In tab order the callout comes right after the target, though it is
@@ -93,10 +139,14 @@ const CALLOUT_POSITIONS: ConnectedPosition[] = [
             #panel
             class="lib-coach-mark__panel"
             [class.lib-coach-mark__panel--open]="isOpen()"
+            [attr.data-arrow]="arrowEdge()"
+            [attr.lang]="lang()"
             role="dialog"
+            aria-modal="false"
             [attr.aria-labelledby]="labelId"
-            [attr.aria-describedby]="bodyId"
+            [attr.aria-describedby]="stepLabel() ? bodyId + ' ' + stepId : bodyId"
             (keydown)="onPanelKeydown($event)">
+            <div class="lib-coach-mark__arrow" aria-hidden="true"></div>
             <div class="lib-coach-mark__header">
                 <p class="lib-coach-mark__label" [id]="labelId">{{ label() }}</p>
                 @if (closeLabel()) {
@@ -114,6 +164,9 @@ const CALLOUT_POSITIONS: ConnectedPosition[] = [
             </div>
             <div #body class="lib-coach-mark__body" [id]="bodyId"><ng-content /></div>
             <div class="lib-coach-mark__actions">
+                @if (stepLabel()) {
+                    <span class="lib-coach-mark__step" [id]="stepId">{{ stepLabel() }}</span>
+                }
                 <button
                     type="button"
                     libBtn="neutral"
@@ -146,6 +199,8 @@ export class LibCoachMarkComponent {
     readonly open = model(false);
     /** The tip: shown in the callout, its accessible name, and what is announced. */
     readonly label = input.required<string>();
+    /** Where this step is in its tour, e.g. "1 of 3". Shown beside the actions; none when empty. */
+    readonly stepLabel = input('');
     /** Text of the Skip button. */
     readonly skipLabel = input('Skip');
     /** Text of the primary action ("Got it", "Next"). No primary button when empty. */
@@ -171,21 +226,35 @@ export class LibCoachMarkComponent {
 
     protected readonly labelId = this.idGenerator.getId('lib-coach-mark-label-');
     protected readonly bodyId = this.idGenerator.getId('lib-coach-mark-body-');
+    protected readonly stepId = this.idGenerator.getId('lib-coach-mark-step-');
+
+    /** The target's language, carried into the portaled callout. */
+    protected readonly lang = signal<string | null>(null);
+
+    private readonly _arrowEdge = signal<LibCoachMarkArrowEdge>('top');
+    /** The callout edge its arrow is on: the side facing the target. */
+    readonly arrowEdge = this._arrowEdge.asReadonly();
 
     private readonly _isOpen = signal(false);
     /** Whether the mark is on screen (open and its target present). */
     readonly isOpen = this._isOpen.asReadonly();
 
     private shownOn: HTMLElement | null = null;
+    /** Whether the target was right-to-left when shown. */
+    private rtl = false;
     private ringOverlay: OverlayRef | null = null;
     private resizeObserver: ResizeObserver | null = null;
+    private paneObserver: MutationObserver | null = null;
     private removeTargetListeners: (() => void) | null = null;
     /** Set by our own close paths; the controller's only own close is Escape. */
     private closingReason: LibCoachMarkCloseReason | null = null;
 
     private readonly callout = createLibOverlay({
         panelClass: 'lib-coach-mark-overlay',
-        positions: CALLOUT_POSITIONS,
+        onPositionChange: position => {
+            this._arrowEdge.set(arrowEdgeFor(position, this.rtl));
+            this.placeArrow();
+        },
         // Non-modal: the target must stay reachable. Edges are handled in
         // onPanelKeydown (they lead to the target, and keep the mark open).
         trapFocus: false,
@@ -272,9 +341,26 @@ export class LibCoachMarkComponent {
 
     private show(target: HTMLElement): void {
         this.shownOn = target;
+        this.rtl = target.matches(':dir(rtl)');
+        this.lang.set(target.closest('[lang]')?.getAttribute('lang') ?? null);
+        this._arrowEdge.set('top');
         this._isOpen.set(true);
         this.openRing(target);
-        this.callout.open({ trigger: target, element: this.panelRef().nativeElement });
+        const panel = this.panelRef().nativeElement;
+        this.callout.open({
+            trigger: target,
+            element: panel,
+            direction: this.rtl ? 'rtl' : 'ltr',
+            positions: calloutPositions(this.rtl),
+        });
+        // A side change is reported (onPositionChange); a push along the same
+        // side, to keep the callout on screen as the viewport or target
+        // changes, is not. The pane's inline position is what moves either way.
+        const pane = panel.parentElement;
+        if (pane && typeof MutationObserver !== 'undefined') {
+            this.paneObserver = new MutationObserver(() => this.placeArrow());
+            this.paneObserver.observe(pane, { attributes: true, attributeFilter: ['style'] });
+        }
 
         const onClick = (): void => this.finish('target');
         const onKeydown = (event: KeyboardEvent): void => this.onTargetKeydown(event);
@@ -303,12 +389,40 @@ export class LibCoachMarkComponent {
         }
     }
 
-    /** The label, then the body as a second sentence, as focus would have read them. */
+    /** The label, then the body and step as sentences, as focus would have read them. */
     private announcement(): string {
-        const label = this.label().trim();
-        const body = this.bodyRef().nativeElement.textContent.replace(/\s+/g, ' ').trim();
-        if (!body) return label;
-        return /[.!?。！？]$/.test(label) ? `${label} ${body}` : `${label}. ${body}`;
+        const parts = [this.label(), this.bodyRef().nativeElement.textContent, this.stepLabel()]
+            .map(part => part.replace(/\s+/g, ' ').trim())
+            .filter(Boolean);
+        return parts.reduce((text, part) =>
+            /[.!?。！？]$/.test(text) ? `${text} ${part}` : `${text}. ${part}`,
+        );
+    }
+
+    /**
+     * Slide the arrow along its edge to point at the target's center: the
+     * callout is centered on the target until it is pushed to stay on screen.
+     * Unmeasurable (not laid out), the stylesheet's center stands.
+     */
+    private placeArrow(): void {
+        const target = this.shownOn;
+        if (!target) return;
+        const panel = this.panelRef().nativeElement;
+        const box = panel.getBoundingClientRect();
+        const aim = target.getBoundingClientRect();
+        const edge = this._arrowEdge();
+        const vertical = edge === 'left' || edge === 'right';
+        const length = vertical ? box.height : box.width;
+        if (length <= ARROW_INSET * 2) {
+            panel.style.removeProperty('--lib-coach-mark-arrow-at');
+            return;
+        }
+        // From the padding edge: the arrow's containing block.
+        const at = vertical
+            ? aim.top + aim.height / 2 - box.top - panel.clientTop
+            : aim.left + aim.width / 2 - box.left - panel.clientLeft;
+        const clamped = Math.min(Math.max(at, ARROW_INSET), length - ARROW_INSET);
+        panel.style.setProperty('--lib-coach-mark-arrow-at', `${clamped}px`);
     }
 
     /** Tear down without emitting: the consumer closed it, or the target went away. */
@@ -338,6 +452,8 @@ export class LibCoachMarkComponent {
         this.removeTargetListeners = null;
         this.resizeObserver?.disconnect();
         this.resizeObserver = null;
+        this.paneObserver?.disconnect();
+        this.paneObserver = null;
         this.ringOverlay?.dispose();
         this.ringOverlay = null;
         this.shownOn = null;
@@ -372,6 +488,8 @@ export class LibCoachMarkComponent {
             this.resizeObserver = new ResizeObserver(() => {
                 ref.updateSize(ringSize(target));
                 ref.updatePosition();
+                // Re-center the callout (and so its arrow) on the new size.
+                this.callout.updatePosition();
             });
             this.resizeObserver.observe(target);
         }

@@ -5,6 +5,7 @@ import {
     type OverlayRef,
 } from '@angular/cdk/overlay';
 import { DomPortal } from '@angular/cdk/portal';
+import type { Direction } from '@angular/cdk/bidi';
 import { FocusTrapFactory, InteractivityChecker, type FocusTrap } from '@angular/cdk/a11y';
 
 /**
@@ -84,6 +85,12 @@ export interface LibOverlayConfig {
     closeOnOutsidePointer?: boolean | 'click' | 'pointerdown';
     /** Override the connected positions. */
     positions?: ConnectedPosition[];
+    /**
+     * Called with the position the pane was placed at, whenever that changes
+     * (a flip from below to above, say) — e.g. to point an arrow at the
+     * trigger from the right edge.
+     */
+    onPositionChange?: (position: ConnectedPosition) => void;
     /** Called after the overlay closes, however it closed. */
     onClosed?: () => void;
 }
@@ -110,6 +117,16 @@ export interface LibOverlayOpenOptions {
      * the owning component keeps normal template bindings into it.
      */
     element: HTMLElement;
+    /**
+     * Which way `start` and `end` positions resolve, and the pane's `dir`.
+     * Defaults to the app's `Directionality`; pass the trigger's own when it
+     * sits in a `dir` subtree of its own. CDK mirrors `start`/`end` but never
+     * an `offsetX`: positions with one must be written for the direction
+     * passed (see `positions`).
+     */
+    direction?: Direction;
+    /** The connected positions for this open, over the config's. */
+    positions?: ConnectedPosition[];
 }
 
 /**
@@ -195,7 +212,7 @@ export class LibOverlayController {
         destroyRef.onDestroy(() => this.dispose());
     }
 
-    open({ trigger, origin: anchor, element }: LibOverlayOpenOptions): void {
+    open({ trigger, origin: anchor, element, direction, positions }: LibOverlayOpenOptions): void {
         if (this.overlayRef) return;
 
         const origin = anchor ?? trigger ?? element.parentElement ?? element;
@@ -204,10 +221,17 @@ export class LibOverlayController {
         const positionStrategy = this.overlay
             .position()
             .flexibleConnectedTo(origin)
-            .withPositions(this.config.positions ?? DEFAULT_POSITIONS)
+            .withPositions(positions ?? this.config.positions ?? DEFAULT_POSITIONS)
             .withFlexibleDimensions(false)
             .withPush(true)
             .withViewportMargin(8);
+        const onPositionChange = this.config.onPositionChange;
+        if (onPositionChange) {
+            // Completes when the overlay is disposed.
+            positionStrategy.positionChanges.subscribe(change =>
+                onPositionChange(change.connectionPair),
+            );
+        }
 
         const match = this.config.matchTriggerWidth;
         const originWidth =
@@ -216,6 +240,7 @@ export class LibOverlayController {
             positionStrategy,
             scrollStrategy: this.overlay.scrollStrategies.reposition(),
             panelClass: this.config.panelClass,
+            direction,
             width: match === 'exact' ? originWidth : undefined,
             minWidth: match === true || match === 'min' ? originWidth : undefined,
         });

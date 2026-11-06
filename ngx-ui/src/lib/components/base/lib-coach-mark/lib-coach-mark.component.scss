@@ -49,6 +49,7 @@ lib-coach-mark {
 }
 
 .lib-coach-mark__panel {
+    position: relative; // the arrow's containing block
     display: none;
     flex-direction: column;
     gap: 0.5rem;
@@ -77,6 +78,47 @@ lib-coach-mark {
 
 .lib-coach-mark__panel--open {
     display: flex;
+}
+
+// The arrow: a square turned so the corner where its two bordered sides meet
+// points at the target. Centered on the panel's border line, its other half
+// covers that line with the panel's own surface, so the two read as one
+// shape. The component writes the edge (data-arrow, physical: it already
+// resolved RTL) and the offset along it, which points at the target's center
+// when the callout is pushed to stay on screen.
+.lib-coach-mark__arrow {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    box-sizing: border-box;
+    background: var(--ui-surface-container);
+    border: solid var(--ui-primary);
+    border-width: 1px 0 0 1px;
+    transform: translate(-50%, -50%) rotate(var(--lib-coach-mark-arrow-turn));
+
+    [data-arrow='top'] > & {
+        --lib-coach-mark-arrow-turn: 45deg;
+        top: -0.5px;
+        left: var(--lib-coach-mark-arrow-at, 50%);
+    }
+
+    [data-arrow='bottom'] > & {
+        --lib-coach-mark-arrow-turn: 225deg;
+        top: calc(100% + 0.5px);
+        left: var(--lib-coach-mark-arrow-at, 50%);
+    }
+
+    [data-arrow='left'] > & {
+        --lib-coach-mark-arrow-turn: -45deg;
+        top: var(--lib-coach-mark-arrow-at, 50%);
+        left: -0.5px;
+    }
+
+    [data-arrow='right'] > & {
+        --lib-coach-mark-arrow-turn: 135deg;
+        top: var(--lib-coach-mark-arrow-at, 50%);
+        left: calc(100% + 0.5px);
+    }
 }
 
 // The label, and the close button in the corner when there is one.
@@ -110,6 +152,16 @@ lib-coach-mark {
 
 .lib-coach-mark__actions {
     display: flex;
+    align-items: center;
     justify-content: flex-end;
     gap: 0.5rem;
+}
+
+// "1 of 3": at the start of the actions row, the buttons at its end.
+.lib-coach-mark__step {
+    margin-inline-end: auto;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--ui-on-surface-variant);
+    font-variant-numeric: tabular-nums;
 }

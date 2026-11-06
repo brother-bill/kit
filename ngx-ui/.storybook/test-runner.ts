@@ -58,6 +58,12 @@ type Page = Parameters<NonNullable<TestRunnerConfig['postVisit']>>[0];
  * to the `${look}-${mode}` baseline set, any other scale to
  * `${look}-${mode}-ui-${scale}`, so `test-storybook:vrt` can sweep 1 and 1.25
  * from one Storybook build and each scale is held to its own baselines.
+ *
+ * Reduced motion: a story that animates forever (the coach mark's pulse)
+ * sets `parameters: { vrt: { reducedMotion: true } }` and is rendered with
+ * `prefers-reduced-motion: reduce`, so the motion tokens stop the loop and
+ * its baseline is the resting frame. It is the real media query, not a
+ * class, so the story is also checked in the state reduced-motion users get.
  */
 const look = process.env['STORYBOOK_LOOK'] ?? 'material';
 const mode = process.env['STORYBOOK_MODE'] ?? 'light';
@@ -611,6 +617,10 @@ const config: TestRunnerConfig = {
         const story = await getStoryContext(page, context) as Awaited<ReturnType<typeof getStoryContext>> & {
             storyGlobals?: Record<string, unknown>;
         };
+        // Set or cleared for every story, so one story's setting cannot leak.
+        await page.emulateMedia({
+            reducedMotion: story.parameters?.['vrt']?.reducedMotion ? 'reduce' : null,
+        });
         const viewport = story.storyGlobals?.['viewport'] as { value?: string; isRotated?: boolean } | undefined;
         const options = story.parameters?.['viewport']?.options;
         const styles = viewport?.value ? options?.[viewport.value]?.styles : undefined;

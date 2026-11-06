@@ -15,6 +15,7 @@ import { LibCoachMarkComponent, type LibCoachMarkCloseReason } from './lib-coach
             [(open)]="open"
             label="Start here: add an account."
             [nextLabel]="nextLabel()"
+            [stepLabel]="stepLabel()"
             [closeLabel]="closeLabel()"
             [autoFocus]="autoFocus()"
             [spotlight]="spotlight()"
@@ -26,6 +27,7 @@ import { LibCoachMarkComponent, type LibCoachMarkCloseReason } from './lib-coach
 class HostComponent {
     readonly open = signal(false);
     readonly nextLabel = signal('Got it');
+    readonly stepLabel = signal('');
     readonly closeLabel = signal('');
     readonly autoFocus = signal(true);
     readonly spotlight = signal(false);
@@ -66,6 +68,7 @@ describe('LibCoachMarkComponent', () => {
     afterEach(() => {
         TestBed.resetTestingModule();
         announce.mockClear();
+        vi.restoreAllMocks();
     });
 
     it('shows nothing until open', () => {
@@ -81,7 +84,7 @@ describe('LibCoachMarkComponent', () => {
         const dialog = panel()!;
         expect(dialog.closest('.lib-coach-mark-overlay')).not.toBeNull();
         expect(dialog.getAttribute('role')).toBe('dialog');
-        expect(dialog.hasAttribute('aria-modal')).toBe(false);
+        expect(dialog.getAttribute('aria-modal')).toBe('false');
         const label = document.getElementById(dialog.getAttribute('aria-labelledby')!);
         expect(label?.textContent.trim()).toBe('Start here: add an account.');
         const body = document.getElementById(dialog.getAttribute('aria-describedby')!);
@@ -89,6 +92,38 @@ describe('LibCoachMarkComponent', () => {
 
         expect(ring()).not.toBeNull();
         expect(ring()!.getAttribute('aria-hidden')).toBe('true');
+        expect(dialog.querySelector('.lib-coach-mark__arrow')!.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('has no step label unless stepLabel is set; then it is shown and describes the dialog after the body', async () => {
+        const fixture = setUp();
+        await openMark(fixture);
+        expect(panel()!.querySelector('.lib-coach-mark__step')).toBeNull();
+        expect(panel()!.getAttribute('aria-describedby')!.split(' ')).toHaveLength(1);
+        fixture.componentInstance.open.set(false);
+        fixture.detectChanges();
+
+        fixture.componentInstance.stepLabel.set('1 of 3');
+        await openMark(fixture);
+        const step = panel()!.querySelector<HTMLElement>('.lib-coach-mark__step')!;
+        expect(step.textContent.trim()).toBe('1 of 3');
+        const described = panel()!
+            .getAttribute('aria-describedby')!
+            .split(' ')
+            .map(id => document.getElementById(id)?.textContent.trim());
+        expect(described).toEqual(['Your budget fills in from it.', '1 of 3']);
+    });
+
+    it('without autoFocus, announces the step label after the body', async () => {
+        const fixture = setUp(h => {
+            h.autoFocus.set(false);
+            h.stepLabel.set('2 of 3');
+        });
+        await openMark(fixture);
+        expect(announce).toHaveBeenCalledWith(
+            'Start here: add an account. Your budget fills in from it. 2 of 3',
+            'polite',
+        );
     });
 
     it('moves focus to the primary action and does not also announce', async () => {
@@ -279,5 +314,78 @@ describe('LibCoachMarkComponent', () => {
         const fixture = setUp(h => h.spotlight.set(true));
         await openMark(fixture);
         expect(ring()!.classList).toContain('lib-coach-mark__ring--spotlight');
+    });
+});
+
+/**
+ * jsdom lays nothing out, so CDK sees zero-sized boxes and a 0×0 viewport
+ * (it measures the root's client size). Give them real ones: a 100px target
+ * in a 1024×768 viewport with a callout too tall to fit above or below it,
+ * so CDK has to place it beside.
+ */
+function layOutBeside(): void {
+    const root = document.documentElement;
+    vi.spyOn(root, 'clientWidth', 'get').mockReturnValue(1024);
+    vi.spyOn(root, 'clientHeight', 'get').mockReturnValue(768);
+    const box = (left: number, top: number, width: number, height: number) =>
+        ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }) as DOMRect;
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement,
+    ) {
+        if (this.classList.contains('target')) return box(100, 300, 100, 100);
+        if (this.classList.contains('cdk-overlay-pane')) return box(0, 0, 200, 600);
+        if (this.classList.contains('lib-coach-mark__panel')) return box(214, 50, 200, 600);
+        return original.call(this);
+    });
+}
+
+describe('LibCoachMarkComponent — placement', () => {
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+    });
+
+    const pane = () => panel()!.closest<HTMLElement>('.cdk-overlay-pane')!;
+
+    it('points the arrow up from below the target by default', async () => {
+        const fixture = setUp();
+        await openMark(fixture);
+        expect(panel()!.dataset['arrow']).toBe('top');
+    });
+
+    it('falls back beside the target, after it in reading order, arrow aimed at its center', async () => {
+        layOutBeside();
+        const fixture = setUp();
+        await openMark(fixture);
+
+        // At the target's right edge, then the gap (CDK offsets by transform).
+        expect(pane().style.left).toBe('200px');
+        expect(pane().style.transform).toBe('translateX(14px)');
+        expect(panel()!.dataset['arrow']).toBe('left');
+        // Target center y 350, callout top 50.
+        expect(panel()!.style.getPropertyValue('--lib-coach-mark-arrow-at')).toBe('300px');
+    });
+
+    it('right-to-left, mirrors the side positions and their gap, and the callout with them', async () => {
+        layOutBeside();
+        const fixture = setUp();
+        (fixture.nativeElement as HTMLElement).setAttribute('dir', 'rtl');
+        await openMark(fixture);
+
+        // After the target is its left now, where there is no room (100px
+        // for a 200px callout); before it is its right, 14px clear of it —
+        // not 14px into it, which is where an unmirrored offsetX puts it.
+        expect(pane().style.left).toBe('200px');
+        expect(pane().style.transform).toBe('translateX(14px)');
+        expect(panel()!.dataset['arrow']).toBe('left');
+        expect(panel()!.closest('[dir]')!.getAttribute('dir')).toBe('rtl');
+    });
+
+    it("carries the target's lang into the portaled callout", async () => {
+        const fixture = setUp();
+        (fixture.nativeElement as HTMLElement).setAttribute('lang', 'he');
+        await openMark(fixture);
+        expect(panel()!.getAttribute('lang')).toBe('he');
     });
 });
