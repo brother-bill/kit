@@ -1,4 +1,5 @@
 import { Directive, ElementRef, inject, input, effect } from '@angular/core';
+import { LibKeyActivation, isActivationKey } from '../a11y/lib-key-activation';
 
 /**
  * Directive that makes custom elements keyboard accessible and adds consistent focus styling.
@@ -7,7 +8,9 @@ import { Directive, ElementRef, inject, input, effect } from '@angular/core';
  * It handles:
  * - Adding tabindex="0" for keyboard focusability
  * - Adding role="button" (configurable)
- * - Enter and Space key events to trigger click
+ * - Enter and Space trigger click by the button pattern's rule
+ *   (`LibKeyActivation`): Enter on keydown, Space on keyup, never on
+ *   auto-repeat, exactly as a native `<button>` does
  * - Consistent focus-visible outline styling
  *
  * Usage:
@@ -26,8 +29,9 @@ import { Directive, ElementRef, inject, input, effect } from '@angular/core';
         '[attr.aria-disabled]': 'disabled() || null',
         '[class.lib-interactive]': 'true',
         '[class.lib-interactive--disabled]': 'disabled()',
-        '(keydown.enter)': 'onKeydown($event)',
-        '(keydown.space)': 'onKeydown($event)',
+        '(keydown)': 'onKeydown($event)',
+        '(keyup)': 'onKeyup($event)',
+        '(blur)': 'activation.cancel()',
     },
 })
 export class LibInteractiveDirective {
@@ -49,21 +53,24 @@ export class LibInteractiveDirective {
         });
     }
 
-    /** Handle Enter/Space keydown to trigger click */
-    onKeydown(event: Event): void {
-        if (this.disabled()) {
-            event.preventDefault();
-            return;
-        }
+    /** The button pattern's key rule; `blur` cancels a Space still down. */
+    protected readonly activation = new LibKeyActivation();
 
-        // Don't interfere if the element is a native interactive element
-        const target = event.target as HTMLElement;
-        if (this.isNativeInteractive(target)) {
-            return;
-        }
-
+    /** Enter clicks now; Space arms the keyup (its default, a page scroll, is cancelled). */
+    onKeydown(event: KeyboardEvent): void {
+        if (!isActivationKey(event)) return;
+        // A native control inside the host activates itself
+        if (this.isNativeInteractive(event.target as HTMLElement)) return;
         event.preventDefault();
-        this.elementRef.nativeElement.click();
+        if (this.disabled()) return;
+        if (this.activation.keydown(event)) this.elementRef.nativeElement.click();
+    }
+
+    /** Space clicks on its keyup, when its keydown was this element's. */
+    onKeyup(event: KeyboardEvent): void {
+        if (event.key !== ' ') return;
+        if (this.isNativeInteractive(event.target as HTMLElement)) return;
+        if (this.activation.keyup(event) && !this.disabled()) this.elementRef.nativeElement.click();
     }
 
     /** Check if element is natively interactive (button, input, etc.) */

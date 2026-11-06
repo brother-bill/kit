@@ -26,6 +26,7 @@ import {
     LibGamepadInputDevice,
 } from '../../../services/gamepad/lib-gamepad.types';
 import { LibSoundFxService } from '../../../services/sound-fx/lib-sound-fx.service';
+import { isActivationKey } from '../../../a11y/lib-key-activation';
 import { LibGameMenuItemDirective } from './lib-game-menu-item.directive';
 import { LibGameMenuRowDirective } from './lib-game-menu-row.directive';
 import type {
@@ -76,7 +77,10 @@ let nextId = 0;
  * and the keys pass through untouched.
  *
  * Enter / Space confirm comes from the focused button's native click — the
- * service doesn't register them to avoid double-firing.
+ * service doesn't register them to avoid double-firing. Enter clicks on
+ * keydown, Space on keyup, neither on auto-repeat (`LibKeyActivation`); a
+ * Space outside a typeahead search is kept from the listbox, whose typeahead
+ * would cancel it (see `leaveSpaceToButton`).
  *
  * Consumers can override any mapping by calling
  * `gamepad.registerAction('libGameMenu…', { keyboard: […], gamepad: { … } })`
@@ -223,6 +227,7 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
         // the listbox pattern sees them. Every other printable key still
         // reaches the listbox's typeahead untouched.
         const aliasNav = (event: KeyboardEvent) => {
+            if (this.leaveSpaceToButton(event)) return;
             if (!this.keyboardEnabled()) return;
             if (event.metaKey || event.ctrlKey || event.altKey) return;
             const key = event.key.toLowerCase();
@@ -308,6 +313,26 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
                         break;
                 }
             });
+    }
+
+    /**
+     * A Space on a focused row is that row's press, and the row is a native
+     * button, which clicks on the Space's keyup (`LibKeyActivation` has the
+     * rule) unless something cancels the keydown. The listbox's typeahead
+     * cancels every printable key it is handed, Space included, even while
+     * no search is running (when its own search ignores a Space), so the
+     * menu answered Enter and never Space (owner, 2026-11-06). Here, in the
+     * capture phase, a Space that is not part of a search is kept from the
+     * listbox: its propagation stops, which the listbox's handler did to it
+     * anyway, and its default is left alone, so the browser presses the row.
+     * A Space typed mid-search ("Max E") still reaches the typeahead.
+     */
+    private leaveSpaceToButton(event: KeyboardEvent): boolean {
+        if (event.key !== ' ' || !isActivationKey(event)) return false;
+        if (!(event.target instanceof HTMLElement) || !event.target.matches('.lib-game-menu-item')) return false;
+        if (this.listboxRef()?._pattern.listBehavior.isTyping()) return false;
+        event.stopPropagation();
+        return true;
     }
 
     ngAfterViewInit(): void {

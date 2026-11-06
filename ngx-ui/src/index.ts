@@ -20,6 +20,7 @@ export * from './lib/components/base/lib-button';
 // Interactive Element Directive
 // ========================================
 export * from './lib/directives/lib-interactive.directive';
+export * from './lib/a11y/lib-key-activation';
 export * from './lib/directives/lib-roving-toolbar.directive';
 
 // ========================================

@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { pressActivationKey } from '../../../a11y/lib-key-activation';
 import { LibGamepadService } from '../../../services/gamepad/lib-gamepad.service';
 import { LibGamepadButton } from '../../../services/gamepad/lib-gamepad.types';
 import { LibGameMenuComponent } from './lib-game-menu.component';
@@ -115,6 +116,29 @@ describe('LibGameMenuComponent', () => {
         document.removeEventListener('keydown', listener);
         expect(host.active).toBe(0);
         expect(reached).toBe(true);
+    });
+
+    // Owner, 2026-11-06: Enter pressed a row and Space did nothing, because
+    // the listbox's typeahead cancelled the Space keydown and a cancelled
+    // keydown is a button the browser never clicks.
+    it('presses the focused row on Space as on Enter, by the native button rule', async () => {
+        const { rows, host, settle } = await setup();
+        rows()[1].focus();
+        expect(pressActivationKey(rows()[1], ' ')).toBe(true);
+        await settle();
+        expect(pressActivationKey(rows()[1], 'Enter')).toBe(true);
+        expect(host.picks.map(p => p.index)).toEqual([1, 1]);
+    });
+
+    it('still hands a Space typed mid-search to the typeahead', async () => {
+        const { rows, host, settle } = await setup();
+        rows()[0].focus();
+        key(rows()[0], 'm');
+        await settle();
+        const focused = document.activeElement as HTMLElement;
+        expect(focused).toBe(rows()[1]);
+        expect(pressActivationKey(focused, ' ')).toBe(false);
+        expect(host.picks).toEqual([]);
     });
 
     it('steps on right with crossAxisNav on (the default)', async () => {
