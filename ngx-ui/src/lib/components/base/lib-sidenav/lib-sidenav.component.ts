@@ -13,6 +13,7 @@ import {
     linkedSignal,
     numberAttribute,
     output,
+    untracked,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 
@@ -44,6 +45,10 @@ const RAIL_CHROME_REM = 2;
 /** The labels the rail shows: item labels and collapsible-section titles. */
 const RAIL_LABEL_SELECTOR = '.lib-sidenav-nav-item-label, .lib-sidenav-nav-expansion-label';
 const RAIL_WIDTH_VAR = '--lib-sidenav-rail-width';
+/** What the overlay drawer's open focus can land on: its first one in DOM order. */
+const FOCUSABLE_SELECTOR =
+    'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), ' +
+    'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * App-shell sidenav. `side` mode docks the drawer as an in-flow flex column
@@ -74,10 +79,15 @@ const RAIL_WIDTH_VAR = '--lib-sidenav-rail-width';
                 <div class="lib-sidenav-backdrop" (click)="onBackdropClick()"></div>
                 }
 
+                <!-- Closed, the drawer is off-screen (over) or zero-width (side)
+                     but still in the DOM: inert keeps Tab and assistive
+                     technology out of links nobody can see (WCAG 2.4.7). -->
                 <aside
                     class="lib-sidenav"
                     [class.lib-sidenav--rail]="rail()"
                     [class.is-open]="isOpen()"
+                    [attr.inert]="isOpen() ? null : ''"
+                    (keydown.escape)="onEscape()"
                     [class.is-end]="position() === 'end'"
                     libResizable
                     cssVar="--lib-sidenav-width"
@@ -148,8 +158,16 @@ export class LibSidenavComponent {
     position = input<'start' | 'end'>('start');
     disableClose = input(false, { transform: booleanAttribute });
 
-    // Accepted for API compatibility (no-ops in the CSS implementation).
+    /**
+     * In `over` mode, move focus into the drawer when it opens (its first
+     * focusable element) and back to whatever had it when it closes. The
+     * drawer usually comes before its trigger in the DOM, so without this Tab
+     * from the hamburger would walk on into the page behind the backdrop.
+     * `false` (or `'false'`) leaves focus alone. No effect in `side` mode.
+     */
     autoFocus = input<boolean | string>(true);
+
+    // Accepted for API compatibility (no-ops in the CSS implementation).
     fixedInViewport = input(false, { transform: booleanAttribute });
     fixedTopGap = input(0, { transform: numberAttribute });
     fixedBottomGap = input(0, { transform: numberAttribute });
@@ -190,6 +208,10 @@ export class LibSidenavComponent {
     private readonly document = inject(DOCUMENT);
     /** Labels already reported as over the ceiling, so each warns once. */
     private readonly overlongLabels = new Set<string>();
+    /** Open state at the last render; null before the first. */
+    private wasOpen: boolean | null = null;
+    /** What had focus when the overlay drawer opened, to hand it back on close. */
+    private returnFocusTo: HTMLElement | null = null;
 
     constructor() {
         // Size the rail to its labels whenever it is shown or its sections
@@ -205,6 +227,49 @@ export class LibSidenavComponent {
             for (const label of this.railLabels()) observer.observe(label);
             onCleanup(() => observer.disconnect());
         });
+
+        // Overlay focus: into the drawer on open, back to the trigger on close.
+        // After render, so the drawer is no longer inert when it is focused.
+        afterRenderEffect(() => {
+            const open = this.isOpen();
+            const over = this.mode() === 'over';
+            untracked(() => {
+                const changed = this.wasOpen !== null && this.wasOpen !== open;
+                this.wasOpen = open;
+                if (!changed || !over || !this.autoFocusEnabled()) return;
+                if (open) this.focusDrawer();
+                else this.restoreFocus();
+            });
+        });
+    }
+
+    private autoFocusEnabled(): boolean {
+        const value = this.autoFocus();
+        return value !== false && value !== 'false';
+    }
+
+    private drawer(): HTMLElement | null {
+        return this.host.nativeElement.querySelector<HTMLElement>('aside.lib-sidenav');
+    }
+
+    private focusDrawer(): void {
+        const drawer = this.drawer();
+        const active = this.document.activeElement as HTMLElement | null;
+        if (!drawer || (active && drawer.contains(active))) return;
+        this.returnFocusTo = active && active !== this.document.body ? active : null;
+        drawer.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus({ preventScroll: true });
+    }
+
+    /**
+     * Only when focus was in the drawer (now inert, so it fell to the body) or
+     * already on the body: a close from a click elsewhere keeps that focus.
+     */
+    private restoreFocus(): void {
+        const target = this.returnFocusTo;
+        this.returnFocusTo = null;
+        const active = this.document.activeElement;
+        const lost = !active || active === this.document.body || !!this.drawer()?.contains(active);
+        if (target?.isConnected && lost) target.focus({ preventScroll: true });
     }
 
     /**
@@ -278,6 +343,13 @@ export class LibSidenavComponent {
         (value ? this.openedStart : this.closedStart).emit();
         this.isOpen.set(value);
         this.openedChange.emit(value);
+    }
+
+    /** Escape closes the overlay drawer, as the backdrop click does. */
+    protected onEscape(): void {
+        if (this.mode() === 'over' && this.isOpen() && !this.disableClose()) {
+            this.close();
+        }
     }
 
     protected onBackdropClick(): void {

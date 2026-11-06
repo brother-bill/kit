@@ -11,10 +11,12 @@
     margin: 0;
 }
 
-.toggle:focus {
-    outline: 0 none;
-    outline-offset: 0;
-    box-shadow: 0 0 0 2px var(--ui-outline);
+// The library's focus ring (lib-btn's), not a gray hairline: in a sidenav
+// footer beside a lib-btn, the switch must not be the one stop whose focus is
+// hard to see. An outline, so it shows at once and in forced colors.
+.toggle:focus-visible {
+    outline: var(--lib-focus-ring-width, 2px) solid var(--lib-focus-ring-color, var(--ui-primary));
+    outline-offset: var(--lib-focus-ring-offset, 2px);
 }
 
 #hide-checkbox {

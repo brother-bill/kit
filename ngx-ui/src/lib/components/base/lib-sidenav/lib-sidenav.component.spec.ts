@@ -49,6 +49,27 @@ class ContentHostComponent {
     landmark: WritableSignal<boolean> = signal(true);
 }
 
+@Component({
+    standalone: true,
+    imports: [LibSidenavComponent],
+    template: `
+        <lib-sidenav
+            #nav="libSidenav"
+            mode="over"
+            [opened]="false"
+            [autoFocus]="autoFocus()"
+            [disableClose]="disableClose()">
+            <div lib-sidenav-footer><button type="button" class="in-drawer">Logout</button></div>
+            <button type="button" class="trigger" (click)="nav.toggle()">Menu</button>
+            <button type="button" class="elsewhere">Elsewhere</button>
+        </lib-sidenav>
+    `,
+})
+class OverlayHostComponent {
+    autoFocus: WritableSignal<boolean> = signal(true);
+    disableClose: WritableSignal<boolean> = signal(false);
+}
+
 describe('LibSidenavComponent', () => {
     const make = () => {
         TestBed.configureTestingModule({ imports: [HostComponent] });
@@ -85,6 +106,82 @@ describe('LibSidenavComponent', () => {
         sidenav.toggle();
         fixture.detectChanges();
         expect(fixture.componentInstance.changes).toEqual([true, false]);
+    });
+
+    it('is inert while closed, so Tab never reaches the off-screen drawer', () => {
+        const { fixture, sidenav } = make();
+        const drawer = fixture.nativeElement.querySelector('.lib-sidenav') as HTMLElement;
+        expect(drawer.hasAttribute('inert')).toBe(true);
+        sidenav.open();
+        fixture.detectChanges();
+        expect(drawer.hasAttribute('inert')).toBe(false);
+        sidenav.close();
+        fixture.detectChanges();
+        expect(drawer.hasAttribute('inert')).toBe(true);
+    });
+
+    describe('overlay focus (over mode)', () => {
+        let fixture: ReturnType<typeof TestBed.createComponent<OverlayHostComponent>>;
+        const el = (selector: string) =>
+            (fixture.nativeElement as HTMLElement).querySelector(selector) as HTMLElement;
+        const sidenav = () =>
+            fixture.debugElement.query(({ name }) => name === 'lib-sidenav')
+                .componentInstance as LibSidenavComponent;
+
+        beforeEach(() => {
+            TestBed.configureTestingModule({ imports: [OverlayHostComponent] });
+            fixture = TestBed.createComponent(OverlayHostComponent);
+            document.body.append(fixture.nativeElement);
+            fixture.detectChanges();
+        });
+        afterEach(() => (fixture.nativeElement as HTMLElement).remove());
+
+        it('moves focus into the drawer on open and back to the trigger on close', () => {
+            el('.trigger').focus();
+            el('.trigger').click();
+            fixture.detectChanges();
+            expect(document.activeElement).toBe(el('.in-drawer'));
+
+            sidenav().close();
+            fixture.detectChanges();
+            expect(document.activeElement).toBe(el('.trigger'));
+        });
+
+        it('closes on Escape, unless disableClose', () => {
+            el('.trigger').focus();
+            el('.trigger').click();
+            fixture.detectChanges();
+            el('.in-drawer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            fixture.detectChanges();
+            expect(el('.lib-sidenav').classList.contains('is-open')).toBe(false);
+            expect(document.activeElement).toBe(el('.trigger'));
+
+            fixture.componentInstance.disableClose.set(true);
+            el('.trigger').click();
+            fixture.detectChanges();
+            el('.in-drawer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            fixture.detectChanges();
+            expect(el('.lib-sidenav').classList.contains('is-open')).toBe(true);
+        });
+
+        it('leaves focus where it went when the close came from elsewhere', () => {
+            el('.trigger').focus();
+            el('.trigger').click();
+            fixture.detectChanges();
+            el('.elsewhere').focus();
+            sidenav().close();
+            fixture.detectChanges();
+            expect(document.activeElement).toBe(el('.elsewhere'));
+        });
+
+        it('leaves focus alone with autoFocus false', () => {
+            fixture.componentInstance.autoFocus.set(false);
+            fixture.detectChanges();
+            el('.trigger').focus();
+            el('.trigger').click();
+            fixture.detectChanges();
+            expect(document.activeElement).toBe(el('.trigger'));
+        });
     });
 
     it('exposes the documented input signals with sensible defaults', () => {
