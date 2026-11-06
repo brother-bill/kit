@@ -320,8 +320,14 @@ export class AuthService implements OnDestroy {
         if (onSessionExpired) runInInjectionContext(this.injector, onSessionExpired);
     }
 
-    signInWithGoogle(): void {
-        this.startBrowserFlow('/api/auth/google');
+    /**
+     * Leaves for Google sign-in. The flow returns to `returnUrl` (a path and
+     * query on this origin), or to the current route when none is given: a
+     * guard starting it mid-navigation names the URL being navigated to,
+     * which `router.url` is not yet.
+     */
+    signInWithGoogle(returnUrl?: string): void {
+        this.startBrowserFlow('/api/auth/google', returnUrl);
     }
 
     signInWithTwitch(): void {
@@ -384,10 +390,10 @@ export class AuthService implements OnDestroy {
         );
     }
 
-    private startBrowserFlow(path: string): void {
+    private startBrowserFlow(path: string, returnUrl = this.router.url): void {
         const params = new URLSearchParams({
             origin: window.location.origin, // e.g. https://local1.ttbudget.com
-            returnUrl: this.router.url, // e.g. /dashboard
+            returnUrl, // e.g. /dashboard
         });
         this.injector.get(AUTH_BROWSER_REDIRECT)(`${path}?${params.toString()}`);
     }

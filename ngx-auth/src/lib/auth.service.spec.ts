@@ -504,6 +504,20 @@ describe('AuthService identities', () => {
         http.expectNone(() => true);
     });
 
+    it('signInWithGoogle returns to the URL it is given rather than the current route', async () => {
+        await router.navigateByUrl('/settings?tab=sign-in');
+
+        service.signInWithGoogle('/admin/cli-login?code=ABCD-EFGH');
+
+        expect(redirect).toHaveBeenCalledOnce();
+        const target = new URL(redirect.mock.calls[0][0], 'http://placeholder');
+        expect(target.pathname).toBe('/api/auth/google');
+        expect(Object.fromEntries(target.searchParams)).toEqual({
+            origin: window.location.origin,
+            returnUrl: '/admin/cli-login?code=ABCD-EFGH',
+        });
+    });
+
     it('unlinkProvider sends nothing until subscribed, then republishes the user it returns', async () => {
         await signIn();
         const unlinked: CurrentUser = { ...USER, identities: [GOOGLE] };
