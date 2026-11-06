@@ -1,4 +1,5 @@
 [
+    "3d_rotation",
     "account_balance",
     "account_balance_off",
     "account_balance_wallet",
@@ -102,6 +103,7 @@
     "person_remove",
     "photo_library",
     "pie_chart",
+    "pinch",
     "play_arrow",
     "playlist_add",
     "privacy_tip",
