@@ -13,6 +13,11 @@
 }
 
 .lib-checkbox__label {
+    // The containing block of the visually-hidden native input below. Without
+    // it the input's is some positioned ancestor outside any scroll region
+    // the control sits in (a dialog body), so focusing it scrolls nothing and
+    // the focused control can stay out of view (WCAG 2.2 SC 2.4.11).
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;

@@ -87,6 +87,31 @@
 // DIALOG COMPONENT
 // ==========================================
 @mixin dialog-theme() {
+    // The tallest a dialog may be: the dynamic viewport (the part a phone's
+    // browser chrome leaves) less a margin above and below, less the safe
+    // areas a notch or home indicator claims. dvh resolves against the
+    // viewport, so it bounds the dialog whatever the overlay pane's height
+    // (a percentage would resolve against the auto-height pane and leave the
+    // surface unbounded → never scrolls). On the overlay container so the
+    // pane and the dialog container below both read it, and an app can
+    // override either custom property there.
+    .cdk-overlay-container {
+        --lib-dialog-viewport-margin: 1rem;
+        --lib-dialog-max-height: calc(
+            100dvh - 2 * var(--lib-dialog-viewport-margin) - env(safe-area-inset-top, 0px) -
+                env(safe-area-inset-bottom, 0px)
+        );
+    }
+
+    // ResponsiveDialogService's pane. CDK makes every pane a flex row; a
+    // column lets the dialog container shrink into whichever bound is
+    // tighter, this one or a `maxHeight` the caller passed (CDK writes that
+    // inline on the pane).
+    .cdk-overlay-pane.lib-dialog-panel {
+        flex-direction: column;
+        max-height: var(--lib-dialog-max-height);
+    }
+
     // CDK Dialog (@angular/cdk/dialog) renders an unstyled `.cdk-dialog-container`.
     // ngx-ui owns the surface chrome here — no Angular Material dialog.
     .cdk-dialog-container {
@@ -98,10 +123,11 @@
         flex-direction: column;
         box-sizing: border-box;
         max-width: 100%;
-        // dvh resolves against the viewport, so this always bounds the dialog
-        // (a percentage would resolve against the auto-height overlay pane and
-        // leave the surface unbounded → never scrolls).
-        max-height: 85dvh;
+        // Bounded here too, not only by the pane: a dialog opened on CDK
+        // directly has no `lib-dialog-panel` pane.
+        max-height: var(--lib-dialog-max-height, 85dvh);
+        min-height: 0;
+        flex: 0 1 auto;
         padding: var(--spacing-lg, 1.5rem);
         border-radius: var(--dialog-radius, 12px);
         background: var(--ui-surface-container-high, var(--ui-surface));
@@ -130,8 +156,26 @@
         box-sizing: border-box;
     }
 
+    // The same for every element between that host and the body: a wrapper
+    // (`<div class="my-dialog">`, a `<form>`) that stays `display: block`
+    // grows to its content, so the body never gets a bounded height and the
+    // actions below it are pushed off-screen (the AI consent dialog,
+    // 2026-11-06). `:where()` keeps this at zero specificity: a wrapper that
+    // sets its own `display` (a grid, a row) keeps it, and then owns its own
+    // `min-height: 0`.
+    :where(.cdk-dialog-container *:has(.lib-dialog__content)) {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
     .lib-dialog__title {
-        flex: 0 0 auto;
+        // Shrinkable, but never in the column: there `min-height: auto` holds
+        // it at its content height. In a row (an icon beside the title) it
+        // has to shrink to wrap, or a long title runs off a phone at large
+        // text sizes.
+        flex: 0 1 auto;
         margin: 0 0 var(--spacing-md, 1rem);
         // Explicit props — NOT `font: var(--ui-title-large, … inherit)`: that
         // token is undefined and `inherit` is illegal as the family in a `font`
@@ -220,17 +264,37 @@
 
     // Phone breakpoint: ResponsiveDialogService adds `mobile-fullscreen-dialog`
     // to the overlay pane → make the container fill the screen with square edges.
+    // The pane gets `height: 100dvh` inline, so lift the margin bound above.
+    // The safe areas move inside, as padding: the surface reaches the screen
+    // edges, its title and actions stay clear of the notch and home indicator.
+    .cdk-overlay-pane.mobile-fullscreen-dialog {
+        max-height: 100dvh;
+    }
+
     .mobile-fullscreen-dialog .cdk-dialog-container {
         border-radius: 0;
         max-height: 100dvh;
         height: 100dvh;
+        padding-top: max(var(--spacing-lg, 1.5rem), env(safe-area-inset-top, 0px));
+        padding-right: max(var(--spacing-lg, 1.5rem), env(safe-area-inset-right, 0px));
+        padding-bottom: max(var(--spacing-lg, 1.5rem), env(safe-area-inset-bottom, 0px));
+        padding-left: max(var(--spacing-lg, 1.5rem), env(safe-area-inset-left, 0px));
     }
 
     // Bottom sheet (LibBottomSheetService): full-width, anchored bottom, rounded top.
+    // A column pane, as for dialogs above: the sheet shrinks into a bound the
+    // caller's `panelClass` puts on the pane instead of hanging off its bottom.
+    .cdk-overlay-pane.lib-bottom-sheet-panel {
+        flex-direction: column;
+    }
+
     .lib-bottom-sheet-panel .cdk-dialog-container {
         width: 100vw;
         max-width: 100vw;
-        max-height: 90dvh;
+        // Clear of the status bar / notch at the top. The home indicator at
+        // the bottom is the sheet's own to pad (tt-budget's sheets pad their
+        // host by `env(safe-area-inset-bottom)`).
+        max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top, 0px)));
         border-radius: var(--dialog-radius, 12px) var(--dialog-radius, 12px) 0 0;
         animation: lib-bottom-sheet-up var(--ui-motion-enter);
     }

@@ -9,7 +9,10 @@ import { LibDialogRef, LIB_DIALOG_DATA, type LibDialogConfig } from './lib-dialo
 /**
  * Opens dialogs on **CDK Dialog** (`@angular/cdk/dialog`) with mobile-aware
  * sizing. On phone breakpoints (< 600px) dialogs go full-screen (`100dvh`);
- * on tablet+ they get the caller's config plus a `95vw` cap.
+ * on tablet+ they get the caller's config plus a `95vw` cap, and never grow
+ * past the viewport: the title and `<lib-dialog-actions>` stay pinned and
+ * only `<lib-dialog-content>` scrolls (`dialog-theme()` in
+ * `styles/_components.scss`).
  *
  * Returns a {@link LibDialogRef} (`afterClosed()`/`close()`), and provides that
  * ref + {@link LIB_DIALOG_DATA} into the opened component's injector.
@@ -44,10 +47,11 @@ export class ResponsiveDialogService {
               }
             : {
                   maxWidth: config?.maxWidth ?? '95vw',
-                  // Bound the overlay pane so the container's max-height has a
-                  // definite reference and long content scrolls within the
-                  // dialog instead of overflowing the viewport.
-                  maxHeight: config?.maxHeight ?? '85dvh',
+                  // No default `maxHeight`: `.lib-dialog-panel` bounds the pane
+                  // at `--lib-dialog-max-height` (the viewport less margins and
+                  // safe areas, `styles/_components.scss`). A caller's own
+                  // `maxHeight` still lands on the pane, and the dialog shrinks
+                  // into the tighter of the two.
                   panelClass: ['lib-dialog-panel', ...normalizeClass(config?.panelClass)],
               };
 
