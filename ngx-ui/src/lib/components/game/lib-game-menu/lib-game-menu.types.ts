@@ -33,13 +33,20 @@ export type LibGameMenuSoundKey = keyof typeof LIB_GAME_MENU_SOUNDS;
 /**
  * Input action names registered by `LibGameMenuComponent` on
  * `LibGamepadService`. Consumers wanting to override or extend key/button
- * mappings should register against these names so the menu reacts:
+ * mappings should register against these names so the menu reacts.
+ * Registering replaces the whole mapping, so keep the defaults you still
+ * want (UP: `DPAD_UP`, `DPAD_LEFT` and the left stick's `left-up`; see
+ * `LibGameMenuComponent`). The menu arms the confirm grace on CONFIRM and
+ * BACK when it mounts and when its options are swapped.
  *
  * @example
  * ```ts
  * gamepad.registerAction(LIB_GAME_MENU_ACTIONS.UP, {
  *   keyboard: ['ArrowUp', 'w', 'k'],   // add vim-style k
- *   gamepad: { buttons: [12, 4] },     // add L-shoulder
+ *   gamepad: {
+ *     buttons: [LibGamepadButton.DPAD_UP, LibGamepadButton.LB], // add L-shoulder
+ *     stick: ['left-up'],
+ *   },
  * });
  * ```
  */

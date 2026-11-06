@@ -13,6 +13,7 @@ import {
     input,
     model,
     output,
+    untracked,
     viewChild,
     viewChildren,
 } from '@angular/core';
@@ -20,7 +21,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Listbox, Option } from '@angular/aria/listbox';
 import { LibGamepadService } from '../../../services/gamepad/lib-gamepad.service';
-import { LibGamepadInputDevice } from '../../../services/gamepad/lib-gamepad.types';
+import {
+    LibGamepadButton,
+    LibGamepadInputDevice,
+} from '../../../services/gamepad/lib-gamepad.types';
 import { LibSoundFxService } from '../../../services/sound-fx/lib-sound-fx.service';
 import { LibGameMenuItemDirective } from './lib-game-menu-item.directive';
 import { LibGameMenuRowDirective } from './lib-game-menu-row.directive';
@@ -44,13 +48,26 @@ let nextId = 0;
  * by CSS custom properties (see `--lib-game-menu-*`). The component itself is
  * style-agnostic so the same menu can wear different looks per app/theme.
  *
- * Input flows through `LibGamepadService` as named actions. Default mappings:
+ * Input flows through `LibGamepadService` as named actions. Default mappings
+ * (pad buttons by their `LibGamepadButton` name):
  *
- *   libGameMenuUp      w/a, ArrowLeft (capture)  d-pad up/left    (12, 14)
- *   libGameMenuDown    s/d, ArrowRight (capture) d-pad down/right (13, 15)
+ *   action             keyboard                  pad
+ *   libGameMenuUp      w/a, ArrowLeft (capture)  DPAD_UP, DPAD_LEFT, left stick up
+ *   libGameMenuDown    s/d, ArrowRight (capture) DPAD_DOWN, DPAD_RIGHT, left stick down
  *   (ArrowUp/Down, Home/End, typeahead: handled by ngListbox itself)
- *   libGameMenuBack    Escape               B                (1)
- *   libGameMenuConfirm (none)               A                (0)
+ *   libGameMenuBack    Escape                    B
+ *   libGameMenuConfirm (none)                    A
+ *
+ * The left stick walks the menu like the d-pad (stick-as-d-pad: pushed past
+ * `stickPress`, it presses once and auto-repeats while held).
+ *
+ * Confirm grace: the menu arms `libGameMenuConfirm` and `libGameMenuBack`
+ * (`LibGamepadService.armConfirmGrace`) when it mounts and whenever its
+ * `options` are swapped, so the A that opened the menu, or picked the row
+ * whose answer brought in the new options, does nothing here until it is
+ * let go and pressed again; nor does an Escape or B still held from the
+ * screen before. With `confirmGraceMs` set (`provideLibGamepad`), a fresh
+ * press in that window is held off too.
  *
  * Left/right alias up/down so a vertical menu is fully navigable from
  * either d-pad axis — controllers and one-handed keyboard users shouldn't
@@ -246,6 +263,22 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
             queueMicrotask(() => this.focus());
         });
 
+        // Confirm grace, on mount (this effect's first run) and on every
+        // options swap: an A or Escape held from the screen before, or the
+        // A that picked the row whose answer swapped these options in, is
+        // still down, and its auto-repeat would pick here. Keyboard
+        // Enter/Space confirm is the native click (see
+        // registerDefaultActions), so it is untouched.
+        effect(() => {
+            this.options();
+            untracked(() =>
+                this.gamepad.armConfirmGrace([
+                    LIB_GAME_MENU_ACTIONS.CONFIRM,
+                    LIB_GAME_MENU_ACTIONS.BACK,
+                ]),
+            );
+        });
+
         this.gamepad
             .buttonEvents()
             .pipe(takeUntilDestroyed(this.destroyRef))
@@ -374,22 +407,29 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
         // Keyboard: ArrowUp/Down + Home/End + typeahead are the ngListbox's
         // job (registering arrows here too made every press step twice);
         // the WASD / ArrowLeft/Right game aliases live in the capture-phase
-        // handler in the constructor. These actions are gamepad-only.
+        // handler in the constructor. These actions are gamepad-only,
+        // except Escape for back.
         this.gamepad.registerAction(LIB_GAME_MENU_ACTIONS.UP, {
             keyboard: [],
-            gamepad: { buttons: [12, 14] },
+            gamepad: {
+                buttons: [LibGamepadButton.DPAD_UP, LibGamepadButton.DPAD_LEFT],
+                stick: ['left-up'],
+            },
         });
         this.gamepad.registerAction(LIB_GAME_MENU_ACTIONS.DOWN, {
             keyboard: [],
-            gamepad: { buttons: [13, 15] },
+            gamepad: {
+                buttons: [LibGamepadButton.DPAD_DOWN, LibGamepadButton.DPAD_RIGHT],
+                stick: ['left-down'],
+            },
         });
         this.gamepad.registerAction(LIB_GAME_MENU_ACTIONS.BACK, {
             keyboard: ['Escape'],
-            gamepad: { buttons: [1] },
+            gamepad: { buttons: [LibGamepadButton.B] },
         });
         this.gamepad.registerAction(LIB_GAME_MENU_ACTIONS.CONFIRM, {
             keyboard: [],
-            gamepad: { buttons: [0] },
+            gamepad: { buttons: [LibGamepadButton.A] },
         });
     }
 }
