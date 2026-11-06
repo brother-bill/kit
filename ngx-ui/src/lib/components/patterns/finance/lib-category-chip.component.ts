@@ -64,10 +64,10 @@ import {
                 min-width: 0;
                 padding: max(3px, 0.1875rem) max(10px, 0.625rem);
                 border-radius: var(--radius-full, 9999px);
-                font-size: var(--ui-label-medium-size, 0.75rem);
-                font-weight: var(--ui-label-medium-weight, 500);
-                line-height: var(--ui-label-medium-line-height, 1rem);
-                letter-spacing: var(--ui-label-medium-tracking, 0.03125rem);
+                font-size: var(--ui-label-large-size, 0.875rem);
+                font-weight: var(--ui-label-large-weight, 500);
+                line-height: var(--ui-label-large-line-height, 1.25rem);
+                letter-spacing: var(--ui-label-large-tracking, 0.00625rem);
                 white-space: nowrap;
                 /* Self-carried boundary (WCAG 1.4.11): every M3 container role
                  * sits at the SAME tonal luminance, so a chip can visually

@@ -90,7 +90,7 @@
 .lib-optgroup__label {
     display: block;
     padding: 0.5rem 0.75rem 0.25rem;
-    font-size: 0.75rem;
+    font-size: var(--ui-label-large-size, 0.875rem);
     font-weight: 600;
     color: var(--ui-on-surface-variant);
 }

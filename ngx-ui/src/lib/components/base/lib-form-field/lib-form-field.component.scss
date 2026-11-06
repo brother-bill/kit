@@ -283,8 +283,8 @@ textarea.lib-input {
     gap: 0.5rem;
     min-height: 1.25rem;
     padding: 0.25rem 0.75rem 0;
-    font-size: 0.75rem;
-    line-height: 1rem;
+    font-size: var(--ui-body-medium-size, 0.875rem);
+    line-height: var(--ui-body-medium-line-height, 1.25rem);
 }
 
 // [reserveSubscript]="false": the strip only takes room when it has something
