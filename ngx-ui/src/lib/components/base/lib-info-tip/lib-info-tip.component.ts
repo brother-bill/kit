@@ -64,6 +64,9 @@ let nextId = 0;
  * own `Overlay`), because a dialog that is itself a popover paints over
  * anything with a z-index. It is restyled by the `--lib-info-tip-*` custom
  * properties, set on `.lib-info-tip-overlay` (the pane is outside the host).
+ * The trigger's own are set on the host: `--lib-info-tip-size`,
+ * `--lib-info-tip-glyph-size`, `--lib-info-tip-glyph-color` and
+ * `--lib-info-tip-glyph-font-size` (the "i", default 0.8em).
  *
  * @example
  * ```html
@@ -142,7 +145,9 @@ let nextId = 0;
             font-family: Georgia, 'Times New Roman', serif;
             font-style: italic;
             font-weight: 700;
-            font-size: 0.8em;
+            /* An app with a smallest-text floor states it here (pmd-online:
+               12 real px on a phone), since the "i" is a letter it reads. */
+            font-size: var(--lib-info-tip-glyph-font-size, 0.8em);
             line-height: 1;
             color: var(--lib-info-tip-glyph-color, currentColor);
         }

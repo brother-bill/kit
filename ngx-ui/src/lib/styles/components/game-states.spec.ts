@@ -53,6 +53,19 @@ describe('game interaction states', () => {
         expect(BUTTON).toContain("[aria-selected='true']");
         expect(BUTTON).toContain('--lib-game-selected-hover-stripe');
     });
+
+    it('floors every game button at the touch target on a coarse pointer, and only there', () => {
+        const coarse = /@media \(pointer: coarse\) \{([^}]*)\}/.exec(BUTTON)?.[1] ?? '';
+        expect(coarse).toContain(
+            'min-height: max(var(--lib-game-btn-min-height, 44px), var(--lib-game-btn-touch-target, 44px));',
+        );
+        expect(coarse).toContain('min-width: var(--lib-game-btn-touch-target, 44px);');
+        // The label sits in the middle of the added height, inline-block or not.
+        expect(coarse).toContain('align-content: center;');
+        // Outside the query the min-height token alone decides, so a mouse
+        // keeps whatever dense layout the app chose.
+        expect(BUTTON.replace(/@media \(pointer: coarse\) \{[^}]*\}/, '')).not.toContain('--lib-game-btn-touch-target,');
+    });
 });
 
 describe('game scrollbar and checkbox', () => {

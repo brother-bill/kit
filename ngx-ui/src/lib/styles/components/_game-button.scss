@@ -16,7 +16,11 @@
  *   --lib-game-btn-font-size            (default: inherited from the context)
  *   --lib-game-btn-line-height          (default: inherited from the context)
  *   --lib-game-btn-padding
- *   --lib-game-btn-min-height
+ *   --lib-game-btn-min-height           (a LENGTH: `0px`, never a bare `0`,
+ *                                         which the touch floor's max()
+ *                                         cannot compare and so drops)
+ *   --lib-game-btn-touch-target         (the floor on a coarse pointer, both
+ *                                         axes; default 44px. See "Touch")
  *   --lib-game-btn-focus-ring           (ring color; default
  *                                         --lib-focus-ring-color)
  *   --lib-game-btn-active-x             (press offset on :active, default 1px)
@@ -101,6 +105,20 @@
  * `!important`, because the cursor is one look owned here: a component that
  * restyles or removes it is the bug this exists to prevent. Restyle it with
  * the tokens.
+ *
+ * ## Touch
+ *
+ * A dense game panel sizes its buttons for a cursor, and an app that sets
+ * `--lib-game-btn-min-height` low for that (pmd-online sets 0px) had 28px
+ * buttons under a finger on a phone (pmd-online's hub audit, 2026-11-06).
+ * On a coarse primary pointer every game button is at least
+ * `--lib-game-btn-touch-target` on both axes (default 44px, WCAG 2.5.5 and
+ * the platforms' own guidance), whatever the min-height token says. A mouse
+ * or a trackpad never sees it, so a dense desktop layout is untouched. An
+ * app whose buttons sit in a scaled box states the floor in its own units
+ * (pmd-online: 44 real px divided by the dialog zoom), or sets 0 where a
+ * layout has no room for it. The label is centered in the extra height,
+ * whatever the button's display (`align-content` on a block container).
  */
 
 @mixin game-button-tokens() {
@@ -160,6 +178,14 @@
         line-height: var(--lib-game-btn-line-height, inherit);
         padding: var(--lib-game-btn-padding, 10px 16px);
         min-height: var(--lib-game-btn-min-height, 44px); // WCAG 2.5.5 target size
+        // A finger, not a cursor: see "Touch" above. Same weight as this
+        // rule and after it, so it wins over the min-height token but not
+        // over a component's own sizing class.
+        @media (pointer: coarse) {
+            min-height: max(var(--lib-game-btn-min-height, 44px), var(--lib-game-btn-touch-target, 44px));
+            min-width: var(--lib-game-btn-touch-target, 44px);
+            align-content: center;
+        }
         background: var(--lib-game-btn-bg, transparent);
         color: var(--lib-game-btn-color, currentColor);
         border: var(--lib-game-btn-border-width, 2px) solid
