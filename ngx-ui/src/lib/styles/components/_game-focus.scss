@@ -16,7 +16,8 @@
  *   or focus-trap anchor, an element marked `[data-lib-focus-target]` (or one
  *   of `$exempt`: a panel or heading focus is parked on so keys land there,
  *   which is not a cursor), or an `aria-activedescendant` composite, whose
- *   cursor is its active option.
+ *   cursor is its active option; or a `libGameCheckbox` / `libGameRadio`
+ *   inside a `libGameChoice` row, whose ROW draws the ring (_game-choice.scss).
  *
  * Why `:focus`, inset and `!important`: see _game-button.scss.
  *
@@ -98,7 +99,8 @@ $-interactive-roles: (
         'cdk-dialog-container',
         '.cdk-visually-hidden',
         '[data-lib-focus-target]',
-        '[aria-activedescendant]'
+        '[aria-activedescendant]',
+        '.lib-game-choice__input'
     );
     @each $extra in $exempt {
         $skip: append($skip, $extra, comma);

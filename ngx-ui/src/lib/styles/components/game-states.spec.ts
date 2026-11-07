@@ -14,6 +14,8 @@ const STATES = read('_game-states.scss');
 const BUTTON = read('_game-button.scss');
 const SCROLLBAR = read('_game-scrollbar.scss');
 const CHECK = read('_game-check.scss');
+const CHOICE = read('_game-choice.scss');
+const FOCUS = read('_game-focus.scss');
 const THEMES = ['../themes/_retro.scss', '../themes/_material.scss'].map(read);
 
 describe('game interaction states', () => {
@@ -61,9 +63,28 @@ describe('game scrollbar and checkbox', () => {
     });
 
     it('keeps the native checkbox, opt-out per input, and hands forced colors back to the system', () => {
-        expect(CHECK).toContain("input[type='checkbox']:not([data-lib-native])");
+        // A libGameCheckbox is the choice component's to draw, at its own size.
+        expect(CHECK).toContain("input[type='checkbox']:not([data-lib-native], .lib-game-checkbox)");
         expect(CHECK).toMatch(/@media \(forced-colors: active\)\s*\{\s*appearance: auto;/);
         // Checked is a fill AND a tick, never color alone (1.4.1).
         expect(CHECK).toMatch(/&:checked\s*\{[^}]*background:[\s\S]*?&::before\s*\{\s*transform: scale\(1\)/);
+        // The tick is sized off the box: a percentage resolved to 0 in its grid track.
+        expect(CHECK).toContain('width: calc(#{$size} * 0.7);');
+        // Hover only where a pointer hovers: a tap left it stuck on touch.
+        expect(CHECK).toMatch(/@media \(hover: hover\)\s*\{\s*&:hover:not\(:disabled\)/);
+    });
+
+    it('draws a choice row: a 44px target whose ROW is the cursor, the box inside it ringless', () => {
+        expect(CHOICE).toContain('min-height: var(--lib-game-choice-min-height, 44px);');
+        expect(CHOICE).toMatch(/&:focus-within\s*\{\s*outline: var\(--lib-game-ring-width, 2px\) solid/);
+        expect(CHOICE).toMatch(/\.lib-game-choice__input:focus\s*\{\s*outline: none;/);
+        // A bare input keeps its own ring.
+        expect(CHOICE).toMatch(/\.lib-game-checkbox:not\(\.lib-game-choice__input\):focus,[\s\S]*?outline:/);
+        // The app-wide ring leaves an in-row input to its row.
+        expect(FOCUS).toMatch(/\$skip: \([^)]*'\.lib-game-choice__input'/);
+        // The radio's checked state is a dot (shape), and forced colors go to the system.
+        expect(CHOICE).toMatch(/\.lib-game-radio\s*\{[\s\S]*?&:checked\s*\{[\s\S]*?&::before\s*\{\s*transform: scale\(1\)/);
+        expect(CHOICE).toMatch(/\.lib-game-radio\s*\{[\s\S]*?@media \(forced-colors: active\)\s*\{\s*appearance: auto;/);
+        for (const theme of THEMES) expect(theme).toContain('@include game-choice.game-choice-component();');
     });
 });

@@ -34,49 +34,63 @@
  */
 
 @mixin game-checkbox($scope: ':root') {
-    #{$scope} input[type='checkbox']:not([data-lib-native]) {
-        appearance: none;
-        -webkit-appearance: none;
-        box-sizing: border-box;
-        display: inline-grid;
-        place-content: center;
-        flex: none;
-        width: var(--lib-game-check-size, 1em);
-        height: var(--lib-game-check-size, 1em);
-        margin: 0;
-        // The lib's ring paints INSIDE the border box, and a box this small
-        // has no room for a clearance pad: the padding floor some apps apply
-        // to every pane control would collapse the box to its border.
-        padding: 0 !important;
-        border: var(--lib-game-check-border-width, 2px) solid var(--lib-game-check-border, rgb(255 255 255 / 0.75));
-        border-radius: var(--lib-game-check-radius, 3px);
-        background: var(--lib-game-check-bg, rgb(0 0 0 / 0.45));
-        cursor: pointer;
-        vertical-align: middle;
-        transition:
-            background-color var(--ui-motion-state, 0s),
-            border-color var(--ui-motion-state, 0s);
+    // A `libGameCheckbox` is drawn by `game-choice-component()` (its own size
+    // token), so the blanket rule leaves it alone.
+    #{$scope} input[type='checkbox']:not([data-lib-native], .lib-game-checkbox) {
+        @include game-check-box(var(--lib-game-check-size, 1em));
+    }
+}
 
-        // The tick: a mask, so its color is a token and it scales with the box.
+/// The box itself, at `$size`: shared by the blanket rule above and by
+/// `.lib-game-checkbox` (_game-choice.scss). Not forwarded by the themes.
+@mixin game-check-box($size) {
+    appearance: none;
+    -webkit-appearance: none;
+    box-sizing: border-box;
+    display: inline-grid;
+    place-content: center;
+    flex: none;
+    width: $size;
+    height: $size;
+    margin: 0;
+    // The lib's ring paints INSIDE the border box, and a box this small
+    // has no room for a clearance pad: the padding floor some apps apply
+    // to every pane control would collapse the box to its border.
+    padding: 0 !important;
+    border: var(--lib-game-check-border-width, 2px) solid var(--lib-game-check-border, rgb(255 255 255 / 0.75));
+    border-radius: var(--lib-game-check-radius, 3px);
+    background: var(--lib-game-check-bg, rgb(0 0 0 / 0.45));
+    cursor: pointer;
+    vertical-align: middle;
+    transition:
+        background-color var(--ui-motion-state, 0s),
+        border-color var(--ui-motion-state, 0s);
+
+    // The tick: a mask, so its color is a token and it scales with the box.
+    // Sized off $size, not a percentage: in the box's auto grid track a
+    // percentage resolved to 0 and no tick ever painted.
+    &::before {
+        content: '';
+        width: calc(#{$size} * 0.7);
+        height: calc(#{$size} * 0.7);
+        transform: scale(0);
+        background: var(--lib-game-check-mark, #1a1206);
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 5.2 3.8 8 9 2' fill='none' stroke='black' stroke-width='2' stroke-linecap='square'/%3E%3C/svg%3E")
+            center / contain no-repeat;
+    }
+
+    &:checked {
+        background: var(--lib-game-check-bg-checked, #ffd76a);
+        border-color: var(--lib-game-check-bg-checked, #ffd76a);
+
         &::before {
-            content: '';
-            width: 70%;
-            height: 70%;
-            transform: scale(0);
-            background: var(--lib-game-check-mark, #1a1206);
-            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 5.2 3.8 8 9 2' fill='none' stroke='black' stroke-width='2' stroke-linecap='square'/%3E%3C/svg%3E")
-                center / contain no-repeat;
+            transform: scale(1);
         }
+    }
 
-        &:checked {
-            background: var(--lib-game-check-bg-checked, #ffd76a);
-            border-color: var(--lib-game-check-bg-checked, #ffd76a);
-
-            &::before {
-                transform: scale(1);
-            }
-        }
-
+    // A pointer that hovers only: a touch screen keeps :hover on whatever
+    // was tapped last, which read as a second, stuck state.
+    @media (hover: hover) {
         &:hover:not(:disabled) {
             background-color: var(--lib-game-check-hover-bg, var(--lib-game-btn-bg-hover, rgb(255 255 255 / 0.2)));
             border-color: var(--lib-game-btn-border-color-hover, rgb(255 255 255 / 0.9));
@@ -86,15 +100,15 @@
             background-color: var(--lib-game-check-bg-checked-hover, #ffe49a);
             border-color: var(--lib-game-check-bg-checked-hover, #ffe49a);
         }
+    }
 
-        &:disabled {
-            cursor: not-allowed;
-            opacity: 0.45;
-        }
+    &:disabled {
+        cursor: not-allowed;
+        opacity: 0.45;
+    }
 
-        @media (forced-colors: active) {
-            appearance: auto;
-            -webkit-appearance: auto;
-        }
+    @media (forced-colors: active) {
+        appearance: auto;
+        -webkit-appearance: auto;
     }
 }

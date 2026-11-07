@@ -1,0 +1,155 @@
+@use './game-check' as check;
+
+/**
+ * Game choice styles: `label[libGameChoice]` rows holding an
+ * `input[type=checkbox][libGameCheckbox]` or `input[type=radio][libGameRadio]`.
+ *
+ * The inputs stay native (Space, the radio arrows, forms and screen readers
+ * are the browser's) and are drawn from tokens. The checkbox shares the
+ * blanket game checkbox's tokens (_game-check.scss: `--lib-game-check-bg`,
+ * `-border`, `-border-width`, `-bg-checked`, `-mark`, `-hover-bg`); the radio
+ * reads the same ones, round, with a filled dot for checked (shape, not color
+ * alone, 1.4.1). The row's own tokens:
+ *
+ *   --lib-game-choice-min-height  (the row's hit area; default 44px, 2.5.5)
+ *   --lib-game-choice-box-size    (the box or dot; default 1.5em of the row's text)
+ *   --lib-game-choice-gap         (box to words; default 0.6em)
+ *   --lib-game-choice-padding     (default 0 0.5em)
+ *   --lib-game-choice-radius      (default 4px)
+ *   --lib-game-choice-hover-bg    (pointer hover wash on the row; default
+ *                                  rgb(255 255 255 / 0.08))
+ *
+ * Focus: the ROW draws the game ring (`--lib-game-ring-*`, the same inset
+ * `:focus` outline as a game button) while its input has focus, so the
+ * cursor is the size of the thing a player taps; the input inside a row
+ * (`.lib-game-choice__input`) draws none, and `game-focus-ring()` skips it.
+ * An input used without a row keeps its own ring.
+ */
+
+@mixin game-choice-component() {
+    .lib-game-choice {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        gap: var(--lib-game-choice-gap, 0.6em);
+        min-width: 0;
+        min-height: var(--lib-game-choice-min-height, 44px);
+        padding: var(--lib-game-choice-padding, 0 0.5em);
+        border-radius: var(--lib-game-choice-radius, 4px);
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        transition: background-color var(--ui-motion-state, 0s);
+
+        // Pointer hover only: a touch screen keeps :hover on the last row tapped.
+        @media (hover: hover) {
+            &:hover {
+                background-color: var(--lib-game-choice-hover-bg, rgb(255 255 255 / 0.08));
+            }
+        }
+
+        &:focus-within {
+            outline: var(--lib-game-ring-width, 2px) solid
+                var(--lib-game-ring-color, var(--lib-game-btn-focus-ring, currentColor)) !important;
+            outline-offset: var(--lib-game-ring-offset, -3px) !important;
+
+            @media (forced-colors: active) {
+                outline-color: Highlight !important;
+            }
+        }
+
+        // A disabled choice dims as a whole (the input's own dimming would
+        // leave its words at full strength) and takes no hover.
+        &:has(.lib-game-choice__input:disabled) {
+            cursor: not-allowed;
+            opacity: 0.45;
+            background-color: transparent;
+        }
+    }
+
+    // A form control does not inherit its parent's font size (the browser
+    // sets its own, ~13px), so the em in the box size would ignore the row.
+    .lib-game-checkbox,
+    .lib-game-radio {
+        font-size: inherit;
+    }
+
+    .lib-game-checkbox {
+        @include check.game-check-box(var(--lib-game-choice-box-size, 1.5em));
+    }
+
+    .lib-game-radio {
+        appearance: none;
+        -webkit-appearance: none;
+        box-sizing: border-box;
+        display: inline-grid;
+        place-content: center;
+        flex: none;
+        width: var(--lib-game-choice-box-size, 1.5em);
+        height: var(--lib-game-choice-box-size, 1.5em);
+        margin: 0;
+        padding: 0 !important;
+        border: var(--lib-game-check-border-width, 2px) solid var(--lib-game-check-border, rgb(255 255 255 / 0.75));
+        border-radius: 50%;
+        background: var(--lib-game-check-bg, rgb(0 0 0 / 0.45));
+        cursor: pointer;
+        vertical-align: middle;
+        transition:
+            background-color var(--ui-motion-state, 0s),
+            border-color var(--ui-motion-state, 0s);
+
+        // The dot: the checked fill on the dark well, ringed in the same color.
+        // Sized off the box, not a percentage (see the tick in _game-check.scss).
+        &::before {
+            content: '';
+            width: calc(var(--lib-game-choice-box-size, 1.5em) * 0.5);
+            height: calc(var(--lib-game-choice-box-size, 1.5em) * 0.5);
+            border-radius: 50%;
+            transform: scale(0);
+            background: var(--lib-game-check-bg-checked, #ffd76a);
+        }
+
+        &:checked {
+            border-color: var(--lib-game-check-bg-checked, #ffd76a);
+
+            &::before {
+                transform: scale(1);
+            }
+        }
+
+        @media (hover: hover) {
+            &:hover:not(:disabled) {
+                background-color: var(--lib-game-check-hover-bg, var(--lib-game-btn-bg-hover, rgb(255 255 255 / 0.2)));
+            }
+        }
+
+        &:disabled {
+            cursor: not-allowed;
+        }
+
+        @media (forced-colors: active) {
+            appearance: auto;
+            -webkit-appearance: auto;
+        }
+    }
+
+    // In a row the row is the cursor (above); a bare input keeps the ring.
+    .lib-game-checkbox:not(.lib-game-choice__input):focus,
+    .lib-game-radio:not(.lib-game-choice__input):focus {
+        outline: var(--lib-game-ring-width, 2px) solid
+            var(--lib-game-ring-color, var(--lib-game-btn-focus-ring, currentColor)) !important;
+        outline-offset: 2px !important;
+
+        @media (forced-colors: active) {
+            outline-color: Highlight !important;
+        }
+    }
+
+    .lib-game-choice__input:focus {
+        outline: none;
+    }
+
+    // The row already dims a disabled input; once is enough.
+    .lib-game-choice__input:disabled {
+        opacity: 1;
+    }
+}

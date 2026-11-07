@@ -18,6 +18,7 @@
 @use '../components/game-button' as game-button;
 @use '../components/game-states' as game-states;
 @use '../components/game-range' as game-range;
+@use '../components/game-choice' as game-choice;
 // Opt-in, app-wide game focus ring: `@include theme.game-focus-ring()`.
 @forward '../components/game-focus' show game-focus-ring, game-focus-roles;
 // Opt-in, app-wide game scrollbars and checkboxes (they restyle every
@@ -486,6 +487,7 @@
     @include game-button.game-button-component();
     @include game-states.game-states-component();
     @include game-range.game-range-component();
+    @include game-choice.game-choice-component();
 }
 
 // ==========================================
