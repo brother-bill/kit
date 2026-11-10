@@ -1,0 +1,35 @@
+// Fade-and-rise for `[libReveal]`. A directive can't ship CSS via styleUrl,
+// so these rules are exposed as a mixin and emitted globally by
+// `styles/_components.scss` → `components()`, which every look emits.
+//
+// Everything reads the motion tokens, so every opt-out (the OS setting,
+// `.ui-motion-reduced` on the app, `data-ui-motion="reduced"` on a subtree)
+// collapses the reveal without a media query here: the duration drops to
+// 1ms, the stagger delay to 0 and the travel to nothing.
+//
+// Custom properties a consumer may set on the element or any ancestor:
+//   --lib-reveal-duration  how long the reveal takes
+//                          (--ui-motion-duration-deliberate). Derive it from
+//                          a token — `calc(var(--ui-motion-duration-deliberate)
+//                          * 2)` — so reduced motion still collapses it.
+//   --lib-reveal-easing    its curve (--ui-motion-ease-enter)
+//   --lib-reveal-distance  how far it rises (28px)
+// Written by the directive, never by a consumer:
+//   --lib-reveal-delay     the stagger, from the `libReveal` input
+
+@mixin reveal-component-theme() {
+    .lib-reveal {
+        transition:
+            opacity var(--lib-reveal-duration, var(--ui-motion-duration-deliberate))
+                var(--lib-reveal-easing, var(--ui-motion-ease-enter))
+                calc(var(--lib-reveal-delay, 0ms) * var(--ui-motion-stagger, 1)),
+            transform var(--lib-reveal-duration, var(--ui-motion-duration-deliberate))
+                var(--lib-reveal-easing, var(--ui-motion-ease-enter))
+                calc(var(--lib-reveal-delay, 0ms) * var(--ui-motion-stagger, 1));
+    }
+
+    .lib-reveal:not(.lib-reveal--in) {
+        opacity: 0;
+        transform: translateY(calc(var(--lib-reveal-distance, 28px) * var(--ui-motion-shift, 1)));
+    }
+}

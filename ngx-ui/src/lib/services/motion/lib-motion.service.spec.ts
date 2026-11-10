@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { LIB_MOTION_REDUCED_CLASS, LibMotionService } from './lib-motion.service';
+import { reducedMotion } from './reduced-motion';
 
 /**
  * jsdom has no layout engine and does not resolve custom properties inherited
@@ -17,6 +18,7 @@ describe('LibMotionService', () => {
     });
 
     afterEach(() => {
+        reducedMotion.setOverride(undefined);
         root.removeAttribute('style');
         root.classList.remove(LIB_MOTION_REDUCED_CLASS);
         document.body.innerHTML = '';
@@ -115,5 +117,118 @@ describe('LibMotionService', () => {
         svc.animate(el, [{ opacity: 0 }], { duration: 600 });
 
         expect(seen).toBe(600);
+    });
+
+    describe('and the framework-free reducedMotion store', () => {
+        it('pushes the app-level opt-out into the store, so canvas code sees it', () => {
+            const svc = TestBed.inject(LibMotionService);
+            TestBed.tick();
+            expect(reducedMotion.get()).toBe(false);
+
+            svc.disabled.set(true);
+            TestBed.tick();
+            expect(reducedMotion.get()).toBe(true);
+
+            svc.disabled.set(false);
+            TestBed.tick();
+            expect(reducedMotion.get()).toBe(false);
+            expect(reducedMotion.override()).toBeUndefined();
+        });
+
+        it('turns enabled() off, and puts the class on, for an override set outside Angular', () => {
+            const svc = TestBed.inject(LibMotionService);
+            TestBed.tick();
+
+            reducedMotion.setOverride(true);
+            TestBed.tick();
+            expect(svc.enabled()).toBe(false);
+            expect(root.classList.contains(LIB_MOTION_REDUCED_CLASS)).toBe(true);
+
+            reducedMotion.setOverride(undefined);
+            TestBed.tick();
+            expect(svc.enabled()).toBe(true);
+            expect(root.classList.contains(LIB_MOTION_REDUCED_CLASS)).toBe(false);
+        });
+
+        it('honours an explicit "motion on" override against the OS, and leaves prefersReduced as the OS answer', () => {
+            const original = window.matchMedia;
+            window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+                matches: true,
+                media: query,
+                addEventListener: vi.fn(),
+                removeEventListener: vi.fn(),
+            })) as unknown as typeof window.matchMedia;
+            try {
+                const svc = TestBed.inject(LibMotionService);
+                expect(svc.enabled()).toBe(false);
+
+                reducedMotion.setOverride(false);
+                expect(svc.enabled()).toBe(true);
+                expect(svc.prefersReduced()).toBe(true);
+            } finally {
+                window.matchMedia = original;
+            }
+        });
+
+        it('does not clear an override it did not set', () => {
+            reducedMotion.setOverride(true);
+            const svc = TestBed.inject(LibMotionService);
+            TestBed.tick();
+
+            svc.disabled.set(true);
+            TestBed.tick();
+            svc.disabled.set(false);
+            TestBed.tick();
+
+            expect(reducedMotion.override()).toBe(true);
+        });
+
+        it('does not re-assert its opt-out over a later explicit choice', () => {
+            const svc = TestBed.inject(LibMotionService);
+            svc.disabled.set(true);
+            TestBed.tick();
+
+            reducedMotion.setOverride(false);
+            TestBed.tick();
+
+            expect(reducedMotion.override()).toBe(false);
+        });
+
+        it('releases its own override when the injector is destroyed', () => {
+            const svc = TestBed.inject(LibMotionService);
+            svc.disabled.set(true);
+            TestBed.tick();
+            expect(reducedMotion.get()).toBe(true);
+
+            TestBed.resetTestingModule();
+
+            expect(reducedMotion.override()).toBeUndefined();
+        });
+
+        it('tracks the OS setting live through the store', () => {
+            const listeners = new Set<() => void>();
+            const state = { matches: false };
+            const original = window.matchMedia;
+            window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+                get matches() {
+                    return state.matches;
+                },
+                media: query,
+                addEventListener: (_: string, l: () => void) => listeners.add(l),
+                removeEventListener: (_: string, l: () => void) => listeners.delete(l),
+            })) as unknown as typeof window.matchMedia;
+            try {
+                const svc = TestBed.inject(LibMotionService);
+                expect(svc.enabled()).toBe(true);
+
+                state.matches = true;
+                for (const l of listeners) l();
+
+                expect(svc.prefersReduced()).toBe(true);
+                expect(svc.enabled()).toBe(false);
+            } finally {
+                window.matchMedia = original;
+            }
+        });
     });
 });

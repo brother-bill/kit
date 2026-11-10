@@ -15,6 +15,9 @@
 // And for `[libStackedSections]` / `[libStackedSection]`.
 @use '../components/base/lib-stacked-sections/lib-stacked-sections.directive' as lib-stacked-sections;
 
+// And for `[libReveal]`.
+@use '../directives/lib-reveal.directive' as lib-reveal;
+
 // Finance pattern transaction-cell wrappers. Forwarded so consumers that
 // don't emit the full components() layer (e.g. the marketing site) can
 // `@include ui.finance-cells-theme()` on its own.
@@ -630,6 +633,7 @@
 // ==========================================
 @mixin components() {
     @include button-theme();
+    @include lib-reveal.reveal-component-theme();
     @include lib-disclosure.disclosure-component-theme();
     @include lib-stacked-sections.stacked-sections-component-theme();
     @include sidenav-theme();

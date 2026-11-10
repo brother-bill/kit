@@ -1,13 +1,17 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
+    DestroyRef,
     Injectable,
+    PLATFORM_ID,
     computed,
     effect,
     inject,
     signal,
+    untracked,
     type Signal,
     type WritableSignal,
 } from '@angular/core';
+import { reducedMotion } from './reduced-motion';
 
 /**
  * Duration tokens, by the job they do. Mirrors `--ui-motion-duration-*` in
@@ -62,6 +66,10 @@ export const LIB_MOTION_REDUCED_CLASS = 'ui-motion-reduced';
  * `animate()` still runs when motion is reduced — at 1ms, so the element lands
  * in its final state and `finished` still resolves. Code that awaits an
  * animation must not hang for the users who asked for less motion.
+ *
+ * The state behind {@link enabled} is the framework-free {@link reducedMotion}
+ * store, so canvas code (Phaser, three.js) that reads `reducedMotion.get()`
+ * and templates that read `enabled()` never disagree.
  */
 @Injectable({ providedIn: 'root' })
 export class LibMotionService {
@@ -77,41 +85,85 @@ export class LibMotionService {
     /**
      * App-level opt-out, for a settings toggle of your own. Setting this also
      * puts {@link LIB_MOTION_REDUCED_CLASS} on the document element, so CSS
-     * transitions honor it too — one switch, both worlds.
+     * transitions honor it too — one switch, both worlds — and sets the
+     * {@link reducedMotion} store's override, so code outside Angular honors
+     * it as well.
      *
      * It cannot switch motion back *on* against the user's OS preference, and
-     * that asymmetry is deliberate.
+     * that asymmetry is deliberate. (An app that must, such as a game with its
+     * own "animations" setting, calls `reducedMotion.setOverride(false)`; the
+     * choice is then explicitly its own.)
      */
     readonly disabled: WritableSignal<boolean> = signal(false);
 
     /** `true` when animation should actually play. */
     readonly enabled: Signal<boolean>;
 
+    /** Mirror of the store's override, so `enabled` stays a pure computed. */
+    private readonly override = signal(reducedMotion.override());
+
     constructor() {
-        // Guarded on the function, not on `view`: jsdom and some SSR shims
-        // provide a window object without matchMedia.
-        const query =
-            typeof this.view?.matchMedia === 'function'
-                ? this.view.matchMedia('(prefers-reduced-motion: reduce)')
-                : null;
+        const prefersReduced = signal(reducedMotion.system());
+        this.prefersReduced = prefersReduced.asReadonly();
 
-        if (query) {
-            const reduced = signal(query.matches);
-            query.addEventListener('change', event => reduced.set(event.matches));
-            this.prefersReduced = reduced.asReadonly();
-        } else {
-            // SSR, or a test environment without matchMedia. Assume the user has
-            // no preference; the client picks up the real answer on hydration.
-            this.prefersReduced = signal(false).asReadonly();
-        }
+        // One subscription carries both inputs: the OS media query (live) and
+        // an override set from anywhere, Angular or not. On SSR, or a test
+        // environment without matchMedia, the OS answer is "no preference";
+        // the client picks up the real one on hydration.
+        const unsubscribe = reducedMotion.subscribe(() => {
+            prefersReduced.set(reducedMotion.system());
+            this.override.set(reducedMotion.override());
+        });
 
-        this.enabled = computed(() => !this.prefersReduced() && !this.disabled());
+        // `disabled` is read here directly, not only through the store, so
+        // `disabled.set(true)` is visible to the very next `enabled()` call
+        // without waiting for the effect below to flush.
+        this.enabled = computed(
+            () => !this.disabled() && !(this.override() ?? this.prefersReduced()),
+        );
+
+        // `disabled` → store. Only in the browser: the store is module state,
+        // and on a server that would leak one request's opt-out into the next.
+        // The service clears only an override it set itself, so it never
+        // undoes a choice another caller made through the store.
+        let ownsOverride = false;
+        let lastOff = false;
+        const syncStore = isPlatformBrowser(inject(PLATFORM_ID));
+        const release = () => {
+            if (ownsOverride && reducedMotion.override() === true) {
+                reducedMotion.setOverride(undefined);
+            }
+            ownsOverride = false;
+        };
 
         effect(() => {
-            this.document.documentElement.classList.toggle(
-                LIB_MOTION_REDUCED_CLASS,
-                this.disabled(),
-            );
+            const off = this.disabled();
+            // Tracked so an override set from outside Angular (a game's own
+            // setting) reaches the CSS half too.
+            this.override();
+            untracked(() => {
+                // Only on a change of `disabled` itself: re-asserting it on every
+                // run would overwrite a later explicit choice made elsewhere.
+                if (syncStore && off !== lastOff) {
+                    lastOff = off;
+                    if (off && reducedMotion.override() !== true) {
+                        reducedMotion.setOverride(true);
+                        ownsOverride = true;
+                    } else if (!off) {
+                        release();
+                    }
+                }
+                // Read after the sync above, so one run lands the final state.
+                this.document.documentElement.classList.toggle(
+                    LIB_MOTION_REDUCED_CLASS,
+                    off || reducedMotion.override() === true,
+                );
+            });
+        });
+
+        inject(DestroyRef).onDestroy(() => {
+            unsubscribe();
+            release();
         });
     }
 

@@ -22,6 +22,7 @@ export * from './lib/components/base/lib-button';
 export * from './lib/directives/lib-interactive.directive';
 export * from './lib/a11y/lib-key-activation';
 export * from './lib/directives/lib-roving-toolbar.directive';
+export * from './lib/directives/lib-reveal.directive';
 
 // ========================================
 // Clipboard: a copy control and a function for stores
@@ -116,6 +117,7 @@ export * from './lib/storage/persisted-signal';
 // ========================================
 export * from './lib/services/breakpoint/breakpoint.service';
 export * from './lib/services/motion/lib-motion.service';
+export * from './lib/services/motion/reduced-motion';
 export * from './lib/services/ui-scale/lib-ui-scale.service';
 export * from './lib/services/ui-scale/ui-scale-curve';
 export * from './lib/services/responsive-dialog/responsive-dialog.service';
