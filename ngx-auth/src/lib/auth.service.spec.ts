@@ -287,13 +287,35 @@ describe('AuthService restoration', () => {
                 vi.advanceTimersByTime(120_000);
                 expect(h.requests).toHaveLength(requestCount);
                 expect(h.snapshots).toEqual(previousSnapshots);
-                expect(localStorage.getItem('accessToken')).toBe(
-                    action === 'superseded' ? 'new-access' : null,
-                );
+                expect(localStorage.length).toBe(0);
             },
         );
     });
 
+    it('keeps the tokens of an ID-token sign-in out of web storage', async () => {
+        const h = harness();
+        await h.auth.initAuth();
+        await h.auth.signInWithIdToken('id');
+        h.requests[1].next(USER);
+        expect(h.authenticateWithGoogleIdToken).toHaveBeenCalledExactlyOnceWith({
+            googleIdTokenRequest: { idToken: 'id' },
+        });
+        expect(h.snapshots.at(-1)).toEqual({ isSignedIn: true, user: USER });
+        // The session is the httpOnly cookies the API set; the body's copies
+        // of the tokens are discarded.
+        expect(localStorage.length).toBe(0);
+        expect(sessionStorage.length).toBe(0);
+    });
+    it('refreshes through the session cookies, sending no token in the body', () => {
+        const h = harness();
+        const refreshToken = vi.fn(() => of({}));
+        (TestBed.inject(GeneratedAuthService) as unknown as Record<string, unknown>)[
+            'refreshToken'
+        ] = refreshToken;
+        localStorage.setItem('refreshToken', 'left-over');
+        h.auth.refreshToken().subscribe();
+        expect(refreshToken).toHaveBeenCalledExactlyOnceWith({});
+    });
     it('drops a superseded response', async () => {
         const h = harness();
         await h.auth.initAuth();

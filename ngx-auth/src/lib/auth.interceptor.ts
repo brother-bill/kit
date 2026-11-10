@@ -1,14 +1,16 @@
-// libs/ngx-auth/src/lib/interceptors/auth.interceptor.ts
 import type { HttpInterceptorFn } from '@angular/common/http';
 import { HttpErrorResponse } from '@angular/common/http';
-import { inject } from '@angular/core';
+import { DOCUMENT, inject } from '@angular/core';
+import { catchError, switchMap, throwError } from 'rxjs';
+import { isApiRequest } from './api-request';
 import { AuthService } from './auth.service';
 import { AUTH_CONFIG } from './auth-config.token';
-import { catchError, switchMap, throwError } from 'rxjs';
 
 /**
- * Sends credentials, and answers a 401 by refreshing the session once and
- * retrying the request.
+ * For requests to the API at `AuthConfig.apiBaseUrl`: sends credentials, and
+ * answers a 401 by refreshing the session once and retrying the request.
+ * Every other request (a third-party service, a CDN, a static asset on
+ * another origin) passes through untouched: no credentials, no refresh.
  *
  * It never navigates. When the refresh itself is refused, the session is
  * over: {@link AuthService.expireSession} clears it and the refusal goes
@@ -18,24 +20,16 @@ import { catchError, switchMap, throwError } from 'rxjs';
  * expires says so through `AuthConfig.onSessionExpired`.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-    const authService = inject(AuthService);
     const authConfig = inject(AUTH_CONFIG);
+    const documentBase = inject(DOCUMENT, { optional: true })?.baseURI;
+    if (!isApiRequest(req.url, authConfig.apiBaseUrl, documentBase)) return next(req);
 
-    let authReq = req.clone({ withCredentials: true });
-
-    // In bearer mode, attach stored access token as Authorization header
-    if (authConfig.tokenMode === 'bearer') {
-        const token = localStorage.getItem('accessToken');
-        if (token) {
-            authReq = req.clone({
-                setHeaders: { Authorization: `Bearer ${token}` },
-            });
-        }
-    }
+    const authService = inject(AuthService);
+    const authReq = req.clone({ withCredentials: true });
 
     return next(authReq).pipe(
-        catchError((error: HttpErrorResponse) => {
-            // If 401 and not a refresh request, try to refresh token
+        catchError((error: unknown) => {
+            // A 401 outside the refresh endpoint: refresh once, then retry.
             if (
                 error instanceof HttpErrorResponse &&
                 error.status === 401 &&
@@ -51,19 +45,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
                         }
                         return throwError(() => refreshError);
                     }),
-                    switchMap(() => {
-                        // Retry the original request with new token
-                        let retryReq = authReq;
-                        if (authConfig.tokenMode === 'bearer') {
-                            const newToken = localStorage.getItem('accessToken');
-                            if (newToken) {
-                                retryReq = req.clone({
-                                    setHeaders: { Authorization: `Bearer ${newToken}` },
-                                });
-                            }
-                        }
-                        return next(retryReq);
-                    }),
+                    switchMap(() => next(authReq)),
                 );
             }
             return throwError(() => error);

@@ -78,7 +78,6 @@ describe('a refused session refresh', () => {
         TestBed.inject(HttpTestingController).verify();
         TestBed.inject(AuthService).ngOnDestroy();
         TestBed.resetTestingModule();
-        localStorage.clear();
     });
 
     it('leaves a logged-out visitor on the public page they loaded', async () => {
@@ -164,16 +163,6 @@ describe('a refused session refresh', () => {
             await expireOn(h, url);
 
             expect(h.router.url).toBe(end);
-        });
-
-        it('clears bearer credentials', async () => {
-            localStorage.setItem('accessToken', 'access');
-            localStorage.setItem('refreshToken', 'refresh');
-            const h = setup({ tokenMode: 'bearer' });
-            await expireOn(h, '/account');
-
-            expect(localStorage.getItem('accessToken')).toBeNull();
-            expect(localStorage.getItem('refreshToken')).toBeNull();
         });
     });
 

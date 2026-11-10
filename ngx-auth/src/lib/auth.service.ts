@@ -168,17 +168,6 @@ export class AuthService implements OnDestroy {
         }
     }
 
-    /**
-     * Get the current access token
-     * Note: This is stored in httpOnly cookie, so we can't access it directly
-     * For SSE, we'll need to use a different approach
-     */
-    getAccessToken(): string | null {
-        throw new Error(
-            'Access token not available in httpOnly cookie mode. Use SSE token instead.',
-        );
-    }
-
     private cancelRestore(): void {
         this.restoreVersion++;
         this.clearRetryTimer();
@@ -270,29 +259,17 @@ export class AuthService implements OnDestroy {
         }, 10 * 60 * 1000);
     }
 
+    /**
+     * Renews the session cookies. The refresh token travels as an httpOnly
+     * cookie, so the request carries no body credential.
+     */
     public refreshToken(): Observable<unknown> {
-        if (this.authConfig.tokenMode === 'bearer') {
-            const refreshToken = localStorage.getItem('refreshToken');
-            if (!refreshToken) {
-                return of(null);
-            }
-            return this.generatedAuthService
-                .refreshToken({ refreshTokenRequest: { refreshToken } })
-                .pipe(
-                    tap(tokens => {
-                        if (tokens.accessToken) {
-                            localStorage.setItem('accessToken', tokens.accessToken);
-                            localStorage.setItem('refreshToken', tokens.refreshToken);
-                        }
-                    }),
-                );
-        }
         return this.generatedAuthService.refreshToken({});
     }
 
     /**
      * Drops a session the server has refused to refresh: the interceptor calls
-     * this when `/auth/refresh` answers 401. Stored credentials go, and a
+     * this when `/auth/refresh` answers 401. The SSE token goes, and a
      * signed-in user is published as signed out, then handed to
      * `AuthConfig.onSessionExpired`. Never navigates by itself.
      *
@@ -304,10 +281,6 @@ export class AuthService implements OnDestroy {
         if (this.destroyed) return;
         this.sseToken = null;
         this.sseTokenExpiry = null;
-        if (this.authConfig.tokenMode === 'bearer') {
-            localStorage.removeItem('accessToken');
-            localStorage.removeItem('refreshToken');
-        }
         if (!this.isSignedInSubject.value || this.isRestoringSession$.value) return;
 
         this.cancelRestore();
@@ -398,11 +371,17 @@ export class AuthService implements OnDestroy {
         this.injector.get(AUTH_BROWSER_REDIRECT)(`${path}?${params.toString()}`);
     }
 
+    /**
+     * Signs in with a Google ID token. The API answers by setting the session
+     * cookies; the tokens it also returns in the body are deliberately
+     * discarded, never stored where script can read them. Then the session
+     * is restored from those cookies.
+     */
     async signInWithIdToken(idToken: string): Promise<void> {
         this.cancelRestore();
         this.isRestoringSession$.next(true);
         const version = this.restoreVersion;
-        const tokens = await firstValueFrom(
+        await firstValueFrom(
             this.generatedAuthService.authenticateWithGoogleIdToken({
                 googleIdTokenRequest: { idToken },
             }),
@@ -413,8 +392,6 @@ export class AuthService implements OnDestroy {
             throw error;
         });
         if (this.destroyed || version !== this.restoreVersion) return;
-        localStorage.setItem('accessToken', tokens.accessToken);
-        localStorage.setItem('refreshToken', tokens.refreshToken);
         this.checkAuthStatus();
     }
 
@@ -430,12 +407,6 @@ export class AuthService implements OnDestroy {
             // Clear SSE token
             this.sseToken = null;
             this.sseTokenExpiry = null;
-
-            // Clear stored tokens (bearer mode)
-            if (this.authConfig.tokenMode === 'bearer') {
-                localStorage.removeItem('accessToken');
-                localStorage.removeItem('refreshToken');
-            }
 
             // Clear refresh timer
             if (this.tokenRefreshTimer) {

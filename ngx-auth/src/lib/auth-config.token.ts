@@ -1,8 +1,20 @@
 import { InjectionToken } from '@angular/core';
 
 export interface AuthConfig {
+    /**
+     * Where the API lives: an absolute URL (`https://api.example.com/api`) or a
+     * path on this origin (`/api`). {@link authInterceptor} acts only on
+     * requests under it; a request anywhere else goes out untouched, with no
+     * credentials and no refresh on 401.
+     */
     apiBaseUrl: string;
-    tokenMode?: 'cookie' | 'bearer';
+    /**
+     * @deprecated Ignored. Sessions are httpOnly cookies, the only mode there
+     * is; the token is never readable by script. Kept, narrowed to `'cookie'`,
+     * only so a config that still names it compiles. Remove it from your
+     * config.
+     */
+    tokenMode?: 'cookie';
     /**
      * Where {@link UnauthGuard} sends an already-signed-in user who lands on
      * an unauthenticated-only page (e.g. the marketing landing at `/`).
