@@ -24,6 +24,11 @@ export * from './lib/a11y/lib-key-activation';
 export * from './lib/directives/lib-roving-toolbar.directive';
 
 // ========================================
+// Clipboard: a copy control and a function for stores
+// ========================================
+export * from './lib/directives/lib-copy';
+
+// ========================================
 // Global-selector a11y directives (apply to every <a>)
 // ========================================
 export * from './lib/components/base/lib-external-link';
