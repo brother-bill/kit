@@ -10,11 +10,13 @@ import {
     Renderer2,
     RendererStyleFlags2,
 } from '@angular/core';
+import { LIB_STORAGE } from '../../../storage/lib-storage';
 
 /**
  * `[libResizable]` adds a horizontal resize handle to the host element. The host's
  * `width` is mutated as the user drags the handle, clamped to `[minWidth, maxWidth]`,
- * and persisted to `localStorage` under `storageKey` so it survives reloads.
+ * and persisted under `storageKey` ({@link LIB_STORAGE}: `localStorage` unless
+ * overridden) so it survives reloads.
  *
  * Implemented with native `pointerdown`/`pointermove`/`pointerup` listeners so the
  * directive doesn't pull `@angular/cdk/drag-drop` for a 30-line concern. SSR-safe via
@@ -59,7 +61,7 @@ export class LibResizableDirective {
     readonly maxWidth = input<number>(800);
 
     /**
-     * `localStorage` key where the user's chosen width is persisted. Pick a name
+     * Storage key ({@link LIB_STORAGE}) where the user's chosen width is persisted. Pick a name
      * unique to the panel — e.g. `'ttb.transactions.rightPanelWidth'`. Pass `''`
      * to skip persistence.
      */
@@ -85,6 +87,7 @@ export class LibResizableDirective {
     private readonly host = inject(ElementRef<HTMLElement>).nativeElement;
     private readonly renderer = inject(Renderer2);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly storage = inject(LIB_STORAGE);
 
     private handle?: HTMLElement;
     private startX = 0;
@@ -234,28 +237,21 @@ export class LibResizableDirective {
     private restoreWidth(): void {
         const key = this.storageKey();
         if (!key) return;
-        try {
-            const raw = localStorage.getItem(key);
-            if (raw == null) return;
-            const parsed = parseInt(raw, 10);
-            if (Number.isNaN(parsed)) return;
-            this.applyWidth(this.clamp(parsed));
-        } catch {
-            /* localStorage unavailable (private mode / SSR) — ignore */
-        }
+        // LIB_STORAGE never throws: blocked storage reads as nothing saved.
+        const raw = this.storage.getItem(key);
+        if (raw == null) return;
+        const parsed = parseInt(raw, 10);
+        if (Number.isNaN(parsed)) return;
+        this.applyWidth(this.clamp(parsed));
     }
 
     private persistWidth(): void {
         const key = this.storageKey();
         if (!key) return;
-        try {
-            // Clamp before persisting so a degenerate measurement (e.g. host
-            // briefly off-screen, layout-less test environment) can't poison the
-            // saved value to something below `minWidth` on reload.
-            const width = this.clamp(this.host.getBoundingClientRect().width);
-            localStorage.setItem(key, String(width));
-        } catch {
-            /* ignore */
-        }
+        // Clamp before persisting so a degenerate measurement (e.g. host
+        // briefly off-screen, layout-less test environment) can't poison the
+        // saved value to something below `minWidth` on reload.
+        const width = this.clamp(this.host.getBoundingClientRect().width);
+        this.storage.setItem(key, String(width));
     }
 }

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { LibResizableDirective } from './lib-resizable.directive';
+import { LIB_STORAGE, LibMemoryStorage, safeLocalStorage } from '../../../storage/lib-storage';
 
 @Component({
     standalone: true,
@@ -154,5 +155,59 @@ describe('LibResizableDirective', () => {
         expect(persisted).not.toBeNull();
         // Persisted value is at least the minWidth.
         expect(parseInt(persisted!, 10)).toBeGreaterThanOrEqual(200);
+    });
+
+    it('restores from and persists to LIB_STORAGE when it is overridden', async () => {
+        const storage = new LibMemoryStorage();
+        storage.setItem(STORAGE_KEY, '420');
+        TestBed.configureTestingModule({
+            imports: [HostComponent],
+            providers: [{ provide: LIB_STORAGE, useValue: storage }],
+        });
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.componentInstance.storageKey.set(STORAGE_KEY);
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        const host = fixture.nativeElement.querySelector('[data-host]') as HTMLElement;
+        expect(host.style.width).toBe('420px');
+
+        const handle = host.querySelector('.lib-resize-handle') as HTMLElement;
+        handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+        // jsdom lays nothing out: the nudge clamps up to minWidth.
+        expect(storage.getItem(STORAGE_KEY)).toBe('200');
+        expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    });
+
+    it('resizes for the session when reading localStorage throws', async () => {
+        const blocked = Object.defineProperty({}, 'localStorage', {
+            get() {
+                throw new DOMException('The operation is insecure.', 'SecurityError');
+            },
+        }) as Window;
+        TestBed.configureTestingModule({
+            imports: [HostComponent],
+            providers: [{ provide: LIB_STORAGE, useValue: safeLocalStorage(blocked) }],
+        });
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.componentInstance.storageKey.set(STORAGE_KEY);
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        const host = fixture.nativeElement.querySelector('[data-host]') as HTMLElement;
+        const handle = host.querySelector('.lib-resize-handle') as HTMLElement;
+        // A listener's throw does not escape dispatchEvent; it reaches window.onerror.
+        const errors: unknown[] = [];
+        const onError = (event: ErrorEvent) => errors.push(event.error);
+        window.addEventListener('error', onError);
+        try {
+            handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+        } finally {
+            window.removeEventListener('error', onError);
+        }
+
+        expect(errors).toEqual([]);
+        expect(host.style.width).toBe('200px');
+        expect(handle.getAttribute('aria-valuenow')).toBe('200');
     });
 });

@@ -2,9 +2,9 @@ import type { Decorator, Meta, StoryObj } from '@storybook/angular';
 import { applicationConfig, moduleMetadata } from '@storybook/angular';
 import {
     LIB_UI_SCALE_STORAGE_KEY,
-    LibUiScaleMemoryStorage,
     provideUiScale,
 } from '../../../services/ui-scale/lib-ui-scale.service';
+import { LibMemoryStorage } from '../../../storage/lib-storage';
 import { fluidUiScale } from '../../../services/ui-scale/ui-scale-curve';
 import { LibUiScaleControlComponent } from './lib-ui-scale-control.component';
 
@@ -25,7 +25,7 @@ const withUiScale: Decorator = (storyFn, context) => {
     const initial = (context.parameters['uiScalePreference'] as number | undefined) ?? 1;
     // A fresh storage per render: a preference a play function sets cannot
     // leak into the next story.
-    const storage = new LibUiScaleMemoryStorage();
+    const storage = new LibMemoryStorage();
     storage.setItem(LIB_UI_SCALE_STORAGE_KEY, String(initial));
     return applicationConfig({
         providers: [provideUiScale({ applyToDocument: false, storage })],

@@ -17,6 +17,7 @@ import {
     type WritableSignal,
 } from '@angular/core';
 import { SIGNAL } from '@angular/core/primitives/signals';
+import { LIB_STORAGE, LibMemoryStorage, type LibStorage } from '../../storage/lib-storage';
 import {
     UI_SCALE_PREFERENCE_DEFAULT,
     clampUiScalePreference,
@@ -37,44 +38,31 @@ export const LIB_UI_SCALE_STORAGE_KEY = 'lib-ui-scale';
 const FALLBACK_DEFAULT_FONT_PX = 16;
 
 /**
- * The slice of the Web Storage API the service uses, so a spec or a story can
- * hand it something in memory instead of the real `localStorage`.
+ * The storage the service persists the preference through: a
+ * {@link LibStorage}, by the name this service has always used.
  */
-export interface LibUiScaleStorage {
-    getItem(key: string): string | null;
-    setItem(key: string, value: string): void;
-}
+export type LibUiScaleStorage = LibStorage;
 
-/** Overrides the storage; unset, the service uses `window.localStorage`. */
+/**
+ * Overrides the storage for this service alone; unset, the service uses
+ * {@link LIB_STORAGE} (the document's `localStorage`, never throwing).
+ */
 export const LIB_UI_SCALE_STORAGE = new InjectionToken<LibUiScaleStorage>(
     'LIB_UI_SCALE_STORAGE',
 );
 
-/**
- * A {@link LibUiScaleStorage} that forgets on reload. For specs and stories,
- * where a preference set by one must not leak into the next, and nothing
- * should touch the real `localStorage`.
- */
-@Injectable()
-export class LibUiScaleMemoryStorage implements LibUiScaleStorage {
-    private readonly items = new Map<string, string>();
-
-    getItem(key: string): string | null {
-        return this.items.get(key) ?? null;
-    }
-
-    setItem(key: string, value: string): void {
-        this.items.set(key, value);
-    }
-}
+/** @deprecated Use {@link LibMemoryStorage}: the same class, under its shared name. */
+export const LibUiScaleMemoryStorage = LibMemoryStorage;
+/** @deprecated Use {@link LibMemoryStorage}: the same class, under its shared name. */
+export type LibUiScaleMemoryStorage = LibMemoryStorage;
 
 export interface LibUiScaleOptions {
     /** The storage key for the preference. Default {@link LIB_UI_SCALE_STORAGE_KEY}. */
     storageKey?: string;
     /**
      * Where the preference lives: an instance, or a class the injector
-     * constructs. Default: `window.localStorage`. Pass
-     * {@link LibUiScaleMemoryStorage} in specs and stories.
+     * constructs. Default: {@link LIB_STORAGE}. Pass
+     * {@link LibMemoryStorage} in specs and stories.
      */
     storage?: LibUiScaleStorage | Type<LibUiScaleStorage>;
     /**
@@ -271,16 +259,8 @@ export class LibUiScaleService {
         destroyRef.onDestroy(() => query?.removeEventListener('change', onChange));
     }
 
-    private resolveStorage(): LibUiScaleStorage | null {
-        const provided = inject(LIB_UI_SCALE_STORAGE, { optional: true });
-        if (provided) return provided;
-        try {
-            // Reading `localStorage` itself throws in a sandboxed iframe or
-            // with cookies blocked; that is "no storage", not an error.
-            return this.view?.localStorage ?? null;
-        } catch {
-            return null;
-        }
+    private resolveStorage(): LibUiScaleStorage {
+        return inject(LIB_UI_SCALE_STORAGE, { optional: true }) ?? inject(LIB_STORAGE);
     }
 
     private readPreference(): number {

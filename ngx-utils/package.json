@@ -15,6 +15,7 @@
         "@angular/core": "^21.0.0",
         "@singularity/contracts": "workspace:*",
         "@singularity/ngx-auth": "workspace:*",
+        "@singularity/ngx-ui": "workspace:*",
         "rxjs": "^7.8.0",
         "@ngx-translate/core": "^16.0.0",
         "@ngrx/signals": "^21.0.0",
@@ -24,6 +25,7 @@
     "sideEffects": false,
     "devDependencies": {
         "@angular/common": "catalog:",
-        "@angular/core": "catalog:"
+        "@angular/core": "catalog:",
+        "@singularity/ngx-ui": "workspace:*"
     }
 }

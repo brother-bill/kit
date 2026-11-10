@@ -11,9 +11,9 @@ import type {
 } from '../lib-gamepad.types';
 import { LibGamepadButton, LibGamepadInputDevice } from '../lib-gamepad.types';
 import type { LibGamepadBindingsOptions } from './lib-gamepad-bindings.service';
+import { LIB_STORAGE, LibMemoryStorage } from '../../../storage/lib-storage';
 import {
     LIB_GAMEPAD_BINDINGS_STORAGE_KEY,
-    LibGamepadBindingsMemoryStorage,
     LibGamepadBindingsService,
     provideLibGamepadBindings,
 } from './lib-gamepad-bindings.service';
@@ -84,7 +84,7 @@ const tap = (k: string) => [key('keydown', k), key('keyup', k)] as const;
 const keyInput = (k: string): LibGamepadInput => ({ kind: 'key', key: k });
 const buttonInput = (button: number): LibGamepadInput => ({ kind: 'button', button });
 
-let storage: LibGamepadBindingsMemoryStorage;
+let storage: LibMemoryStorage;
 
 /** Timers and the clock; animation frames stay the spec's own (`padState`). */
 const useFakeTimers = () =>
@@ -120,7 +120,7 @@ function saved(key = LIB_GAMEPAD_BINDINGS_STORAGE_KEY): unknown {
 }
 
 beforeEach(() => {
-    storage = new LibGamepadBindingsMemoryStorage();
+    storage = new LibMemoryStorage();
     pads = [];
     queued.clear();
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
@@ -535,6 +535,19 @@ describe('LibGamepadBindingsService — saving', () => {
         expect(bindings.binding('jump')).toEqual(DEFAULTS['jump']);
         bindings.bind('jump', keyInput('k'));
         expect(saved()).toEqual({ v: 1, actions: { jump: { keyboard: ['k'] } } });
+    });
+
+    it('saves through LIB_STORAGE when no storage option is given', () => {
+        const shared = new LibMemoryStorage();
+        const { bindings } = setup({ storage: undefined }, [
+            { provide: LIB_STORAGE, useValue: shared },
+        ]);
+        bindings.bind('jump', keyInput('k'));
+        expect(JSON.parse(shared.getItem(LIB_GAMEPAD_BINDINGS_STORAGE_KEY)!)).toEqual({
+            v: 1,
+            actions: { jump: { keyboard: ['k'] } },
+        });
+        expect(storage.getItem(LIB_GAMEPAD_BINDINGS_STORAGE_KEY)).toBeNull();
     });
 
     it('survives storage that throws', () => {

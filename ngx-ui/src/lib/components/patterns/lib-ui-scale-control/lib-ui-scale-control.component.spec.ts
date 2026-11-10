@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-    LibUiScaleMemoryStorage,
     LibUiScaleService,
     provideUiScale,
 } from '../../../services/ui-scale/lib-ui-scale.service';
+import { LibMemoryStorage } from '../../../storage/lib-storage';
 import { LibUiScaleControlComponent } from './lib-ui-scale-control.component';
 
 function setViewportWidth(width: number): void {
@@ -30,7 +30,7 @@ describe('LibUiScaleControlComponent', () => {
     const make = (inputs: Record<string, unknown> = {}) => {
         TestBed.configureTestingModule({
             imports: [LibUiScaleControlComponent],
-            providers: [provideUiScale({ applyToDocument: false, storage: LibUiScaleMemoryStorage })],
+            providers: [provideUiScale({ applyToDocument: false, storage: LibMemoryStorage })],
         });
         const fixture = TestBed.createComponent(LibUiScaleControlComponent);
         for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);

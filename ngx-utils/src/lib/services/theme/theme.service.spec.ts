@@ -1,11 +1,14 @@
 import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { LIB_STORAGE, LibMemoryStorage } from '@singularity/ngx-ui';
 import {
     ThemeService,
     ThemeMode,
     ThemeLook,
     ThemeContrast,
+    THEME_CONTRAST_KEY,
+    THEME_LOOK_KEY,
     THEME_MODE_KEY,
 } from './theme.service';
 
@@ -230,6 +233,73 @@ describe('ThemeService', () => {
             expect(classes.contains('dark')).toBe(true);
             expect(classes.contains('look-retro')).toBe(true);
             expect(classes.contains('contrast-high')).toBe(true);
+        });
+    });
+
+    // Audit LIB-11: with site data blocked (or in a sandboxed iframe) merely
+    // reading `window.localStorage` throws a SecurityError. The service runs
+    // during bootstrap, so a throw here took the whole app down.
+    describe('with site data blocked (reading localStorage throws)', () => {
+        let original: PropertyDescriptor | undefined;
+
+        beforeEach(() => {
+            original = Object.getOwnPropertyDescriptor(window, 'localStorage');
+            Object.defineProperty(window, 'localStorage', {
+                configurable: true,
+                get() {
+                    throw new DOMException('The operation is insecure.', 'SecurityError');
+                },
+            });
+        });
+
+        afterEach(() => {
+            if (original) Object.defineProperty(window, 'localStorage', original);
+            else delete (window as { localStorage?: Storage }).localStorage;
+        });
+
+        it('constructs and inits on the defaults instead of throwing', () => {
+            expect(() => window.localStorage).toThrow();
+            darkQuery.matches = true;
+
+            const service = createService();
+
+            expect(service.mode()).toBe(ThemeMode.SYSTEM);
+            expect(service.look()).toBe(ThemeLook.MATERIAL);
+            expect(service.contrast()).toBe(ThemeContrast.STANDARD);
+            expect(document.documentElement.classList.contains('dark')).toBe(true);
+        });
+
+        it('still applies a change for the session, unsaved', () => {
+            const service = createService();
+
+            expect(() => service.setMode(ThemeMode.DARK)).not.toThrow();
+            service.setLook(ThemeLook.RETRO);
+
+            expect(service.mode()).toBe(ThemeMode.DARK);
+            expect(document.documentElement.classList.contains('dark')).toBe(true);
+            expect(document.documentElement.classList.contains('look-retro')).toBe(true);
+        });
+    });
+
+    describe('LIB_STORAGE', () => {
+        it('reads and writes the preference through an injected storage, as raw strings', () => {
+            // Raw, not JSON: tt-marketing's pre-paint script reads the mode key as-is.
+            const storage = new LibMemoryStorage();
+            storage.setItem(THEME_MODE_KEY, 'dark');
+            storage.setItem(THEME_LOOK_KEY, 'retro');
+            TestBed.configureTestingModule({
+                providers: [{ provide: LIB_STORAGE, useValue: storage }],
+            });
+
+            const service = createService();
+            expect(service.mode()).toBe(ThemeMode.DARK);
+            expect(service.look()).toBe(ThemeLook.RETRO);
+
+            service.setContrast(ThemeContrast.HIGH);
+            expect(storage.getItem(THEME_MODE_KEY)).toBe('dark');
+            expect(storage.getItem(THEME_LOOK_KEY)).toBe('retro');
+            expect(storage.getItem(THEME_CONTRAST_KEY)).toBe('high');
+            expect(localStorage.getItem(THEME_MODE_KEY)).toBeNull();
         });
     });
 

@@ -1,5 +1,4 @@
 import {
-    DOCUMENT,
     DestroyRef,
     Injectable,
     InjectionToken,
@@ -14,6 +13,7 @@ import {
     type Type,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { LIB_STORAGE, LibMemoryStorage, type LibStorage } from '../../../storage/lib-storage';
 import { LibGamepadService } from '../lib-gamepad.service';
 import type {
     LibGamepadActionMapping,
@@ -29,32 +29,23 @@ export const LIB_GAMEPAD_BINDINGS_STORAGE_KEY = 'lib-gamepad-bindings';
 export const LIB_GAMEPAD_BINDINGS_VERSION = 1;
 
 /**
- * The slice of the Web Storage API the service uses, so a spec or a story can
- * hand it something in memory instead of the real `localStorage`.
+ * The storage the service saves the overrides through: a
+ * {@link LibStorage}, by the name this service has always used.
  */
-export interface LibGamepadBindingsStorage {
-    getItem(key: string): string | null;
-    setItem(key: string, value: string): void;
-}
+export type LibGamepadBindingsStorage = LibStorage;
 
-/** Overrides the storage; unset, the service uses `window.localStorage`. */
+/**
+ * Overrides the storage for this service alone; unset, the service uses
+ * {@link LIB_STORAGE} (the document's `localStorage`, never throwing).
+ */
 export const LIB_GAMEPAD_BINDINGS_STORAGE = new InjectionToken<LibGamepadBindingsStorage>(
     'LIB_GAMEPAD_BINDINGS_STORAGE',
 );
 
-/** A {@link LibGamepadBindingsStorage} that forgets on reload, for specs and stories. */
-@Injectable()
-export class LibGamepadBindingsMemoryStorage implements LibGamepadBindingsStorage {
-    private readonly items = new Map<string, string>();
-
-    getItem(key: string): string | null {
-        return this.items.get(key) ?? null;
-    }
-
-    setItem(key: string, value: string): void {
-        this.items.set(key, value);
-    }
-}
+/** @deprecated Use {@link LibMemoryStorage}: the same class, under its shared name. */
+export const LibGamepadBindingsMemoryStorage = LibMemoryStorage;
+/** @deprecated Use {@link LibMemoryStorage}: the same class, under its shared name. */
+export type LibGamepadBindingsMemoryStorage = LibMemoryStorage;
 
 export interface LibGamepadBindingsOptions {
     /** Every remappable action's shipped bindings. An action not listed here cannot be remapped. */
@@ -69,8 +60,8 @@ export interface LibGamepadBindingsOptions {
     storageKey?: string;
     /**
      * Where the overrides live: an instance, or a class the injector
-     * constructs. Default: `window.localStorage`. Pass
-     * {@link LibGamepadBindingsMemoryStorage} in specs and stories.
+     * constructs. Default: {@link LIB_STORAGE}. Pass
+     * {@link LibMemoryStorage} in specs and stories.
      */
     storage?: LibGamepadBindingsStorage | Type<LibGamepadBindingsStorage>;
 }
@@ -160,7 +151,6 @@ const NO_OVERRIDE: LibGamepadBindingOverride = {};
 @Injectable({ providedIn: 'root' })
 export class LibGamepadBindingsService {
     private readonly gamepad = inject(LibGamepadService);
-    private readonly document = inject(DOCUMENT);
     private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
     private readonly config: LibGamepadBindingsConfig = inject(LIB_GAMEPAD_BINDINGS_CONFIG, {
         optional: true,
@@ -380,16 +370,8 @@ export class LibGamepadBindingsService {
         }
     }
 
-    private resolveStorage(): LibGamepadBindingsStorage | null {
-        const provided = inject(LIB_GAMEPAD_BINDINGS_STORAGE, { optional: true });
-        if (provided) return provided;
-        try {
-            // Reading `localStorage` itself throws in a sandboxed iframe or
-            // with cookies blocked; that is "no storage", not an error.
-            return this.document.defaultView?.localStorage ?? null;
-        } catch {
-            return null;
-        }
+    private resolveStorage(): LibGamepadBindingsStorage {
+        return inject(LIB_GAMEPAD_BINDINGS_STORAGE, { optional: true }) ?? inject(LIB_STORAGE);
     }
 
     /**
@@ -402,7 +384,7 @@ export class LibGamepadBindingsService {
         const overrides = new Map<string, LibGamepadBindingOverride>();
         let stored: unknown;
         try {
-            const raw = this.storage?.getItem(this.config.storageKey);
+            const raw = this.storage.getItem(this.config.storageKey);
             if (!raw) return overrides;
             stored = JSON.parse(raw);
         } catch {
@@ -436,7 +418,6 @@ export class LibGamepadBindingsService {
     }
 
     private persist(): void {
-        if (!this.storage) return;
         const stored: StoredBindings = { v: LIB_GAMEPAD_BINDINGS_VERSION, actions: {} };
         for (const [action, override] of this.overridesState()) {
             stored.actions[action] = {

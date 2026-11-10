@@ -4,10 +4,10 @@ import { DOCUMENT, isSignal } from '@angular/core';
 import {
     LIB_UI_SCALE_CSS_PROPERTY,
     LIB_UI_SCALE_STORAGE_KEY,
-    LibUiScaleMemoryStorage,
     LibUiScaleService,
     provideUiScale,
 } from './lib-ui-scale.service';
+import { LIB_STORAGE, LibMemoryStorage, safeLocalStorage } from '../../storage/lib-storage';
 
 /**
  * jsdom has no layout, so `innerWidth` is whatever it is told. The real
@@ -37,7 +37,7 @@ describe('LibUiScaleService', () => {
         it('is preference × fluid default, and writes the product to <html>', () => {
             setViewportWidth(1920);
             TestBed.configureTestingModule({
-                providers: [provideUiScale({ storage: LibUiScaleMemoryStorage })],
+                providers: [provideUiScale({ storage: LibMemoryStorage })],
             });
             const svc = TestBed.inject(LibUiScaleService);
             TestBed.tick();
@@ -58,7 +58,7 @@ describe('LibUiScaleService', () => {
 
         it('exposes preference as a writable signal that clamps on every write', () => {
             TestBed.configureTestingModule({
-                providers: [provideUiScale({ storage: LibUiScaleMemoryStorage })],
+                providers: [provideUiScale({ storage: LibMemoryStorage })],
             });
             const svc = TestBed.inject(LibUiScaleService);
 
@@ -75,7 +75,7 @@ describe('LibUiScaleService', () => {
         });
 
         it('persists the clamped preference and reads it back on the next start', () => {
-            const storage = new LibUiScaleMemoryStorage();
+            const storage = new LibMemoryStorage();
             TestBed.configureTestingModule({ providers: [provideUiScale({ storage })] });
             TestBed.inject(LibUiScaleService).preference.set(1.2);
 
@@ -90,7 +90,7 @@ describe('LibUiScaleService', () => {
         });
 
         it('stores the clamped value, so an out-of-range write cannot poison the next start', () => {
-            const storage = new LibUiScaleMemoryStorage();
+            const storage = new LibMemoryStorage();
             TestBed.configureTestingModule({ providers: [provideUiScale({ storage })] });
             TestBed.inject(LibUiScaleService).preference.set(9);
 
@@ -100,7 +100,7 @@ describe('LibUiScaleService', () => {
         it.each(['garbage', '', 'NaN', '{"scale":2}', 'Infinity'])(
             'reads corrupt storage (%j) as 1',
             raw => {
-                const storage = new LibUiScaleMemoryStorage();
+                const storage = new LibMemoryStorage();
                 storage.setItem(LIB_UI_SCALE_STORAGE_KEY, raw);
                 TestBed.configureTestingModule({ providers: [provideUiScale({ storage })] });
                 const svc = TestBed.inject(LibUiScaleService);
@@ -118,9 +118,57 @@ describe('LibUiScaleService', () => {
             expect(localStorage.getItem(LIB_UI_SCALE_STORAGE_KEY)).toBeNull();
         });
 
+        it('persists through LIB_STORAGE when no storage option is given', () => {
+            const shared = new LibMemoryStorage();
+            shared.setItem(LIB_UI_SCALE_STORAGE_KEY, '1.25');
+            TestBed.configureTestingModule({
+                providers: [{ provide: LIB_STORAGE, useValue: shared }, provideUiScale()],
+            });
+            const svc = TestBed.inject(LibUiScaleService);
+            expect(svc.preference()).toBe(1.25);
+
+            svc.preference.set(1.125);
+            expect(shared.getItem(LIB_UI_SCALE_STORAGE_KEY)).toBe('1.125');
+            expect(localStorage.getItem(LIB_UI_SCALE_STORAGE_KEY)).toBeNull();
+        });
+
+        it('prefers its own storage option over LIB_STORAGE', () => {
+            const shared = new LibMemoryStorage();
+            const own = new LibMemoryStorage();
+            TestBed.configureTestingModule({
+                providers: [
+                    { provide: LIB_STORAGE, useValue: shared },
+                    provideUiScale({ storage: own }),
+                ],
+            });
+            TestBed.inject(LibUiScaleService).preference.set(1.125);
+
+            expect(own.getItem(LIB_UI_SCALE_STORAGE_KEY)).toBe('1.125');
+            expect(shared.getItem(LIB_UI_SCALE_STORAGE_KEY)).toBeNull();
+        });
+
+        it('works for the session when reading localStorage throws', () => {
+            const blocked = Object.defineProperty({}, 'localStorage', {
+                get() {
+                    throw new DOMException('The operation is insecure.', 'SecurityError');
+                },
+            }) as Window;
+            TestBed.configureTestingModule({
+                providers: [
+                    { provide: LIB_STORAGE, useValue: safeLocalStorage(blocked) },
+                    provideUiScale(),
+                ],
+            });
+            const svc = TestBed.inject(LibUiScaleService);
+
+            expect(svc.preference()).toBe(1);
+            svc.preference.set(1.25);
+            expect(svc.preference()).toBe(1.25);
+        });
+
         it('tracks the viewport width on resize, at most once per frame', async () => {
             TestBed.configureTestingModule({
-                providers: [provideUiScale({ storage: LibUiScaleMemoryStorage })],
+                providers: [provideUiScale({ storage: LibMemoryStorage })],
             });
             const svc = TestBed.inject(LibUiScaleService);
             const raf = vi.spyOn(window, 'requestAnimationFrame');
@@ -148,7 +196,7 @@ describe('LibUiScaleService', () => {
             });
             setViewportWidth(1920);
             TestBed.configureTestingModule({
-                providers: [provideUiScale({ storage: LibUiScaleMemoryStorage })],
+                providers: [provideUiScale({ storage: LibMemoryStorage })],
             });
             const svc = TestBed.inject(LibUiScaleService);
 
@@ -165,7 +213,7 @@ describe('LibUiScaleService', () => {
             setViewportWidth(1920);
             TestBed.configureTestingModule({
                 providers: [
-                    provideUiScale({ storage: LibUiScaleMemoryStorage, applyToDocument: false }),
+                    provideUiScale({ storage: LibMemoryStorage, applyToDocument: false }),
                 ],
             });
             const svc = TestBed.inject(LibUiScaleService);
@@ -200,7 +248,7 @@ describe('LibUiScaleService', () => {
     describe('under SSR (no window)', () => {
         it('is inert even with the provider, and touches neither the DOM nor storage', () => {
             const setProperty = vi.fn();
-            const storage = new LibUiScaleMemoryStorage();
+            const storage = new LibMemoryStorage();
             storage.setItem(LIB_UI_SCALE_STORAGE_KEY, '1.25');
             const serverDocument = {
                 defaultView: null,

@@ -98,6 +98,12 @@ export * from './lib/components/base/lib-skip-link';
 export * from './lib/components/base/lib-stacked-sections';
 
 // ========================================
+// Storage
+// ========================================
+export * from './lib/storage/lib-storage';
+export * from './lib/storage/persisted-signal';
+
+// ========================================
 // Services
 // ========================================
 export * from './lib/services/breakpoint/breakpoint.service';

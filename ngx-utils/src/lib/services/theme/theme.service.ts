@@ -12,6 +12,7 @@ import {
     tap,
 } from 'rxjs';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { LIB_STORAGE } from '@singularity/ngx-ui';
 
 /**
  * Theme Mode - Controls light/dark color scheme.
@@ -81,6 +82,10 @@ export interface ThemeConfig {
 export class ThemeService implements OnDestroy {
     private document = inject(DOCUMENT);
     private platformId = inject(PLATFORM_ID);
+    // Never throws: blocked site data reads as "nothing stored" and drops
+    // writes, so init() cannot fail on it (audit LIB-11). The theme still
+    // applies; it just is not remembered.
+    private readonly storage = inject(LIB_STORAGE);
     private destroy$ = new Subject<void>();
     private initialized$ = new BehaviorSubject(false);
 
@@ -290,10 +295,12 @@ export class ThemeService implements OnDestroy {
         const { mode, look, contrast } = config;
         const root = this.document.documentElement;
 
-        // Persist the *preference* to localStorage ('system' round-trips)
-        localStorage.setItem(THEME_MODE_KEY, mode);
-        localStorage.setItem(THEME_LOOK_KEY, look);
-        localStorage.setItem(THEME_CONTRAST_KEY, contrast);
+        // Persist the *preference* ('system' round-trips). Raw strings, not
+        // JSON: tt-marketing's pre-paint script in index.html reads
+        // THEME_MODE_KEY as-is.
+        this.storage.setItem(THEME_MODE_KEY, mode);
+        this.storage.setItem(THEME_LOOK_KEY, look);
+        this.storage.setItem(THEME_CONTRAST_KEY, contrast);
 
         // Apply the *resolved* mode classes
         root.classList.remove('light', 'dark');
@@ -327,7 +334,7 @@ export class ThemeService implements OnDestroy {
             return ThemeMode.SYSTEM;
         }
 
-        const savedMode = localStorage.getItem(THEME_MODE_KEY);
+        const savedMode = this.storage.getItem(THEME_MODE_KEY);
         return this.isValidMode(savedMode) ? savedMode : ThemeMode.SYSTEM;
     }
 
@@ -337,7 +344,7 @@ export class ThemeService implements OnDestroy {
             return ThemeLook.MATERIAL;
         }
 
-        const savedLook = localStorage.getItem(THEME_LOOK_KEY);
+        const savedLook = this.storage.getItem(THEME_LOOK_KEY);
         return this.isValidLook(savedLook) ? savedLook : ThemeLook.MATERIAL;
     }
 
@@ -347,7 +354,7 @@ export class ThemeService implements OnDestroy {
             return ThemeContrast.STANDARD;
         }
 
-        const savedContrast = localStorage.getItem(THEME_CONTRAST_KEY);
+        const savedContrast = this.storage.getItem(THEME_CONTRAST_KEY);
         if (!savedContrast) {
             const prefersMore = this.document.defaultView?.matchMedia(
                 '(prefers-contrast: more)',
