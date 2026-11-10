@@ -95,6 +95,20 @@ The CSS reader (`lib/css.mjs`) is pmd-online's from
 `pmd/no-component-interaction-styles`, lifted here so every package can lint
 its styles.
 
+## Library boundary: `lib/library-boundary.mjs`
+
+Not a plugin rule: a core `no-restricted-imports` block that both shared
+configs spread (`eslint.config.mjs` for Node/Nest packages,
+`eslint.angular-base.config.mjs` for Angular ones). A workspace library is
+imported by package name (`@singularity/ngx-auth`), never by a relative path
+into `libs/<name>/src` or `libs/<name>/generated`, nor a deep
+`@singularity/<name>/src/…`. If the library does not export what you need,
+export it from its public entry (audit LIB-02). Repository tooling importing a
+library's build scripts (`libs/contracts/scripts/…`) is allowed.
+
+A package that sets `no-restricted-imports` itself replaces these options;
+spread `libraryBoundaryPatterns` into its own `patterns` to keep them.
+
 ## The baseline: `eslint-suppressions.json`
 
 The raw-element rules landed on apps that already had raw buttons and inputs.
@@ -116,9 +130,11 @@ Only `prefer-lib-btn` and `prefer-lib-form-control` are baselined;
 ## Tests
 
 `pnpm run test:eslint-plugin`: `eslint-plugin/rules.test.mjs` for the template
-rules and `eslint-plugin/rules/no-fixed-type.test.mjs` for `no-fixed-type`, its
-wiring in the shared base and the allowlist script. Pre-push runs both when
-this folder, the base or the allowlist script changes.
+rules, `eslint-plugin/rules/no-fixed-type.test.mjs` for `no-fixed-type`, its
+wiring in the shared base and the allowlist script, and
+`eslint-plugin/lib/library-boundary.test.mjs` for the library boundary and its
+wiring in both shared configs. Pre-push runs them when this folder, either
+shared config or the allowlist script changes.
 
 ## Adding New Rules
 
