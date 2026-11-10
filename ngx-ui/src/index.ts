@@ -53,6 +53,9 @@ export * from './lib/components/patterns/lib-ui-scale-control';
 // ========================================
 export * from './lib/components/base/lib-info-pill/lib-info-pill.component';
 export * from './lib/components/base/lib-alert-banner';
+export * from './lib/components/base/lib-inline-message';
+export * from './lib/components/base/lib-skeleton';
+export * from './lib/components/base/lib-empty-state';
 export * from './lib/components/base/lib-menu';
 export * from './lib/components/base/lib-sidenav/lib-sidenav.component';
 export * from './lib/components/base/lib-sidenav-nav/lib-sidenav-nav.types';
