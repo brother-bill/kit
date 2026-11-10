@@ -440,6 +440,87 @@ describe('LibGamepadBindingsService — conflicts', () => {
     });
 });
 
+describe('LibGamepadBindingsService — set', () => {
+    it('replaces the sides it is given outright, and keeps the rest', () => {
+        const { bindings } = setup();
+        bindings.set('jump', { keyboard: ['K', 'space'] });
+        expect(bindings.binding('jump')).toEqual({ keyboard: ['k', 'space'], gamepad: { buttons: [A] } });
+        bindings.set('jump', { gamepad: { buttons: [Y, B], stick: [] } });
+        expect(bindings.binding('jump')).toEqual({
+            keyboard: ['k', 'space'],
+            gamepad: { buttons: [Y, B], stick: [] },
+        });
+        expect(saved()).toEqual({
+            v: 1,
+            actions: { jump: { keyboard: ['k', 'space'], gamepad: { buttons: [Y, B], stick: [] } } },
+        });
+    });
+
+    it('does no conflict handling: an overlap stays, for the caller to have refused', () => {
+        const { bindings } = setup();
+        bindings.set('jump', { keyboard: ['j'] });
+        expect(bindings.binding('attack')?.keyboard).toEqual(['j']);
+        expect(bindings.binding('jump')?.keyboard).toEqual(['j']);
+    });
+
+    it('keeps an emptied side, and drops an override that puts the defaults back', () => {
+        const { bindings } = setup();
+        bindings.set('attack', { gamepad: { buttons: [], stick: [] } });
+        expect(bindings.binding('attack')?.gamepad).toEqual({ buttons: [], stick: [] });
+        bindings.set('attack', { gamepad: { buttons: [X], stick: [] } });
+        expect(bindings.customized()).toBe(false);
+        expect(saved()).toEqual({ v: 1, actions: {} });
+    });
+
+    it('re-registers a live action', () => {
+        const { gamepad, bindings } = setup();
+        bindings.register('jump');
+        bindings.set('jump', { keyboard: ['k'] });
+        expect(gamepad.bindings().get('jump')?.keyboard).toEqual(['k']);
+    });
+
+    it('refuses an action with no declared defaults', () => {
+        const { bindings } = setup();
+        expect(() => bindings.set('dance', { keyboard: ['d'] })).toThrow(/"dance"/);
+    });
+});
+
+describe('LibGamepadBindingsService — syncCore: false', () => {
+    it('never touches a same-named core action on a remap or reset', () => {
+        const { gamepad, bindings, downs } = setup({ syncCore: false });
+        // The app's own registration: the pad side only.
+        gamepad.registerAction('jump', { gamepad: { buttons: [A] } });
+        bindings.set('jump', { keyboard: ['k'] });
+        bindings.bind('jump', buttonInput(Y));
+        bindings.reset('jump');
+        expect(gamepad.bindings().get('jump')).toEqual({ gamepad: { buttons: [A] } });
+        tap('k');
+        tap('z');
+        expect(downs('jump')).toBe(0);
+    });
+
+    it('nor applies saved overrides to one at start', () => {
+        storage.setItem(
+            LIB_GAMEPAD_BINDINGS_STORAGE_KEY,
+            JSON.stringify({ v: 1, actions: { jump: { keyboard: ['w'] } } }),
+        );
+        TestBed.configureTestingModule({
+            providers: [provideLibGamepadBindings({ defaults: DEFAULTS, storage, syncCore: false })],
+        });
+        const gamepad = TestBed.inject(LibGamepadService);
+        gamepad.registerAction('jump', { gamepad: { buttons: [A] } });
+        const bindings = TestBed.inject(LibGamepadBindingsService);
+        expect(bindings.binding('jump')?.keyboard).toEqual(['w']);
+        expect(gamepad.bindings().get('jump')).toEqual({ gamepad: { buttons: [A] } });
+    });
+
+    it('still registers on request', () => {
+        const { gamepad, bindings } = setup({ syncCore: false });
+        bindings.register('attack');
+        expect(gamepad.bindings().get('attack')).toEqual(DEFAULTS['attack']);
+    });
+});
+
 describe('LibGamepadBindingsService — reset', () => {
     it('resets one action', () => {
         const { gamepad, bindings } = setup();

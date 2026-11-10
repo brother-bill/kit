@@ -121,13 +121,15 @@ const SPACE = glyph('key', 'Space', 'key_space', 'Space key');
 /**
  * Named keys, by the lower-cased `KeyboardEvent.key` `LibGamepadService`
  * stores a binding under (`esc` and `spacebar` are old browsers'
- * spellings). Anything else is shown upper-cased and named "<label> key".
+ * spellings; `space` is how an app's own key tokens spell it, pmd-online's
+ * among them). Anything else is shown upper-cased and named "<label> key".
  */
 const KEY_GLYPHS: Partial<Record<string, LibGameGlyph>> = {
     enter: ENTER,
     escape: ESCAPE,
     esc: ESCAPE,
     ' ': SPACE,
+    space: SPACE,
     spacebar: SPACE,
     tab: glyph('key', 'Tab', 'key_tab', 'Tab key'),
     backspace: glyph('key', 'Backspace', 'key_backspace', 'Backspace key'),
@@ -161,10 +163,78 @@ export function libGameGlyphForButton(button: number, family: LibGamepadDeviceFa
     return { kind: 'face', label: `#${number}`, name: `Button ${number}`, nameKey: `${KEY_PREFIX}button_n`, nameParams: { number } };
 }
 
-/** The glyph for a keyboard key, as `LibGamepadService` stores it (`KeyboardEvent.key`, lower-cased). */
+/** Modifier prefixes a key token may carry (`ctrl+z`, `shift+1`), in the order they are shown. */
+const MODIFIER_LABELS: Readonly<Partial<Record<string, string>>> = {
+    ctrl: 'Ctrl',
+    control: 'Ctrl',
+    meta: 'Meta',
+    alt: 'Alt',
+    shift: 'Shift',
+};
+
+/**
+ * Which face-button slot a pad button is (W3C standard mapping 0–3), or
+ * null for any other button. The slot, not the print: index 0 is the
+ * bottom button on every pad, whatever its family calls it, so an app
+ * can colour it by position (`data-face` on `<lib-game-glyph>`).
+ */
+export function libGameGlyphFace(button: number): LibGameGlyphPosition | null {
+    switch (button) {
+        case B.A:
+            return 'south';
+        case B.B:
+            return 'east';
+        case B.X:
+            return 'west';
+        case B.Y:
+            return 'north';
+        default:
+            return null;
+    }
+}
+
+/**
+ * The glyph for a keyboard key, as `LibGamepadService` stores it
+ * (`KeyboardEvent.key`, lower-cased). A token with modifier prefixes
+ * (`shift+p`, `ctrl+alt+delete`: an app's own chord notation) is one
+ * keycap reading "Shift+P".
+ */
 export function libGameGlyphForKey(key: string): LibGameGlyph {
+    const chord = splitChord(key);
+    if (chord) {
+        const base = singleKeyGlyph(chord.base);
+        const label = [...chord.modifiers, base.label].join('+');
+        return { kind: 'key', label, name: `${label} key`, nameKey: `${KEY_PREFIX}key`, nameParams: { key: label } };
+    }
+    return singleKeyGlyph(key);
+}
+
+function singleKeyGlyph(key: string): LibGameGlyph {
     const known = KEY_GLYPHS[key.toLowerCase()];
     if (known) return known;
     const label = key.length === 1 ? key.toUpperCase() : key.charAt(0).toUpperCase() + key.slice(1);
     return { kind: 'key', label, name: `${label} key`, nameKey: `${KEY_PREFIX}key`, nameParams: { key: label } };
+}
+
+/**
+ * `shift+p` → Shift and `p`. Null for a plain key, `+` itself included,
+ * and for anything whose prefixes are not all modifiers (so a key whose
+ * own name holds a `+` is left alone).
+ */
+function splitChord(key: string): { modifiers: string[]; base: string } | null {
+    if (key.length < 2 || !key.includes('+')) return null;
+    const parts = key.split('+');
+    const n = parts.length;
+    // `shift++`: the base is the plus key, which splits into two empty parts.
+    const plusKey = n >= 3 && parts[n - 1] === '' && parts[n - 2] === '';
+    const base = plusKey ? '+' : parts[n - 1];
+    const prefixes = parts.slice(0, plusKey ? -2 : -1);
+    if (!base || prefixes.length === 0) return null;
+    const modifiers: string[] = [];
+    for (const prefix of prefixes) {
+        const label = MODIFIER_LABELS[prefix.toLowerCase()];
+        if (label === undefined) return null;
+        modifiers.push(label);
+    }
+    return { modifiers, base };
 }

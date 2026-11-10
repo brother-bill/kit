@@ -1,13 +1,13 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, type WritableSignal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { TranslateLoader, TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LibGamepadService } from '../../../services/gamepad/lib-gamepad.service';
-import { LibGamepadButton } from '../../../services/gamepad/lib-gamepad.types';
-import { LibGameGlyphComponent } from './lib-game-glyph.component';
-import { libGameGlyphForButton, libGameGlyphForKey } from './lib-game-glyph.tables';
+import { LibGamepadButton, LibGamepadInputDevice } from '../../../services/gamepad/lib-gamepad.types';
+import { LIB_GAME_GLYPH_DEVICE, LibGameGlyphComponent } from './lib-game-glyph.component';
+import { libGameGlyphFace, libGameGlyphForButton, libGameGlyphForKey } from './lib-game-glyph.tables';
 
 const XBOX = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)';
 const DUALSENSE = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
@@ -58,6 +58,8 @@ function pressKey(key: string): void {
         <lib-game-glyph
             [action]="action()"
             [button]="button()"
+            [keys]="keys()"
+            [buttons]="buttons()"
             [ariaLabel]="ariaLabel()"
             [decorative]="decorative()"
         />
@@ -66,6 +68,8 @@ function pressKey(key: string): void {
 class HostComponent {
     readonly action = signal<string | null>('confirm');
     readonly button = signal<number | null>(null);
+    readonly keys = signal<readonly string[] | null>(null);
+    readonly buttons = signal<readonly number[] | null>(null);
     readonly ariaLabel = signal('');
     readonly decorative = signal(false);
 }
@@ -83,12 +87,16 @@ class FakeLoader {
     }
 }
 
-function setup({ translated = false } = {}) {
+function setup({
+    translated = false,
+    device,
+}: { translated?: boolean; device?: WritableSignal<LibGamepadInputDevice | null> } = {}) {
     TestBed.configureTestingModule({
         imports: [
             HostComponent,
             ...(translated ? [TranslateModule.forRoot({ loader: { provide: TranslateLoader, useClass: FakeLoader } })] : []),
         ],
+        providers: device ? [{ provide: LIB_GAME_GLYPH_DEVICE, useValue: device }] : [],
     });
     if (translated) TestBed.inject(TranslateService).use('es');
     const gamepad = TestBed.inject(LibGamepadService);
@@ -177,6 +185,79 @@ describe('LibGameGlyphComponent — device and family', () => {
     });
 });
 
+describe('LibGameGlyphComponent — an outright route (`keys` / `buttons`)', () => {
+    it("draws the route's first key, then its first button on a pad, over the action", () => {
+        const { host, render } = setup();
+        host.keys.set(['shift+p', 'p']);
+        host.buttons.set([LibGamepadButton.Y, LibGamepadButton.X]);
+        expect(render().textContent.trim()).toBe('Shift+P');
+        expect(render().getAttribute('aria-label')).toBe('Shift+P key');
+
+        pressPad(XBOX);
+        expect(render().textContent.trim()).toBe('Y');
+        expect(render().dataset['face']).toBe('north');
+    });
+
+    it('renders nothing when the route has no input for the current device', () => {
+        const { host, render } = setup();
+        host.keys.set(['z']);
+        host.buttons.set([]);
+        expect(render().textContent.trim()).toBe('Z');
+        pressPad(XBOX);
+        expect(render().hidden).toBe(true);
+    });
+
+    it('an empty route falls back to the action', () => {
+        const { host, render } = setup();
+        host.keys.set([]);
+        host.buttons.set([]);
+        expect(render().textContent.trim()).toBe('Enter');
+    });
+});
+
+describe('LibGameGlyphComponent — LIB_GAME_GLYPH_DEVICE', () => {
+    it("follows the app's device, not the core service's last device", () => {
+        const device = signal<LibGamepadInputDevice | null>(LibGamepadInputDevice.GAMEPAD);
+        const { host, render } = setup({ device });
+        host.keys.set(['z']);
+        host.buttons.set([LibGamepadButton.B]);
+        // An Xbox pad is connected but nothing was pressed on it: the core still says keyboard.
+        padFrame([pad(XBOX)]);
+        expect(render().textContent.trim()).toBe('B');
+        expect(render().dataset['face']).toBe('east');
+
+        device.set(LibGamepadInputDevice.KEYBOARD);
+        expect(render().textContent.trim()).toBe('Z');
+        expect(render().hasAttribute('data-face')).toBe(false);
+    });
+
+    it('null draws no route or action glyph, but a `button` still shows', () => {
+        const device = signal<LibGamepadInputDevice | null>(null);
+        const { host, render } = setup({ device });
+        padFrame([pad(XBOX)]);
+        expect(render().hidden).toBe(true);
+        host.keys.set(['z']);
+        expect(render().hidden).toBe(true);
+        host.button.set(LibGamepadButton.A);
+        expect(render().hidden).toBe(false);
+        expect(render().textContent.trim()).toBe('A');
+    });
+});
+
+describe('LibGameGlyphComponent — data-face', () => {
+    it("marks a face button's slot on every family, and nothing else", () => {
+        const { host, render } = setup();
+        host.button.set(LibGamepadButton.A);
+        pressPad(DUALSENSE, LibGamepadButton.X);
+        expect(render().textContent.trim()).toBe('✕');
+        expect(render().dataset['face']).toBe('south');
+        host.button.set(LibGamepadButton.X);
+        expect(render().dataset['face']).toBe('west');
+        host.button.set(LibGamepadButton.LB);
+        expect(render().hasAttribute('data-face')).toBe(false);
+    });
+});
+
 describe('LibGameGlyphComponent — nothing bound renders nothing', () => {
     it('an unregistered action', () => {
         const { host, render } = setup();
@@ -258,6 +339,21 @@ describe('LibGameGlyphComponent — accessible name', () => {
     });
 });
 
+describe('LibGameGlyphComponent — a TranslateService stand-in', () => {
+    it('renders, and names itself in English, when the app hands over `instant` alone', () => {
+        TestBed.configureTestingModule({
+            imports: [HostComponent],
+            providers: [{ provide: TranslateService, useValue: { instant: (key: string) => key } }],
+        });
+        TestBed.inject(LibGamepadService).registerAction('confirm', { keyboard: ['Enter'] });
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.detectChanges();
+        const el = fixture.nativeElement.querySelector('lib-game-glyph') as HTMLElement;
+        expect(el.textContent.trim()).toBe('Enter');
+        expect(el.getAttribute('aria-label')).toBe('Enter key');
+    });
+});
+
 describe('libGameGlyphForButton / libGameGlyphForKey', () => {
     it('names every standard button in every family', () => {
         for (const family of ['xbox', 'playstation', 'nintendo', 'generic'] as const) {
@@ -279,5 +375,28 @@ describe('libGameGlyphForButton / libGameGlyphForKey', () => {
         expect(libGameGlyphForKey(' ')).toMatchObject({ label: 'Space', name: 'Space key' });
         expect(libGameGlyphForKey('w')).toMatchObject({ label: 'W', name: 'W key', nameParams: { key: 'W' } });
         expect(libGameGlyphForKey('f2')).toMatchObject({ label: 'F2', name: 'F2 key' });
+    });
+
+    it("reads an app's own spelling of Space", () => {
+        expect(libGameGlyphForKey('space')).toBe(libGameGlyphForKey(' '));
+    });
+
+    it('draws a chord token as one keycap', () => {
+        expect(libGameGlyphForKey('shift+p')).toMatchObject({ label: 'Shift+P', name: 'Shift+P key', nameParams: { key: 'Shift+P' } });
+        expect(libGameGlyphForKey('ctrl+alt+delete')).toMatchObject({ label: 'Ctrl+Alt+Del' });
+        expect(libGameGlyphForKey('shift+1')).toMatchObject({ label: 'Shift+1' });
+        expect(libGameGlyphForKey('shift+arrowup')).toMatchObject({ label: 'Shift+↑' });
+        expect(libGameGlyphForKey('ctrl++')).toMatchObject({ label: 'Ctrl++' });
+    });
+
+    it('leaves a lone plus, and a plus that is not a chord, alone', () => {
+        expect(libGameGlyphForKey('+')).toMatchObject({ label: '+', name: '+ key' });
+        expect(libGameGlyphForKey('numpad+add')).toMatchObject({ label: 'Numpad+add' });
+    });
+
+    it("gives the four face buttons their slot, and every other button none", () => {
+        expect([0, 1, 2, 3].map(libGameGlyphFace)).toEqual(['south', 'east', 'west', 'north']);
+        expect(libGameGlyphFace(LibGamepadButton.LB)).toBeNull();
+        expect(libGameGlyphFace(LibGamepadButton.DPAD_UP)).toBeNull();
     });
 });

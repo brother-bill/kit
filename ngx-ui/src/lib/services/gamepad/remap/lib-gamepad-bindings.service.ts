@@ -64,12 +64,23 @@ export interface LibGamepadBindingsOptions {
      * {@link LibMemoryStorage} in specs and stories.
      */
     storage?: LibGamepadBindingsStorage | Type<LibGamepadBindingsStorage>;
+    /**
+     * Whether a remap or reset re-registers the action with
+     * `LibGamepadService` when it is live there. Default true. False for an
+     * app that dispatches these actions itself and registers core actions
+     * under the same names with mappings of its own (pmd-online registers
+     * some pad-only, and handles their keys in its own listener): pushing
+     * the whole mapping there would make the core fire them on a key too.
+     * `register()` still registers on request.
+     */
+    syncCore?: boolean;
 }
 
 interface LibGamepadBindingsConfig {
     defaults: Readonly<Record<string, LibGamepadActionMapping>>;
     groups: readonly (readonly string[])[] | null;
     storageKey: string;
+    syncCore: boolean;
 }
 
 const LIB_GAMEPAD_BINDINGS_CONFIG = new InjectionToken<LibGamepadBindingsConfig>(
@@ -131,8 +142,9 @@ const NO_OVERRIDE: LibGamepadBindingOverride = {};
 /**
  * Remappable bindings, layered over `LibGamepadService`: the app declares
  * each action's defaults (`provideLibGamepadBindings`), the player overrides
- * them a device at a time, and the overrides are saved. pmd-online's
- * `InputBindingsService` and Controls dialog, lifted into the lib.
+ * them a device at a time, and the overrides are saved. Lifted from
+ * pmd-online, whose `InputBindingsService` now keeps its bindings here
+ * (with `set`, `syncCore: false` and its own storage key).
  *
  * **Bindings reach the core service through `registerAction`.** The service
  * decides an action's mapping, never whether it is live: `register()` makes
@@ -158,6 +170,7 @@ export class LibGamepadBindingsService {
         defaults: {},
         groups: null,
         storageKey: LIB_GAMEPAD_BINDINGS_STORAGE_KEY,
+        syncCore: true,
     };
 
     /** Every declared action, in declaration order. */
@@ -286,6 +299,32 @@ export class LibGamepadBindingsService {
         return { conflicts, swapped: swap && conflicts.length > 0 };
     }
 
+    /**
+     * Replace an action's bindings outright on the devices `override` sets
+     * (a side left unset keeps what it has; an empty side unbinds it). No
+     * conflict handling: a remap screen that refuses a clash rather than
+     * swapping checks `findConflicts` first. Saved at once, and
+     * re-registered if live.
+     */
+    set(action: string, override: LibGamepadBindingOverride): void {
+        const current = this.require(action);
+        const next = layer(current, toOverride({
+            ...(override.keyboard && { keyboard: [...override.keyboard] }),
+            ...(override.gamepad && {
+                gamepad: { buttons: [...override.gamepad.buttons], stick: [...override.gamepad.stick] },
+            }),
+        }));
+        const changed = diff(this.config.defaults[action], next);
+        this.overridesState.update(map => {
+            const updated = new Map(map);
+            if (changed) updated.set(action, changed);
+            else updated.delete(action);
+            return updated;
+        });
+        this.persist();
+        this.apply([action]);
+    }
+
     /** Back to the defaults: one action, or every action when omitted. Saved, and re-registered if live. */
     reset(action?: string): void {
         if (action !== undefined) this.require(action);
@@ -362,7 +401,7 @@ export class LibGamepadBindingsService {
     /** Re-register those of `actions` that are live, so the core service sees their new mapping. */
     private apply(actions: readonly string[]): void {
         // Reading the core's map starts it; with nothing to apply, leave it be.
-        if (actions.length === 0) return;
+        if (actions.length === 0 || !this.config.syncCore) return;
         const live = this.gamepad.bindings();
         for (const action of actions) {
             const mapping = this.binding(action);
@@ -461,6 +500,7 @@ export function provideLibGamepadBindings(
                 defaults: options.defaults,
                 groups: options.groups ?? null,
                 storageKey: options.storageKey ?? LIB_GAMEPAD_BINDINGS_STORAGE_KEY,
+                syncCore: options.syncCore ?? true,
             } satisfies LibGamepadBindingsConfig,
         },
     ];
