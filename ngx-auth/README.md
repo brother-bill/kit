@@ -48,6 +48,15 @@ providers: [
 - **`authInterceptor`** sends credentials to `apiBaseUrl` only and answers a
   401 by refreshing through the store once, then retrying. A refused refresh
   ends the session (`AuthConfig.onSessionExpired` runs); it never navigates.
+- **`AuthFetch`** is the interceptor for `fetch`, for what `HttpClient`
+  cannot do well (a streamed SSE answer): `inject(AuthFetch).fetch(url, init)`
+  sends credentials to `apiBaseUrl` only and answers a 401 by refreshing once,
+  then sending the request again (so its body must be re-sendable: a string,
+  `Blob` or `FormData`, not a stream). A refused refresh ends the session and
+  resolves with the 401. Any other refresh failure rejects and keeps the
+  session. Never call `fetch` on the API directly: an access cookie that lapsed
+  in a background tab (the 10-minute renewal is throttled there) then surfaces
+  as a bare 401.
 - **`AuthGuard` / `UnauthGuard`** wait for `authResolved$`.
 
 `signInWithIdToken(idToken, { includeAuthResult: true })` resolves to
