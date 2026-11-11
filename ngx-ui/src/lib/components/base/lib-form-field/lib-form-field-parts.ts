@@ -34,7 +34,12 @@ export class LibHintComponent {
     readonly align = input<'start' | 'end'>('start');
 }
 
-/** Validation error message. Announced via `role="alert"`. */
+/**
+ * Validation error message. `role="status"` (an implicit polite live region):
+ * the message is announced once the user pauses, without interrupting them
+ * mid-keystroke as `role="alert"` would, and the control's
+ * `aria-describedby` repeats it when focus returns.
+ */
 @Component({
     selector: 'lib-error',
     standalone: true,
@@ -43,8 +48,7 @@ export class LibHintComponent {
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         class: 'lib-error',
-        role: 'alert',
-        'aria-live': 'polite',
+        role: 'status',
         '[id]': 'id()',
     },
 })

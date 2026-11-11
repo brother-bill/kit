@@ -1,4 +1,4 @@
-import { Directive, ElementRef, inject, input, effect } from '@angular/core';
+import { Directive, ElementRef, inject, input } from '@angular/core';
 import { LibKeyActivation, isActivationKey } from '../a11y/lib-key-activation';
 
 /**
@@ -11,7 +11,11 @@ import { LibKeyActivation, isActivationKey } from '../a11y/lib-key-activation';
  * - Enter and Space trigger click by the button pattern's rule
  *   (`LibKeyActivation`): Enter on keydown, Space on keyup, never on
  *   auto-repeat, exactly as a native `<button>` does
- * - Consistent focus-visible outline styling
+ * - Consistent focus-visible outline styling: the `.lib-interactive` rules
+ *   ship in the theme stylesheet (`interactive-theme()` in
+ *   `styles/_components.scss`, emitted by `theme.look()`), not a `<style>`
+ *   injected at run time, which broke under SSR and which a strict
+ *   `style-src` CSP would drop (audit LIB-29)
  *
  * Usage:
  * ```html
@@ -46,13 +50,6 @@ export class LibInteractiveDirective {
 
     private elementRef = inject(ElementRef<HTMLElement>);
 
-    constructor() {
-        // Add focus-visible styles via a style element (only once per document)
-        effect(() => {
-            this.ensureGlobalStyles();
-        });
-    }
-
     /** The button pattern's key rule; `blur` cancels a Space still down. */
     protected readonly activation = new LibKeyActivation();
 
@@ -77,38 +74,5 @@ export class LibInteractiveDirective {
     private isNativeInteractive(element: HTMLElement): boolean {
         const tagName = element.tagName.toLowerCase();
         return ['button', 'input', 'select', 'textarea', 'a'].includes(tagName);
-    }
-
-    /** Ensure global focus styles are added to the document */
-    private ensureGlobalStyles(): void {
-        const styleId = 'lib-interactive-styles';
-        if (document.getElementById(styleId)) {
-            return;
-        }
-
-        const style = document.createElement('style');
-        style.id = styleId;
-        style.textContent = `
-            .lib-interactive {
-                cursor: pointer;
-                -webkit-tap-highlight-color: transparent;
-            }
-
-            .lib-interactive:focus {
-                outline: none;
-            }
-
-            .lib-interactive:focus-visible {
-                outline: 2px solid var(--ui-primary, #6750a4);
-                outline-offset: 2px;
-            }
-
-            .lib-interactive--disabled {
-                cursor: not-allowed;
-                opacity: 0.5;
-                pointer-events: none;
-            }
-        `;
-        document.head.appendChild(style);
     }
 }

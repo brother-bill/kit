@@ -4,7 +4,7 @@
         type="button"
         class="calendar-nav-btn"
         [disabled]="!canNavigatePrevious()"
-        aria-label="Previous month"
+        [attr.aria-label]="'a11y.previous_month' | translate"
         (click)="previousMonth()">
         <lib-icon name="chevron_left" />
     </button>
@@ -15,7 +15,7 @@
         type="button"
         class="calendar-nav-btn"
         [disabled]="!canNavigateNext()"
-        aria-label="Next month"
+        [attr.aria-label]="'a11y.next_month' | translate"
         (click)="nextMonth()">
         <lib-icon name="chevron_right" />
     </button>
@@ -23,7 +23,7 @@
     <button
         type="button"
         class="calendar-today-btn"
-        aria-label="Go to today"
+        [attr.aria-label]="'a11y.go_to_today' | translate"
         (click)="scrollToToday()">
         <lib-icon name="today" />
     </button>

@@ -31,7 +31,7 @@ The form field is composed from these pieces:
 | `LibFormFieldComponent` | Component | `lib-form-field` | Outer chrome — label, focus ring, subscript |
 | `LibLabelComponent` | Component | `lib-label` | Floating label text |
 | `LibHintComponent` | Component | `lib-hint` | Helper text in the subscript row |
-| `LibErrorComponent` | Component | `lib-error` | Error message in the subscript row (`role="alert"`) |
+| `LibErrorComponent` | Component | `lib-error` | Error message in the subscript row (`role="status"`) |
 | `LibPrefixDirective` | Directive | `[libPrefix]` | Content slot before the control |
 | `LibSuffixDirective` | Directive | `[libSuffix]` | Content slot after the control |
 | `LibInputDirective` | Directive | `input[libInput]`, `textarea[libInput]` | Wires a native input/textarea as the field control |
@@ -160,7 +160,7 @@ The form-field then handles the floating label, focus ring, and subscript entire
 All components follow WCAG 2.1 AA:
 
 - `aria-required`, `aria-invalid` and `aria-describedby` are wired automatically
-- `<lib-error>` carries `role="alert"` and `aria-live="polite"` for screen-reader announcements
+- `<lib-error>` carries `role="status"` (a polite live region) for screen-reader announcements: it waits for the user to pause instead of interrupting them as `role="alert"` would
 - `aria-describedby` on the input is kept in sync with active `<lib-hint>` and `<lib-error>` ids
 - The visual `*` marker for a required control is rendered by `<lib-form-field>` (aria-hidden, so screen readers hear the aria state, not the asterisk)
 

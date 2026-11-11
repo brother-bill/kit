@@ -220,9 +220,9 @@ describe('LibDatePaginatorComponent', () => {
             const buttons = [
                 ...(fixture.nativeElement as HTMLElement).querySelectorAll('button'),
             ].map(b => b.getAttribute('aria-label'));
-            expect(buttons[0]).toBe('a11y.previous_week');
-            expect(buttons[1]).toBe('a11y.select_week, Sep 21 – Sep 27, 2026');
-            expect(buttons[2]).toBe('a11y.next_week');
+            expect(buttons[0]).toBe('Previous week');
+            expect(buttons[1]).toBe('Select week, Sep 21 – Sep 27, 2026');
+            expect(buttons[2]).toBe('Next week');
         });
 
         it('picking a day in the panel selects the week that contains it', () => {
@@ -354,7 +354,7 @@ describe('LibDatePaginatorComponent', () => {
 
         it('names the label for the range dialog it opens', () => {
             const { label } = create();
-            expect(label.getAttribute('aria-label')).toBe('a11y.select_period, Apr 2026');
+            expect(label.getAttribute('aria-label')).toBe('Select date range, Apr 2026');
         });
 
         it('builtin mode is unchanged: the label toggles its own calendar and emits nothing', () => {
@@ -364,7 +364,7 @@ describe('LibDatePaginatorComponent', () => {
             fixture.detectChanges();
             expect(label.getAttribute('aria-haspopup')).toBe('dialog');
             expect(label.getAttribute('aria-expanded')).toBe('false');
-            expect(label.getAttribute('aria-label')).toBe('a11y.select_month, Apr 2026');
+            expect(label.getAttribute('aria-label')).toBe('Select month, Apr 2026');
 
             label.click();
             fixture.detectChanges();
@@ -507,8 +507,8 @@ describe('LibDatePaginatorComponent', () => {
             const labels = [
                 ...(fixture.nativeElement as HTMLElement).querySelectorAll('button'),
             ].map(b => b.getAttribute('aria-label'));
-            expect(labels[0]).toBe('a11y.previous_period');
-            expect(labels[2]).toBe('a11y.next_period');
+            expect(labels[0]).toBe('Previous period');
+            expect(labels[2]).toBe('Next period');
         });
 
         it('month values still page by one month and keep their names', () => {
@@ -517,7 +517,7 @@ describe('LibDatePaginatorComponent', () => {
                 start: new Date(2026, 0, 1),
                 end: new Date(2026, 0, 31),
             });
-            expect(prev.getAttribute('aria-label')).toBe('a11y.previous_month');
+            expect(prev.getAttribute('aria-label')).toBe('Previous month');
             expect(step(prev)).toMatchObject({
                 start: new Date(2025, 11, 1),
                 end: new Date(2025, 11, 31),
@@ -537,7 +537,7 @@ describe('LibDatePaginatorComponent', () => {
             fixture.componentInstance.value.set(null);
             fixture.detectChanges();
             expect(prev.disabled).toBe(true);
-            expect(prev.getAttribute('aria-label')).toBe('a11y.previous_month');
+            expect(prev.getAttribute('aria-label')).toBe('Previous month');
         });
 
         it('a consumer stepper replaces the built-in stepping', () => {

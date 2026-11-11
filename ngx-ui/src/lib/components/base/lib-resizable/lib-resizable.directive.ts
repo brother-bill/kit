@@ -11,6 +11,7 @@ import {
     RendererStyleFlags2,
 } from '@angular/core';
 import { LIB_STORAGE } from '../../../storage/lib-storage';
+import { injectLibText } from '../../../providers/lib-default-strings';
 
 /**
  * `[libResizable]` adds a horizontal resize handle to the host element. The host's
@@ -88,6 +89,8 @@ export class LibResizableDirective {
     private readonly renderer = inject(Renderer2);
     private readonly destroyRef = inject(DestroyRef);
     private readonly storage = inject(LIB_STORAGE);
+    /** The handle's name, `a11y.resize_panel`, in the app's language. */
+    private readonly libText = injectLibText();
 
     private handle?: HTMLElement;
     private startX = 0;
@@ -97,6 +100,11 @@ export class LibResizableDirective {
         afterNextRender(() => {
             this.createHandle();
             this.restoreWidth();
+        });
+        this.libText.onChange(() => {
+            if (this.handle) {
+                this.renderer.setAttribute(this.handle, 'aria-label', this.libText.text('a11y.resize_panel'));
+            }
         });
 
         // When the directive is disabled (e.g. the sidenav collapses to a rail),
@@ -134,7 +142,7 @@ export class LibResizableDirective {
         this.renderer.setAttribute(handle, 'role', 'separator');
         this.renderer.setAttribute(handle, 'aria-orientation', 'vertical');
         this.renderer.setAttribute(handle, 'tabindex', '0');
-        this.renderer.setAttribute(handle, 'aria-label', 'Resize panel');
+        this.renderer.setAttribute(handle, 'aria-label', this.libText.text('a11y.resize_panel'));
         // A focusable role="separator" requires aria-valuenow (+min/max) per ARIA.
         this.renderer.setAttribute(handle, 'aria-valuemin', String(this.minWidth()));
         this.renderer.setAttribute(handle, 'aria-valuemax', String(this.maxWidth()));

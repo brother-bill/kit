@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
 import { describe, it, expect } from 'vitest';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { LibCalendarComponent, type LibCalendarView } from './lib-calendar.component';
 
 @Component({
@@ -107,5 +108,54 @@ describe('LibCalendarComponent', () => {
         monthCells[2].click(); // March
         f2.detectChanges();
         expect(f2.componentInstance.month?.getMonth()).toBe(2);
+    });
+
+    describe('header names (audit LIB-29)', () => {
+        const header = (fixture: { nativeElement: HTMLElement }) => {
+            const [previous, next] = Array.from(
+                fixture.nativeElement.querySelectorAll<HTMLButtonElement>('.lib-calendar__nav'),
+            );
+            const period = fixture.nativeElement.querySelector<HTMLButtonElement>('.lib-calendar__period')!;
+            return { previous, next, period };
+        };
+
+        it('names the arrows by what one step moves, in each view', () => {
+            const { fixture } = setup();
+            const { previous, next, period } = header(fixture);
+            expect(previous.getAttribute('aria-label')).toBe('Previous month');
+            expect(next.getAttribute('aria-label')).toBe('Next month');
+
+            period.click(); // month → multi-year
+            fixture.detectChanges();
+            expect(previous.getAttribute('aria-label')).toBe('Previous 24 years');
+            expect(next.getAttribute('aria-label')).toBe('Next 24 years');
+
+            period.click(); // multi-year → year
+            fixture.detectChanges();
+            expect(previous.getAttribute('aria-label')).toBe('Previous year');
+            expect(next.getAttribute('aria-label')).toBe('Next year');
+        });
+
+        it('keeps the period button\'s visible text at the start of its name (2.5.3)', () => {
+            const { fixture } = setup();
+            const { period } = header(fixture);
+            const visible = period.textContent!.trim();
+            expect(visible).not.toBe('');
+            expect(period.getAttribute('aria-label')).toBe(`${visible}, Change view`);
+        });
+
+        it('uses the app translation when it has one', () => {
+            TestBed.configureTestingModule({ imports: [HostComponent, TranslateModule.forRoot()] });
+            const translate = TestBed.inject(TranslateService);
+            translate.setTranslation('es', {
+                a11y: { previous_month: 'Mes anterior', next_month: 'Mes siguiente' },
+            });
+            translate.use('es');
+            const fixture = TestBed.createComponent(HostComponent);
+            fixture.detectChanges();
+            const { previous, next } = header(fixture);
+            expect(previous.getAttribute('aria-label')).toBe('Mes anterior');
+            expect(next.getAttribute('aria-label')).toBe('Mes siguiente');
+        });
     });
 });

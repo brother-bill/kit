@@ -95,4 +95,17 @@ describe('LibDatepicker', () => {
         expect(picker.isOpen()).toBe(true);
         picker.close();
     });
+
+    it('names the popup dialog through the lib strings (audit LIB-29)', () => {
+        const fixture = setup();
+        const picker = fixture.debugElement
+            .query(de => de.name === 'lib-datepicker')
+            .componentInstance as LibDatepickerComponent;
+        (fixture.nativeElement.querySelector('.lib-datepicker-toggle__btn') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        const panel = document.querySelector('.lib-datepicker-panel') as HTMLElement;
+        expect(panel.getAttribute('role')).toBe('dialog');
+        expect(panel.getAttribute('aria-label')).toBe('Choose date');
+        picker.close();
+    });
 });

@@ -6,6 +6,7 @@ import {
     LibDialogActionsComponent,
 } from '../../../services/responsive-dialog/lib-dialog.directives';
 import { LibBtnDirective } from '../../base/lib-button/lib-btn.directive';
+import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 
 export interface LibConfirmDialogData {
     title: string;
@@ -35,7 +36,13 @@ export interface LibConfirmDialogData {
 @Component({
     selector: 'lib-confirm-dialog',
     standalone: true,
-    imports: [LibBtnDirective, LibDialogTitleDirective, LibDialogContentComponent, LibDialogActionsComponent],
+    imports: [
+        LibBtnDirective,
+        LibDialogTitleDirective,
+        LibDialogContentComponent,
+        LibDialogActionsComponent,
+        LibTranslatePipe,
+    ],
     template: `
         <h2 libDialogTitle>{{ data.title }}</h2>
 
@@ -45,13 +52,13 @@ export interface LibConfirmDialogData {
 
         <lib-dialog-actions align="end">
             <button appearance="text" libBtn (click)="cancel()">
-                {{ data.cancelText ?? 'Cancel' }}
+                {{ data.cancelText ?? ('a11y.cancel' | translate) }}
             </button>
             <button
                 appearance="filled"
                 [libBtn]="data.isDanger ? 'warn' : 'primary'"
                 (click)="confirm()">
-                {{ data.confirmText ?? 'Confirm' }}
+                {{ data.confirmText ?? ('a11y.confirm' | translate) }}
             </button>
         </lib-dialog-actions>
     `,

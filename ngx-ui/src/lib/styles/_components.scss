@@ -394,6 +394,36 @@
 }
 
 // ==========================================
+// INTERACTIVE DIRECTIVE
+// ==========================================
+// `[libInteractive]` makes a custom element a keyboard-operable button and
+// marks it `.lib-interactive`. Its rules live here, in the theme, rather than
+// a `<style>` the directive injected into `document.head` at run time: that
+// broke under SSR, and a strict `style-src` CSP (tt-budget ships one) would
+// drop it, and with it the focus ring (audit LIB-29).
+@mixin interactive-theme() {
+    .lib-interactive {
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .lib-interactive:focus {
+        outline: none;
+    }
+
+    .lib-interactive:focus-visible {
+        outline: 2px solid var(--ui-primary);
+        outline-offset: 2px;
+    }
+
+    .lib-interactive--disabled {
+        cursor: not-allowed;
+        opacity: 0.5;
+        pointer-events: none;
+    }
+}
+
+// ==========================================
 // OVERLAY / DIALOG / TOOLTIP UTILITIES
 // ==========================================
 // Cross-cutting overlay rules that need to live globally because CDK
@@ -630,6 +660,7 @@
     @include dialog-theme();
     @include form-field-theme();
     @include resizable-theme();
+    @include interactive-theme();
     @include overlay-theme();
     @include a11y-utilities();
     @include pill-trigger-theme();

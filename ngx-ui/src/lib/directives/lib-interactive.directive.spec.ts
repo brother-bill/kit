@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
@@ -66,5 +68,26 @@ describe('LibInteractiveDirective — the button pattern rule', () => {
         fire('keydown', ' ');
         fire('keyup', ' ');
         expect(host.clicks).toBe(0);
+    });
+});
+
+describe('LibInteractiveDirective — styles (audit LIB-29)', () => {
+    it('injects no <style> at run time (SSR- and strict-CSP-safe)', () => {
+        const before = document.head.querySelectorAll('style').length;
+        const { el } = setup();
+        expect(el.classList).toContain('lib-interactive');
+        expect(document.getElementById('lib-interactive-styles')).toBeNull();
+        expect(document.head.querySelectorAll('style').length).toBe(before);
+    });
+
+    it('ships its rules in the theme: interactive-theme(), emitted by components()', () => {
+        const scss = readFileSync(join(__dirname, '../styles/_components.scss'), 'utf8');
+        const start = scss.indexOf('@mixin interactive-theme()');
+        expect(start).toBeGreaterThanOrEqual(0);
+        const mixin = scss.slice(start, scss.indexOf('\n}\n', start));
+        expect(mixin).toMatch(/\.lib-interactive:focus-visible\s*{[^}]*outline: 2px solid var\(--ui-primary\)/);
+        expect(mixin).toMatch(/\.lib-interactive--disabled\s*{/);
+        const components = scss.slice(scss.indexOf('@mixin components()'));
+        expect(components).toContain('@include interactive-theme();');
     });
 });

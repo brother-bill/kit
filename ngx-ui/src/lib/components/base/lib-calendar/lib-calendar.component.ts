@@ -17,6 +17,7 @@ import {
 } from '@angular/core';
 import { Grid, GridCell, GridRow } from '@angular/aria/grid';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
+import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 import {
     addDays,
     addMonths,
@@ -69,13 +70,13 @@ const YEARS_PER_PAGE = 24;
     exportAs: 'libCalendar',
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [Grid, GridRow, GridCell, LibIconComponent],
+    imports: [Grid, GridRow, GridCell, LibIconComponent, LibTranslatePipe],
     template: `
         <div class="lib-calendar__header">
             <button
                 type="button"
                 class="lib-calendar__period"
-                [attr.aria-label]="'Change view'"
+                [attr.aria-label]="periodLabel() + ', ' + ('a11y.change_calendar_view' | translate)"
                 (click)="cyclePeriodView()">
                 {{ periodLabel() }}
                 <lib-icon name="arrow_drop_down" />
@@ -84,14 +85,14 @@ const YEARS_PER_PAGE = 24;
             <button
                 type="button"
                 class="lib-calendar__nav"
-                aria-label="Previous"
+                [attr.aria-label]="navKeys().previous | translate: navParams"
                 (click)="navigate(-1)">
                 <lib-icon name="chevron_left" />
             </button>
             <button
                 type="button"
                 class="lib-calendar__nav"
-                aria-label="Next"
+                [attr.aria-label]="navKeys().next | translate: navParams"
                 (click)="navigate(1)">
                 <lib-icon name="chevron_right" />
             </button>
@@ -387,6 +388,23 @@ export class LibCalendarComponent {
             this.view() === 'month' ? 'multi-year' : this.view() === 'multi-year' ? 'year' : 'month',
         );
     }
+
+    /**
+     * The header arrows' names follow what one step moves: a month, a year,
+     * or a page of years (`a11y.previous_month`, `…_year`, `…_years`).
+     */
+    protected readonly navKeys = computed(() => {
+        switch (this.view()) {
+            case 'month':
+                return { previous: 'a11y.previous_month', next: 'a11y.next_month' };
+            case 'year':
+                return { previous: 'a11y.previous_year', next: 'a11y.next_year' };
+            case 'multi-year':
+                return { previous: 'a11y.previous_years', next: 'a11y.next_years' };
+        }
+    });
+
+    protected readonly navParams = { count: YEARS_PER_PAGE };
 
     protected navigate(dir: number): void {
         const a = this.active();

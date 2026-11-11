@@ -3,6 +3,7 @@
 // ========================================
 export * from './lib/providers/lib-ui.providers';
 export * from './lib/providers/optional-translate';
+export * from './lib/providers/lib-default-strings';
 
 // ========================================
 // Configuration

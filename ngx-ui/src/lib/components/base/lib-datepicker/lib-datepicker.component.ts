@@ -19,6 +19,7 @@ import { TemplatePortal } from '@angular/cdk/portal';
 import { FocusTrapFactory, type FocusTrap } from '@angular/cdk/a11y';
 import { LibCalendarComponent, type LibCalendarView } from '../lib-calendar/lib-calendar.component';
 import type { LibDatepickerInputDirective } from './lib-datepicker-input.directive';
+import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 
 /**
  * Calendar popup. Hosts a {@link LibCalendarComponent} in a CDK Overlay
@@ -39,10 +40,10 @@ import type { LibDatepickerInputDirective } from './lib-datepicker-input.directi
     exportAs: 'libDatepicker',
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibCalendarComponent],
+    imports: [LibCalendarComponent, LibTranslatePipe],
     template: `
         <ng-template>
-            <div class="lib-datepicker-panel" role="dialog" aria-modal="true" aria-label="Choose date">
+            <div class="lib-datepicker-panel" role="dialog" aria-modal="true" [attr.aria-label]="'a11y.choose_date' | translate">
                 <lib-calendar
                     [startAt]="startAt()"
                     [selected]="displaySelected()"

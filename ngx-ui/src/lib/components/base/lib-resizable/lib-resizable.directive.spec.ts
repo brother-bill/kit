@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { LibResizableDirective } from './lib-resizable.directive';
 import { LIB_STORAGE, LibMemoryStorage, safeLocalStorage } from '../../../storage/lib-storage';
 
@@ -209,5 +210,23 @@ describe('LibResizableDirective', () => {
         expect(errors).toEqual([]);
         expect(host.style.width).toBe('200px');
         expect(handle.getAttribute('aria-valuenow')).toBe('200');
+    });
+
+    it('names the handle through the lib strings, and follows a language change (audit LIB-29)', async () => {
+        TestBed.configureTestingModule({ imports: [HostComponent, TranslateModule.forRoot()] });
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('en', {});
+        translate.setTranslation('es', { a11y: { resize_panel: 'Cambiar tamaño del panel' } });
+        translate.use('en');
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        const handle = fixture.nativeElement.querySelector('.lib-resize-handle') as HTMLElement;
+        // The English catalogue lacks the key: the lib's default, not the key.
+        expect(handle.getAttribute('aria-label')).toBe('Resize panel');
+
+        translate.use('es');
+        expect(handle.getAttribute('aria-label')).toBe('Cambiar tamaño del panel');
     });
 });

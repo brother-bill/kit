@@ -164,8 +164,10 @@ describe('LibFormFieldComponent + LibInputDirective', () => {
         const error = subscript.querySelector('lib-error') as HTMLElement;
         expect(error).not.toBeNull();
         expect(error.textContent).toBe('Invalid');
-        expect(error.getAttribute('role')).toBe('alert');
-        expect(error.getAttribute('aria-live')).toBe('polite');
+        // One polite live region (audit LIB-29): role="status", not the
+        // contradictory role="alert" + aria-live="polite".
+        expect(error.getAttribute('role')).toBe('status');
+        expect(error.hasAttribute('aria-live')).toBe(false);
         expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(error.id);
         expect(subscript.querySelector('lib-hint')).toBeNull();
 

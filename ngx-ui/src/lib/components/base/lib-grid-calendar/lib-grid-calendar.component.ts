@@ -19,6 +19,7 @@ import {
 } from '@angular/core';
 import { NativeDateHelper, NATIVE_DATE_FORMATS } from './native-date-adapter';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
+import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 import { Grid, GridRow, GridCell, GridCellWidget } from '@angular/aria/grid';
 import { NgClass, formatCurrency, getCurrencySymbol } from '@angular/common';
 import { LOCALE_ID } from '@angular/core';
@@ -211,6 +212,7 @@ function fitRowFor(column: number, heightUnderHeader: number, rootPx: number): n
     standalone: true,
     imports: [
         LibIconComponent,
+        LibTranslatePipe,
         Grid,
         GridRow,
         GridCell,
