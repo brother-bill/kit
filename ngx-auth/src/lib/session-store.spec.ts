@@ -192,6 +192,110 @@ describe('SessionStore', () => {
         expect(h.refresh).toHaveBeenCalledTimes(2);
     });
 
+    describe('keep-alive', () => {
+        const KEEP_ALIVE_MS = 10 * 60 * 1000;
+
+        /** Signed in as BOT, with the next keep-alive refresh answered by the spec. */
+        function signedIn(config: Partial<AuthConfig> = {}) {
+            const h = harness(config);
+            const renewal = new Subject<unknown>();
+            h.refresh.mockReturnValueOnce(renewal);
+            const ended = vi.fn();
+            h.store.sessionEnded$.subscribe(ended);
+            h.store.init();
+            TestBed.tick();
+            h.requests[0].next(BOT);
+            vi.advanceTimersByTime(KEEP_ALIVE_MS);
+            expect(h.refresh).toHaveBeenCalledOnce();
+            return { ...h, renewal, ended };
+        }
+
+        it('signs out when the server refuses the refresh token, and stops renewing', () => {
+            const onSessionExpired = vi.fn();
+            const h = signedIn({ onSessionExpired });
+
+            fail(h.renewal, 401);
+
+            expect(h.store.status()).toBe('signed-out');
+            expect(h.snapshots.at(-1)).toEqual({ isSignedIn: false, user: null });
+            expect(h.ended).toHaveBeenCalledExactlyOnceWith('expired');
+            expect(onSessionExpired).toHaveBeenCalledOnce();
+            vi.advanceTimersByTime(3 * KEEP_ALIVE_MS);
+            expect(h.refresh).toHaveBeenCalledOnce();
+            expect(h.requests).toHaveLength(1);
+        });
+
+        it.each([0, 500, 503])(
+            'is unreachable on %s, keeps the user, and retries until the API answers',
+            async status => {
+                const h = signedIn();
+
+                fail(h.renewal, status);
+
+                expect(h.store.status()).toBe('unreachable');
+                expect(h.ended).not.toHaveBeenCalled();
+                expect(await firstValueFrom(h.store.currentUser$)).toEqual(BOT);
+                // Guards keep the answer they had: no new snapshot, signed out least of all.
+                expect(h.snapshots).toEqual([{ isSignedIn: true, user: BOT }]);
+
+                // The restore's retry ladder, asking who is signed in.
+                vi.advanceTimersByTime(5_000);
+                expect(h.requests).toHaveLength(2);
+                fail(h.requests[1], status);
+                expect(h.store.status()).toBe('unreachable');
+                vi.advanceTimersByTime(15_000);
+                expect(h.requests).toHaveLength(3);
+                // No renewal while the session is unconfirmed.
+                expect(h.refresh).toHaveBeenCalledOnce();
+
+                h.requests[2].next(BOT);
+                expect(h.store.status()).toBe('signed-in');
+                expect(h.snapshots.at(-1)).toEqual({ isSignedIn: true, user: BOT });
+
+                // Renewing again once the session is confirmed.
+                vi.advanceTimersByTime(KEEP_ALIVE_MS);
+                expect(h.refresh).toHaveBeenCalledTimes(2);
+            },
+        );
+
+        it('retries at once when availability returns, and signs out if the session is gone', () => {
+            const h = signedIn();
+            h.state.set('outage');
+            TestBed.tick();
+
+            fail(h.renewal, 0);
+            vi.advanceTimersByTime(300_000);
+            expect(h.requests).toHaveLength(1);
+            expect(h.store.status()).toBe('unreachable');
+
+            h.state.set('available');
+            TestBed.tick();
+            expect(h.requests).toHaveLength(2);
+            fail(h.requests[1], 401);
+            expect(h.store.status()).toBe('signed-out');
+            expect(h.snapshots.at(-1)).toEqual({ isSignedIn: false, user: null });
+        });
+
+        it('ignores a renewal that fails after a logout has ended the session', () => {
+            const h = signedIn();
+            h.store.logout();
+            expect(h.store.status()).toBe('signed-out');
+
+            fail(h.renewal, 503);
+
+            expect(h.store.status()).toBe('signed-out');
+            vi.advanceTimersByTime(120_000);
+            expect(h.requests).toHaveLength(1);
+        });
+
+        it('does not renew while a restore has no answer', () => {
+            const h = harness();
+            h.store.init();
+            vi.advanceTimersByTime(KEEP_ALIVE_MS);
+            expect(h.refresh).not.toHaveBeenCalled();
+        });
+    });
+
     describe('expireSession', () => {
         it('publishes signed-out, ends the session and runs onSessionExpired', () => {
             const onSessionExpired = vi.fn();
@@ -272,15 +376,95 @@ describe('SessionStore', () => {
             expect(h.store.status()).toBe('signed-out');
         });
 
-        it('changes nothing when the server refuses it', () => {
+        it('is signing-out until the server answers, then idle', () => {
             const h = harness();
-            h.logout.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 502 })));
+            const answer = new Subject<unknown>();
+            h.logout.mockReturnValueOnce(answer);
+            h.store.init();
+            h.requests[0].next(BOT);
+            expect(h.store.logoutState()).toBe('idle');
+
+            h.store.logout();
+            expect(h.store.logoutState()).toBe('signing-out');
+            expect(h.store.status()).toBe('signed-in');
+
+            answer.next(null);
+            expect(h.store.logoutState()).toBe('idle');
+            expect(h.store.status()).toBe('signed-out');
+        });
+
+        // The cookies survive a logout the server never answered: a reload would sign
+        // back in, so the store must not claim signed out (a shared computer's next user
+        // would inherit the session) and says the logout failed instead.
+        it.each([0, 500, 502, 503])(
+            'fails visibly on %s: still signed in, still renewing, nowhere navigated',
+            status => {
+                const onLogout = vi.fn();
+                const h = harness({ onLogout });
+                const ended = vi.fn();
+                h.store.sessionEnded$.subscribe(ended);
+                h.logout.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
+                h.store.init();
+                h.requests[0].next(BOT);
+
+                h.store.logout();
+
+                expect(h.store.logoutState()).toBe('failed');
+                expect(h.store.status()).toBe('signed-in');
+                expect(h.snapshots).toEqual([{ isSignedIn: true, user: BOT }]);
+                expect(ended).not.toHaveBeenCalled();
+                expect(onLogout).not.toHaveBeenCalled();
+                vi.advanceTimersByTime(10 * 60 * 1000);
+                expect(h.refresh).toHaveBeenCalledOnce();
+            },
+        );
+
+        it('can be tried again after a failure, and clears the failure when it goes through', () => {
+            const onLogout = vi.fn();
+            const h = harness({ onLogout });
+            h.logout.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+            h.store.init();
+            h.requests[0].next(BOT);
+            h.store.logout();
+            expect(h.store.logoutState()).toBe('failed');
+
+            h.store.logout();
+
+            expect(h.logout).toHaveBeenCalledTimes(2);
+            expect(h.store.logoutState()).toBe('idle');
+            expect(h.store.status()).toBe('signed-out');
+            expect(onLogout).toHaveBeenCalledOnce();
+        });
+
+        it('clears a failure once the session ends some other way', () => {
+            const h = harness();
+            h.logout.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+            h.store.init();
+            h.requests[0].next(BOT);
+            h.store.logout();
+            expect(h.store.logoutState()).toBe('failed');
+
+            h.store.expireSession();
+
+            expect(h.store.status()).toBe('signed-out');
+            expect(h.store.logoutState()).toBe('idle');
+        });
+
+        it('completes on a 401: the server holds no session to clear', () => {
+            const onLogout = vi.fn();
+            const h = harness({ onLogout });
+            const ended = vi.fn();
+            h.store.sessionEnded$.subscribe(ended);
+            h.logout.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 401 })));
             h.store.init();
             h.requests[0].next(BOT);
 
             h.store.logout();
 
-            expect(h.store.status()).toBe('signed-in');
+            expect(h.store.logoutState()).toBe('idle');
+            expect(h.store.status()).toBe('signed-out');
+            expect(ended).toHaveBeenCalledExactlyOnceWith('logout');
+            expect(onLogout).toHaveBeenCalledOnce();
         });
     });
 
@@ -358,6 +542,27 @@ describe('authInterceptor with custom session endpoints', () => {
         expect(store.status()).toBe('signed-out');
         expect(h.onSessionExpired).toHaveBeenCalledOnce();
         store.ngOnDestroy();
+    });
+
+    it('ends the session once when the keep-alive refresh is refused', () => {
+        vi.useFakeTimers();
+        try {
+            const h = setup();
+            const store = TestBed.runInInjectionContext(() => injectSessionStore<BotUser>());
+            store.init();
+            h.http.expectOne('/api/me').flush(BOT);
+
+            vi.advanceTimersByTime(10 * 60 * 1000);
+            h.http
+                .expectOne('/api/session/renew')
+                .flush(null, { status: 401, statusText: 'Unauthorized' });
+
+            expect(store.status()).toBe('signed-out');
+            expect(h.onSessionExpired).toHaveBeenCalledOnce();
+            store.ngOnDestroy();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
 

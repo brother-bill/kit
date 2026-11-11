@@ -21,8 +21,26 @@ providers: [
   reports the API back, else after 5, 15, 30, then every 60 s), renews it every
   10 minutes, and ends it on logout or a refused refresh. Its `status` signal
   is `'restoring' | 'signed-in' | 'signed-out' | 'unreachable'`;
-  `unreachable` means the restore failed with anything but a 401 and has no
+  `unreachable` means a restore failed with anything but a 401 and has no
   answer yet. An outage never publishes signed out.
+- **Keep-alive.** While `status` is `signed-in`, the store refreshes every 10
+  minutes. A 401 means the refresh token was refused (revoked, expired,
+  signed out elsewhere): the session ends as a refused interceptor refresh
+  does (`expireSession`, `AuthConfig.onSessionExpired`). Any other failure
+  makes `status` `unreachable`, keeps the user published (guards keep their
+  answer), and retries through the restore's ladder until `currentUser()`
+  answers.
+- **Logout.** `logout()` publishes signed out only once the server has
+  answered: a success, or a 401 (no session left to clear). Any other
+  failure (offline, a 5xx) leaves the cookies set, so a reload would sign
+  straight back in. The store therefore keeps the user signed in, renewal
+  goes on, nothing navigates, and `logoutState` (`'idle' | 'signing-out' |
+  'failed'`) becomes `failed`. **An app must show that failure** ("you are
+  still signed in on this browser") and offer another try, never paint
+  signed out over it: on a shared computer, the next person would inherit
+  the session. `failed` clears when another logout starts or the session is
+  published signed out some other way. Do not make a `logout` endpoint
+  swallow its error into a success; the store can then no longer tell.
 - **`AuthService`** is api-time's sign-in flows (Google, Twitch, ID token),
   identities, pending links and the SSE token, delegating session state to the
   store. `authResolved$` (what guards read) stays silent until a restore has a

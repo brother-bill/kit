@@ -48,13 +48,28 @@ export interface AuthSnapshot<TUser = CurrentUser> {
  * - `restoring`: a restore is running and has no answer yet (the initial
  *   value, and again whenever a sign-in starts a new restore).
  * - `signed-in` / `signed-out`: the server has answered.
- * - `unreachable`: the restore failed with anything but a 401 (an outage,
- *   status 0, offline) and is waiting to retry. It is not an answer: the
- *   user published before the restore, if any, is kept, and an outage never
- *   publishes signed-out. It turns into `signed-in` or `signed-out` once a
- *   retry gets through.
+ * - `unreachable`: a restore, or the keep-alive renewal of a signed-in
+ *   session, failed with anything but a 401 (an outage, status 0, offline)
+ *   and is waiting to retry. It is not an answer: the user published before,
+ *   if any, is kept, and an outage never publishes signed-out. It turns into
+ *   `signed-in` or `signed-out` once a retry gets through.
  */
 export type SessionStatus = 'restoring' | 'signed-in' | 'signed-out' | 'unreachable';
+
+/**
+ * Where the latest {@link SessionStore.logout} is:
+ *
+ * - `idle`: no logout is running, and the last one (if any) went through.
+ * - `signing-out`: the logout request has not answered yet.
+ * - `failed`: the server could not be reached, or answered with anything but
+ *   a success or a 401, so the session cookies are still set and a reload
+ *   signs the user back in. The store still publishes the user as signed in,
+ *   because they are. Show it: on a shared computer, "signed out" on screen
+ *   with a live session behind it is the failure that matters. It stays
+ *   `failed` until another logout starts or the session is published signed
+ *   out some other way.
+ */
+export type LogoutState = 'idle' | 'signing-out' | 'failed';
 
 /** Why {@link SessionStore.sessionEnded$} emitted. */
 export type SessionEndReason = 'logout' | 'expired';
@@ -154,6 +169,7 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
     private readonly currentUserSubject = new BehaviorSubject<TUser | null>(null);
     private readonly isSignedInSubject = new BehaviorSubject<boolean>(false);
     private readonly statusSignal = signal<SessionStatus>('restoring');
+    private readonly logoutStateSignal = signal<LogoutState>('idle');
     private readonly sessionEndedSubject = new Subject<SessionEndReason>();
 
     /** True once the first restore has settled; stays true. */
@@ -174,11 +190,14 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
     private retryIndex = 0;
     private retryTimer: ReturnType<typeof setTimeout> | undefined;
     private keepAliveTimer: ReturnType<typeof setInterval> | undefined;
+    private keepAliveSubscription: Subscription | undefined;
     private restoreSubscription: Subscription | undefined;
     private availabilitySubscription: Subscription | undefined;
 
     /** See {@link SessionStatus}. */
     readonly status: Signal<SessionStatus> = this.statusSignal.asReadonly();
+    /** See {@link LogoutState}. */
+    readonly logoutState: Signal<LogoutState> = this.logoutStateSignal.asReadonly();
     readonly currentUser$ = this.currentUserSubject.asObservable();
     readonly isSignedIn$ = this.isSignedInSubject.asObservable();
 
@@ -217,8 +236,11 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
     /**
      * Starts the session: restores it, watches API availability to retry a
      * restore an outage interrupted, and renews signed-in cookies every 10
-     * minutes. On the server it only settles as signed out; the browser
-     * restores after hydration. Calling it again restores again.
+     * minutes. A renewal refused with a 401 ends the session
+     * ({@link expireSession}); any other failure makes the status
+     * `unreachable` and is retried like a restore. On the server it only
+     * settles as signed out; the browser restores after hydration. Calling it
+     * again restores again.
      */
     init(): void {
         if (!isPlatformBrowser(this.platformId)) {
@@ -249,9 +271,7 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
             });
         }
         this.restore();
-        this.keepAliveTimer ??= setInterval(() => {
-            if (this.isSignedInSubject.value) this.refresh().subscribe();
-        }, KEEP_ALIVE_MS);
+        this.keepAliveTimer ??= setInterval(() => this.keepAlive(), KEEP_ALIVE_MS);
     }
 
     /** Starts a new restore, superseding any still running. */
@@ -326,21 +346,32 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
     }
 
     /**
-     * Logs out through the session endpoints. Once the server has cleared the
-     * cookies: publishes signed out, stops renewing, emits `logout` on
-     * {@link sessionEnded$}, then runs `AuthConfig.onLogout` in an injection
-     * context, or navigates to `/` when it is unset. A failed logout changes
-     * nothing.
+     * Logs out through the session endpoints, with {@link logoutState}
+     * `signing-out` until the server answers.
+     *
+     * - **The server cleared the cookies** (or answered 401: it holds no
+     *   session to clear, and a refused refresh has already ended it):
+     *   publishes signed out, stops renewing, sets `logoutState` back to
+     *   `idle`, emits `logout` on {@link sessionEnded$}, then runs
+     *   `AuthConfig.onLogout` in an injection context, or navigates to `/`
+     *   when it is unset.
+     * - **Anything else** (an outage, status 0, a 5xx): the cookies are still
+     *   set, so nothing is published. The user stays signed in, renewal goes
+     *   on, nothing navigates, and `logoutState` is `failed` for the app to
+     *   say so and offer another try. Never publish signed out yourself on a
+     *   failed logout: the screen would say signed out while a reload signs
+     *   the user back in.
      */
     logout(): void {
-        this.endpoints.logout().subscribe(() => {
-            this.publishSignedOut();
-            this.clearKeepAlive();
-            this.sessionEndedSubject.next('logout');
-
-            const onLogout = this.authConfig.onLogout;
-            if (onLogout) runInInjectionContext(this.injector, onLogout);
-            else void this.router.navigate(['/']);
+        if (this.destroyed) return;
+        this.logoutStateSignal.set('signing-out');
+        this.endpoints.logout().subscribe({
+            next: () => this.completeLogout(),
+            error: (error: unknown) => {
+                if (this.destroyed) return;
+                if (isUnauthorized(error)) this.completeLogout();
+                else this.logoutStateSignal.set('failed');
+            },
         });
     }
 
@@ -350,6 +381,57 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
         this.availabilitySubscription?.unsubscribe();
         this.availabilitySubscription = undefined;
         this.clearKeepAlive();
+        this.keepAliveSubscription?.unsubscribe();
+        this.keepAliveSubscription = undefined;
+    }
+
+    /**
+     * Renews a signed-in session's cookies; the keep-alive timer calls it
+     * every 10 minutes. It runs only while the status is `signed-in`: not
+     * during a restore, not while a failed renewal waits to retry.
+     *
+     * - A 401 means the server refused the refresh token (revoked, expired,
+     *   signed out elsewhere): the session is over, as when the interceptor's
+     *   refresh is refused ({@link expireSession}).
+     * - Any other failure is an outage: the status becomes `unreachable`, the
+     *   user stays published (guards keep their answer), and the restore's
+     *   retry asks `currentUser()` again, at once when the API comes back,
+     *   otherwise after 5, 15, 30 and then every 60 s. Its request goes
+     *   through the interceptor, which renews expired cookies on the way.
+     *
+     * A sign-in, logout or teardown since the renewal started owns the
+     * session, and its late answer is ignored.
+     */
+    private keepAlive(): void {
+        if (this.destroyed || this.statusSignal() !== 'signed-in') return;
+        const version = this.restoreVersion;
+        this.keepAliveSubscription?.unsubscribe();
+        this.keepAliveSubscription = this.refresh().subscribe({
+            error: (error: unknown) => {
+                if (!this.isCurrent(version)) return;
+                if (isUnauthorized(error)) {
+                    this.expireSession();
+                    return;
+                }
+                // Not a restore: guards keep the answer they have.
+                this.cancelRestore();
+                this.statusSignal.set('unreachable');
+                this.retryPending = true;
+                this.scheduleRetry(this.restoreVersion);
+            },
+        });
+    }
+
+    /** A logout the server has answered: the session is over here too. */
+    private completeLogout(): void {
+        if (this.destroyed) return;
+        this.publishSignedOut();
+        this.clearKeepAlive();
+        this.sessionEndedSubject.next('logout');
+
+        const onLogout = this.authConfig.onLogout;
+        if (onLogout) runInInjectionContext(this.injector, onLogout);
+        else void this.router.navigate(['/']);
     }
 
     private isCurrent(version: number): boolean {
@@ -409,7 +491,7 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
             error: (error: unknown) => {
                 if (!this.isCurrent(version)) return;
                 this.requestInFlight = false;
-                if (error instanceof HttpErrorResponse && error.status === 401) {
+                if (isUnauthorized(error)) {
                     this.publishAnswer(null);
                 } else {
                     // An outage is not an answer: keep what was published.
@@ -428,6 +510,8 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
         this.retryIndex = 0;
         this.clearRetryTimer();
         this.statusSignal.set(user ? 'signed-in' : 'signed-out');
+        // No session is left for a failed logout to have missed.
+        if (!user) this.logoutStateSignal.set('idle');
         // Publish identity before waking guards waiting for a settled session.
         this.currentUserSubject.next(user);
         this.isSignedInSubject.next(!!user);
@@ -451,4 +535,8 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
         this.isRestoringSession$.next(false);
         this.isInitialized$.next(true);
     }
+}
+
+function isUnauthorized(error: unknown): boolean {
+    return error instanceof HttpErrorResponse && error.status === 401;
 }

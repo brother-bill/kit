@@ -15,9 +15,9 @@ import { AuthService as GeneratedAuthService } from '@singularity/contracts/angu
 import type { AuthProviderName as GeneratedAuthProviderName } from '@singularity/contracts/angular';
 import { AUTH_BROWSER_REDIRECT } from './auth-redirect.token';
 import { SessionStore } from './session-store';
-import type { AuthSnapshot, CurrentUser, SessionStatus } from './session-store';
+import type { AuthSnapshot, CurrentUser, LogoutState, SessionStatus } from './session-store';
 
-export type { AuthSnapshot, CurrentUser, SessionStatus } from './session-store';
+export type { AuthSnapshot, CurrentUser, LogoutState, SessionStatus } from './session-store';
 
 /** What a Google ID-token sign-in confirmed, when asked to (`includeAuthResult`). */
 export type GoogleSignInAuthResult = NonNullable<GoogleSignInResponse['authResult']>;
@@ -64,6 +64,8 @@ export class AuthService implements OnDestroy {
     readonly isSignedIn$: Observable<boolean> = this.store.isSignedIn$;
     /** See {@link SessionStatus}. */
     readonly status: Signal<SessionStatus> = this.store.status;
+    /** See {@link LogoutState}: `failed` means the cookies survived a logout. */
+    readonly logoutState: Signal<LogoutState> = this.store.logoutState;
 
     /** See {@link SessionStore.authResolved$}. */
     readonly authResolved$: Observable<AuthSnapshot> = this.store.authResolved$;
