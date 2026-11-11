@@ -55,17 +55,24 @@ class ContentHostComponent {
     template: `
         <lib-sidenav
             #nav="libSidenav"
-            mode="over"
+            [mode]="mode()"
             [opened]="false"
+            [navLabel]="navLabel()"
             [autoFocus]="autoFocus()"
             [disableClose]="disableClose()">
-            <div lib-sidenav-footer><button type="button" class="in-drawer">Logout</button></div>
+            <div lib-sidenav-header><a href="/home" class="in-drawer-first">Home</a></div>
+            <div lib-sidenav-footer>
+                <button type="button" class="in-drawer">Logout</button>
+                <button type="button" class="in-drawer-hidden" style="display: none">Hidden</button>
+            </div>
             <button type="button" class="trigger" (click)="nav.toggle()">Menu</button>
             <button type="button" class="elsewhere">Elsewhere</button>
         </lib-sidenav>
     `,
 })
 class OverlayHostComponent {
+    mode: WritableSignal<'over' | 'side'> = signal<'over' | 'side'>('over');
+    navLabel: WritableSignal<string | null> = signal<string | null>(null);
     autoFocus: WritableSignal<boolean> = signal(true);
     disableClose: WritableSignal<boolean> = signal(false);
 }
@@ -140,7 +147,7 @@ describe('LibSidenavComponent', () => {
             el('.trigger').focus();
             el('.trigger').click();
             fixture.detectChanges();
-            expect(document.activeElement).toBe(el('.in-drawer'));
+            expect(document.activeElement).toBe(el('.in-drawer-first'));
 
             sidenav().close();
             fixture.detectChanges();
@@ -151,7 +158,9 @@ describe('LibSidenavComponent', () => {
             el('.trigger').focus();
             el('.trigger').click();
             fixture.detectChanges();
-            el('.in-drawer').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            el('.in-drawer-first').dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+            );
             fixture.detectChanges();
             expect(el('.lib-sidenav').classList.contains('is-open')).toBe(false);
             expect(document.activeElement).toBe(el('.trigger'));
@@ -181,6 +190,87 @@ describe('LibSidenavComponent', () => {
             el('.trigger').click();
             fixture.detectChanges();
             expect(document.activeElement).toBe(el('.trigger'));
+        });
+
+        describe('as a modal dialog', () => {
+            const open = () => {
+                el('.trigger').focus();
+                el('.trigger').click();
+                fixture.detectChanges();
+            };
+            const tab = (from: string, shiftKey = false) => {
+                const event = new KeyboardEvent('keydown', {
+                    key: 'Tab',
+                    shiftKey,
+                    bubbles: true,
+                    cancelable: true,
+                });
+                el(from).dispatchEvent(event);
+                return event;
+            };
+
+            it('makes the content under the backdrop inert only while open', () => {
+                const main = el('.lib-sidenav-main-content');
+                expect(main.hasAttribute('inert')).toBe(false);
+                open();
+                expect(main.hasAttribute('inert')).toBe(true);
+                sidenav().close();
+                fixture.detectChanges();
+                expect(main.hasAttribute('inert')).toBe(false);
+            });
+
+            it('is a dialog with aria-modal and the nav\'s label only while open', () => {
+                const drawer = el('aside.lib-sidenav');
+                expect(drawer.getAttribute('role')).toBeNull();
+                expect(drawer.hasAttribute('aria-modal')).toBe(false);
+                open();
+                expect(drawer.getAttribute('role')).toBe('dialog');
+                expect(drawer.getAttribute('aria-modal')).toBe('true');
+                // No ngx-translate in this suite: the lib's English default.
+                expect(drawer.getAttribute('aria-label')).toBe('Navigation');
+
+                fixture.componentInstance.navLabel.set('Admin menu');
+                fixture.detectChanges();
+                expect(drawer.getAttribute('aria-label')).toBe('Admin menu');
+
+                sidenav().close();
+                fixture.detectChanges();
+                expect(drawer.getAttribute('role')).toBeNull();
+                expect(drawer.hasAttribute('aria-label')).toBe(false);
+            });
+
+            it('wraps Tab from the last control to the first, and Shift+Tab back', () => {
+                open();
+                el('.in-drawer').focus();
+                const forward = tab('.in-drawer');
+                expect(forward.defaultPrevented).toBe(true);
+                expect(document.activeElement).toBe(el('.in-drawer-first'));
+
+                const backward = tab('.in-drawer-first', true);
+                expect(backward.defaultPrevented).toBe(true);
+                // Lands on Logout, not the display:none button after it.
+                expect(document.activeElement).toBe(el('.in-drawer'));
+            });
+
+            it('leaves Tab alone between controls inside the drawer', () => {
+                open();
+                const event = tab('.in-drawer-first');
+                expect(event.defaultPrevented).toBe(false);
+                expect(document.activeElement).toBe(el('.in-drawer-first'));
+            });
+
+            it('is neither modal nor trapping in side mode', () => {
+                fixture.componentInstance.mode.set('side');
+                fixture.detectChanges();
+                sidenav().open();
+                fixture.detectChanges();
+                const drawer = el('aside.lib-sidenav');
+                expect(drawer.getAttribute('role')).toBeNull();
+                expect(drawer.hasAttribute('aria-modal')).toBe(false);
+                expect(el('.lib-sidenav-main-content').hasAttribute('inert')).toBe(false);
+                el('.in-drawer').focus();
+                expect(tab('.in-drawer').defaultPrevented).toBe(false);
+            });
         });
     });
 

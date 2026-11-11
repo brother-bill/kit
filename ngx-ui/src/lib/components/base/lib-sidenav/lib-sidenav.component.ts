@@ -7,15 +7,20 @@ import {
     ViewEncapsulation,
     afterRenderEffect,
     booleanAttribute,
+    computed,
     inject,
     input,
     isDevMode,
     linkedSignal,
     numberAttribute,
     output,
+    signal,
     untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
+
+import { injectOptionalTranslate } from '../../../providers/optional-translate';
 
 import { LibResizableDirective } from '../lib-resizable/lib-resizable.directive';
 import { LibSidenavNavComponent } from '../lib-sidenav-nav/lib-sidenav-nav.component';
@@ -45,7 +50,7 @@ const RAIL_CHROME_REM = 2;
 /** The labels the rail shows: item labels and collapsible-section titles. */
 const RAIL_LABEL_SELECTOR = '.lib-sidenav-nav-item-label, .lib-sidenav-nav-expansion-label';
 const RAIL_WIDTH_VAR = '--lib-sidenav-rail-width';
-/** What the overlay drawer's open focus can land on: its first one in DOM order. */
+/** What can take focus in the overlay drawer: open focus lands on the first, Tab wraps at the ends. */
 const FOCUSABLE_SELECTOR =
     'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), ' +
     'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -81,13 +86,22 @@ const FOCUSABLE_SELECTOR =
 
                 <!-- Closed, the drawer is off-screen (over) or zero-width (side)
                      but still in the DOM: inert keeps Tab and assistive
-                     technology out of links nobody can see (WCAG 2.4.7). -->
+                     technology out of links nobody can see (WCAG 2.4.7).
+                     Open over the page, it is a modal dialog: the content
+                     under the backdrop goes inert and Tab wraps inside the
+                     drawer, so focus never leaves what is on top (2.4.3,
+                     2.4.11) and Escape always reaches it. -->
                 <aside
                     class="lib-sidenav"
                     [class.lib-sidenav--rail]="rail()"
                     [class.is-open]="isOpen()"
                     [attr.inert]="isOpen() ? null : ''"
+                    [attr.role]="isModal() ? 'dialog' : null"
+                    [attr.aria-modal]="isModal() ? 'true' : null"
+                    [attr.aria-label]="isModal() ? dialogLabel() : null"
                     (keydown.escape)="onEscape()"
+                    (keydown.tab)="onTab($event)"
+                    (keydown.shift.tab)="onTab($event)"
                     [class.is-end]="position() === 'end'"
                     libResizable
                     cssVar="--lib-sidenav-width"
@@ -123,11 +137,11 @@ const FOCUSABLE_SELECTOR =
                 <!-- One projection, rendered in whichever box contentLandmark picks. -->
                 <ng-template #content><ng-content /></ng-template>
                 @if (contentLandmark()) {
-                <main class="lib-sidenav-main-content">
+                <main class="lib-sidenav-main-content" [attr.inert]="isModal() ? '' : null">
                     <ng-container [ngTemplateOutlet]="content" />
                 </main>
                 } @else {
-                <div class="lib-sidenav-main-content">
+                <div class="lib-sidenav-main-content" [attr.inert]="isModal() ? '' : null">
                     <ng-container [ngTemplateOutlet]="content" />
                 </div>
                 }
@@ -204,8 +218,17 @@ export class LibSidenavComponent {
     /** Local open state, seeded from `[opened]`; mutated by open/close/toggle. */
     protected readonly isOpen = linkedSignal(() => this.opened());
 
+    /**
+     * Open in `over` mode: the drawer covers the content behind a backdrop,
+     * so it is a modal dialog and that content is inert until it closes.
+     */
+    protected readonly isModal = computed(() => this.mode() === 'over' && this.isOpen());
+
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly document = inject(DOCUMENT);
+    private readonly translate = injectOptionalTranslate();
+    /** Bumped on translation changes, so `dialogLabel()` re-evaluates under OnPush. */
+    private readonly langTick = signal(0);
     /** Labels already reported as over the ceiling, so each warns once. */
     private readonly overlongLabels = new Set<string>();
     /** Open state at the last render; null before the first. */
@@ -214,6 +237,13 @@ export class LibSidenavComponent {
     private returnFocusTo: HTMLElement | null = null;
 
     constructor() {
+        if (this.translate) {
+            const tick = () => this.langTick.update(v => v + 1);
+            this.translate.onTranslationChange.pipe(takeUntilDestroyed()).subscribe(tick);
+            this.translate.onLangChange.pipe(takeUntilDestroyed()).subscribe(tick);
+            this.translate.onDefaultLangChange.pipe(takeUntilDestroyed()).subscribe(tick);
+        }
+
         // Size the rail to its labels whenever it is shown or its sections
         // change, then keep watching the labels: a locale switch or a root
         // font-size change resizes them (they are laid out at max-content in
@@ -243,6 +273,73 @@ export class LibSidenavComponent {
         });
     }
 
+    /**
+     * The modal drawer's accessible name: the nav's label, as the inner
+     * lib-sidenav-nav names its route list (`navLabel`, translated, else the
+     * lib's own `a11y.sidenav_navigation_label`, "Navigation" without it).
+     */
+    protected dialogLabel(): string {
+        this.langTick();
+        const navLabel = this.navLabel();
+        if (navLabel) return this.translate ? this.translate.instant(navLabel) : navLabel;
+        const key = 'a11y.sidenav_navigation_label';
+        const translated = this.translate?.instant(key);
+        return translated && translated !== key ? translated : 'Navigation';
+    }
+
+    /**
+     * Tab wraps inside the modal drawer: from its last focusable element to
+     * its first, and Shift+Tab the other way. Without it, Tab leaves the
+     * drawer for the toolbar or whatever follows the sidenav on the page.
+     */
+    protected onTab(event: Event): void {
+        if (!this.isModal()) return;
+        const drawer = this.drawer();
+        if (!drawer) return;
+        const focusable = this.focusables(drawer);
+        if (focusable.length === 0) {
+            event.preventDefault();
+            return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = this.document.activeElement;
+        const backward = (event as KeyboardEvent).shiftKey;
+        if (backward && (active === first || active === drawer)) {
+            event.preventDefault();
+            last.focus();
+        } else if (!backward && active === last) {
+            event.preventDefault();
+            first.focus();
+        }
+    }
+
+    /** The drawer's focusable elements in DOM order, skipping hidden ones. */
+    private focusables(drawer: HTMLElement): HTMLElement[] {
+        return Array.from(drawer.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+            el => !el.closest('[inert]') && this.isShown(el, drawer),
+        );
+    }
+
+    /**
+     * Not `display: none` (itself or an ancestor up to the drawer) and not
+     * `visibility: hidden`, as Tab sees it: `lib-sidenav-rail-hide` content
+     * and the hidden half of a `railLabel` pair are skipped. Computed style
+     * where `checkVisibility` is missing (Safari before 17.4).
+     */
+    private isShown(el: HTMLElement, drawer: HTMLElement): boolean {
+        if (typeof el.checkVisibility === 'function') {
+            return el.checkVisibility({ visibilityProperty: true });
+        }
+        const view = this.document.defaultView;
+        if (!view) return true;
+        if (view.getComputedStyle(el).visibility === 'hidden') return false;
+        for (let node: HTMLElement | null = el; node && node !== drawer; node = node.parentElement) {
+            if (view.getComputedStyle(node).display === 'none') return false;
+        }
+        return true;
+    }
+
     private autoFocusEnabled(): boolean {
         const value = this.autoFocus();
         return value !== false && value !== 'false';
@@ -257,7 +354,7 @@ export class LibSidenavComponent {
         const active = this.document.activeElement as HTMLElement | null;
         if (!drawer || (active && drawer.contains(active))) return;
         this.returnFocusTo = active && active !== this.document.body ? active : null;
-        drawer.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus({ preventScroll: true });
+        this.focusables(drawer)[0]?.focus({ preventScroll: true });
     }
 
     /**
