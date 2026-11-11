@@ -2,7 +2,7 @@ import type { OnDestroy, Signal } from '@angular/core';
 import { Injectable, inject, Injector } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import type { BehaviorSubject, Observable } from 'rxjs';
-import { firstValueFrom, of, throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import type {
@@ -39,8 +39,8 @@ export function authProvider() {
 }
 
 /**
- * api-time's sign-in flows, identities and SSE token, over the cookie
- * session {@link SessionStore} keeps. Who is signed in, the restore and its
+ * api-time's sign-in flows and identities, over the cookie session
+ * {@link SessionStore} keeps. Who is signed in, the restore and its
  * retries, refresh, expiry and logout are the store's; the members here that
  * read or change them delegate to it.
  */
@@ -50,13 +50,6 @@ export class AuthService implements OnDestroy {
     private readonly generatedAuthService = inject(GeneratedAuthService);
     private readonly injector = inject(Injector);
     private readonly store = inject<SessionStore<CurrentUser>>(SessionStore);
-
-    private sseToken: string | null = null;
-    private sseTokenExpiry: number | null = null;
-    private readonly sessionEndedSubscription = this.store.sessionEnded$.subscribe(() => {
-        this.sseToken = null;
-        this.sseTokenExpiry = null;
-    });
 
     /** True once the first session restore has settled; stays true. */
     readonly isInitialized$: BehaviorSubject<boolean> = this.store.isInitialized$;
@@ -74,30 +67,6 @@ export class AuthService implements OnDestroy {
         this.store.init();
     }
 
-    async getSseToken(): Promise<string> {
-        // Check if current token is still valid (with 2-minute buffer)
-        if (this.sseToken && this.sseTokenExpiry && Date.now() < this.sseTokenExpiry - 120000) {
-            return this.sseToken;
-        }
-
-        // Refresh the token
-        return this.refreshSseToken();
-    }
-
-    private async refreshSseToken(): Promise<string> {
-        try {
-            const response = await firstValueFrom(this.generatedAuthService.getSseToken());
-
-            this.sseToken = response.sseToken;
-            this.sseTokenExpiry = Date.now() + response.expiresIn * 1000;
-
-            return response.sseToken;
-        } catch (error) {
-            console.error('Failed to refresh SSE token:', error);
-            throw error;
-        }
-    }
-
     /**
      * Renews the session cookies. The refresh token travels as an httpOnly
      * cookie, so the request carries no body credential.
@@ -106,7 +75,7 @@ export class AuthService implements OnDestroy {
         return this.store.refresh();
     }
 
-    /** See {@link SessionStore.expireSession}. The SSE token goes too. */
+    /** See {@link SessionStore.expireSession}. */
     expireSession(): void {
         this.store.expireSession();
     }
@@ -210,7 +179,6 @@ export class AuthService implements OnDestroy {
     }
 
     ngOnDestroy(): void {
-        this.sessionEndedSubscription.unsubscribe();
         this.store.ngOnDestroy();
     }
 }

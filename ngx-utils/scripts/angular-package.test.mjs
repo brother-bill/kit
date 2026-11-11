@@ -75,7 +75,8 @@ test('the public barrel exports none of the removed helpers and reaches neither 
     for (const name of ['SseConnection', 'SseManager', 'SseConfig', 'SseEvent', 'SseStatus', 'MoneyPipe', 'generateId', 'FlagsService', 'FlagsStatus']) {
         assert.ok(!exported.includes(name), `${name} is exported again`);
     }
-    for (const name of ['formatMoney', 'formatMoneyIn', 'ThemeService']) assert.ok(exported.includes(name), `${name} is missing`);
+    // Audit CT-02: the one sanctioned SSE client is the cookie-based resumableEventSource.
+    for (const name of ['formatMoney', 'formatMoneyIn', 'ThemeService', 'resumableEventSource']) assert.ok(exported.includes(name), `${name} is missing`);
     assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/ngx-auth/')), 'ngx-utils source must not reach ngx-auth');
     assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/contracts/generated/angular/')), 'ngx-utils source must not reach the generated Angular client');
     const manifest = JSON.parse(readFileSync(resolve(packageRoot, 'package.json'), 'utf8'));

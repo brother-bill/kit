@@ -407,6 +407,14 @@ describe('AuthService', () => {
         http.expectNone(() => true);
     });
 
+    // Audit CT-02: the SSE token was read only by ngx-utils' deleted
+    // SseConnectionService. Every stream authenticates with the session cookie
+    // (`resumableEventSource` in ngx-utils), so no token is minted or cached.
+    it('has no SSE token client', () => {
+        expect('getSseToken' in service).toBe(false);
+        expect('refreshSseToken' in service).toBe(false);
+    });
+
     it('restores through the real generated HTTP client after ID-token authentication fails', async () => {
         vi.useFakeTimers();
         await service.initAuth();

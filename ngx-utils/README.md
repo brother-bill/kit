@@ -48,6 +48,33 @@ Helpers tolerate SSR, malformed URLs and unavailable storage. DNT/GPC prevents
 storage reads/writes and decoration; handoff URLs are still cleaned. First-touch
 expiry is fixed, not extended by subsequent visits or handoffs.
 
+## Server-sent events
+
+`resumableEventSource({ url, events, staleMs })` is the one SSE client (audit
+CT-02). It is for a server that numbers events with `seq` and replays after a
+cursor, as api-time's fleet streams do (`/admin/fleet/stream` and
+`/admin/fleet/jobs/:id/stream`). It authenticates with the session cookie
+(`withCredentials`); `EventSource` cannot send a header, and a token in the
+query string would end up in access logs. Nothing connects until `start()`.
+
+- `url(cursor)` builds each attempt's URL, so a reconnect resumes from the last
+  `seq` seen. The browser's own retry is never used, because it reopens the
+  first URL and replays from there.
+- `events` maps names to handlers taking the parsed payload, or `undefined`
+  for non-JSON. A payload `seq` at or below the cursor is a duplicate and is
+  dropped. A higher one moves the cursor. A handshake whose `seq` is not a
+  position (`hello`) is declared `{ cursor: false, handle }` and may call
+  `setCursor` itself.
+- Errors reconnect on a capped backoff (1 s up to 30 s, reset once live). A
+  hidden tab holds no socket and no timer. `staleMs` reports silence as
+  `stale`.
+- `retryHttpErrors: false` makes an HTTP error final (`closed`). `liveOnOpen`
+  makes a quiet stream live before its first event. `end()` closes the stream
+  for good when the server says it is finished.
+
+State is a signal: `idle`, `connecting`, `live`, `stale`, `retrying`
+(`retryAt`), `suspended`, `closed` or `ended`.
+
 ## Build and verify
 
 From the repository root, build existing prerequisites in order (no SDK
