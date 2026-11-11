@@ -75,6 +75,32 @@ query string would end up in access logs. Nothing connects until `start()`.
 State is a signal: `idle`, `connecting`, `live`, `stale`, `retrying`
 (`retryAt`), `suspended`, `closed` or `ended`.
 
+## SEO head
+
+One head service for every site (audit TTM-04). A page's head is a
+`RouteSeo`: `title`, `description`, `canonical`, `robots`, `sharing` (the
+page's own `og:`/`twitter:` title, description and URL) and `jsonLd`.
+`SeoService.apply(seo)` upserts each field that is present and REMOVES each
+one that is absent, so no page inherits another's tags or the landing head a
+static `index.html` ships. Two exceptions: an absent `title` leaves the
+current one (a component owns it), and site-wide tags (`og:site_name`,
+`og:image`, `twitter:card`, a static JSON-LD block without the
+`seo-json-ld` id) are never touched.
+
+- **Prerendered sites** (tt-marketing): call `inject(SeoService).apply(...)`
+  from each page component's constructor, so the head is serialized into that
+  route's HTML.
+- **Client-rendered sites** (client-time): put a `RouteSeo` on each route's
+  `data.seo` and add `provideRouteSeo()` to the app providers. On every
+  `NavigationEnd` it merges the activated chain's `data.seo`, parent first
+  (`resolveRouteSeo`, independent of `paramsInheritanceStrategy`). A page whose
+  head comes from a response claims it with
+  `RouteSeoService.resolvedFor(path, seo)`; the claim applies only while the
+  URL path is `path`, and `releaseResolved(path)` drops it.
+
+The built output is checked by the root `scripts/check-seo.mjs <app>` (each
+app's `pnpm run seo:check`; its tests are `pnpm run test:seo`).
+
 ## Build and verify
 
 From the repository root, build existing prerequisites in order (no SDK

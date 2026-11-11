@@ -9,3 +9,4 @@ export * from './lib/format/money';
 export * from './lib/format/relative-time';
 export * from './lib/format/bytes';
 export * from './lib/sse/resumable-event-source';
+export * from './lib/services/seo';
