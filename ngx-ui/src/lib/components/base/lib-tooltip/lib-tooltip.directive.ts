@@ -11,6 +11,7 @@ import type { ConnectedPosition, OverlayRef } from '@angular/cdk/overlay';
 import { Overlay } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
 import { AriaDescriber } from '@angular/cdk/a11y';
+import { hasModifierKey } from '@angular/cdk/keycodes';
 import { coerceBooleanProperty, coerceNumberProperty } from '@angular/cdk/coercion';
 import type { BooleanInput, NumberInput } from '@angular/cdk/coercion';
 import { LibTooltipContentComponent } from './lib-tooltip-content.component';
@@ -21,9 +22,23 @@ export type LibTooltipPosition = 'above' | 'below' | 'left' | 'right' | 'before'
 const TOOLTIP_OFFSET = 8;
 
 /**
+ * Default grace period (ms) before a pointer-out hides the bubble: long enough
+ * for the pointer to cross {@link TOOLTIP_OFFSET} onto the bubble (WCAG 1.4.13
+ * "hoverable"), short enough that the bubble does not linger.
+ */
+const DEFAULT_HIDE_DELAY = 100;
+
+/**
  * Accessible tooltip directive built on CDK Overlay + `AriaDescriber`.
  *
  * - Shows on hover and keyboard focus; hides on blur, mouse-leave, or Escape.
+ * - Meets WCAG 1.4.13 (content on hover or focus):
+ *   - **Hoverable**: the pointer can travel from the trigger onto the bubble
+ *     and stay there; the hide waits `libTooltipHideDelay` (100 ms by
+ *     default) and is cancelled when the pointer enters the bubble.
+ *   - **Dismissable**: Escape hides an open bubble wherever focus is, not only
+ *     on the trigger. CDK hands the key to the topmost overlay only, so a
+ *     dialog under the tooltip stays open; a second Escape reaches it.
  * - Screen-reader text is exposed via `aria-describedby` (always available, not
  *   just while the bubble is visible), satisfying WCAG.
  *
@@ -41,7 +56,9 @@ const TOOLTIP_OFFSET = 8;
         '(mouseleave)': 'hide()',
         '(focus)': 'show()',
         '(blur)': 'hide(0)',
-        '(keydown.escape)': 'hide(0)',
+        // Escape on an OPEN bubble is handled by the overlay's keydownEvents
+        // (see ensureOverlay); this only cancels a show still waiting on its delay.
+        '(keydown.escape)': 'cancelPendingShow()',
     },
 })
 export class LibToolTipDirective {
@@ -62,8 +79,13 @@ export class LibToolTipDirective {
     /** Delay (ms) before the tooltip appears on hover/focus. */
     libTooltipShowDelay = input<number, NumberInput>(0, { transform: coerceNumberProperty });
 
-    /** Delay (ms) before the tooltip hides. */
-    libTooltipHideDelay = input<number, NumberInput>(0, { transform: coerceNumberProperty });
+    /**
+     * Delay (ms) before the tooltip hides after the pointer leaves the trigger
+     * or the bubble. Blur and Escape always hide at once.
+     */
+    libTooltipHideDelay = input<number, NumberInput>(DEFAULT_HIDE_DELAY, {
+        transform: coerceNumberProperty,
+    });
 
     /** Extra class(es) applied to the overlay panel. */
     libTooltipClass = input<string | string[]>('');
@@ -136,17 +158,43 @@ export class LibToolTipDirective {
         this.overlayRef.detach();
     }
 
+    protected cancelPendingShow(): void {
+        if (!this.overlayRef?.hasAttached()) {
+            this.clearTimeout('show');
+        }
+    }
+
     private ensureOverlay(): OverlayRef {
         if (this.overlayRef) {
             this.overlayRef.updatePositionStrategy(this.buildPositionStrategy());
             return this.overlayRef;
         }
-        this.overlayRef = this.overlay.create({
+        const overlayRef = this.overlay.create({
             positionStrategy: this.buildPositionStrategy(),
             scrollStrategy: this.overlay.scrollStrategies.reposition(),
             panelClass: this.libTooltipClass() || undefined,
         });
-        return this.overlayRef;
+
+        // Dismissable: Escape anywhere while the bubble is open. The overlay
+        // receives keydown only while attached, and only when it is the
+        // topmost overlay listening for keys, so an underlying dialog keeps
+        // its own Escape. The stream completes when the overlay is disposed.
+        overlayRef.keydownEvents().subscribe(event => {
+            if (event.key === 'Escape' && !hasModifierKey(event)) {
+                event.preventDefault();
+                event.stopPropagation();
+                this.hide(0);
+            }
+        });
+
+        // Hoverable: the pane outlives attach/detach, so these are bound once
+        // and removed with it on dispose.
+        const pane = overlayRef.overlayElement;
+        pane.addEventListener('pointerenter', () => this.clearTimeout('hide'));
+        pane.addEventListener('pointerleave', () => this.hide());
+
+        this.overlayRef = overlayRef;
+        return overlayRef;
     }
 
     private buildPositionStrategy() {

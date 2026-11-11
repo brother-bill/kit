@@ -5,6 +5,10 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, input } from '@a
  * {@link LibToolTipDirective}. Marked `aria-hidden` — the accessible
  * description is provided to screen readers via CDK's `AriaDescriber`
  * (`aria-describedby` on the host), so this element is purely presentational.
+ *
+ * It takes pointer events on purpose: WCAG 1.4.13 requires that the pointer
+ * can move onto the bubble without it disappearing (the directive cancels its
+ * hide while the pointer is over the pane).
  */
 @Component({
     selector: 'lib-tooltip-content',
@@ -26,7 +30,6 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, input } from '@a
             line-height: 1rem;
             text-align: center;
             overflow-wrap: anywhere;
-            pointer-events: none;
             box-shadow:
                 0 2px 4px rgb(0 0 0 / 0.2),
                 0 1px 2px rgb(0 0 0 / 0.12);
