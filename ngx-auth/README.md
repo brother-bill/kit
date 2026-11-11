@@ -2,6 +2,70 @@
 
 Shared Angular authentication services, guards, configuration and interceptor.
 
+## Usage
+
+ngx-auth has one session model: httpOnly cookies the API sets. No token is
+ever readable by script, and there is no bearer transport.
+
+```ts
+// app.config.ts
+providers: [
+    provideHttpClient(withInterceptors([authInterceptor])),
+    { provide: AUTH_CONFIG, useValue: { apiBaseUrl: '/api' } satisfies AuthConfig },
+    provideAppInitializer(authProvider()), // restores the session on start
+],
+```
+
+- **`SessionStore`** owns the session: it restores it from the cookies,
+  retries the restore through an outage (at once when `ApiAvailabilityService`
+  reports the API back, else after 5, 15, 30, then every 60 s), renews it every
+  10 minutes, and ends it on logout or a refused refresh. Its `status` signal
+  is `'restoring' | 'signed-in' | 'signed-out' | 'unreachable'`;
+  `unreachable` means the restore failed with anything but a 401 and has no
+  answer yet. An outage never publishes signed out.
+- **`AuthService`** is api-time's sign-in flows (Google, Twitch, ID token),
+  identities, pending links and the SSE token, delegating session state to the
+  store. `authResolved$` (what guards read) stays silent until a restore has a
+  definitive answer.
+- **`authInterceptor`** sends credentials to `apiBaseUrl` only and answers a
+  401 by refreshing through the store once, then retrying. A refused refresh
+  ends the session (`AuthConfig.onSessionExpired` runs); it never navigates.
+- **`AuthGuard` / `UnauthGuard`** wait for `authResolved$`.
+
+`signInWithIdToken(idToken, { includeAuthResult: true })` resolves to
+`'linked'`, `'link_mismatch'` or `undefined`; the tokens in the response body
+are discarded. After a logout, `AuthConfig.onLogout` runs in an injection
+context instead of the default `navigate(['/'])`.
+
+### Another session endpoint
+
+The store asks api-time's `/auth/current-user`, `/auth/refresh` and
+`/auth/logout` by default. An app whose session lives elsewhere swaps them,
+and the interceptor refreshes through them too, so no `HttpBackend` bypass is
+needed:
+
+```ts
+provideSessionEndpoints<BotUser>(() => {
+    const http = inject(HttpClient);
+    return {
+        currentUser: () => http.get<BotUser>('/api/me'),
+        // Mark the refresh, or a refused refresh is answered with another one
+        // (a URL containing /auth/refresh is recognised without it).
+        refresh: () =>
+            http.post('/api/session/refresh', null, {
+                context: new HttpContext().set(SKIP_SESSION_REFRESH, true),
+            }),
+        logout: () => http.post('/api/session/logout', null),
+    };
+}),
+
+// Read it typed with that user:
+const session = injectSessionStore<BotUser>();
+session.init();
+```
+
+## Building
+
 From the repository root, build the library and its workspace prerequisites:
 
 ```bash

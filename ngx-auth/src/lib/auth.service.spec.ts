@@ -308,13 +308,14 @@ describe('AuthService restoration', () => {
     });
     it('refreshes through the session cookies, sending no token in the body', () => {
         const h = harness();
-        const refreshToken = vi.fn(() => of({}));
+        const refreshToken = vi.fn((..._args: unknown[]) => of({}));
         (TestBed.inject(GeneratedAuthService) as unknown as Record<string, unknown>)[
             'refreshToken'
         ] = refreshToken;
         localStorage.setItem('refreshToken', 'left-over');
         h.auth.refreshToken().subscribe();
-        expect(refreshToken).toHaveBeenCalledExactlyOnceWith({});
+        expect(refreshToken).toHaveBeenCalledOnce();
+        expect(refreshToken.mock.calls[0][0]).toEqual({});
     });
     it('drops a superseded response', async () => {
         const h = harness();

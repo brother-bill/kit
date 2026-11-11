@@ -3,7 +3,7 @@ import { HttpErrorResponse, HttpRequest, HttpResponse } from '@angular/common/ht
 import type { HttpHandlerFn } from '@angular/common/http';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { AuthService } from './auth.service';
+import { SessionStore } from './session-store';
 import type { AuthConfig } from './auth-config.token';
 import { AUTH_CONFIG } from './auth-config.token';
 import { authInterceptor } from './auth.interceptor';
@@ -22,7 +22,7 @@ describe('authInterceptor', () => {
         const expireSession = vi.fn();
         TestBed.configureTestingModule({
             providers: [
-                { provide: AuthService, useValue: { refreshToken: refresh, expireSession } },
+                { provide: SessionStore, useValue: { refresh, expireSession } },
                 { provide: AUTH_CONFIG, useValue: config },
             ],
         });

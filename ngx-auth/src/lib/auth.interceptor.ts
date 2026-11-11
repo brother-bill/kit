@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, inject } from '@angular/core';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { isApiRequest } from './api-request';
-import { AuthService } from './auth.service';
+import { SessionStore, SKIP_SESSION_REFRESH } from './session-store';
 import { AUTH_CONFIG } from './auth-config.token';
 
 /**
@@ -12,8 +12,13 @@ import { AUTH_CONFIG } from './auth-config.token';
  * Every other request (a third-party service, a CDN, a static asset on
  * another origin) passes through untouched: no credentials, no refresh.
  *
+ * The refresh goes through {@link SessionStore.refresh}, so it uses the
+ * app's {@link SESSION_ENDPOINTS}. A 401 from the refresh itself (its URL
+ * contains `/auth/refresh`, or it carries {@link SKIP_SESSION_REFRESH}) is
+ * passed back rather than answered with another refresh.
+ *
  * It never navigates. When the refresh itself is refused, the session is
- * over: {@link AuthService.expireSession} clears it and the refusal goes
+ * over: {@link SessionStore.expireSession} clears it and the refusal goes
  * back to the caller. Routing stays with the route guards, so a visitor
  * reading a public page, whose session check is refused on every load, keeps
  * the page. An app that moves users off guarded pages when their session
@@ -24,7 +29,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     const documentBase = inject(DOCUMENT, { optional: true })?.baseURI;
     if (!isApiRequest(req.url, authConfig.apiBaseUrl, documentBase)) return next(req);
 
-    const authService = inject(AuthService);
+    const session = inject(SessionStore);
     const authReq = req.clone({ withCredentials: true });
 
     return next(authReq).pipe(
@@ -33,15 +38,16 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
             if (
                 error instanceof HttpErrorResponse &&
                 error.status === 401 &&
-                !req.url.includes('/auth/refresh')
+                !req.url.includes('/auth/refresh') &&
+                !req.context.get(SKIP_SESSION_REFRESH)
             ) {
-                return authService.refreshToken().pipe(
+                return session.refresh().pipe(
                     catchError((refreshError: unknown) => {
                         if (
                             refreshError instanceof HttpErrorResponse &&
                             refreshError.status === 401
                         ) {
-                            authService.expireSession();
+                            session.expireSession();
                         }
                         return throwError(() => refreshError);
                     }),

@@ -33,6 +33,13 @@ export interface AuthConfig {
      * {@link isRouteGuardedBy}. Unset by default.
      */
     onSessionExpired?: () => void;
+    /**
+     * Runs, in an injection context, after a logout the server accepted
+     * (see {@link AuthService.logout}), once the signed-out state has been
+     * published. It replaces the default navigation to `/`: navigate from it
+     * to send the user elsewhere, or leave it empty to stay on the page.
+     */
+    onLogout?: () => void;
 }
 
 export const AUTH_CONFIG = new InjectionToken<AuthConfig>('AUTH_CONFIG');

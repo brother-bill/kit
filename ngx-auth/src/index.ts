@@ -1,4 +1,5 @@
 export * from './lib/auth.service';
+export * from './lib/session-store';
 export * from './lib/guards/auth.guard';
 export * from './lib/guards/unauth.guard';
 export * from './lib/guards/route-guarded-by';
