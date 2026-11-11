@@ -56,7 +56,6 @@ regeneration is required):
 ```bash
 pnpm --filter @singularity/contracts run build
 pnpm --filter @singularity/ngx-ui run build
-pnpm --filter @singularity/ngx-auth run build
 ```
 
 The root target runs those prerequisites through Turbo. Disable cache reads and
@@ -67,8 +66,11 @@ pnpm run build:ngx-utils --dry=json
 pnpm run build:ngx-utils --cache=local:,remote:
 ```
 
-The graph is contracts + ngx-ui → ngx-auth → ngx-utils; ngx-utils also directly
-depends on contracts. Artifacts live in `dist/libs/ngx-utils` at the workspace
+The graph is contracts + ngx-ui → ngx-utils. ngx-utils does not depend on
+ngx-auth (it dropped that peer with its unused SSE client, audit LIB-03), so a
+consumer needs neither ngx-auth nor its peers. Nor does it read feature flags:
+its unused `FlagsService` went in the same audit, so the first frontend that
+needs a runtime flag adds a `GET /flags` reader. Artifacts live in `dist/libs/ngx-utils` at the workspace
 root. From `libs/ngx-utils`:
 
 ```bash

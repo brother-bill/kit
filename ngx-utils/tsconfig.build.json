@@ -7,7 +7,6 @@
             "@singularity/contracts/angular": ["libs/contracts/generated/angular/dist/types/singularity-contracts.d.ts"],
             "@singularity/contracts/category-keys": ["libs/contracts/dist/src/category-keys.d.ts"],
             "@singularity/contracts/assistant-tools": ["libs/contracts/dist/src/assistant-tools.d.ts"],
-            "@singularity/ngx-auth": ["dist/libs/ngx-auth/types/singularity-ngx-auth.d.ts"],
             "@singularity/ngx-ui": ["dist/libs/ngx-ui/types/singularity-ngx-ui.d.ts"]
         }
     },
