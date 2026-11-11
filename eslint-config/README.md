@@ -143,8 +143,12 @@ Only `prefer-lib-btn` and `prefer-lib-form-control` are baselined;
 rules, `eslint-plugin/rules/no-fixed-type.test.mjs` for `no-fixed-type`, its
 wiring in the shared base and the allowlist script, and
 `eslint-plugin/lib/library-boundary.test.mjs` for the library boundary and its
-wiring in both shared configs. Pre-push runs them when this folder, either
-shared config or the allowlist script changes.
+wiring in both shared configs, and `eslint-plugin/app-configs.test.mjs`,
+which pins every in-tree Angular package (not the submodules) to
+`createAngularConfig` with its promise, `no-explicit-any` and strict a11y
+rules on (audit LIB-41). Pre-push runs them when this folder, either shared
+config or the allowlist script changes; `verify.yml` runs the script on every
+push to `main` once `deploy/github/verify-eslint-plugin.patch` is applied.
 
 ## Adding New Rules
 
