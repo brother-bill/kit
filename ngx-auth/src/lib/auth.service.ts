@@ -173,7 +173,7 @@ export class AuthService implements OnDestroy {
         return options.includeAuthResult ? response.authResult : undefined;
     }
 
-    /** See {@link SessionStore.logout}. The SSE token goes too. */
+    /** See {@link SessionStore.logout}. */
     logout(): void {
         this.store.logout();
     }

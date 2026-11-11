@@ -192,6 +192,72 @@ describe('SessionStore', () => {
         expect(h.refresh).toHaveBeenCalledTimes(2);
     });
 
+    describe('refresh', () => {
+        it('is lazy: nothing is sent until subscribed', () => {
+            const h = harness();
+            h.store.refresh();
+            expect(h.refresh).not.toHaveBeenCalled();
+        });
+
+        it('sends one request for callers that overlap, and a new one once it settles', () => {
+            const h = harness();
+            const first = new Subject<unknown>();
+            const second = new Subject<unknown>();
+            h.refresh.mockReturnValueOnce(first).mockReturnValueOnce(second);
+            const answers: unknown[] = [];
+
+            h.store.refresh().subscribe(answer => answers.push(['a', answer]));
+            h.store.refresh().subscribe(answer => answers.push(['b', answer]));
+            expect(h.refresh).toHaveBeenCalledOnce();
+
+            first.next('renewed');
+            first.complete();
+            expect(answers).toEqual([
+                ['a', 'renewed'],
+                ['b', 'renewed'],
+            ]);
+
+            h.store.refresh().subscribe(answer => answers.push(['c', answer]));
+            expect(h.refresh).toHaveBeenCalledTimes(2);
+            second.next('again');
+            expect(answers.at(-1)).toEqual(['c', 'again']);
+        });
+
+        it('hands a failure to every caller, then tries afresh', () => {
+            const h = harness();
+            const refused = new Subject<unknown>();
+            h.refresh.mockReturnValueOnce(refused);
+            const failures: unknown[] = [];
+
+            h.store.refresh().subscribe({ error: (e: unknown) => failures.push(e) });
+            h.store.refresh().subscribe({ error: (e: unknown) => failures.push(e) });
+            fail(refused, 401);
+
+            expect(failures).toHaveLength(2);
+            expect(failures[0]).toBe(failures[1]);
+            expect(failures[0]).toMatchObject({ status: 401 });
+            expect(h.refresh).toHaveBeenCalledOnce();
+
+            h.store.refresh().subscribe();
+            expect(h.refresh).toHaveBeenCalledTimes(2);
+        });
+
+        it('keeps running when a caller unsubscribes, for the others and for the cookies', () => {
+            const h = harness();
+            const renewal = new Subject<unknown>();
+            h.refresh.mockReturnValueOnce(renewal);
+            const answers: unknown[] = [];
+
+            h.store.refresh().subscribe().unsubscribe();
+            h.store.refresh().subscribe(answer => answers.push(answer));
+            expect(h.refresh).toHaveBeenCalledOnce();
+            expect(renewal.observed).toBe(true);
+
+            renewal.next('renewed');
+            expect(answers).toEqual(['renewed']);
+        });
+    });
+
     describe('keep-alive', () => {
         const KEEP_ALIVE_MS = 10 * 60 * 1000;
 
@@ -286,6 +352,21 @@ describe('SessionStore', () => {
             expect(h.store.status()).toBe('signed-out');
             vi.advanceTimersByTime(120_000);
             expect(h.requests).toHaveLength(1);
+        });
+
+        it('renews again after a logout and a new sign-in in the same page', async () => {
+            const h = signedIn();
+            h.renewal.complete();
+            h.store.logout();
+            vi.advanceTimersByTime(3 * KEEP_ALIVE_MS);
+            expect(h.refresh).toHaveBeenCalledOnce();
+
+            await h.store.signIn(of('cookies set'));
+            h.requests[1].next(BOT);
+            expect(h.store.status()).toBe('signed-in');
+
+            vi.advanceTimersByTime(KEEP_ALIVE_MS);
+            expect(h.refresh).toHaveBeenCalledTimes(2);
         });
 
         it('does not renew while a restore has no answer', () => {
@@ -541,6 +622,72 @@ describe('authInterceptor with custom session endpoints', () => {
         expect(await things).toMatchObject({ status: 401 });
         expect(store.status()).toBe('signed-out');
         expect(h.onSessionExpired).toHaveBeenCalledOnce();
+        store.ngOnDestroy();
+    });
+
+    it('answers two parallel 401s with one refresh, then retries both', async () => {
+        const h = setup();
+        const store = TestBed.runInInjectionContext(() => injectSessionStore<BotUser>());
+        store.init();
+        h.http.expectOne('/api/me').flush(BOT);
+        const http = TestBed.inject(HttpClient);
+
+        const things = firstValueFrom(http.get('/api/things'));
+        const others = firstValueFrom(http.get('/api/others'));
+        h.http.expectOne('/api/things').flush(null, { status: 401, statusText: 'Unauthorized' });
+        h.http.expectOne('/api/others').flush(null, { status: 401, statusText: 'Unauthorized' });
+        h.http.expectOne('/api/session/renew').flush({});
+        h.http.expectOne('/api/things').flush({ ok: 'things' });
+        h.http.expectOne('/api/others').flush({ ok: 'others' });
+
+        expect(await things).toEqual({ ok: 'things' });
+        expect(await others).toEqual({ ok: 'others' });
+        store.ngOnDestroy();
+    });
+
+    it('ends the session once when the one refresh two 401s share is refused', async () => {
+        const h = setup();
+        const store = TestBed.runInInjectionContext(() => injectSessionStore<BotUser>());
+        store.init();
+        h.http.expectOne('/api/me').flush(BOT);
+        const http = TestBed.inject(HttpClient);
+        const settle = (url: string) =>
+            firstValueFrom(http.get(url)).catch((error: unknown) => error);
+
+        const things = settle('/api/things');
+        const others = settle('/api/others');
+        h.http.expectOne('/api/things').flush(null, { status: 401, statusText: 'Unauthorized' });
+        h.http.expectOne('/api/others').flush(null, { status: 401, statusText: 'Unauthorized' });
+        h.http
+            .expectOne('/api/session/renew')
+            .flush(null, { status: 401, statusText: 'Unauthorized' });
+
+        expect(await things).toMatchObject({ status: 401 });
+        expect(await others).toMatchObject({ status: 401 });
+        expect(store.status()).toBe('signed-out');
+        expect(h.onSessionExpired).toHaveBeenCalledOnce();
+        store.ngOnDestroy();
+    });
+
+    // The cookies are httpOnly, so only the server can end the session: a logout it
+    // never received leaves the user signed in, and says so (see SessionStore.logout).
+    it('keeps the user signed in, and says the logout failed, when it is sent offline', () => {
+        const h = setup();
+        const store = TestBed.runInInjectionContext(() => injectSessionStore<BotUser>());
+        store.init();
+        h.http.expectOne('/api/me').flush(BOT);
+
+        store.logout();
+        expect(store.logoutState()).toBe('signing-out');
+        h.http.expectOne('/api/session/end').error(new ProgressEvent('error'));
+
+        expect(store.logoutState()).toBe('failed');
+        expect(store.status()).toBe('signed-in');
+
+        store.logout();
+        h.http.expectOne('/api/session/end').flush(null);
+        expect(store.logoutState()).toBe('idle');
+        expect(store.status()).toBe('signed-out');
         store.ngOnDestroy();
     });
 

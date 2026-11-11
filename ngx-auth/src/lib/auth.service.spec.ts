@@ -442,10 +442,19 @@ describe('AuthService', () => {
         expect(verdict).toHaveBeenCalledExactlyOnceWith(true);
     });
 
-    it('clears its refresh timer when the injector is destroyed', async () => {
+    it('runs no refresh timer for a visitor who is signed out', async () => {
         vi.useFakeTimers();
         await service.initAuth();
         http.expectOne(request => request.url.endsWith('/auth/current-user')).flush(null);
+        TestBed.tick();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('clears its refresh timer when the injector is destroyed', async () => {
+        vi.useFakeTimers();
+        await service.initAuth();
+        http.expectOne(request => request.url.endsWith('/auth/current-user')).flush(USER);
         // Recovery monitoring schedules Angular effect work; settle that work
         // before counting the service's long-lived refresh interval.
         TestBed.tick();

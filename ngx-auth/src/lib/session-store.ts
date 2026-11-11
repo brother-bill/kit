@@ -17,7 +17,7 @@ import { AuthService as GeneratedAuthService } from '@singularity/contracts/angu
 import { ApiAvailabilityService } from '@singularity/ngx-ui';
 import type { Observable, Subscription } from 'rxjs';
 import { BehaviorSubject, Subject, combineLatest, defer, firstValueFrom } from 'rxjs';
-import { filter, map, tap } from 'rxjs/operators';
+import { filter, finalize, map, shareReplay, tap } from 'rxjs/operators';
 import { AUTH_CONFIG } from './auth-config.token';
 
 /** The signed-in user as api-time's `/auth/current-user` answers it. */
@@ -191,6 +191,8 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
     private retryTimer: ReturnType<typeof setTimeout> | undefined;
     private keepAliveTimer: ReturnType<typeof setInterval> | undefined;
     private keepAliveSubscription: Subscription | undefined;
+    /** The refresh every caller shares while it runs; see {@link refresh}. */
+    private refreshInFlight: Observable<unknown> | undefined;
     private restoreSubscription: Subscription | undefined;
     private availabilitySubscription: Subscription | undefined;
 
@@ -236,7 +238,8 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
     /**
      * Starts the session: restores it, watches API availability to retry a
      * restore an outage interrupted, and renews signed-in cookies every 10
-     * minutes. A renewal refused with a 401 ends the session
+     * minutes (from whenever a user is published signed in, so a sign-in
+     * after a logout renews again). A renewal refused with a 401 ends the session
      * ({@link expireSession}); any other failure makes the status
      * `unreachable` and is retried like a restore. On the server it only
      * settles as signed out; the browser restores after hydration. Calling it
@@ -271,7 +274,6 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
             });
         }
         this.restore();
-        this.keepAliveTimer ??= setInterval(() => this.keepAlive(), KEEP_ALIVE_MS);
     }
 
     /** Starts a new restore, superseding any still running. */
@@ -319,9 +321,25 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
         });
     }
 
-    /** Renews the session cookies through the session endpoints. Lazy. */
+    /**
+     * Renews the session cookies through the session endpoints. Lazy.
+     *
+     * Single-flight: while a refresh is running, every caller (each request
+     * the interceptor saw answered 401, the keep-alive) subscribes to that one
+     * request and gets its answer, success or failure; the next call once it
+     * has settled sends a new one. Unsubscribing does not cancel it: the new
+     * cookies are worth having even if the request that asked for them went
+     * away. A server that rotated refresh tokens on use would otherwise see
+     * the second of two parallel refreshes replay a spent token.
+     */
     refresh(): Observable<unknown> {
-        return this.endpoints.refresh();
+        return defer(
+            () =>
+                (this.refreshInFlight ??= this.endpoints.refresh().pipe(
+                    finalize(() => (this.refreshInFlight = undefined)),
+                    shareReplay({ bufferSize: 1, refCount: false }),
+                )),
+        );
     }
 
     /**
@@ -459,6 +477,12 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
         this.retryTimer = undefined;
     }
 
+    /** Renews a signed-in session every 10 minutes; a logout stops it. */
+    private startKeepAlive(): void {
+        if (this.destroyed || !isPlatformBrowser(this.platformId)) return;
+        this.keepAliveTimer ??= setInterval(() => this.keepAlive(), KEEP_ALIVE_MS);
+    }
+
     private clearKeepAlive(): void {
         if (this.keepAliveTimer !== undefined) clearInterval(this.keepAliveTimer);
         this.keepAliveTimer = undefined;
@@ -512,6 +536,7 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
         this.statusSignal.set(user ? 'signed-in' : 'signed-out');
         // No session is left for a failed logout to have missed.
         if (!user) this.logoutStateSignal.set('idle');
+        else this.startKeepAlive();
         // Publish identity before waking guards waiting for a settled session.
         this.currentUserSubject.next(user);
         this.isSignedInSubject.next(!!user);
