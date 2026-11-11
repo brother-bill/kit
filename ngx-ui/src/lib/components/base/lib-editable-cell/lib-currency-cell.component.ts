@@ -1,5 +1,4 @@
 import { CdkOverlayOrigin } from '@angular/cdk/overlay';
-import { CurrencyPipe } from '@angular/common';
 import {
     afterRenderEffect,
     ChangeDetectionStrategy,
@@ -21,6 +20,34 @@ import { LibToolTipDirective } from '../lib-tooltip/lib-tooltip.directive';
 import { focusIsUnclaimed } from './lib-cell-edit-panel-registry.service';
 import type { CellEditSaveEvent } from './lib-editable-cell.types';
 
+const moneyFormatters = new Map<string, Intl.NumberFormat>();
+
+/**
+ * "$1,234.50" / "¥1,234.57" / "CA$12.00": `amount` in `currency`, en-US, always
+ * two decimals. The same output as `formatMoneyIn(amount, currency,
+ * { fractionDigits: 2 })` in `@singularity/ngx-utils`, the shared money
+ * formatting the apps use beside this cell; kept in sync by hand because this
+ * lib sits below that one and cannot import it. A code `Intl` rejects prints
+ * the bare number with the code, so a bad record never breaks the row.
+ */
+function formatCellMoney(amount: number, currency: string): string {
+    let f = moneyFormatters.get(currency);
+    if (!f) {
+        try {
+            f = new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency,
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+            });
+        } catch {
+            return `${amount.toFixed(2)} ${currency}`;
+        }
+        moneyFormatters.set(currency, f);
+    }
+    return f.format(amount);
+}
+
 /**
  * Currency editable cell component with inline editing.
  * The entire cell is the click target. When editing, the cell becomes an input.
@@ -34,7 +61,6 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
     selector: 'lib-currency-cell',
     imports: [
         CdkOverlayOrigin,
-        CurrencyPipe,
         FormsModule,
         LibCellEditPanelComponent,
         LibOverrideIndicatorComponent,
@@ -76,7 +102,7 @@ import type { CellEditSaveEvent } from './lib-editable-cell.types';
                 [attr.aria-label]="'Enter amount'" />
             } @else {
             <span class="cell-value">
-                {{ displayValue() | currency : currencyCode() : 'symbol' : '1.2-2' }}
+                {{ formattedValue() }}
             </span>
             }
             <ng-content select="[libCellTrailing]" />
@@ -307,6 +333,9 @@ export class LibCurrencyCellComponent {
     /** The value to display */
     displayValue = computed(() => this.value());
 
+    /** The value as the cell prints it: "$1,234.50", "-$45.10". */
+    formattedValue = computed(() => formatCellMoney(this.displayValue(), this.currencyCode()));
+
     /** Currency symbol for display */
     currencySymbol = computed(() => {
         const code = this.currencyCode();
@@ -329,10 +358,7 @@ export class LibCurrencyCellComponent {
     ariaLabel = computed(() => {
         const val = this.displayValue();
         const code = this.currencyCode();
-        const formatted = new Intl.NumberFormat('en-US', {
-            style: 'currency',
-            currency: code,
-        }).format(Math.abs(val));
+        const formatted = formatCellMoney(Math.abs(val), code);
         const suffix = this.labelSuffix() ? `, ${this.labelSuffix()}` : '';
         const base = `Amount: ${formatted}${suffix}${this.hasOverride() ? ' (modified)' : ''}`;
         return this.readonly() || this.disabled() ? base : `${base}. Click to edit.`;

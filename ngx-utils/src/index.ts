@@ -9,5 +9,7 @@ export * from './lib/services/flags/flags.service';
 export * from './lib/services/sse-connection/sse-manager.service';
 export * from './lib/services/sse-connection/sse-connection.service';
 export * from './lib/services/stores/signal-store-features';
-export * from './lib/pipes/money.pipe';
 export * from './lib/crash-report/index';
+export * from './lib/format/money';
+export * from './lib/format/relative-time';
+export * from './lib/format/bytes';

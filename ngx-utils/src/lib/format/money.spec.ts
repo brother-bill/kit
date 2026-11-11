@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
+    formatAmount,
     formatMoney,
     formatMoneyCompact,
     formatMoneyIn,
     formatMoneyWhole,
+    formatSignedAmount,
     formatSignedMoney,
 } from './money';
 
@@ -115,5 +117,22 @@ describe('formatMoneyIn', () => {
 
     it('throws on an unknown currency code, as Intl does', () => {
         expect(() => formatMoneyIn(1, 'NOT_A_CODE', { fractionDigits: 2 })).toThrow(RangeError);
+    });
+});
+
+describe('formatAmount', () => {
+    it('is two decimals with no currency symbol', () => {
+        expect(formatAmount(1234.5)).toBe('1,234.50');
+        expect(formatAmount(-12.4)).toBe('-12.40');
+        expect(formatAmount(0)).toBe('0.00');
+    });
+});
+
+describe('formatSignedAmount', () => {
+    it('prints the sign of a non-zero amount, and none on zero', () => {
+        expect(formatSignedAmount(12.4)).toBe('+12.40');
+        expect(formatSignedAmount(-12.4)).toBe('-12.40');
+        expect(formatSignedAmount(0)).toBe('0.00');
+        expect(formatSignedAmount(1234.567)).toBe('+1,234.57');
     });
 });
