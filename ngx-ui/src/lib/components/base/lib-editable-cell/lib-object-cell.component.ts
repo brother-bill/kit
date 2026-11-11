@@ -152,7 +152,11 @@ export interface ObjectCellEditorContext<T> {
     `,
     styles: [
         `
-            :host {
+            /* The element, not :host: under ViewEncapsulation.None Angular
+               emits :host verbatim and it matches nothing (audit LIB-28;
+               scripts/lint-dead-host.mjs). Contents, so the button is the
+               box that fills the grid td. */
+            lib-object-cell {
                 display: contents;
             }
 

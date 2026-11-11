@@ -27,8 +27,13 @@
         display: flex;
         align-items: center;
 
-        // The editable/readonly cell fills the remaining space
+        // The editable/readonly cell fills the remaining space. display:
+        // block overrides the component's own `display: contents` (which
+        // makes its button the td's box in a plain grid cell): here the host
+        // must stay a box, or flex/min-width below apply to nothing and the
+        // value stops truncating.
         lib-object-cell {
+            display: block;
             flex: 1;
             min-width: 0; // Allow text truncation
             height: 100%;

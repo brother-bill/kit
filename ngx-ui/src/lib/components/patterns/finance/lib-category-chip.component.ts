@@ -48,7 +48,11 @@ import {
     `,
     styles: [
         `
-            :host {
+            /* The element, not :host: under ViewEncapsulation.None Angular
+               emits :host verbatim and it matches nothing (audit LIB-28;
+               scripts/lint-dead-host.mjs). min-width: 0 lets a flex parent
+               shrink the chip so its label truncates. */
+            lib-category-chip {
                 display: inline-flex;
                 min-width: 0;
             }

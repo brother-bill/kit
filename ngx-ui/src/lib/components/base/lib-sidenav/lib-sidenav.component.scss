@@ -1,6 +1,9 @@
 // App-shell sidenav — --ui-* tokens, Material-free.
 
-:host {
+// The element, not :host: this component is ViewEncapsulation.None, where
+// Angular emits :host verbatim and it matches nothing (audit LIB-28;
+// scripts/lint-dead-host.mjs fails on it).
+lib-sidenav {
     display: block;
 }
 
