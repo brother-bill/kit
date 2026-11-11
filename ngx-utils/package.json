@@ -20,7 +20,8 @@
         "@ngx-translate/core": "^16.0.0",
         "@ngrx/signals": "^21.0.0",
         "@ngx-translate/http-loader": "^16.0.0",
-        "posthog-js": "^1.379.0"
+        "posthog-js": "^1.379.0",
+        "@sentry/browser": "^10.76.0"
     },
     "sideEffects": false,
     "devDependencies": {

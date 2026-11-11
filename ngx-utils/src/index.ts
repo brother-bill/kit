@@ -10,3 +10,4 @@ export * from './lib/services/sse-connection/sse-manager.service';
 export * from './lib/services/sse-connection/sse-connection.service';
 export * from './lib/services/stores/signal-store-features';
 export * from './lib/pipes/money.pipe';
+export * from './lib/crash-report/index';
