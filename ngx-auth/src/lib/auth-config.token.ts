@@ -9,13 +9,6 @@ export interface AuthConfig {
      */
     apiBaseUrl: string;
     /**
-     * @deprecated Ignored. Sessions are httpOnly cookies, the only mode there
-     * is; the token is never readable by script. Kept, narrowed to `'cookie'`,
-     * only so a config that still names it compiles. Remove it from your
-     * config.
-     */
-    tokenMode?: 'cookie';
-    /**
      * Where {@link UnauthGuard} sends an already-signed-in user who lands on
      * an unauthenticated-only page (e.g. the marketing landing at `/`).
      * Defaults to `/transactions` for backwards compatibility.
