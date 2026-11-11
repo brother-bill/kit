@@ -444,8 +444,12 @@ native input + CVA + self-wired NgControl + `[checked]`/`[indeterminate]`/`chang
 ## snack-bar + bottom-sheet — DONE via CDK (2026-06-01)
 - **`LibSnackbarService`** (CDK Overlay, bottom-center) replaces `MatSnackBar`.
   `open(message, action?, config?)` → `LibSnackbarRef` with `dismiss()`/`afterDismissed()`/
-  `onAction()`. `LibSnackbarComponent` is `role="status"`, themed inverse-surface. Migrated
-  app.component + transactions-view; dropped `MAT_SNACK_BAR_DEFAULT_OPTIONS` provider.
+  `onAction()`. Themed inverse-surface. Migrated app.component + transactions-view; dropped
+  `MAT_SNACK_BAR_DEFAULT_OPTIONS` provider.
+  Since LIB-24 (2026-11): one snackbar at a time (`open` dismisses the one showing), the
+  `duration` countdown is held while the pointer or focus is on it and restarts in full when
+  both leave, and the message is announced through CDK `LiveAnnouncer` (the component is no
+  longer a `role="status"` live region, which screen readers skip when attached pre-filled).
 - **`LibBottomSheetService`** (CDK Dialog, bottom-anchored full-width) replaces `MatBottomSheet`.
   `LibBottomSheetRef` (`dismiss()`/`afterDismissed()`), `LIB_BOTTOM_SHEET_DATA` token. Container
   styled via `.lib-bottom-sheet-panel` (rounded top, slide-up) in `_components.scss`.
