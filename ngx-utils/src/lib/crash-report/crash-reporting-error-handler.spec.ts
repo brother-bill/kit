@@ -1,7 +1,12 @@
 import { ErrorHandler, Injectable, InjectionToken, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { CRASH_REPORTING_OPTIONS, CrashReportService, SENTRY_SDK_LOADER } from './crash-report.service';
-import { CrashReportingErrorHandler, provideCrashReporting } from './crash-reporting-error-handler';
+import { API_CONTRACTS_MISMATCH_REPORTER } from '@singularity/ngx-ui';
+import {
+    CONTRACTS_MISMATCH_WHERE,
+    CrashReportingErrorHandler,
+    provideCrashReporting,
+} from './crash-reporting-error-handler';
 
 /**
  * What reaches the window unhandled goes to the tracker: Angular's
@@ -82,6 +87,21 @@ describe('provideCrashReporting', () => {
         TestBed.resetTestingModule();
         window.dispatchEvent(rejection(new Error('after teardown')));
         expect(capture).not.toHaveBeenCalled();
+    });
+
+    it('sends a contracts mismatch as one warning per session, tagged with both hashes', () => {
+        const { reports } = setUp();
+        const degrade = vi.spyOn(reports, 'captureMessage');
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const report = TestBed.inject(API_CONTRACTS_MISMATCH_REPORTER);
+        report({ client: 'aaaaaaaaaaaaaaaa', server: 'bbbbbbbbbbbbbbbb' });
+        report({ client: 'aaaaaaaaaaaaaaaa', server: 'cccccccccccccccc' });
+        expect(degrade).toHaveBeenCalledTimes(1);
+        expect(degrade).toHaveBeenCalledWith('The API was built from other contracts than this app', {
+            tags: { client: 'aaaaaaaaaaaaaaaa', server: 'bbbbbbbbbbbbbbbb', where: CONTRACTS_MISMATCH_WHERE },
+            fingerprint: [CONTRACTS_MISMATCH_WHERE, 'The API was built from other contracts than this app'],
+            level: 'warning',
+        });
     });
 
     it('provides the options it is given, or the ones its factory builds in the injector', () => {

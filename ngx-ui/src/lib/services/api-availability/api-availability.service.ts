@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import type { HttpInterceptorFn } from '@angular/common/http';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResponseBase } from '@angular/common/http';
 import { catchError, finalize, tap, throwError } from 'rxjs';
 import { ConnectionQualityService } from '../connection-quality/connection-quality.service';
 
@@ -44,7 +44,36 @@ export interface ApiAvailabilityConfig {
      * one never reads as a slow connection. Availability still counts them.
      */
     latencyExempt?: readonly RegExp[];
+    /**
+     * The API contract this build was compiled against, and the response
+     * header the API sends its own on: `CONTRACTS_HASH` and
+     * `CONTRACTS_HASH_HEADER` from `@singularity/contracts/contracts-hash`.
+     * An API response carrying a different hash is reported once per session
+     * through `API_CONTRACTS_MISMATCH_REPORTER`: this build and the API it is
+     * talking to were generated from different specs, so a strict request
+     * schema may refuse what this build sends (audit LIB-36). A response
+     * without the header is not compared. Off when unset.
+     */
+    contracts?: { hash: string; header: string };
 }
+
+/** This build's contracts hash, and the one an API response carried. */
+export interface ApiContractsMismatch {
+    client: string;
+    server: string;
+}
+
+/**
+ * Where a contracts mismatch goes. An app points it at its crash reporter;
+ * the default logs it. Called at most once per session.
+ */
+export const API_CONTRACTS_MISMATCH_REPORTER = new InjectionToken<
+    (mismatch: ApiContractsMismatch) => void
+>('API_CONTRACTS_MISMATCH_REPORTER', {
+    providedIn: 'root',
+    factory: () => mismatch =>
+        console.warn('[api-availability] the API was built from other contracts', mismatch),
+});
 
 const DEFAULT_RETRY_DELAYS = [5_000, 15_000, 30_000, 60_000] as const;
 const DEFAULT_HEALTH_PATH = 'health/live';
@@ -90,7 +119,9 @@ export class ApiAvailabilityService {
     private readonly destroyRef = inject(DestroyRef);
     private readonly platformId = inject(PLATFORM_ID);
     private readonly quality = inject(ConnectionQualityService);
+    private readonly reportContractsMismatch = inject(API_CONTRACTS_MISMATCH_REPORTER);
     private readonly current = signal<ApiAvailabilityState>('available');
+    private contractsMismatchReported = false;
     private started = false;
     private retryIndex = 0;
     private retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -131,6 +162,20 @@ export class ApiAvailabilityService {
         }
     }
 
+    /**
+     * Compares the contracts hash an API response carried with this build's
+     * (`ApiAvailabilityConfig.contracts`). The first difference is reported;
+     * later ones in the same session are not, whatever they say.
+     */
+    recordContracts(headers: { get(name: string): string | null }): void {
+        const contracts = this.config.contracts;
+        if (!contracts || this.contractsMismatchReported || this.destroyRef.destroyed) return;
+        const server = headers.get(contracts.header);
+        if (!server || server === contracts.hash) return;
+        this.contractsMismatchReported = true;
+        this.reportContractsMismatch({ client: contracts.hash, server });
+    }
+
     private readonly onOffline = (): void => this.setOffline();
     private readonly onOnline = (): void => this.confirmWithProbe();
 
@@ -166,6 +211,7 @@ export class ApiAvailabilityService {
                 const response = await rawFetch(input, init);
                 settle('ok');
                 this.recordResponse(response.status);
+                this.recordContracts(response.headers);
                 return response;
             } catch (error) {
                 const aborted = error instanceof DOMException && error.name === 'AbortError';
@@ -290,11 +336,15 @@ export const apiAvailabilityInterceptor: HttpInterceptorFn = (request, next) => 
                 settle('ok');
                 availability.recordResponse(response.status);
             }
+            if (response instanceof HttpResponseBase) availability.recordContracts(response.headers);
         }),
         catchError((error: unknown) => {
             if (error instanceof HttpErrorResponse) {
                 settle(error.status === 0 ? 'failed' : 'ok');
                 availability.recordResponse(error.status);
+                // A refusal carries the header too, and a 400 is the likeliest
+                // symptom of the skew it detects.
+                availability.recordContracts(error.headers);
             }
             return throwError(() => error);
         }),

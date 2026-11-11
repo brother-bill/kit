@@ -8,7 +8,12 @@ export {
     type SentryInitOptions,
     type SentrySdk,
 } from './crash-report.service';
-export { CrashReportingErrorHandler, provideCrashReporting } from './crash-reporting-error-handler';
+export {
+    CONTRACTS_MISMATCH_WHERE,
+    CrashReportingErrorHandler,
+    contractsMismatchReporter,
+    provideCrashReporting,
+} from './crash-reporting-error-handler';
 export {
     REDACTED_AMOUNT,
     REDACTED_BODY,

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ApiAvailabilityConfig } from './api-availability.service';
 import {
     API_AVAILABILITY_CONFIG,
+    API_CONTRACTS_MISMATCH_REPORTER,
     ApiAvailabilityService,
     apiAvailabilityInterceptor,
     classifyApiFailure,
@@ -358,6 +359,107 @@ describe('API latency feeds ConnectionQualityService', () => {
         answer(new Response(null, { status: 200 }));
         await pending;
         expect(quality.slow()).toBe(false);
+    });
+});
+
+describe('contracts hash: this build against the API it talks to', () => {
+    const HEADER = 'X-Contracts-Hash';
+    const OURS = '0123456789abcdef';
+    const originalFetch = globalThis.fetch;
+
+    afterEach(() => {
+        globalThis.fetch = originalFetch;
+        TestBed.resetTestingModule();
+    });
+
+    function setup(overrides: Partial<ApiAvailabilityConfig> = {}) {
+        const report = vi.fn();
+        TestBed.configureTestingModule({
+            providers: [
+                provideHttpClient(withInterceptors([apiAvailabilityInterceptor])),
+                provideHttpClientTesting(),
+                {
+                    provide: API_AVAILABILITY_CONFIG,
+                    useValue: { apiBaseUrl: '/api', contracts: { hash: OURS, header: HEADER }, ...overrides },
+                },
+                { provide: API_CONTRACTS_MISMATCH_REPORTER, useValue: report },
+            ],
+        });
+        return { http: TestBed.inject(HttpClient), backend: TestBed.inject(HttpTestingController), report };
+    }
+
+    it('reports a different hash once per session, with both sides', () => {
+        const { http, backend, report } = setup();
+        http.get('/api/a').subscribe();
+        backend.expectOne('/api/a').flush({}, { headers: { [HEADER]: 'feedfacefeedface' } });
+        http.get('/api/b').subscribe();
+        backend.expectOne('/api/b').flush({}, { headers: { [HEADER]: 'beefbeefbeefbeef' } });
+        expect(report).toHaveBeenCalledTimes(1);
+        expect(report).toHaveBeenCalledWith({ client: OURS, server: 'feedfacefeedface' });
+    });
+
+    it('reads the hash off a refusal: the 400 a strict schema answers to a field it does not know', () => {
+        const { http, backend, report } = setup();
+        http.post('/api/budget', { addedLater: true }).subscribe({ error: () => undefined });
+        backend.expectOne('/api/budget').flush(
+            { message: 'Validation failed' },
+            { status: 400, statusText: 'Bad Request', headers: { [HEADER]: 'feedfacefeedface' } },
+        );
+        expect(report).toHaveBeenCalledWith({ client: OURS, server: 'feedfacefeedface' });
+    });
+
+    it('stays quiet on a match, on a response without the header, and off the API', () => {
+        const { http, backend, report } = setup();
+        http.get('/api/a').subscribe();
+        backend.expectOne('/api/a').flush({}, { headers: { [HEADER]: OURS } });
+        http.get('/api/b').subscribe();
+        backend.expectOne('/api/b').flush({});
+        http.get('https://cdn.example.com/x').subscribe();
+        backend.expectOne('https://cdn.example.com/x').flush({}, { headers: { [HEADER]: 'feedfacefeedface' } });
+        http.get('/api/c').subscribe({ error: () => undefined });
+        backend.expectOne('/api/c').error(new ProgressEvent('error'));
+        expect(report).not.toHaveBeenCalled();
+    });
+
+    it('a match first does not use up the report: a deploy mid-session still shows', () => {
+        const { http, backend, report } = setup();
+        http.get('/api/a').subscribe();
+        backend.expectOne('/api/a').flush({}, { headers: { [HEADER]: OURS } });
+        http.get('/api/b').subscribe();
+        backend.expectOne('/api/b').flush({}, { headers: { [HEADER]: 'feedfacefeedface' } });
+        expect(report).toHaveBeenCalledTimes(1);
+    });
+
+    it('compares nothing unless the app gives its own hash', () => {
+        const { http, backend, report } = setup({ contracts: undefined });
+        http.get('/api/a').subscribe();
+        backend.expectOne('/api/a').flush({}, { headers: { [HEADER]: 'feedfacefeedface' } });
+        expect(report).not.toHaveBeenCalled();
+    });
+
+    it('compares monitored fetch responses too', async () => {
+        globalThis.fetch = vi.fn(async () =>
+            new Response(null, { status: 200, headers: { [HEADER]: 'feedfacefeedface' } }),
+        ) as typeof fetch;
+        const { report } = setup({ monitorFetch: true });
+        TestBed.inject(ApiAvailabilityService).start();
+        await globalThis.fetch('/api/budget');
+        await globalThis.fetch('/api/budget');
+        expect(report).toHaveBeenCalledTimes(1);
+        expect(report).toHaveBeenCalledWith({ client: OURS, server: 'feedfacefeedface' });
+    });
+
+    it('logs by default, for an app that has not pointed it at a crash reporter', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        TestBed.configureTestingModule({
+            providers: [{ provide: API_AVAILABILITY_CONFIG, useValue: { apiBaseUrl: '/api' } }],
+        });
+        TestBed.inject(API_CONTRACTS_MISMATCH_REPORTER)({ client: OURS, server: 'feedfacefeedface' });
+        expect(warn).toHaveBeenCalledWith('[api-availability] the API was built from other contracts', {
+            client: OURS,
+            server: 'feedfacefeedface',
+        });
+        warn.mockRestore();
     });
 });
 

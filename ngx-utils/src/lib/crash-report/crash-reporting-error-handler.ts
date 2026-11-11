@@ -6,6 +6,7 @@ import {
     makeEnvironmentProviders,
     provideBrowserGlobalErrorListeners,
 } from '@angular/core';
+import { API_CONTRACTS_MISMATCH_REPORTER, type ApiContractsMismatch } from '@singularity/ngx-ui';
 import { CRASH_REPORTING_OPTIONS, CrashReportService } from './crash-report.service';
 import type { CrashReportingOptions } from './crash-report.types';
 
@@ -32,9 +33,29 @@ export class CrashReportingErrorHandler implements ErrorHandler {
     }
 }
 
+/** The `where` tag of a contracts mismatch report. */
+export const CONTRACTS_MISMATCH_WHERE = 'api/contracts';
+
+/**
+ * Sends ngx-ui's contracts mismatch (this build and the API it reached were
+ * generated from different specs, audit LIB-36) as a warning, tagged with
+ * both hashes. One message, so the dedupe holds it to one report per session
+ * on top of the interceptor's own once.
+ */
+export function contractsMismatchReporter(): (mismatch: ApiContractsMismatch) => void {
+    const crashReports = inject(CrashReportService);
+    return ({ client, server }) =>
+        crashReports.captureDegradation(
+            CONTRACTS_MISMATCH_WHERE,
+            'The API was built from other contracts than this app',
+            { client, server },
+        );
+}
+
 /**
  * Client crash reporting for an app: the window's global error listeners,
- * the `ErrorHandler` they report to, and where reports go.
+ * the `ErrorHandler` they report to, where reports go, and where ngx-ui's
+ * contracts mismatch goes (`contractsMismatchReporter`).
  *
  *     provideCrashReporting({ dsn: environment.sentryDsn, scrub: scrubRequestBodiesAndAmounts })
  *
@@ -49,6 +70,7 @@ export function provideCrashReporting(
     return makeEnvironmentProviders([
         provideBrowserGlobalErrorListeners(),
         { provide: ErrorHandler, useClass: CrashReportingErrorHandler },
+        { provide: API_CONTRACTS_MISMATCH_REPORTER, useFactory: contractsMismatchReporter },
         typeof options === 'function'
             ? { provide: CRASH_REPORTING_OPTIONS, useFactory: options }
             : { provide: CRASH_REPORTING_OPTIONS, useValue: options },
