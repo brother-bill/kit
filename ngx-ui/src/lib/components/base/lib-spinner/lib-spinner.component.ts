@@ -1,11 +1,22 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     ViewEncapsulation,
     computed,
+    inject,
     input,
     numberAttribute,
+    signal,
 } from '@angular/core';
+import type { Observable } from 'rxjs';
+import { injectOptionalTranslate } from '../../../providers/optional-translate';
+
+/** Translation key for the default accessible name (tt-budget ships it). */
+export const LIB_SPINNER_DEFAULT_LABEL_KEY = 'common.loading';
+
+/** English fallback when ngx-translate is absent or lacks the key. */
+export const LIB_SPINNER_DEFAULT_LABEL = 'Loading';
 
 /**
  * Indeterminate circular progress spinner. Pure CSS, sized by `diameter` /
@@ -19,6 +30,13 @@ import {
  * font, together with the button it sits in, and the px floor keeps today's
  * size at scale 1 in a look whose root is a fraction of the default (material
  * 87.5%, retro 60%). The stroke is a border and stays px.
+ *
+ * **Accessible name.** A `progressbar` must be named (axe
+ * `aria-progressbar-name`, WCAG 4.1.2), so the host is always labelled:
+ * by `label` when given, otherwise by the app's ngx-translate
+ * `common.loading` when it has the key, otherwise by "Loading". A spinner
+ * inside a control that already announces its busy state (as
+ * `libBtnLoading` does) is hidden with `aria-hidden="true"` by that control.
  */
 @Component({
     selector: 'lib-spinner',
@@ -65,7 +83,7 @@ import {
     host: {
         role: 'progressbar',
         'aria-busy': 'true',
-        '[attr.aria-label]': 'label() || null',
+        '[attr.aria-label]': 'accessibleName()',
     },
 })
 export class LibSpinnerComponent {
@@ -81,6 +99,41 @@ export class LibSpinnerComponent {
     /** Width of the spinner ring stroke in pixels. */
     strokeWidth = input(3, { transform: numberAttribute });
 
-    /** Accessible label (e.g. "Loading"). Omitted when empty. */
+    /** Accessible label. When empty, a translated "Loading" names the spinner. */
     label = input<string>('');
+
+    private readonly translate = injectOptionalTranslate();
+
+    /** Bumped on language change so the translated default recomputes. */
+    private readonly i18nVersion = signal(0);
+
+    /** The host's aria-label: never empty, so the progressbar is always named. */
+    protected readonly accessibleName = computed(() => {
+        const label = this.label();
+        if (label) return label;
+        this.i18nVersion();
+        if (typeof this.translate?.instant !== 'function') return LIB_SPINNER_DEFAULT_LABEL;
+        const translated: unknown = this.translate.instant(LIB_SPINNER_DEFAULT_LABEL_KEY);
+        return typeof translated === 'string' && translated && translated !== LIB_SPINNER_DEFAULT_LABEL_KEY
+            ? translated
+            : LIB_SPINNER_DEFAULT_LABEL;
+    });
+
+    constructor() {
+        if (this.translate) {
+            const bump = () => this.i18nVersion.update(v => v + 1);
+            // Each stream only if it is there: an app (or its specs) may hand
+            // over a TranslateService stand-in with `instant` alone, and a
+            // spinner must never be the thing that breaks a page over it.
+            const streams: readonly (Partial<Pick<Observable<unknown>, 'subscribe'>> | undefined)[] = [
+                this.translate.onLangChange as Observable<unknown> | undefined,
+                this.translate.onTranslationChange as Observable<unknown> | undefined,
+                this.translate.onDefaultLangChange as Observable<unknown> | undefined,
+            ];
+            const subs = streams.flatMap(stream =>
+                typeof stream?.subscribe === 'function' ? [stream.subscribe(bump)] : [],
+            );
+            inject(DestroyRef).onDestroy(() => subs.forEach(s => s.unsubscribe()));
+        }
+    }
 }
