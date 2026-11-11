@@ -14,7 +14,11 @@ function inline(amount: number, options: Intl.NumberFormatOptions): string {
     return new Intl.NumberFormat('en-US', { style: 'currency', ...options }).format(amount);
 }
 
-const AMOUNTS = [0, -0, 1234.5678, -45.1, 0.005, 1_234_567.891];
+/**
+ * Amounts the inline formatters printed right. Not -0 or a negative that
+ * rounds to zero: those printed "-$0.00", which `formatMoneyIn` does not.
+ */
+const AMOUNTS = [0, 1234.5678, -45.1, 0.005, 1_234_567.891];
 const CURRENCIES = ['USD', 'EUR', 'JPY', 'KWD', 'GBP'];
 
 describe('formatMoney', () => {
@@ -37,7 +41,8 @@ describe('formatMoney', () => {
 describe('formatMoneyWhole', () => {
     it('drops the cents', () => {
         expect(formatMoneyWhole(1234.56)).toBe('$1,235');
-        expect(formatMoneyWhole(-0.4)).toBe('-$0');
+        expect(formatMoneyWhole(-0.4)).toBe('$0');
+        expect(formatMoneyWhole(-0.6)).toBe('-$1');
     });
 });
 
@@ -87,6 +92,23 @@ describe('formatMoneyIn', () => {
                 );
             }
         }
+    });
+
+    it('drops the cents on 0, whatever the currency', () => {
+        expect(formatMoneyIn(1234.56, 'USD', { fractionDigits: 0 })).toBe('$1,235');
+        expect(formatMoneyIn(-1234.56, 'EUR', { fractionDigits: 0 })).toBe('-€1,235');
+        expect(formatMoneyIn(1234.56, 'KWD', { fractionDigits: 0 })).toBe('KWD\u00a01,235');
+    });
+
+    it('never signs an amount that rounds to zero', () => {
+        for (const n of [-0, -0.004, -0.0001]) {
+            expect(formatMoneyIn(n, 'USD', { fractionDigits: 2 })).toBe('$0.00');
+            expect(formatMoneyIn(n, 'EUR', { fractionDigits: 'currency-default' })).toBe('€0.00');
+            expect(formatMoney(n)).toBe('$0.00');
+        }
+        expect(formatMoneyIn(-0.4, 'JPY', { fractionDigits: 'currency-default' })).toBe('¥0');
+        expect(formatMoneyIn(-0.6, 'JPY', { fractionDigits: 'currency-default' })).toBe('-¥1');
+        expect(formatSignedMoney(-0)).toBe('±$0.00');
     });
 
     it('keeps the two digit modes of one currency apart', () => {

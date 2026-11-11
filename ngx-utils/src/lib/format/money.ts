@@ -13,10 +13,11 @@
 export interface MoneyInOptions {
     /**
      * `2` forces cents, even for JPY ("¥1,234.57") or KWD ("KWD 1,234.57");
-     * `'currency-default'` uses the currency's own digits ("¥1,235",
-     * "KWD 1,234.568").
+     * `0` drops them ("$1,235"), for a figure where the cents are noise (a
+     * nav balance); `'currency-default'` uses the currency's own digits
+     * ("¥1,235", "KWD 1,234.568").
      */
-    readonly fractionDigits: 2 | 'currency-default';
+    readonly fractionDigits: 0 | 2 | 'currency-default';
 }
 
 const formatters = new Map<string, Intl.NumberFormat>();
@@ -30,16 +31,26 @@ function formatter(key: string, options: Intl.NumberFormatOptions): Intl.NumberF
     return f;
 }
 
-/** "¥1,234.57" / "¥1,235" — `amount` in `currency` (an ISO 4217 code). */
+/**
+ * "¥1,234.57" / "¥1,235" — `amount` in `currency` (an ISO 4217 code). An
+ * amount that rounds to zero is unsigned ("$0.00", never "-$0.00").
+ */
 export function formatMoneyIn(amount: number, currency: string, options: MoneyInOptions): string {
     const { fractionDigits } = options;
     const digits =
-        fractionDigits === 2 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {};
-    return formatter(`${currency}:${fractionDigits}`, {
+        fractionDigits === 'currency-default'
+            ? {}
+            : { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits };
+    const f = formatter(`${currency}:${fractionDigits}`, {
         style: 'currency',
         currency,
         ...digits,
-    }).format(amount);
+    });
+    // No minus on a figure that rounds to zero (-0, -0.004): "-$0.00" reads
+    // as a debt, and Angular's `| currency` never printed it. (Intl's
+    // `signDisplay: 'negative'` says the same, but is newer than this lib.)
+    const scale = 10 ** (f.resolvedOptions().maximumFractionDigits ?? 2);
+    return f.format(Math.round(Math.abs(amount) * scale) === 0 ? 0 : amount);
 }
 
 /** "$1,234.56" — every amount a reader is asked to trust. */
@@ -49,12 +60,7 @@ export function formatMoney(n: number): string {
 
 /** "$1,235" — a stat tile mid count-up, before the cents settle. */
 export function formatMoneyWhole(n: number): string {
-    return formatter('USD:whole', {
-        style: 'currency',
-        currency: 'USD',
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-    }).format(n);
+    return formatMoneyIn(n, 'USD', { fractionDigits: 0 });
 }
 
 /** "$1.2K" — axis ticks and end labels, where the table carries the cents. */

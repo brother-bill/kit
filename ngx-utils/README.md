@@ -48,6 +48,23 @@ Helpers tolerate SSR, malformed URLs and unavailable storage. DNT/GPC prevents
 storage reads/writes and decoration; handoff URLs are still cleaned. First-touch
 expiry is fixed, not extended by subsequent visits or handoffs.
 
+## Money
+
+`format/money` is the one money formatter (audits LIB-07, TTB-08): en-US,
+cached `Intl.NumberFormat`s, no Angular, so an app shell can import it.
+`formatMoney` is USD; `formatMoneyIn(amount, code, { fractionDigits })` is an
+amount in a record's own ISO 4217 currency, with `fractionDigits` of `2`
+(forced cents), `0` (whole units) or `'currency-default'`. An amount that
+rounds to zero never prints a minus ("$0.00", not "-$0.00").
+
+Templates use `MoneyPipe` (`| money`), the same formatter with the same
+arguments: `{{ amount | money }}`, `{{ amount | money : account.currency }}`,
+`{{ total | money : code : 0 }}`. A missing amount prints nothing, not
+"$0.00". Prefer it to Angular's `| currency`, which follows `LOCALE_ID` and
+its own digit rules, so the same amount could read two ways on one screen.
+`lib-currency-cell` in ngx-ui copies the forced-cents case by hand (ngx-ui
+cannot import this lib); change both together.
+
 ## Server-sent events
 
 `resumableEventSource({ url, events, staleMs })` is the one SSE client (audit

@@ -24,13 +24,16 @@ const moneyFormatters = new Map<string, Intl.NumberFormat>();
 
 /**
  * "$1,234.50" / "¥1,234.57" / "CA$12.00": `amount` in `currency`, en-US, always
- * two decimals. The same output as `formatMoneyIn(amount, currency,
- * { fractionDigits: 2 })` in `@singularity/ngx-utils`, the shared money
+ * two decimals, and no minus on a figure that rounds to zero. The same output
+ * as `formatMoneyIn(amount, currency, { fractionDigits: 2 })` in
+ * `@singularity/ngx-utils`, the shared money
  * formatting the apps use beside this cell; kept in sync by hand because this
  * lib sits below that one and cannot import it. A code `Intl` rejects prints
  * the bare number with the code, so a bad record never breaks the row.
  */
 function formatCellMoney(amount: number, currency: string): string {
+    // An amount that rounds to zero is "$0.00", never "-$0.00", as there.
+    if (Math.round(Math.abs(amount) * 100) === 0) amount = 0;
     let f = moneyFormatters.get(currency);
     if (!f) {
         try {

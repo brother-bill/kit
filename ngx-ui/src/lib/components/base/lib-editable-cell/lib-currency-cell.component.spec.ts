@@ -37,6 +37,15 @@ describe('LibCurrencyCellComponent', () => {
         expect(shown()).toBe('$0.00');
     });
 
+    it('prints no minus on an amount that rounds to zero', () => {
+        render(-0);
+        expect(shown()).toBe('$0.00');
+        render(-0.004, 'EUR');
+        expect(shown()).toBe('€0.00');
+        render(-0.006);
+        expect(shown()).toBe('-$0.01');
+    });
+
     it('prints a record in its own currency, still with cents', () => {
         render(1234.567, 'JPY');
         expect(shown()).toBe('¥1,234.57');

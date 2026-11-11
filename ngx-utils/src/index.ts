@@ -7,6 +7,7 @@ export * from './lib/services/posthog/posthog-sdk';
 export * from './lib/services/stores/signal-store-features';
 export * from './lib/crash-report/index';
 export * from './lib/format/money';
+export * from './lib/pipes/money.pipe';
 export * from './lib/format/relative-time';
 export * from './lib/format/bytes';
 export * from './lib/sse/resumable-event-source';
