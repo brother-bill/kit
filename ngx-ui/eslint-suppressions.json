@@ -1,0 +1,56 @@
+{
+  "src/lib/components/base/lib-alert-banner/lib-alert-banner.component.ts": {
+    "@angular-eslint/template/button-has-type": {
+      "count": 1
+    }
+  },
+  "src/lib/components/base/lib-calendar/lib-calendar.component.ts": {
+    "@angular-eslint/template/interactive-supports-focus": {
+      "count": 3
+    }
+  },
+  "src/lib/components/base/lib-form-field/lib-form-field.component.ts": {
+    "@angular-eslint/template/click-events-have-key-events": {
+      "count": 1
+    },
+    "@angular-eslint/template/interactive-supports-focus": {
+      "count": 1
+    }
+  },
+  "src/lib/components/base/lib-panel-stack/lib-panel-stack.component.ts": {
+    "@angular-eslint/template/interactive-supports-focus": {
+      "count": 1
+    }
+  },
+  "src/lib/components/base/lib-pill-select/lib-pill-select-panel.component.ts": {
+    "@angular-eslint/template/interactive-supports-focus": {
+      "count": 1
+    }
+  },
+  "src/lib/components/base/lib-select/lib-select.component.ts": {
+    "@angular-eslint/template/click-events-have-key-events": {
+      "count": 1
+    },
+    "@angular-eslint/template/interactive-supports-focus": {
+      "count": 1
+    }
+  },
+  "src/lib/components/base/lib-sidenav/lib-sidenav.component.ts": {
+    "@angular-eslint/template/click-events-have-key-events": {
+      "count": 1
+    },
+    "@angular-eslint/template/interactive-supports-focus": {
+      "count": 1
+    }
+  },
+  "src/lib/components/patterns/lib-confirm-dialog/lib-confirm-dialog.component.ts": {
+    "@angular-eslint/template/button-has-type": {
+      "count": 2
+    }
+  },
+  "src/lib/services/snackbar/lib-snackbar.service.ts": {
+    "@angular-eslint/template/button-has-type": {
+      "count": 1
+    }
+  }
+}

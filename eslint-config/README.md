@@ -25,10 +25,20 @@ export default createAngularConfig({
 | `recommended` | all three, as errors | every Angular app on ngx-ui: tt-budget, client-time, lainas-list, mediabot, tt-marketing |
 | `accessibility` | `icon-button-label` only | lepapiyon (no ngx-ui, so a raw button is all it has) and `libs/ngx-ui` (its primitives are the raw elements) |
 
-Both cover `**/*.html` except the host `index.html`. Apps on the shared
-`createAngularConfig` lint only their `.html` templates; inline `template:`
-strings are linted only where the app's config runs
-`angular.processInlineTemplates` (lepapiyon, tt-marketing).
+Both cover `**/*.html` except the host `index.html`, and that includes
+inline `template:` strings: `createAngularConfig` runs
+`angular.processInlineTemplates` on every non-spec `.ts`, which hands each
+inline template to the `**/*.html` rules as a virtual file
+(`x.component.ts/0_inline-template-….component.html`), reported against the
+`.ts` (audit LIB-40; pinned by `angular-base.test.mjs`). lepapiyon and
+tt-marketing, which do not use the shared base, run the processor themselves.
+Violations that predate a rule live in the package's `eslint-suppressions.json`
+(`eslint . --suppress-all` / `--prune-suppressions`), to be burned down.
+
+The template parser is angular-eslint's bundled compiler, which can lag the
+app's: it rejects arrow functions in a template (`update(v => !v)`; write
+`set(!v())` or a method) and an escaped quote in a TS template literal
+(`'CLI\\'s'`; use a static attribute or the other quote).
 
 Not yet enabled in `apps/pmd-online`, `apps/brobot-admin-ui` or
 `apps/brobot-client`: they are submodules, wired in their own repositories.
