@@ -141,6 +141,8 @@ export {
 export * from './lib/services/chunk-load/chunk-load';
 export { provideChunkLoadRecovery } from './lib/services/chunk-load/chunk-load-recovery.service';
 export * from './lib/services/chunk-load/page-load-error.component';
+// Route titles (WCAG 2.4.2) and focus-on-navigate (2.4.3, 4.1.3) for SPAs
+export * from './lib/services/route-a11y';
 export * from './lib/services/connection-health/connection-health';
 export * from './lib/services/connection-health/connection-health.service';
 export * from './lib/services/connection-health/connection-health-banner.component';
