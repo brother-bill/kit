@@ -11,6 +11,10 @@
 > notes describe what was still open *at that point in the log* — all of it landed
 > by the completion section at the bottom. **Do not read them as open work.**
 >
+> The `scripts/codemod-*.mjs` files this log cites were deleted on 2026-11-11
+> (audit LIB-44), the migration being finished; read one at commit `4eb5276d`
+> (`git show 4eb5276d:scripts/codemod-button.mjs`).
+>
 > For the current theming system and how to use it, see
 > [`guidelines/frontend/theming/design-tokens.md`](../../../guidelines/frontend/theming/design-tokens.md).
 > The original goal: make `libs/ngx-ui` a framework-neutral, reusable design system

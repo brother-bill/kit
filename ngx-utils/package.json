@@ -11,15 +11,15 @@
         "test:watch": "node ../../scripts/check-library-freshness.mjs --generated-only && ng test --watch"
     },
     "peerDependencies": {
-        "@angular/common": "^21.0.0",
-        "@angular/core": "^21.0.0",
-        "@angular/platform-browser": "^21.0.0",
-        "@angular/router": "^21.0.0",
+        "@angular/common": "catalog:",
+        "@angular/core": "catalog:",
+        "@angular/platform-browser": "catalog:",
+        "@angular/router": "catalog:",
         "@singularity/contracts": "workspace:*",
         "@singularity/ngx-ui": "workspace:*",
-        "rxjs": "^7.8.0",
+        "rxjs": "catalog:",
         "@ngx-translate/core": "^16.0.0",
-        "@ngrx/signals": "^21.0.0",
+        "@ngrx/signals": "catalog:",
         "@ngx-translate/http-loader": "^16.0.0",
         "posthog-js": "^1.379.0",
         "@sentry/browser": "^10.76.0"
