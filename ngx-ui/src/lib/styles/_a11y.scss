@@ -1,0 +1,61 @@
+// ==========================================
+// VISUALLY HIDDEN (screen-reader only)
+// ==========================================
+// The one definition of "hidden from the eye, still read by assistive
+// technology" in the monorepo (audit LIB-09). Every app gets the classes from
+// `theme.look()`; nothing else may declare `.lib-sr-only`, `.sr-only` or
+// `.visually-hidden` (`scripts/lint-sr-only.mjs` fails the lint if it does).
+//
+//   <span class="lib-sr-only">Opens in a new tab</span>
+//
+// `.sr-only` and `.visually-hidden` are aliases for the two names the apps
+// grew while every app kept its own copy. They behave identically; new
+// markup uses `.lib-sr-only`.
+//
+// Why each declaration is here. Drop any one and the text either shows or
+// leaves the accessibility tree:
+// - `position: absolute` takes the box out of the flow, so it moves nothing.
+// - 1px × 1px, not 0 × 0: some screen readers skip zero-sized boxes the way
+//   they skip `display: none` and `visibility: hidden`.
+// - `margin: -1px`, `padding: 0`, `border: 0` keep that 1px box from adding
+//   anything around it.
+// - `overflow: hidden` plus `clip` (older engines) and `clip-path` (current
+//   ones) cut what is painted down to nothing.
+// - `white-space: nowrap` keeps the text from wrapping into a 1px column,
+//   which some screen readers read out one word at a time.
+//
+// A selector that cannot take the class (a BEM element, a host-styled
+// child) includes the `sr-only` mixin instead of copying the declarations.
+
+/// The visually-hidden declarations, for a selector that cannot carry the
+/// class. `$important: true` is for utility classes, which must beat a
+/// component's own `position`/`width` on the same element.
+@mixin sr-only($important: false) {
+    $flag: null;
+    @if $important {
+        $flag: !important;
+    }
+    position: absolute $flag;
+    width: 1px $flag;
+    height: 1px $flag;
+    margin: -1px $flag;
+    padding: 0 $flag;
+    overflow: hidden $flag;
+    clip: rect(0, 0, 0, 0) $flag;
+    clip-path: inset(50%) $flag;
+    white-space: nowrap $flag;
+    border: 0 $flag;
+}
+
+/// The global classes. Emitted at the root by both looks' `look()`, outside
+/// `html.look-*`, so they hold before a look class is set and in overlays.
+/// `!important` because a utility class states intent: a component rule on
+/// the same element (`.status { position: relative }`) must not un-hide it.
+/// To show the element, remove the class (`[class.lib-sr-only]="!shown()"`).
+@mixin sr-only-utilities() {
+    .lib-sr-only,
+    .sr-only,
+    .visually-hidden {
+        @include sr-only($important: true);
+    }
+}

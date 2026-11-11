@@ -414,21 +414,10 @@
 // ==========================================
 // A11Y UTILITIES
 // ==========================================
-// Generic accessibility utilities. `.sr-only` is the standard
-// visually-hidden-but-screen-reader-readable pattern.
+// Generic accessibility utilities. The visually-hidden classes
+// (`.lib-sr-only`, `.sr-only`, `.visually-hidden`) are not here: they live in
+// `_a11y.scss` and `look()` emits them at root scope, outside `html.look-*`.
 @mixin a11y-utilities() {
-    .sr-only {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        padding: 0;
-        margin: -1px;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
-        border-width: 0;
-    }
-
     // Equal-width lining figures for money/data columns so amounts align
     // vertically. Public Sans Variable ships the `tnum` + `lnum` features.
     .ui-tabular-nums {

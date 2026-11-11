@@ -35,7 +35,7 @@
 <div class="lib-grid-calendar-weekdays" aria-hidden="true">
     @for (day of weekdays(); track day.long) {
     <div class="weekday-cell">
-        <span class="visually-hidden">{{ day.long }}</span>
+        <span class="lib-grid-calendar__sr">{{ day.long }}</span>
         <span aria-hidden="true">{{ day.narrow }}</span>
     </div>
     }
@@ -234,6 +234,6 @@
 </cdk-virtual-scroll-viewport>
 
 <!-- Screen reader announcements -->
-<div class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
+<div class="lib-grid-calendar__sr" role="status" aria-live="polite" aria-atomic="true">
     Viewing {{ currentMonthLabel() }}
 </div>

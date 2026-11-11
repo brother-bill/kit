@@ -22,6 +22,7 @@
 
 @use '../tokens';
 @use '../components';
+@use '../a11y';
 @use './generated-colors' as gen;
 @use './brand' as brand;
 @use './static-tokens' as static;
@@ -192,6 +193,10 @@
     @include game-states.game-states-component();
     @include game-range.game-range-component();
     @include game-choice.game-choice-component();
+
+    // The one visually-hidden utility (`.lib-sr-only` and its aliases), at
+    // root scope for the same reason.
+    @include a11y.sr-only-utilities();
 }
 
 // ==========================================

@@ -9,14 +9,11 @@
 // and PR checks do not run that build. Before adding rules, measure with
 // `pnpm run build:pmd-online`, or fold the new rule into an existing one.
 
-// Accessibility utility
-.visually-hidden {
-    clip: rect(1px, 1px, 1px, 1px);
-    height: 1px;
-    width: 1px;
-    overflow: hidden;
-    position: absolute;
-    white-space: nowrap;
+@use '../../../styles/a11y';
+
+// Screen-reader-only text: the long weekday names and the live region.
+.lib-grid-calendar__sr {
+    @include a11y.sr-only;
 }
 
 // ============================================
