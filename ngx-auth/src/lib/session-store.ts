@@ -15,8 +15,8 @@ import { Router } from '@angular/router';
 import type { AuthIdentity, UserPublic } from '@singularity/contracts';
 import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
 import { ApiAvailabilityService } from '@singularity/ngx-ui';
-import type { Observable, Subscription } from 'rxjs';
-import { BehaviorSubject, Subject, combineLatest, defer, firstValueFrom } from 'rxjs';
+import type { Subscription } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, combineLatest, defer, firstValueFrom } from 'rxjs';
 import { filter, finalize, map, shareReplay, tap } from 'rxjs/operators';
 import { AUTH_CONFIG } from './auth-config.token';
 
@@ -138,6 +138,46 @@ export function provideSessionEndpoints<TUser>(endpoints: () => SessionEndpoints
 /** The {@link SessionStore}, typed with the user the app's endpoints answer. */
 export function injectSessionStore<TUser = CurrentUser>(): SessionStore<TUser> {
     return inject<SessionStore<TUser>>(SessionStore);
+}
+
+/**
+ * The Web Lock every tab of an origin takes around a session refresh, so two
+ * tabs never send the same refresh cookie at once (see
+ * {@link SessionStore.refresh}).
+ */
+export const SESSION_REFRESH_LOCK = 'singularity-auth:session-refresh';
+
+/**
+ * localStorage: when (epoch ms) a tab of this origin last had a refresh
+ * answered. A tab that waited for {@link SESSION_REFRESH_LOCK} and finds this
+ * later than its own ask skips its refresh. A time, never a credential.
+ */
+export const SESSION_REFRESHED_AT_KEY = 'singularity-auth:session-refreshed-at';
+
+interface RefreshLocks {
+    request(name: string, callback: () => Promise<void> | undefined): Promise<unknown>;
+}
+
+function browserLocks(): RefreshLocks | undefined {
+    const locks = (globalThis.navigator as { locks?: Partial<RefreshLocks> } | undefined)?.locks;
+    return typeof locks?.request === 'function' ? (locks as RefreshLocks) : undefined;
+}
+
+function lastRefreshedAt(): number {
+    try {
+        const at = Number(localStorage.getItem(SESSION_REFRESHED_AT_KEY));
+        return Number.isFinite(at) ? at : 0;
+    } catch {
+        return 0;
+    }
+}
+
+function stampRefreshed(): void {
+    try {
+        localStorage.setItem(SESSION_REFRESHED_AT_KEY, String(Date.now()));
+    } catch {
+        /* storage unavailable: other tabs refresh for themselves */
+    }
 }
 
 /** How long to wait between retries of a failed restore while the API looks up. */
@@ -331,11 +371,22 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
      * cookies are worth having even if the request that asked for them went
      * away. A server that rotated refresh tokens on use would otherwise see
      * the second of two parallel refreshes replay a spent token.
+     *
+     * Across tabs too: every tab of the origin shares one cookie jar, so a
+     * tab never holds a stale copy of a rotated refresh token, but two tabs
+     * that refresh at once (both woken from sleep, both answered 401) would
+     * send the SAME one. So the request runs under one Web Lock per origin
+     * ({@link SESSION_REFRESH_LOCK}), and a tab that waited for it while
+     * another tab's refresh went through ({@link SESSION_REFRESHED_AT_KEY}
+     * names when) sends nothing: the jar already holds the new cookies, and
+     * it answers as if it had renewed them. Where `navigator.locks` is
+     * missing, or refuses the request, each tab refreshes on its own as
+     * before.
      */
     refresh(): Observable<unknown> {
         return defer(
             () =>
-                (this.refreshInFlight ??= this.endpoints.refresh().pipe(
+                (this.refreshInFlight ??= this.crossTabRefresh().pipe(
                     finalize(() => (this.refreshInFlight = undefined)),
                     shareReplay({ bufferSize: 1, refCount: false }),
                 )),
@@ -437,6 +488,44 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
                 this.retryPending = true;
                 this.scheduleRetry(this.restoreVersion);
             },
+        });
+    }
+
+    /**
+     * One refresh request, serialized with every other tab's (see
+     * {@link refresh}). An answer under the lock is stamped for the tabs
+     * queued behind it; with no lock there is no queue, and no stamp.
+     */
+    private crossTabRefresh(): Observable<unknown> {
+        const locks = isPlatformBrowser(this.platformId) ? browserLocks() : undefined;
+        const plain = () => this.endpoints.refresh();
+        if (!locks) return plain();
+        return new Observable<unknown>(subscriber => {
+            const asked = Date.now();
+            let granted = false;
+            locks
+                .request(SESSION_REFRESH_LOCK, () => {
+                    granted = true;
+                    if (lastRefreshedAt() > asked) {
+                        // Another tab renewed the shared cookies while this one waited.
+                        subscriber.next(null);
+                        subscriber.complete();
+                        return undefined;
+                    }
+                    return new Promise<void>(release => {
+                        plain()
+                            .pipe(
+                                tap({ next: () => stampRefreshed() }),
+                                finalize(release),
+                            )
+                            .subscribe(subscriber);
+                    });
+                })
+                .catch((error: unknown) => {
+                    if (granted) subscriber.error(error);
+                    // The lock was refused (an opaque origin, say): refresh unserialized.
+                    else plain().subscribe(subscriber);
+                });
         });
     }
 
