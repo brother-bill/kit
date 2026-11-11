@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input, isDevMode } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
+import { LibMotionService } from '../../../services/motion/lib-motion.service';
 import type { LibSkipLinkTarget } from './lib-skip-link.types';
 
 /**
@@ -15,7 +16,9 @@ import type { LibSkipLinkTarget } from './lib-skip-link.types';
  * - If the target is the main content landmark, focus resolves to its inner
  *   `<h1>` when present (better starting point for screen readers).
  * - `focus({ preventScroll: true })` avoids double-scroll; an explicit
- *   `scrollIntoView` is called first.
+ *   `scrollIntoView` is called first, smooth only while motion is on
+ *   (`LibMotionService.enabled()`: the OS setting and the app's switch), and
+ *   an instant jump otherwise.
  *
  * Place this component as the **first focusable element** in your app shell
  * so that Tab from page load reaches it immediately.
@@ -57,6 +60,7 @@ import type { LibSkipLinkTarget } from './lib-skip-link.types';
 })
 export class LibSkipLinkComponent {
     private readonly doc = inject(DOCUMENT);
+    private readonly motion = inject(LibMotionService);
 
     readonly links = input.required<LibSkipLinkTarget[]>();
     readonly navLabel = input<string>('a11y.skip_links_region');
@@ -82,7 +86,10 @@ export class LibSkipLinkComponent {
                 ? element.querySelector<HTMLHeadingElement>('h1') ?? element
                 : element;
 
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        target.scrollIntoView({
+            behavior: this.motion.enabled() ? 'smooth' : 'auto',
+            block: 'start',
+        });
         target.focus({ preventScroll: true });
 
         if (this.doc.activeElement !== target) {

@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
+import { LibMotionService } from '../../../services/motion/lib-motion.service';
+import { reducedMotion } from '../../../services/motion/reduced-motion';
 import {
     LibProgressBarComponent,
     type ProgressBarMode,
@@ -117,5 +119,41 @@ describe('LibProgressBarComponent', () => {
         const el = fixture.nativeElement.querySelector('lib-progress-bar') as HTMLElement;
         expect(el.classList.contains('gauge')).toBe(true);
         expect(el.classList.contains('lib-progress-bar--vertical')).toBe(true);
+    });
+
+    // Audit LIB-27: the still rendering used to sit behind a
+    // prefers-reduced-motion query, which the app's motion switch never reached.
+    describe('reduced motion', () => {
+        afterEach(() => reducedMotion.setOverride(undefined));
+
+        it('sweeps while motion is on', () => {
+            const { fixture, el } = bar();
+            fixture.componentInstance.mode.set('indeterminate');
+            fixture.detectChanges();
+            expect(el().classList).not.toContain('lib-progress-bar--still');
+        });
+
+        it("goes still, live, when the app's motion switch turns motion off", () => {
+            const { fixture, el } = bar();
+            fixture.componentInstance.mode.set('indeterminate');
+            fixture.detectChanges();
+
+            const motion = TestBed.inject(LibMotionService);
+            motion.disabled.set(true);
+            fixture.detectChanges();
+            expect(el().classList).toContain('lib-progress-bar--still');
+
+            motion.disabled.set(false);
+            fixture.detectChanges();
+            expect(el().classList).not.toContain('lib-progress-bar--still');
+        });
+
+        it('goes still under a reduced-motion override set outside Angular', () => {
+            reducedMotion.setOverride(true);
+            const { fixture, el } = bar();
+            fixture.componentInstance.mode.set('query');
+            fixture.detectChanges();
+            expect(el().classList).toContain('lib-progress-bar--still');
+        });
     });
 });

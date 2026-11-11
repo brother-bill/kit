@@ -204,7 +204,7 @@
             visibility: visible;
             opacity: 1;
             animation: lib-game-menu-cursor-blink
-                var(--lib-game-menu-cursor-blink-duration, 0.5s) infinite;
+                var(--lib-game-menu-cursor-blink-duration, 0.5s) var(--ui-motion-loops);
         }
     }
 

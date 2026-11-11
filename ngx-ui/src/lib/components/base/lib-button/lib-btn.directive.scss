@@ -54,10 +54,10 @@
     overflow: hidden;
     -webkit-tap-highlight-color: transparent;
     transition:
-        background-color 0.2s ease,
-        box-shadow 0.2s ease,
-        border-color 0.2s ease,
-        color 0.2s ease;
+        background-color var(--ui-motion-state),
+        box-shadow var(--ui-motion-state),
+        border-color var(--ui-motion-state),
+        color var(--ui-motion-state);
 
     // State layer (hover/active) — a currentColor overlay so it reads correctly
     // on both transparent and filled appearances.
@@ -68,7 +68,7 @@
         border-radius: inherit;
         background: currentColor;
         opacity: 0;
-        transition: opacity 0.2s ease;
+        transition: opacity var(--ui-motion-state);
         pointer-events: none;
     }
     &:hover::before {

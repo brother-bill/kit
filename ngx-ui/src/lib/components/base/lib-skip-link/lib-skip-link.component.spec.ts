@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
 import { of } from 'rxjs';
+import { reducedMotion } from '../../../services/motion/reduced-motion';
 import { LibSkipLinkComponent } from './lib-skip-link.component';
 
 class FakeLoader {
@@ -87,5 +88,34 @@ describe('LibSkipLinkComponent', () => {
             '.lib-skip-link__link',
         ) as HTMLAnchorElement;
         expect(() => link.click()).not.toThrow();
+    });
+
+    // Audit LIB-27: the scroll used to be smooth unconditionally, so neither
+    // the OS setting nor the app's motion switch reached it.
+    describe('scroll behaviour', () => {
+        afterEach(() => reducedMotion.setOverride(undefined));
+
+        const scrollOnClick = () => {
+            const main = document.createElement('main');
+            main.id = 'main';
+            document.body.appendChild(main);
+            const scroll = vi.spyOn(main, 'scrollIntoView');
+
+            setup();
+            const fixture = TestBed.createComponent(LibSkipLinkComponent);
+            fixture.componentRef.setInput('links', [{ targetId: 'main', label: 'Skip' }]);
+            fixture.detectChanges();
+            (fixture.nativeElement.querySelector('.lib-skip-link__link') as HTMLAnchorElement).click();
+            return scroll;
+        };
+
+        it('scrolls smoothly while motion is on', () => {
+            expect(scrollOnClick()).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+        });
+
+        it('jumps instead when motion is reduced', () => {
+            reducedMotion.setOverride(true);
+            expect(scrollOnClick()).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+        });
     });
 });

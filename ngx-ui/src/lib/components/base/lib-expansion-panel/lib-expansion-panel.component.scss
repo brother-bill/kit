@@ -39,7 +39,7 @@
         inset: 0;
         background: currentColor;
         opacity: 0;
-        transition: opacity 0.2s ease;
+        transition: opacity var(--ui-motion-state);
         pointer-events: none;
     }
     &:hover::before {
@@ -69,7 +69,7 @@
     flex-shrink: 0;
     margin-left: 0.5rem;
     color: var(--ui-on-surface-variant);
-    transition: transform 0.2s ease;
+    transition: transform var(--ui-motion-move);
 
     &.is-open {
         transform: rotate(180deg);

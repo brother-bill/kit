@@ -50,7 +50,7 @@
     border-radius: max(10px, 0.625rem);
     background: var(--ui-surface-container-highest);
     border: 2px solid var(--ui-outline);
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    transition: background-color var(--ui-motion-state), border-color var(--ui-motion-state);
     box-sizing: border-box;
 }
 
@@ -63,7 +63,7 @@
     height: max(12px, 0.75rem);
     border-radius: 50%;
     background: var(--ui-outline);
-    transition: transform 0.15s ease, background-color 0.15s ease, width 0.15s ease, height 0.15s ease;
+    transition: transform var(--ui-motion-move), background-color var(--ui-motion-state), width var(--ui-motion-move), height var(--ui-motion-move);
 }
 
 // Checked

@@ -101,7 +101,7 @@
     background: transparent;
     color: var(--ui-on-surface-variant);
     cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+    transition: background-color var(--ui-motion-state), color var(--ui-motion-state), opacity var(--ui-motion-state);
 
     &:hover:not(:disabled) {
         background-color: var(--calendar-hover-bg);
@@ -169,7 +169,7 @@
 
     // Hide content until initial scroll is complete (prevents flicker)
     opacity: 0;
-    transition: opacity 0.15s ease;
+    transition: opacity var(--ui-motion-enter);
 
     &.is-ready {
         opacity: 1;
@@ -286,7 +286,7 @@
     color: var(--ui-on-surface);
     cursor: pointer;
     text-align: left;
-    transition: background-color 0.15s ease, box-shadow 0.15s ease;
+    transition: background-color var(--ui-motion-state), box-shadow var(--ui-motion-state);
 
     &:hover {
         background-color: var(--calendar-hover-bg);

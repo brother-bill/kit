@@ -106,7 +106,7 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
             height: max(18px, 1.125rem);
             opacity: 0.5;
             flex-shrink: 0;
-            transition: opacity 0.15s ease;
+            transition: opacity var(--ui-motion-state);
 
             &.active {
                 opacity: 1;
@@ -125,7 +125,7 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
             border-radius: 4px;
             opacity: 0.5;
             flex-shrink: 0;
-            transition: opacity 0.15s ease;
+            transition: opacity var(--ui-motion-state);
 
             &:hover,
             &:focus-visible,

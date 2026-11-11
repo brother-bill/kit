@@ -156,7 +156,7 @@ function formatCellMoney(amount: number, currency: string): string {
                    a row stays aligned at every scale. */
                 padding: max(8px, 0.5rem) max(12px, 0.75rem);
                 cursor: pointer;
-                transition: background-color 0.15s ease;
+                transition: background-color var(--ui-motion-state);
                 font-variant-numeric: tabular-nums;
                 box-sizing: border-box;
 

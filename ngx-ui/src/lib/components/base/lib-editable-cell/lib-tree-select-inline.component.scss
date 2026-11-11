@@ -60,9 +60,9 @@ lib-tree-select-inline {
         visibility: hidden;
         opacity: 0;
         transition:
-            max-height 200ms ease-in,
-            visibility 0s 200ms,
-            opacity 150ms ease-in;
+            max-height var(--ui-motion-duration-base) var(--ui-motion-ease-exit),
+            visibility 0s var(--ui-motion-duration-base),
+            opacity var(--ui-motion-exit);
 
         // Expanded state
         &.is-expanded {
@@ -72,13 +72,13 @@ lib-tree-select-inline {
             visibility: visible;
             opacity: 1;
             transition:
-                max-height 200ms ease-out,
+                max-height var(--ui-motion-enter),
                 visibility 0s,
-                opacity 150ms ease-out;
+                opacity var(--ui-motion-duration-quick) var(--ui-motion-ease-enter);
         }
     }
 
     .chevron lib-icon {
-        transition: transform 0.2s ease;
+        transition: transform var(--ui-motion-move);
     }
 }

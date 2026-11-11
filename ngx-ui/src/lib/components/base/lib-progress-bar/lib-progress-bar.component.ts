@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, ViewEncapsulation } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    inject,
+    input,
+    ViewEncapsulation,
+} from '@angular/core';
+import { LibMotionService } from '../../../services/motion/lib-motion.service';
 
 export type ProgressBarMode = 'determinate' | 'indeterminate' | 'buffer' | 'query';
 export type ProgressBarColor = 'primary' | 'accent' | 'warn';
@@ -75,7 +83,7 @@ export type ProgressBarOrientation = 'horizontal' | 'vertical';
 
         .lib-progress-bar--determinate .lib-progress-bar__fill,
         .lib-progress-bar--buffer .lib-progress-bar__fill {
-            transition: width 0.2s ease;
+            transition: width var(--ui-motion-move);
         }
 
         lib-progress-bar.lib-progress-bar--vertical {
@@ -99,7 +107,12 @@ export type ProgressBarOrientation = 'horizontal' | 'vertical';
         .lib-progress-bar--query .lib-progress-bar__fill {
             width: 100%;
             transform-origin: left center;
-            animation: lib-progress-bar-indeterminate 2s cubic-bezier(0.65, 0.815, 0.735, 0.395)
+            /* A loop that means "busy", so a subtree opt-out the service
+               cannot see slows it (--ui-motion-loop-slowdown) rather than
+               freezing it at 40%; the OS setting and the app switch replace it
+               with the still rendering below. */
+            animation: lib-progress-bar-indeterminate
+                calc(2s * var(--ui-motion-loop-slowdown, 1)) cubic-bezier(0.65, 0.815, 0.735, 0.395)
                 infinite;
         }
 
@@ -139,28 +152,20 @@ export type ProgressBarOrientation = 'horizontal' | 'vertical';
             }
         }
 
-        /* The one sanctioned media query left in this library, and it is a
-           real exception rather than an oversight. Reduced motion here is not
-           "the same thing, slower": the sweep is replaced by a different
-           rendering — full width, dimmed — because a frozen sweep at 40% width
-           would read as "stuck at 40%", which is a lie about progress. That is
-           a state change, and a token can only carry a value.
-
-           Cost of the exception: the app- and subtree-level opt-outs
-           (.ui-motion-reduced, data-ui-motion="reduced") do NOT reach it,
-           only the OS setting does. The way out is a host binding driven by
-           LibMotionService — the documented route for anything CSS tokens
-           cannot express — which is worth doing when this component is next
-           touched. */
-        @media (prefers-reduced-motion: reduce) {
-            .lib-progress-bar--indeterminate .lib-progress-bar__fill,
-            .lib-progress-bar--query .lib-progress-bar__fill {
-                animation-duration: 0s;
-                transform: none;
-                width: 100%;
-                height: 100%;
-                opacity: 0.6;
-            }
+        /* Reduced motion here is not "the same thing, slower": the sweep is
+           replaced by a different rendering — full width, dimmed — because a
+           frozen sweep at 40% width would read as "stuck at 40%", which is a
+           lie about progress. That is a state change, and a token can only
+           carry a value, so it is a host class driven by LibMotionService:
+           the OS setting and the app's switch (LibMotionService.disabled)
+           both reach it, where a media query reached only the OS. */
+        .lib-progress-bar--still.lib-progress-bar--indeterminate .lib-progress-bar__fill,
+        .lib-progress-bar--still.lib-progress-bar--query .lib-progress-bar__fill {
+            animation: none;
+            transform: none;
+            width: 100%;
+            height: 100%;
+            opacity: 0.6;
         }
     `,
     host: {
@@ -174,6 +179,7 @@ export type ProgressBarOrientation = 'horizontal' | 'vertical';
         '[class.lib-progress-bar--accent]': "color() === 'accent'",
         '[class.lib-progress-bar--warn]': "color() === 'warn'",
         '[class.lib-progress-bar--vertical]': 'vertical()',
+        '[class.lib-progress-bar--still]': '!motion.enabled()',
         '[class]': 'customClass()',
         '[attr.aria-valuenow]': 'valueNow()',
         '[attr.aria-label]': 'ariaLabel() || null',
@@ -182,6 +188,8 @@ export type ProgressBarOrientation = 'horizontal' | 'vertical';
     },
 })
 export class LibProgressBarComponent {
+    protected readonly motion = inject(LibMotionService);
+
     /**
      * Mode of the progress bar.
      * @default 'indeterminate'

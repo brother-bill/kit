@@ -31,8 +31,8 @@
         "test-storybook:matrix": "for look in material retro; do for mode in light dark; do echo \"--- $look/$mode ---\" && STORYBOOK_LOOK=$look STORYBOOK_MODE=$mode pnpm run test-storybook || exit 1; done; done && for mode in light dark; do echo \"--- material/$mode/high-contrast ---\" && STORYBOOK_LOOK=material STORYBOOK_MODE=$mode STORYBOOK_CONTRAST=high pnpm run test-storybook || exit 1; done",
         "test-storybook:text-spacing": "STORYBOOK_TEXT_SPACING=1 pnpm run test-storybook",
         "gen:icons": "node scripts/generate-icon-sprite.mjs",
-        "lint": "eslint . && node ../../scripts/lint-colors.mjs libs/ngx-ui/src && node ../../scripts/lint-sr-only.mjs libs/ngx-ui/src",
-        "test": "node ../../scripts/check-library-freshness.mjs --generated-only && node --test scripts/check-vrt-baselines.test.mjs ../../scripts/lint-sr-only.test.mjs && ng test --watch=false",
+        "lint": "eslint . && node ../../scripts/lint-colors.mjs libs/ngx-ui/src && node ../../scripts/lint-sr-only.mjs libs/ngx-ui/src && node ../../scripts/lint-motion.mjs libs/ngx-ui/src",
+        "test": "node ../../scripts/check-library-freshness.mjs --generated-only && node --test scripts/check-vrt-baselines.test.mjs ../../scripts/lint-sr-only.test.mjs ../../scripts/lint-motion.test.mjs && ng test --watch=false",
         "test:watch": "node ../../scripts/check-library-freshness.mjs --generated-only && ng test --watch",
         "test:coverage": "node ../../scripts/check-library-freshness.mjs --generated-only && bash ../../scripts/test-coverage-or-skip.sh ng test --configuration=coverage"
     },

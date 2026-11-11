@@ -134,7 +134,7 @@ export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutra
                 cursor: pointer;
                 border: none;
                 background: transparent;
-                transition: background-color 0.15s ease;
+                transition: background-color var(--ui-motion-state);
             }
 
             .lib-alert-banner-dismiss {

@@ -26,7 +26,7 @@
     // Hit target: px floor (WCAG 2.2 SC 2.5.8), rem growth with --lib-ui-scale.
     min-height: max(40px, 2.5rem);
     cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition: background-color var(--ui-motion-state), color var(--ui-motion-state);
 
     &:hover:not(:disabled):not(.is-selected) {
         background: var(--ui-surface-container-high);

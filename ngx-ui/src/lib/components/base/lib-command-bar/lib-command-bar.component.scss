@@ -15,7 +15,7 @@
     border-radius: 14px;
     background: var(--ui-surface-container);
     border: 1px solid var(--ui-outline-variant);
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color var(--ui-motion-state), box-shadow var(--ui-motion-state);
 
     .lib-command-bar--expanded & {
         border-color: var(--ui-primary);

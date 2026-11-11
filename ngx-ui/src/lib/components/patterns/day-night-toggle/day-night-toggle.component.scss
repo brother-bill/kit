@@ -54,7 +54,7 @@
     height: 1.875em;
     background: #170f34;
     border-radius: 3.125em;
-    transition: background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s;
+    transition: background-color var(--ui-motion-state), color var(--ui-motion-state), border-color var(--ui-motion-state), box-shadow var(--ui-motion-state);
     overflow: hidden;
 }
 
@@ -69,7 +69,7 @@
     background: #faeaf1;
     overflow: hidden;
     box-shadow: 0 0 35px 4px rgb(255, 255, 255);
-    transition: all 200ms ease-out;
+    transition: all var(--ui-motion-move);
 }
 
 .crater {
@@ -77,7 +77,7 @@
     display: inline-block;
     background: #faeaf1;
     border-radius: 50%;
-    transition: 250ms;
+    transition: var(--ui-motion-move);
 }
 
 .crater-1 {
@@ -184,7 +184,9 @@
     animation-name: travel;
     animation-duration: 1.5s;
     animation-timing-function: ease-out;
-    animation-iteration-count: infinite;
+    // The shooting stars loop forever: --ui-motion-loops stops them under the
+    // OS setting and the app's motion switch alike.
+    animation-iteration-count: var(--ui-motion-loops);
 }
 
 .star-6 {
@@ -238,7 +240,8 @@
 }
 
 .native:not(:checked) + .toggle .star {
-    animation: move 3s infinite;
+    // The drifting clouds: a loop, stopped like the stars above.
+    animation: move 3s var(--ui-motion-loops);
     transform: none;
     box-shadow: none;
 }
@@ -318,14 +321,6 @@
     left: 1.4375em; /* Adjusted */
     top: 1em; /* Adjusted */
     box-shadow: -1px 0 1px 0 rgba(0, 0, 0, 0.1); /* Adjusted */
-}
-
-// The shooting stars and drifting clouds loop forever: still them for anyone
-// who asked for less motion.
-@media (prefers-reduced-motion: reduce) {
-    .toggle .star {
-        animation: none !important;
-    }
 }
 
 // The artwork is drawn with backgrounds, which forced colors would erase:

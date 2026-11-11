@@ -36,7 +36,7 @@
     :root {
         button,
         a {
-            transition: box-shadow 150ms ease-out;
+            transition: box-shadow var(--ui-motion-state);
 
             &:focus-visible {
                 box-shadow: 0 0 0 2px var(--ui-outline);
@@ -360,7 +360,7 @@
         width: 1px;
         background: var(--ui-outline-variant, rgba(0, 0, 0, 0.18));
         transform: translateX(-50%);
-        transition: width 0.15s ease, background-color 0.15s ease;
+        transition: width var(--ui-motion-move), background-color var(--ui-motion-state);
     }
 
     .lib-resize-handle:hover::before,

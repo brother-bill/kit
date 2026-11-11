@@ -200,7 +200,7 @@ type PaginatorStep =
                 background: transparent;
                 color: var(--ui-on-surface);
                 cursor: pointer;
-                transition: background-color 0.15s ease, color 0.15s ease;
+                transition: background-color var(--ui-motion-state), color var(--ui-motion-state);
 
                 &:hover:not(:disabled) {
                     background-color: var(--ui-surface-container-high);
@@ -237,7 +237,7 @@ type PaginatorStep =
                 font-size: 1.375rem;
                 font-weight: 600;
                 cursor: pointer;
-                transition: background-color 0.15s ease;
+                transition: background-color var(--ui-motion-state);
 
                 &:hover {
                     background-color: var(--ui-surface-container-high);
@@ -265,7 +265,7 @@ type PaginatorStep =
                     width: max(20px, 1.25rem);
                     height: max(20px, 1.25rem);
                     margin-left: -0.125rem;
-                    transition: transform 0.15s ease;
+                    transition: transform var(--ui-motion-move);
                     color: var(--ui-on-surface-variant);
                 }
             }

@@ -76,10 +76,7 @@
             1
         );
 
-        // ── Composed shorthands ────────────────────────────────
-        // `transition: opacity var(--ui-motion-enter);` reads better than
-        // repeating a duration and an easing at every call site, and it keeps
-        // the pairing consistent (entrances decelerate, exits accelerate).
+        // ── Loops, offsets and multipliers ─────────────────────
         /// Ambient, looping animation: a heartbeat lamp, a shimmer, a marquee.
         /// Use as `animation-iteration-count: var(--ui-motion-loops)`.
         ///
@@ -132,10 +129,8 @@
         /// absence would misinform the user.
         --ui-motion-loop-slowdown: 1;
 
-        --ui-motion-state: var(--ui-motion-duration-instant) var(--ui-motion-ease-standard);
-        --ui-motion-enter: var(--ui-motion-duration-base) var(--ui-motion-ease-enter);
-        --ui-motion-exit: var(--ui-motion-duration-quick) var(--ui-motion-ease-exit);
-        --ui-motion-move: var(--ui-motion-duration-base) var(--ui-motion-ease-standard);
+        // ── Composed shorthands ────────────────────────────────
+        @include composed-tokens();
     }
 
     // The user's own setting always wins, and is never overridable by an app —
@@ -178,4 +173,25 @@
     --ui-motion-loop-slowdown: 2;
     // Easing is left alone on purpose: at 1ms it is unobservable, and keeping
     // the tokens defined means a rule reading one still resolves.
+
+    // Re-composed here, not only on :root. A custom property's var() is
+    // substituted on the element that declares it and inherits as the result,
+    // so `--ui-motion-state` inherited from :root is already `80ms …`: on a
+    // subtree opt-out, redefining the durations alone would leave every
+    // `transition: … var(--ui-motion-state)` inside it at full length.
+    @include composed-tokens();
+}
+
+/// `transition: opacity var(--ui-motion-enter);` reads better than repeating a
+/// duration and an easing at every call site, and it keeps the pairing
+/// consistent (entrances decelerate, exits accelerate).
+@mixin composed-tokens() {
+    /// State layers, hover, focus: colour and opacity feedback.
+    --ui-motion-state: var(--ui-motion-duration-instant) var(--ui-motion-ease-standard);
+    /// Something arriving.
+    --ui-motion-enter: var(--ui-motion-duration-base) var(--ui-motion-ease-enter);
+    /// Something leaving.
+    --ui-motion-exit: var(--ui-motion-duration-quick) var(--ui-motion-ease-exit);
+    /// Position and size: a thumb sliding, a chevron turning.
+    --ui-motion-move: var(--ui-motion-duration-base) var(--ui-motion-ease-standard);
 }
