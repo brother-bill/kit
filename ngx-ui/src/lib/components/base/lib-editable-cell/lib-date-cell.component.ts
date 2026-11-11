@@ -24,6 +24,7 @@ import { LibOverrideIndicatorComponent } from './lib-override-indicator.componen
 import { LibCellErrorIndicatorComponent } from './lib-cell-error-indicator.component';
 import { LibToolTipDirective } from '../lib-tooltip/lib-tooltip.directive';
 import type { CellEditSaveEvent } from './lib-editable-cell.types';
+import { parseDateOnly, toDateOnly } from '../../../dates/date-only';
 import {
     type CellEditPanelHandle,
     LibCellEditPanelRegistry,
@@ -434,24 +435,24 @@ export class LibDateCellComponent {
         this.undo.emit();
     }
 
-    /** Convert value to Date object */
+    /** Convert value to Date object (a `YYYY-MM-DD` string is a local midnight) */
     private toDate(value: string | Date | null | undefined): Date | null {
         if (!value) return null;
         if (value instanceof Date) return value;
-        // Parse YYYY-MM-DD string
-        const date = new Date(value + 'T00:00:00');
-        return isNaN(date.getTime()) ? null : date;
+        return parseDateOnly(value);
     }
 
-    /** Convert value to YYYY-MM-DD string */
+    /**
+     * Convert value to YYYY-MM-DD. A Date is read in local time, the day the
+     * user picked: through UTC, a pick east of Greenwich saved the day before.
+     */
     private toDateString(value: string | Date | null | undefined): string {
         if (!value) return '';
         if (typeof value === 'string') {
             // Already a string, assume YYYY-MM-DD format
             return value.split('T')[0];
         }
-        // Convert Date to YYYY-MM-DD
-        return value.toISOString().split('T')[0];
+        return toDateOnly(value);
     }
 
     /** Public method to close the edit (called after successful save) */

@@ -1,7 +1,7 @@
 /**
  * Calendar dates in the reader's own time zone, and the API's `YYYY-MM-DD`
- * DateOnly form of them. The one copy of each helper outside the
- * transactions view.
+ * DateOnly form of them. The one copy of each helper: the apps and
+ * `lib-date-cell` share it (moved from tt-budget, audit CT-10).
  *
  * Every `Date` here is built from local year/month/day parts, never by
  * adding milliseconds, so a daylight-saving change (a 23- or 25-hour day)

@@ -1,8 +1,9 @@
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import type { Routes } from '@angular/router';
+import type { CanActivateFn } from '@angular/router';
 import { provideRouter, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { vi } from 'vitest';
@@ -12,7 +13,7 @@ import { authInterceptor } from './auth.interceptor';
 import { AuthService } from './auth.service';
 import type { AuthSnapshot, CurrentUser } from './auth.service';
 import { AuthGuard } from './guards/auth.guard';
-import { isRouteGuardedBy } from './guards/route-guarded-by';
+import { leaveGuardedRoutesOnExpiry } from './guards/route-guarded-by';
 
 const USER: CurrentUser = { id: 7, email: 'user@example.com', name: 'User', created_at: '' };
 const UNAUTHORIZED = { status: 401, statusText: 'Unauthorized' };
@@ -20,9 +21,15 @@ const UNAUTHORIZED = { status: 401, statusText: 'Unauthorized' };
 @Component({ template: '' })
 class StubPageComponent {}
 
+/** A second guarded area, with its own way out. */
+const supportGuard: CanActivateFn = () => true;
+
 const ROUTES: Routes = [
     { path: '', component: StubPageComponent },
     { path: 'minecraft', component: StubPageComponent },
+    { path: 'report', component: StubPageComponent },
+    { path: 'support', canActivate: [supportGuard], component: StubPageComponent },
+    { path: 'support-admin', canActivate: [AuthGuard, supportGuard], component: StubPageComponent },
     { path: 'account', canActivate: [AuthGuard], component: StubPageComponent },
     {
         path: 'settings',
@@ -32,10 +39,7 @@ const ROUTES: Routes = [
 ];
 
 /** What a consumer that leaves guarded pages on expiry would configure. */
-function leaveGuardedPages(): void {
-    const router = inject(Router);
-    if (isRouteGuardedBy(router, AuthGuard)) void router.navigateByUrl('/');
-}
+const leaveGuardedPages = leaveGuardedRoutesOnExpiry(AuthGuard);
 
 /**
  * The real service, guard, interceptor and router, with only the HTTP backend
@@ -160,6 +164,23 @@ describe('a refused session refresh', () => {
             ['/minecraft', '/minecraft'],
         ])('lets a consumer leave guarded pages only: %s ends at %s', async (url, end) => {
             const h = setup({ onSessionExpired: leaveGuardedPages });
+            await expireOn(h, url);
+
+            expect(h.router.url).toBe(end);
+        });
+
+        it.each([
+            ['/support-admin', '/', 'the first listed exit whose guard covers it'],
+            ['/support', '/report', "its own exit's destination"],
+            ['/settings/profile', '/', 'a bare guard: "/"'],
+            ['/minecraft', '/minecraft', 'nowhere: no listed guard covers it'],
+        ])('with several exits, leaves %s for %s (%s)', async (url, end) => {
+            const h = setup({
+                onSessionExpired: leaveGuardedRoutesOnExpiry(AuthGuard, {
+                    guard: supportGuard,
+                    redirectTo: '/report',
+                }),
+            });
             await expireOn(h, url);
 
             expect(h.router.url).toBe(end);

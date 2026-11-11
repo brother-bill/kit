@@ -22,8 +22,9 @@ export interface AuthConfig {
      * The library never navigates on an auth failure: a visitor reading a
      * public page stays where they are, and guards decide the next
      * navigation. Set this to move a user off a page that is now closed to
-     * them, typically to where its guard would send them; pair it with
-     * {@link isRouteGuardedBy}. Unset by default.
+     * them, typically to where its guard would send them:
+     * {@link leaveGuardedRoutesOnExpiry} builds that from a guard list
+     * (on {@link isRouteGuardedBy}). Unset by default.
      */
     onSessionExpired?: () => void;
     /**

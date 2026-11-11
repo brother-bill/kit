@@ -1,7 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { DOCUMENT } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { LIB_STORAGE, LibMemoryStorage, safeLocalStorage } from './lib-storage';
+import {
+    LIB_SESSION_STORAGE,
+    LIB_STORAGE,
+    LibMemoryStorage,
+    safeLocalStorage,
+    safeSessionStorage,
+} from './lib-storage';
 import { LibUiScaleMemoryStorage } from '../services/ui-scale/lib-ui-scale.service';
 import { LibGamepadBindingsMemoryStorage } from '../services/gamepad/remap/lib-gamepad-bindings.service';
 
@@ -49,6 +55,13 @@ describe('safeLocalStorage', () => {
         expect(storage.getItem(KEY)).toBeNull();
     });
 
+    it('removes a key, and is silent removing from blocked storage', () => {
+        localStorage.setItem(KEY, 'a');
+        safeLocalStorage(window).removeItem?.(KEY);
+        expect(localStorage.getItem(KEY)).toBeNull();
+        expect(() => safeLocalStorage(blockedView()).removeItem?.(KEY)).not.toThrow();
+    });
+
     it('drops a write the quota refuses, and keeps reading', () => {
         const { view, items } = fullView();
         const storage = safeLocalStorage(view);
@@ -64,6 +77,47 @@ describe('safeLocalStorage', () => {
         const storage = safeLocalStorage(view);
         expect(() => storage.setItem(KEY, 'a')).not.toThrow();
         expect(storage.getItem(KEY)).toBeNull();
+    });
+});
+
+describe('safeSessionStorage', () => {
+    beforeEach(() => sessionStorage.clear());
+    afterEach(() => {
+        sessionStorage.clear();
+        localStorage.clear();
+    });
+
+    it('reads, writes and removes the window’s sessionStorage, not its localStorage', () => {
+        const storage = safeSessionStorage(window);
+        storage.setItem(KEY, 'a');
+        expect(sessionStorage.getItem(KEY)).toBe('a');
+        expect(localStorage.getItem(KEY)).toBeNull();
+        expect(storage.getItem(KEY)).toBe('a');
+        storage.removeItem?.(KEY);
+        expect(sessionStorage.getItem(KEY)).toBeNull();
+    });
+
+    it('is empty and silent when reading sessionStorage throws, or there is no window', () => {
+        const blocked = Object.defineProperty({}, 'sessionStorage', {
+            get() {
+                throw new DOMException('The operation is insecure.', 'SecurityError');
+            },
+        }) as Window;
+        for (const view of [blocked, null]) {
+            const storage = safeSessionStorage(view);
+            expect(() => storage.setItem(KEY, 'a')).not.toThrow();
+            expect(() => storage.removeItem?.(KEY)).not.toThrow();
+            expect(storage.getItem(KEY)).toBeNull();
+        }
+    });
+});
+
+describe('LIB_SESSION_STORAGE', () => {
+    afterEach(() => sessionStorage.clear());
+
+    it('defaults to the document’s sessionStorage', () => {
+        TestBed.inject(LIB_SESSION_STORAGE).setItem(KEY, 'x');
+        expect(sessionStorage.getItem(KEY)).toBe('x');
     });
 });
 
@@ -104,6 +158,8 @@ describe('LibMemoryStorage', () => {
         expect(one.getItem(KEY)).toBe('a');
         expect(one.getItem('missing')).toBeNull();
         expect(new LibMemoryStorage().getItem(KEY)).toBeNull();
+        one.removeItem(KEY);
+        expect(one.getItem(KEY)).toBeNull();
     });
 
     it('is the class behind both deprecated per-service names', () => {

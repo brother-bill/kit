@@ -12,6 +12,12 @@ export interface LibStorage {
     getItem(key: string): string | null;
     /** Stores the string; silently does nothing when storage is unavailable or full. */
     setItem(key: string, value: string): void;
+    /**
+     * Forgets the key; silently does nothing when storage is unavailable.
+     * Optional, so a two-method storage still fits; every storage this file
+     * builds has it.
+     */
+    removeItem?(key: string): void;
 }
 
 /**
@@ -25,9 +31,22 @@ export interface LibStorage {
  * call, never cached.
  */
 export function safeLocalStorage(view: Window | null | undefined): LibStorage {
-    const local = (): Storage | null => {
+    return safeWebStorage(() => view?.localStorage);
+}
+
+/**
+ * {@link safeLocalStorage} for `view.sessionStorage`: what lasts for the
+ * tab's session (a greeting shown once per visit), behind the same
+ * never-throwing {@link LibStorage}.
+ */
+export function safeSessionStorage(view: Window | null | undefined): LibStorage {
+    return safeWebStorage(() => view?.sessionStorage);
+}
+
+function safeWebStorage(read: () => Storage | null | undefined): LibStorage {
+    const storage = (): Storage | null => {
         try {
-            return view?.localStorage ?? null;
+            return read() ?? null;
         } catch {
             return null;
         }
@@ -35,16 +54,23 @@ export function safeLocalStorage(view: Window | null | undefined): LibStorage {
     return {
         getItem(key: string): string | null {
             try {
-                return local()?.getItem(key) ?? null;
+                return storage()?.getItem(key) ?? null;
             } catch {
                 return null;
             }
         },
         setItem(key: string, value: string): void {
             try {
-                local()?.setItem(key, value);
+                storage()?.setItem(key, value);
             } catch {
                 /* storage full or unavailable: the value still applies this session */
+            }
+        },
+        removeItem(key: string): void {
+            try {
+                storage()?.removeItem(key);
+            } catch {
+                /* storage unavailable: there is nothing to remove */
             }
         },
     };
@@ -70,6 +96,16 @@ export const LIB_STORAGE = new InjectionToken<LibStorage>('LIB_STORAGE', {
 });
 
 /**
+ * {@link LIB_STORAGE}'s per-tab twin: the document's `sessionStorage`,
+ * through {@link safeSessionStorage}. For state that should last a visit,
+ * not forever. Override it the same way, with {@link LibMemoryStorage}.
+ */
+export const LIB_SESSION_STORAGE = new InjectionToken<LibStorage>('LIB_SESSION_STORAGE', {
+    providedIn: 'root',
+    factory: () => safeSessionStorage(inject(DOCUMENT).defaultView),
+});
+
+/**
  * A {@link LibStorage} that forgets on reload. For specs and stories, where
  * a value set by one must not leak into the next, and nothing should touch
  * the real `localStorage`.
@@ -84,5 +120,9 @@ export class LibMemoryStorage implements LibStorage {
 
     setItem(key: string, value: string): void {
         this.items.set(key, value);
+    }
+
+    removeItem(key: string): void {
+        this.items.delete(key);
     }
 }

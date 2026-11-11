@@ -1,4 +1,4 @@
-import { PLATFORM_ID } from '@angular/core';
+import { ApplicationInitStatus, PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { LIB_STORAGE, LibMemoryStorage } from '@singularity/ngx-ui';
@@ -10,6 +10,7 @@ import {
     THEME_CONTRAST_KEY,
     THEME_LOOK_KEY,
     THEME_MODE_KEY,
+    provideTheme,
 } from './theme.service';
 
 /**
@@ -300,6 +301,52 @@ describe('ThemeService', () => {
             expect(storage.getItem(THEME_LOOK_KEY)).toBe('retro');
             expect(storage.getItem(THEME_CONTRAST_KEY)).toBe('high');
             expect(localStorage.getItem(THEME_MODE_KEY)).toBeNull();
+        });
+    });
+
+    describe('provideTheme', () => {
+        const bootstrap = async (look?: ThemeLook): Promise<ThemeService> => {
+            TestBed.configureTestingModule({
+                providers: [provideTheme(look === undefined ? {} : { look })],
+            });
+            await TestBed.inject(ApplicationInitStatus).donePromise;
+            return TestBed.inject(ThemeService);
+        };
+
+        it('applies the stored theme at bootstrap, with no init() of the app’s own', async () => {
+            localStorage.setItem(THEME_MODE_KEY, 'dark');
+            localStorage.setItem(THEME_LOOK_KEY, 'retro');
+            const service = await bootstrap();
+
+            expect(service.mode()).toBe(ThemeMode.DARK);
+            expect(service.look()).toBe(ThemeLook.RETRO);
+            expect(document.documentElement.classList.contains('dark')).toBe(true);
+            expect(document.documentElement.classList.contains('look-retro')).toBe(true);
+        });
+
+        it('pins the look: a stale stored look is ignored, and rewritten', async () => {
+            localStorage.setItem(THEME_LOOK_KEY, 'retro');
+            const service = await bootstrap(ThemeLook.MATERIAL);
+
+            expect(service.look()).toBe(ThemeLook.MATERIAL);
+            expect(service.isRetro()).toBe(false);
+            const classes = document.documentElement.classList;
+            expect(classes.contains('look-material')).toBe(true);
+            expect(classes.contains('look-retro')).toBe(false);
+            expect(localStorage.getItem(THEME_LOOK_KEY)).toBe('material');
+        });
+
+        it('keeps a pinned look through setLook and toggleLook, and the mode still changes', async () => {
+            const service = await bootstrap(ThemeLook.MATERIAL);
+
+            service.setLook(ThemeLook.RETRO);
+            service.toggleLook();
+            service.setConfig({ look: ThemeLook.RETRO, mode: ThemeMode.DARK });
+
+            expect(service.look()).toBe(ThemeLook.MATERIAL);
+            expect(document.documentElement.classList.contains('look-retro')).toBe(false);
+            expect(service.mode()).toBe(ThemeMode.DARK);
+            expect(localStorage.getItem(THEME_LOOK_KEY)).toBe('material');
         });
     });
 

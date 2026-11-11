@@ -1,8 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { Injector, computed, effect, isSignal, runInInjectionContext } from '@angular/core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { LIB_STORAGE, LibMemoryStorage, type LibStorage } from './lib-storage';
-import { persistedSignal, type PersistedSignalOptions } from './persisted-signal';
+import { LIB_SESSION_STORAGE, LIB_STORAGE, LibMemoryStorage, type LibStorage } from './lib-storage';
+import {
+    persistedBooleanSignal,
+    persistedRawSignal,
+    persistedSignal,
+    type PersistedRawSignalOptions,
+    type PersistedSignalOptions,
+} from './persisted-signal';
 
 type Density = 'compact' | 'comfortable';
 
@@ -25,9 +31,17 @@ const saved = (key = KEY): unknown => {
     return raw === null ? null : JSON.parse(raw);
 };
 
+let session: LibMemoryStorage;
+
 beforeEach(() => {
     storage = new LibMemoryStorage();
-    TestBed.configureTestingModule({ providers: [{ provide: LIB_STORAGE, useValue: storage }] });
+    session = new LibMemoryStorage();
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: LIB_STORAGE, useValue: storage },
+            { provide: LIB_SESSION_STORAGE, useValue: session },
+        ],
+    });
 });
 
 describe('persistedSignal — reading', () => {
@@ -211,6 +225,166 @@ describe('persistedSignal — where it reads LIB_STORAGE from', () => {
         );
         value.set('compact');
         expect(own.getItem(KEY)).not.toBeNull();
+        expect(storage.getItem(KEY)).toBeNull();
+    });
+});
+
+describe('persistedSignal — storage: session', () => {
+    it('keeps its value in LIB_SESSION_STORAGE, not LIB_STORAGE', () => {
+        density({ storage: 'session' }).set('compact');
+        expect(JSON.parse(session.getItem(KEY)!)).toEqual({ v: 1, value: 'compact' });
+        expect(storage.getItem(KEY)).toBeNull();
+        expect(density({ storage: 'session' })()).toBe('compact');
+        expect(density()()).toBe('comfortable');
+    });
+
+    it('takes LIB_SESSION_STORAGE from `injector` outside an injection context', () => {
+        const value = persistedSignal<Density>(KEY, {
+            ...DENSITY,
+            storage: 'session',
+            injector: TestBed.inject(Injector),
+        });
+        value.set('compact');
+        expect(session.getItem(KEY)).not.toBeNull();
+    });
+});
+
+/** Dismissed-notice ids, stored as the bare string an earlier build wrote. */
+const DISMISSED: PersistedRawSignalOptions<string | null> = {
+    initial: null,
+    parse: raw => raw,
+    serialize: value => value ?? undefined,
+};
+
+const dismissed = (options: Partial<PersistedRawSignalOptions<string | null>> = {}) =>
+    TestBed.runInInjectionContext(() =>
+        persistedRawSignal<string | null>(KEY, { ...DISMISSED, ...options }),
+    );
+
+describe('persistedRawSignal', () => {
+    it('reads a value stored before it existed, in that format, unchanged', () => {
+        storage.setItem(KEY, '1.2.3@2026-11-01');
+        expect(dismissed()()).toBe('1.2.3@2026-11-01');
+    });
+
+    it('starts at initial, writing nothing, when nothing is stored', () => {
+        expect(dismissed()()).toBeNull();
+        expect(storage.getItem(KEY)).toBeNull();
+    });
+
+    it('saves set() and update() synchronously, through serialize, with no envelope', () => {
+        const value = dismissed();
+        value.set('a');
+        expect(storage.getItem(KEY)).toBe('a');
+        value.update(v => `${v}b`);
+        expect(storage.getItem(KEY)).toBe('ab');
+    });
+
+    it('stores nothing for a value serialize answers undefined for, and still applies it', () => {
+        storage.setItem(KEY, 'kept');
+        const value = dismissed();
+        value.set(null);
+        expect(value()).toBeNull();
+        expect(storage.getItem(KEY)).toBe('kept');
+    });
+
+    it.each([
+        ['rejects (undefined)', () => undefined],
+        [
+            'throws',
+            () => {
+                throw new Error('bad');
+            },
+        ],
+    ])('starts at initial when parse %s, leaving the stored string alone', (_, parse) => {
+        storage.setItem(KEY, 'x');
+        expect(dismissed({ parse })()).toBeNull();
+        expect(storage.getItem(KEY)).toBe('x');
+    });
+
+    it('keeps applying a value serialize throws on, unsaved', () => {
+        const value = dismissed({
+            serialize: () => {
+                throw new Error('bad');
+            },
+        });
+        expect(() => value.set('a')).not.toThrow();
+        expect(value()).toBe('a');
+        expect(storage.getItem(KEY)).toBeNull();
+    });
+
+    it('keeps a JSON format of its own: the shape an earlier build wrote', () => {
+        storage.setItem(KEY, JSON.stringify(['stdout', 'bogus']));
+        const streams = TestBed.runInInjectionContext(() =>
+            persistedRawSignal<readonly string[]>(KEY, {
+                initial: ['stdout', 'stderr'],
+                parse: raw => {
+                    const parsed: unknown = JSON.parse(raw);
+                    return Array.isArray(parsed)
+                        ? ['stdout', 'stderr'].filter(s => parsed.includes(s))
+                        : undefined;
+                },
+                serialize: value => JSON.stringify(value),
+            }),
+        );
+        expect(streams()).toEqual(['stdout']);
+        streams.set(['stderr']);
+        expect(storage.getItem(KEY)).toBe('["stderr"]');
+    });
+
+    it('needs an injection context unless given a LibStorage or an injector', () => {
+        expect(() => persistedRawSignal(KEY, DISMISSED)).toThrow(/injection context/);
+        const own = new LibMemoryStorage();
+        persistedRawSignal(KEY, { ...DISMISSED, storage: own }).set('a');
+        expect(own.getItem(KEY)).toBe('a');
+    });
+
+    it('can keep its value for the session only', () => {
+        dismissed({ storage: 'session' }).set('a');
+        expect(session.getItem(KEY)).toBe('a');
+        expect(storage.getItem(KEY)).toBeNull();
+    });
+
+    it('is a signal effect() tracks', () => {
+        const value = dismissed();
+        const seen: (string | null)[] = [];
+        TestBed.runInInjectionContext(() => effect(() => seen.push(value())));
+        TestBed.tick();
+        value.set('a');
+        TestBed.tick();
+        expect(isSignal(value)).toBe(true);
+        expect(seen).toEqual([null, 'a']);
+    });
+});
+
+describe('persistedBooleanSignal', () => {
+    const flag = (initial: boolean) =>
+        TestBed.runInInjectionContext(() => persistedBooleanSignal(KEY, initial));
+
+    it.each([
+        ['true', false, true],
+        ['false', true, false],
+        ['yes', true, true],
+        ['', false, false],
+    ])('reads %j as the boolean it names, anything else as initial (%s)', (raw, initial, expected) => {
+        storage.setItem(KEY, raw);
+        expect(flag(initial)()).toBe(expected);
+    });
+
+    it("saves 'true'/'false', and nothing until the first change", () => {
+        const value = flag(true);
+        expect(storage.getItem(KEY)).toBeNull();
+        value.set(false);
+        expect(storage.getItem(KEY)).toBe('false');
+        value.update(v => !v);
+        expect(storage.getItem(KEY)).toBe('true');
+    });
+
+    it('takes the shared options: session storage', () => {
+        TestBed.runInInjectionContext(() =>
+            persistedBooleanSignal(KEY, false, { storage: 'session' }),
+        ).set(true);
+        expect(session.getItem(KEY)).toBe('true');
         expect(storage.getItem(KEY)).toBeNull();
     });
 });

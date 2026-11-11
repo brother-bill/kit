@@ -1,5 +1,14 @@
-import type { OnDestroy } from '@angular/core';
-import { inject, Injectable, signal, computed, PLATFORM_ID } from '@angular/core';
+import type { EnvironmentProviders, OnDestroy } from '@angular/core';
+import {
+    inject,
+    Injectable,
+    InjectionToken,
+    makeEnvironmentProviders,
+    provideAppInitializer,
+    signal,
+    computed,
+    PLATFORM_ID,
+} from '@angular/core';
 import type { Observable } from 'rxjs';
 import {
     BehaviorSubject,
@@ -76,6 +85,39 @@ export interface ThemeConfig {
     contrast: ThemeContrast;
 }
 
+/** What an app fixes about its theme. See {@link provideTheme}. */
+export interface ThemeOptions {
+    /**
+     * The only look this app ships CSS for. A stored look (`user-theme-look`,
+     * shared by every app on the origin's storage) is ignored, `setLook` and
+     * `toggleLook` cannot leave it, and the first apply rewrites the stored
+     * value, so the correction sticks. Unset: the stored look applies.
+     */
+    look?: ThemeLook;
+}
+
+/** {@link ThemeOptions} for {@link ThemeService}. Set it with {@link provideTheme}. */
+export const THEME_OPTIONS = new InjectionToken<ThemeOptions>('THEME_OPTIONS', {
+    providedIn: 'root',
+    factory: () => ({}),
+});
+
+/**
+ * Applies the stored theme at bootstrap ({@link ThemeService.init}), so the
+ * first paint is in the user's mode and contrast rather than the default.
+ *
+ * ```ts
+ * // custom-theme.scss ships material only: a stale `retro` must not apply.
+ * provideTheme({ look: ThemeLook.MATERIAL }),
+ * ```
+ */
+export function provideTheme(options: ThemeOptions = {}): EnvironmentProviders {
+    return makeEnvironmentProviders([
+        { provide: THEME_OPTIONS, useValue: options },
+        provideAppInitializer(() => inject(ThemeService).init()),
+    ]);
+}
+
 @Injectable({
     providedIn: 'root',
 })
@@ -86,6 +128,8 @@ export class ThemeService implements OnDestroy {
     // writes, so init() cannot fail on it (audit LIB-11). The theme still
     // applies; it just is not remembered.
     private readonly storage = inject(LIB_STORAGE);
+    /** The look {@link provideTheme} fixed, if any. Read before `look$$` starts. */
+    private readonly pinnedLook = inject(THEME_OPTIONS).look;
     private destroy$ = new Subject<void>();
     private initialized$ = new BehaviorSubject(false);
 
@@ -239,7 +283,9 @@ export class ThemeService implements OnDestroy {
         this.setLook(newLook);
     }
 
+    /** Changes the look, unless {@link provideTheme} fixed another. */
     public setLook(look: ThemeLook): void {
+        if (this.pinnedLook !== undefined && look !== this.pinnedLook) return;
         this.look$$.next(look);
     }
 
@@ -339,6 +385,8 @@ export class ThemeService implements OnDestroy {
     }
 
     private getInitialLook(): ThemeLook {
+        if (this.pinnedLook !== undefined) return this.pinnedLook;
+
         // Return default on server
         if (!isPlatformBrowser(this.platformId)) {
             return ThemeLook.MATERIAL;

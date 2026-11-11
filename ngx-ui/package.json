@@ -41,6 +41,9 @@
             "sass": "./src/index.scss",
             "default": "./src/index.ts"
         },
+        "./testing": {
+            "default": "./src/testing/index.ts"
+        },
         "./styles": {
             "sass": "./src/lib/styles/index.scss"
         },

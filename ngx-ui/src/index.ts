@@ -112,6 +112,7 @@ export * from './lib/components/base/lib-stacked-sections';
 // ========================================
 export * from './lib/storage/lib-storage';
 export * from './lib/storage/persisted-signal';
+export * from './lib/dates/date-only';
 
 // ========================================
 // Services
