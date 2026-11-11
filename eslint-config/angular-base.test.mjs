@@ -9,7 +9,7 @@
  */
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ESLint } from 'eslint';
@@ -115,5 +115,82 @@ describe('createAngularConfig: inline templates', () => {
             r => r?.startsWith('@angular-eslint/template/') || r?.startsWith('ngx-ui/'),
         );
         assert.deepEqual(inSpec, []);
+    });
+});
+
+/**
+ * Every component is OnPush (audit CT-07): an error in-tree, a warning in a
+ * package that is its own repository until it adopts the rule there, and
+ * never in a spec, whose test hosts are fixtures rather than UI.
+ */
+describe('createAngularConfig: OnPush change detection', () => {
+    const RULE = '@angular-eslint/prefer-on-push-component-change-detection';
+    const decorator = `declare function Component(meta: unknown): ClassDecorator;
+declare const ChangeDetectionStrategy: { OnPush: number; Default: number };
+`;
+    const plain = `${decorator}
+@Component({ selector: 'app-plain', template: '<p>Plain</p>' })
+export class PlainComponent {}
+`;
+    const onPush = `${decorator}
+@Component({
+    selector: 'app-fast',
+    template: '<p>Fast</p>',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class FastComponent {}
+`;
+
+    async function lint({ ownRepository }) {
+        const dir = mkdtempSync(join(tmpdir(), 'angular-base-onpush-'));
+        try {
+            if (ownRepository) mkdirSync(join(dir, '.git'));
+            writeFileSync(
+                join(dir, 'tsconfig.json'),
+                JSON.stringify({
+                    compilerOptions: { strict: true, experimentalDecorators: true, noEmit: true },
+                    include: ['*.ts'],
+                }),
+            );
+            writeFileSync(join(dir, 'plain.component.ts'), plain);
+            writeFileSync(join(dir, 'plain.component.spec.ts'), plain);
+            writeFileSync(join(dir, 'fast.component.ts'), onPush);
+            const eslint = new ESLint({
+                cwd: dir,
+                overrideConfigFile: true,
+                overrideConfig: createAngularConfig({ prefix: 'app', tsconfigRootDir: dir }),
+            });
+            const found = {};
+            for (const result of await eslint.lintFiles(['.'])) {
+                found[result.filePath.slice(dir.length + 1)] = result.messages.filter(
+                    m => m.ruleId === RULE,
+                );
+            }
+            return found;
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    }
+
+    it('fails a component without OnPush in an in-tree package', async () => {
+        const found = await lint({ ownRepository: false });
+        assert.equal(found['plain.component.ts'].length, 1);
+        assert.equal(found['plain.component.ts'][0].severity, 2);
+    });
+
+    it('passes an OnPush component', async () => {
+        const found = await lint({ ownRepository: false });
+        assert.deepEqual(found['fast.component.ts'], []);
+    });
+
+    it('leaves spec test hosts alone', async () => {
+        const found = await lint({ ownRepository: false });
+        assert.deepEqual(found['plain.component.spec.ts'], []);
+    });
+
+    it('only warns in a package that is its own repository', async () => {
+        const found = await lint({ ownRepository: true });
+        assert.equal(found['plain.component.ts'].length, 1);
+        assert.equal(found['plain.component.ts'][0].severity, 1);
     });
 });

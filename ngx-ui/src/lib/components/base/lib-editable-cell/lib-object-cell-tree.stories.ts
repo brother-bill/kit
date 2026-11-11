@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { LibObjectCellComponent } from './lib-object-cell.component';
 import { LibTreeSelectInlineComponent } from './lib-tree-select-inline.component';
 import type { PillTreeNode } from '../lib-pill-tree/lib-pill-tree.types';
@@ -95,6 +95,7 @@ const ACCOUNTS: PillTreeNode[] = [
             border-bottom: 1px solid var(--ui-outline-variant, #ddd);
         }
     `,
+    changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class ObjectCellTreeHarnessComponent {
     protected readonly options = ACCOUNTS;

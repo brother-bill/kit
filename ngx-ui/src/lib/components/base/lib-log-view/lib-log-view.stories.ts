@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/angular';
-import { Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { LibLogViewComponent, type LibLogLine } from './lib-log-view.component';
 
 /**
@@ -130,22 +130,25 @@ export const Empty: Story = {
     template: `
         <p style="font: var(--ui-body-small); margin: 0 0 0.5rem;">
             <button type="button" (click)="toggle()">
-                {{ timer === null ? 'Start streaming' : 'Stop streaming' }}
+                {{ streaming() ? 'Stop streaming' : 'Start streaming' }}
             </button>
             — then scroll up mid-stream to detach, and watch the "Jump to latest" chip count what
             you are missing.
         </p>
         <lib-log-view [lines]="lines()" label="Streaming job log" lineNumbers />
     `,
+    changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StreamingLogStory {
     readonly lines = signal<LibLogLine[]>(jobLog(20));
-    timer: ReturnType<typeof setInterval> | null = null;
+    readonly streaming = signal(false);
+    private timer: ReturnType<typeof setInterval> | null = null;
 
     toggle(): void {
         if (this.timer !== null) {
             clearInterval(this.timer);
             this.timer = null;
+            this.streaming.set(false);
             return;
         }
         this.timer = setInterval(() => {
@@ -154,6 +157,7 @@ class StreamingLogStory {
                 ...jobLog(3).map((l, i) => ({ ...l, id: lines.length + i })),
             ]);
         }, 400);
+        this.streaming.set(true);
     }
 }
 

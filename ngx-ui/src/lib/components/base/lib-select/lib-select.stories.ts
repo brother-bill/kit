@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
 import type { TemplateRef } from '@angular/core';
-import { Component, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
 import { Dialog, DialogModule } from '@angular/cdk/dialog';
 import { LibSelectComponent } from './lib-select.component';
 import { LibOptionComponent } from './lib-option.component';
@@ -268,6 +268,7 @@ export const ShapeTokens: Story = {
             </div>
         </ng-template>
     `,
+    changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class SelectInDialogHost {
     private readonly dialog = inject(Dialog);

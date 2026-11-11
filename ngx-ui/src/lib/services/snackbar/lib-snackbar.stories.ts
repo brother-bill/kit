@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
 import { LibBtnDirective } from '../../components/base/lib-button/lib-btn.directive';
@@ -16,6 +16,7 @@ import { LibSnackbarService } from './lib-snackbar.service';
             <button libBtn appearance="outlined" type="button" (click)="sticky()">Offer a reload (stays)</button>
         </div>
     `,
+    changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class SnackbarDemoComponent {
     private readonly snackbar = inject(LibSnackbarService);
