@@ -3,6 +3,7 @@ export * from './lib/services/translation';
 export * from './lib/services/theme/theme.service';
 export * from './lib/services/posthog/posthog.service';
 export * from './lib/services/posthog/attribution';
+export * from './lib/services/posthog/posthog-sdk';
 export * from './lib/services/stores/signal-store-features';
 export * from './lib/crash-report/index';
 export * from './lib/format/money';

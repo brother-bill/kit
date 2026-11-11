@@ -1,5 +1,5 @@
 import { ATTRIBUTION_PARAMS } from '@singularity/contracts/analytics-events';
-import posthog from 'posthog-js';
+import { loadedPosthog } from './posthog-sdk';
 
 const STORAGE_KEY = 'singularity.analytics.attribution';
 const TTL = 30 * 24 * 60 * 60 * 1000;
@@ -94,7 +94,11 @@ export function decorateAppUrl(href: string): string {
             if (value !== undefined) url.searchParams.set(key, value);
         }
         let distinctId = attribution?.distinctId;
-        try { distinctId = posthog.get_distinct_id() || distinctId; } catch { /* SDK may be unavailable. */ }
+        try {
+            // An empty id (not yet minted) falls back to the stored handoff id.
+            const live = loadedPosthog()?.get_distinct_id();
+            if (live) distinctId = live;
+        } catch { /* SDK may be unavailable. */ }
         if (distinctId) url.searchParams.set('ph_did', distinctId);
         return url.toString();
     } catch {

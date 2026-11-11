@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import posthog from 'posthog-js';
 import { captureAttributionFromUrl, consumeHandoffParams, decorateAppUrl, readAttribution } from './attribution';
+import { setLoadedPosthog } from './posthog-sdk';
 
 const HANDOFF_ID = '019a4b2c-3d4e-7f60-8a1b-2c3d4e5f6a7b';
 
 beforeEach(() => {
     vi.mocked(posthog.get_distinct_id).mockReset().mockReturnValue('anonymous');
+    setLoadedPosthog(posthog);
     window.localStorage.clear();
     Object.defineProperty(navigator, 'doNotTrack', { configurable: true, value: undefined });
     Object.defineProperty(navigator, 'globalPrivacyControl', { configurable: true, value: false });
@@ -45,6 +47,12 @@ describe('attribution', () => {
         const url = new URL(decorateAppUrl('https://app.example/signup?plan=monthly#form'));
         expect(Object.fromEntries(url.searchParams)).toEqual({ plan: 'monthly', utm_source: 'first', gclid: 'click', ph_did: 'anonymous' });
         expect(url.hash).toBe('#form');
+    });
+    it('decorates with the stored handoff id until the SDK has loaded', () => {
+        consumeHandoffParams(`https://app.example/?ph_did=${HANDOFF_ID}`);
+        setLoadedPosthog(undefined);
+        expect(new URL(decorateAppUrl('https://app.example/')).searchParams.get('ph_did')).toBe(HANDOFF_ID);
+        expect(posthog.get_distinct_id).not.toHaveBeenCalled();
     });
     it('consumes handoff while preserving first touch and unrelated landing params', () => {
         captureAttributionFromUrl('https://app.example/?utm_source=first');
