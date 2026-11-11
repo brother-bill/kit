@@ -1,5 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { LibCommandBarComponent } from './lib-command-bar.component';
 
@@ -186,5 +188,31 @@ describe('LibCommandBarComponent', () => {
         fixture.detectChanges();
         expect(panel().hidden).toBe(true);
         expect(fixture.componentInstance.expansions).toEqual([true, false]);
+    });
+});
+
+// LIB-26: the input has `outline: none` and the ring existed only under
+// `.lib-command-bar--expanded`, so a bar that does not expand on focus
+// (`autoExpand=false`, `withPanel=false`) showed no focus indicator at all.
+describe('lib-command-bar focus ring', () => {
+    const scss = readFileSync(join(__dirname, 'lib-command-bar.component.scss'), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+        .replace(/\s+/g, ' ');
+    const barBlock = /\.lib-command-bar__bar \{(.*?)\} \.lib-command-bar__input/.exec(scss)?.[1] ?? '';
+
+    it('rings the bar while the input has focus, outside the --expanded rule', () => {
+        const inputFocused = /&:has\(\.lib-command-bar__input:focus\) \{([^}]*)\}/.exec(barBlock)?.[1];
+        expect(inputFocused).toBeDefined();
+        expect(inputFocused).toContain('border-color: var(--ui-primary);');
+        expect(inputFocused).toContain('box-shadow: 0 0 0 1px var(--ui-primary);');
+        // forced-colors drops box-shadow; a transparent outline is painted there.
+        expect(inputFocused).toContain('outline: 2px solid transparent;');
+        // Its own top-level rule in the bar, not nested under the modifier.
+        const expanded = /\.lib-command-bar--expanded & \{([^}]*)\}/.exec(barBlock)?.[1] ?? '';
+        expect(expanded).not.toContain(':focus');
+        expect(barBlock.indexOf('&:has(.lib-command-bar__input:focus)')).toBeLessThan(
+            barBlock.indexOf('.lib-command-bar--expanded &'),
+        );
     });
 });

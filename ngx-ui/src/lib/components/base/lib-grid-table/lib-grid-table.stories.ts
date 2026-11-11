@@ -140,6 +140,60 @@ export const MultiSelect: Story = {
     },
 };
 
+// ── Sortable + filterable header ───────────────────────────────────────────
+
+/**
+ * A column that is both sortable and filterable: the case the axe gate never
+ * saw while every story column was `sortable` alone. Sort and filter are
+ * sibling `<button>`s inside the header cell; before LIB-26 the header host
+ * was `role="button"` wrapping the filter button (axe `nested-interactive`).
+ * Rendering it here puts the header under the axe gate; the play function
+ * pins the structure and that the sort button sorts.
+ *
+ * Out of VRT: it has no committed baseline, and Default already covers the
+ * header's look.
+ */
+export const SortableAndFilterable: Story = {
+    args: {
+        columns: [
+            { id: 'name', header: 'Name', sortable: true, filterable: true, valueAccessor: (r) => r.name },
+            { id: 'role', header: 'Role', filterable: true, valueAccessor: (r) => r.role },
+            { id: 'location', header: 'Location', sortable: true, valueAccessor: (r) => r.location },
+        ],
+    },
+    parameters: { vrt: { disable: true } },
+    play: async ({ canvasElement }) => {
+        const { expect, waitFor, userEvent } = await import('storybook/test');
+
+        const nameTh = canvasElement.querySelectorAll<HTMLElement>('thead th')[0];
+        const header = nameTh.querySelector<HTMLElement>('lib-grid-table-header')!;
+        const sort = header.querySelector<HTMLButtonElement>('button.header-sort-button')!;
+        const filter = header.querySelector<HTMLButtonElement>('button.header-filter-button')!;
+
+        await expect(canvasElement.querySelector('thead [role="button"]')).toBeNull();
+        await expect(canvasElement.querySelector('thead button button')).toBeNull();
+        await expect(sort.parentElement).toBe(header);
+        await expect(filter.parentElement).toBe(header);
+        await expect(sort).toHaveAccessibleName('Sort by Name');
+        await expect(filter).toHaveAccessibleName('Filter by Name');
+
+        await expect(nameTh).toHaveAttribute('aria-sort', 'none');
+        await userEvent.click(sort);
+        await waitFor(() => expect(nameTh).toHaveAttribute('aria-sort', 'ascending'));
+        // Focus stays on the button pressed, not redirected to another header.
+        await expect(document.activeElement).toBe(sort);
+
+        // The filter button never sorts.
+        await userEvent.click(filter);
+        await expect(nameTh).toHaveAttribute('aria-sort', 'ascending');
+
+        // Back to the resting state.
+        await userEvent.click(sort);
+        await userEvent.click(sort);
+        await waitFor(() => expect(nameTh).toHaveAttribute('aria-sort', 'none'));
+    },
+};
+
 // ── Long list at a 1.25 UI scale ───────────────────────────────────────────
 
 const LONG_ROW_COUNT = 300;

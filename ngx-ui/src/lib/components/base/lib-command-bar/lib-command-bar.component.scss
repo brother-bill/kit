@@ -17,6 +17,20 @@
     border: 1px solid var(--ui-outline-variant);
     transition: border-color var(--ui-motion-state), box-shadow var(--ui-motion-state);
 
+    // The focus indicator (WCAG 2.4.7): the input drops its own outline, so
+    // the bar draws the ring while the input has focus, expanded or not
+    // (`autoExpand=false` and `withPanel=false` bars never expand on focus).
+    // Keyed to the input, not :focus-within, so a button in the actions slot
+    // keeps its own ring instead of lighting up the whole field. The
+    // transparent outline is what forced-colors mode paints, where
+    // border-color and box-shadow are overridden or dropped.
+    &:has(.lib-command-bar__input:focus) {
+        border-color: var(--ui-primary);
+        box-shadow: 0 0 0 1px var(--ui-primary);
+        outline: 2px solid transparent;
+        outline-offset: 1px;
+    }
+
     .lib-command-bar--expanded & {
         border-color: var(--ui-primary);
         box-shadow: 0 0 0 1px var(--ui-primary);
@@ -37,7 +51,7 @@
     }
 
     &:focus {
-        outline: none; // the bar draws the focus affordance
+        outline: none; // the bar draws the ring: .lib-command-bar__bar:has(input:focus)
     }
 }
 

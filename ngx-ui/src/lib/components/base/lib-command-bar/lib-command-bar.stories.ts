@@ -132,3 +132,54 @@ export const ExpandAndEscape: Story = {
         await expect(document.activeElement).toBe(input); // focus never moved
     },
 };
+
+/**
+ * A bar that never expands (`[withPanel]="false"`, a plain search field): the
+ * input drops its own outline, so the bar must still draw a focus ring while
+ * the input has focus. Before LIB-26 the ring existed only under
+ * `.lib-command-bar--expanded`, and this bar showed no focus at all (2.4.7).
+ *
+ * Out of VRT: the play function is the assertion, and the focused end state
+ * has no committed baseline.
+ */
+export const PlainFieldFocusRing: Story = {
+    parameters: { vrt: { disable: true } },
+    render: () => ({
+        template: `
+            <div style="max-width: 720px;">
+                <lib-command-bar
+                    [withPanel]="false"
+                    placeholder="Search transactions"
+                    inputLabel="Search transactions">
+                    <lib-icon libCommandBarPrefix name="search" style="color: var(--ui-on-surface-variant);" />
+                    <button libCommandBarActions libBtn appearance="icon" type="button" aria-label="Filters">
+                        <lib-icon name="filter_list" />
+                    </button>
+                </lib-command-bar>
+            </div>
+        `,
+    }),
+    play: async ({ canvasElement }) => {
+        const { expect, waitFor } = await import('storybook/test');
+        const host = canvasElement.querySelector<HTMLElement>('lib-command-bar')!;
+        const bar = canvasElement.querySelector<HTMLElement>('.lib-command-bar__bar')!;
+        const input = canvasElement.querySelector<HTMLInputElement>('.lib-command-bar__input')!;
+
+        const resting = getComputedStyle(bar).boxShadow;
+        input.focus();
+        await expect(document.activeElement).toBe(input);
+        await expect(host).not.toHaveClass('lib-command-bar--expanded');
+        // The ring is on (wait out the box-shadow transition).
+        await waitFor(() => {
+            const shadow = getComputedStyle(bar).boxShadow;
+            return expect(shadow !== 'none' && shadow !== resting).toBe(true);
+        });
+
+        // An action button keeps its own ring; the field does not light up.
+        canvasElement.querySelector<HTMLButtonElement>('[aria-label="Filters"]')!.focus();
+        await waitFor(() => expect(getComputedStyle(bar).boxShadow).toBe(resting));
+
+        // Leave the story at rest.
+        (document.activeElement as HTMLElement | null)?.blur();
+    },
+};

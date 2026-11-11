@@ -75,6 +75,7 @@ class HostComponent {
             headerAction: { hasPopup: 'tree', ariaLabel: 'Category, filter' },
         },
         { id: 'payee', header: 'Payee' },
+        { id: 'amount', header: 'Amount', sortable: true, filterable: true },
     ];
 
     readonly panel = viewChild.required<LibPillTreePanelComponent>('categoryPanel');
@@ -131,7 +132,7 @@ describe('LibGridTableComponent header cells', () => {
 
     const headerCells = (): HTMLElement[] =>
         Array.from(el.querySelectorAll<HTMLElement>('thead th'));
-    /** Header cells in column order: [select-all, Date, Category, Payee]. */
+    /** Header cells in column order: [select-all, Date, Category, Payee, Amount]. */
     const headerCell = (index: number): HTMLElement => headerCells()[index];
     const categoryButton = (): HTMLButtonElement =>
         headerCell(2).querySelector<HTMLButtonElement>('button.header-action-button')!;
@@ -280,6 +281,69 @@ describe('LibGridTableComponent header cells', () => {
             await settle();
             expect(host.sorts.at(-1)).toEqual({ active: 'date', direction: 'desc' });
             expect(dateTh.getAttribute('aria-sort')).toBe('descending');
+        });
+
+        // LIB-26: sort and filter used to be a role="button" host wrapping
+        // the filter <button> (axe nested-interactive).
+        describe('sortable + filterable (LIB-26)', () => {
+            const amountTh = () => headerCell(4);
+            const amountSort = () =>
+                amountTh().querySelector<HTMLButtonElement>('button.header-sort-button')!;
+            const amountFilter = () =>
+                amountTh().querySelector<HTMLButtonElement>('button.header-filter-button')!;
+
+            it('renders sort and filter as sibling buttons with nothing interactive nested', () => {
+                const header = amountTh().querySelector<HTMLElement>('lib-grid-table-header')!;
+                expect(header.hasAttribute('role')).toBe(false);
+                expect(header.hasAttribute('tabindex')).toBe(false);
+                expect(amountSort().parentElement).toBe(header);
+                expect(amountFilter().parentElement).toBe(header);
+                expect(el.querySelector('thead [role="button"]')).toBeNull();
+                expect(el.querySelector('thead button button')).toBeNull();
+                expect(amountTh().getAttribute('aria-sort')).toBe('none');
+            });
+
+            it('takes focus from grid navigation and sorts once on Enter and once on Space', async () => {
+                headerCell(3).focus();
+                key(headerCell(3), 'ArrowRight');
+                expect(document.activeElement).toBe(amountSort());
+                expect(amountTh().getAttribute('tabindex')).toBe('0');
+
+                const enter = key(amountSort(), 'Enter');
+                await settle();
+                expect(enter.defaultPrevented).toBe(true);
+                expect(host.sorts).toEqual([{ active: 'amount', direction: 'asc' }]);
+                expect(amountTh().getAttribute('aria-sort')).toBe('ascending');
+
+                const space = key(amountSort(), ' ');
+                await settle();
+                expect(space.defaultPrevented).toBe(true);
+                expect(host.sorts.at(-1)).toEqual({ active: 'amount', direction: 'desc' });
+                expect(host.sorts.length).toBe(2);
+            });
+
+            it('Enter on the focused filter button activates the filter, not the sort', () => {
+                let filterClicks = 0;
+                amountFilter().addEventListener('click', () => filterClicks++);
+                amountFilter().focus();
+
+                const enter = key(amountFilter(), 'Enter');
+                expect(enter.defaultPrevented).toBe(true);
+                expect(filterClicks).toBe(1);
+                expect(host.sorts).toEqual([]);
+            });
+
+            it('keeps focus on a header button pressed while focus was outside the grid', () => {
+                el.querySelector<HTMLElement>('.before-grid')!.focus();
+
+                // What a pointer press does: focus lands on the button first.
+                amountSort().focus();
+
+                // Not redirected to the first header cell as a "Tab from outside".
+                expect(document.activeElement).toBe(amountSort());
+                expect(amountTh().getAttribute('tabindex')).toBe('0');
+                expect(headerCell(0).getAttribute('tabindex')).toBe('-1');
+            });
         });
 
         it('puts aria-sort only on sortable columns', () => {

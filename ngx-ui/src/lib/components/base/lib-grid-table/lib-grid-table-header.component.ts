@@ -11,8 +11,14 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
 
 /**
  * Header cell component for the grid table.
- * Renders the column header with optional sort toggle and filter button.
- * The entire header is clickable for the primary action (sort).
+ * Renders the column header with an optional sort button and filter button.
+ *
+ * Sort and filter are SIBLING buttons, never one inside the other: a host
+ * `role="button"` wrapping the filter `<button>` is axe `nested-interactive`,
+ * and a screen reader cannot reach the inner control. Both are `tabindex="-1"`:
+ * the enclosing `<th>` carries the grid's roving tab stop and hands focus to
+ * the first of them (see LibGridTableComponent.focusCellOrWidget), the same
+ * contract as a header-action button.
  */
 @Component({
     selector: 'lib-grid-table-header',
@@ -22,21 +28,24 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
         class: 'lib-grid-table-header',
         '[class.sortable]': 'column().sortable',
         '[class.sorted]': 'sortDirection() !== null',
-        '[attr.role]': 'column().sortable ? "button" : null',
-        '[attr.tabindex]': 'column().sortable ? 0 : -1',
-        '[attr.aria-label]': 'getSortAriaLabel()',
-        '(click)': 'onHeaderClick($event)',
-        '(keydown.enter)': 'onHeaderClick($event)',
-        '(keydown.space)': 'onHeaderClick($event)',
     },
     template: `
-        <span class="header-text">{{ column().header }}</span>
         @if (column().sortable) {
-        <lib-icon class="sort-icon" [class.active]="sortDirection() !== null" [name]="sortDirection() === 'asc'
-                    ? 'arrow_upward'
-                    : sortDirection() === 'desc'
-                    ? 'arrow_downward'
-                    : 'unfold_more'" />
+        <button
+            type="button"
+            class="header-sort-button"
+            tabindex="-1"
+            [attr.aria-label]="getSortAriaLabel()"
+            (click)="onSortClick($event)">
+            <span class="header-text">{{ column().header }}</span>
+            <lib-icon class="sort-icon" [class.active]="sortDirection() !== null" [name]="sortDirection() === 'asc'
+                        ? 'arrow_upward'
+                        : sortDirection() === 'desc'
+                        ? 'arrow_downward'
+                        : 'unfold_more'" />
+        </button>
+        } @else {
+        <span class="header-label"><span class="header-text">{{ column().header }}</span></span>
         } @if (column().filterable) {
         <button
             type="button"
@@ -44,7 +53,7 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
             [class.filtered]="isFiltered()"
             (click)="onFilterClick($event)"
             [attr.aria-label]="getFilterAriaLabel()"
-            tabindex="0">
+            tabindex="-1">
             <lib-icon [name]="isFiltered() ? 'filter_alt' : 'filter_alt_off'" />
         </button>
         }
@@ -52,30 +61,50 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
     styles: `
         .lib-grid-table-header {
             display: flex;
-            align-items: center;
-            gap: 0.25rem;
+            align-items: stretch;
             width: 100%;
             min-height: max(40px, 2.5rem);
-            padding: 0.5rem 0.75rem;
             box-sizing: border-box;
             cursor: default;
             user-select: none;
 
-            &.sortable {
-                cursor: pointer;
-
-                &:hover {
-                    background: var(--ui-surface-container-highest, rgba(0, 0, 0, 0.08));
-                }
-            }
-
             &.sorted {
                 font-weight: 500;
             }
+        }
 
-            &:focus-visible {
-                outline: none;
+        /* The label (or the sort button) fills the cell up to the filter
+           button, so the whole header stays the sort target. */
+        .header-label,
+        .header-sort-button {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.5rem 0.75rem;
+            box-sizing: border-box;
+        }
+
+        .header-sort-button {
+            border: none;
+            border-radius: 0;
+            background: none;
+            color: inherit;
+            font: inherit;
+            text-align: start;
+            cursor: pointer;
+
+            &:hover {
                 background: var(--ui-surface-container-highest, rgba(0, 0, 0, 0.08));
+            }
+
+            /* WCAG 2.4.7: a real ring, not the hover tint. Inset, because the
+               th clips its overflow. */
+            &:focus-visible {
+                outline: var(--lib-focus-ring-width, 2px) solid
+                    var(--lib-focus-ring-color, var(--ui-primary, #6750a4));
+                outline-offset: calc(-1 * var(--lib-focus-ring-width, 2px));
             }
         }
 
@@ -114,6 +143,8 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
         }
 
         .header-filter-button {
+            align-self: center;
+            margin-inline-end: 0.5rem;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -134,7 +165,8 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
             }
 
             &:focus-visible {
-                outline: 2px solid var(--ui-primary, #6750a4);
+                outline: var(--lib-focus-ring-width, 2px) solid
+                    var(--lib-focus-ring-color, var(--ui-primary, #6750a4));
                 outline-offset: 2px;
             }
 
@@ -165,10 +197,11 @@ export class LibGridTableHeaderComponent {
     readonly filterClick = output<void>();
 
     /**
-     * Handle header click (primary action = sort).
+     * Handle a sort button click (also Enter/Space, which the grid turns into
+     * a click, see LibGridTableComponent.handleCellActivation).
      * Cycles through: null -> asc -> desc -> null
      */
-    onHeaderClick(event: Event): void {
+    onSortClick(event: Event): void {
         event.preventDefault();
         event.stopPropagation();
 

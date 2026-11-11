@@ -624,16 +624,19 @@ export class LibGridTableComponent<T> {
                 if (!target.matches('td, th')) {
                     const containingCell = target.closest('td, th') as HTMLElement | null;
 
-                    // A header popup trigger is never a native tab stop (the th
-                    // holds it), so focus arriving on it is always deliberate:
-                    // grid navigation, or its popup handing focus back on close.
-                    // relatedTarget is then null or an element outside the grid,
-                    // and must not read as "Tab from outside" and be redirected
-                    // to the first header. Its th becomes the header's tab stop.
+                    // A header popup trigger or tabindex="-1" header button
+                    // (sort, filter) is never a native tab stop (the th holds
+                    // it), so focus arriving on it is always deliberate: grid
+                    // navigation, a pointer press, or its popup handing focus
+                    // back on close. relatedTarget is then null or an element
+                    // outside the grid, and must not read as "Tab from outside"
+                    // and be redirected to the first header. Its th becomes the
+                    // header's tab stop.
                     if (
                         containingCell?.tagName === 'TH' &&
                         hostElement.contains(containingCell) &&
-                        LibGridTableComponent.isPopupTrigger(target)
+                        (LibGridTableComponent.isPopupTrigger(target) ||
+                            target.matches('button[tabindex="-1"]'))
                     ) {
                         this.takeHeaderTabStop(containingCell);
                         return;
@@ -1439,15 +1442,20 @@ export class LibGridTableComponent<T> {
             return;
         }
 
-        // Enter/Space on a sortable header - sort. The header's own key
-        // handlers sit on lib-grid-table-header, BELOW the th that grid
-        // navigation focuses, so the key never reaches them.
+        // Enter/Space in a lib-grid-table-header: activate the header button
+        // that has focus (sort or filter), or the sort button when the th
+        // itself has it. Space included: a button only clicks on Space's
+        // keyup, and preventDefault here keeps that from clicking twice.
         if (cell.tagName === 'TH') {
-            const sortHeader = cell.querySelector<HTMLElement>('.lib-grid-table-header.sortable');
-            if (sortHeader) {
+            const header = cell.querySelector<HTMLElement>('lib-grid-table-header');
+            const headerButton =
+                header && target !== cell && target.tagName === 'BUTTON' && header.contains(target)
+                    ? target
+                    : header?.querySelector<HTMLElement>('.header-sort-button');
+            if (headerButton) {
                 event.stopPropagation();
                 event.preventDefault();
-                sortHeader.click();
+                headerButton.click();
                 return;
             }
         }
