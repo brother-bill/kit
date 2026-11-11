@@ -56,6 +56,16 @@ export interface LibDialogConfig<D = unknown> {
     disableClose?: boolean;
     autoFocus?: boolean | string;
     restoreFocus?: boolean;
+    /**
+     * Accessible name, as text. Overrides `ariaLabelledBy` and the
+     * `libDialogTitle` heading; prefer a visible title.
+     */
     ariaLabel?: string;
+    /**
+     * Id of the element that names the dialog. Not needed when the dialog has
+     * a `libDialogTitle` heading, which registers itself; use it for a
+     * heading that is not one.
+     */
+    ariaLabelledBy?: string;
     role?: 'dialog' | 'alertdialog';
 }

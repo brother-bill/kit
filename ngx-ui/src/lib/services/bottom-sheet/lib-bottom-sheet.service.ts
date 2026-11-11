@@ -12,7 +12,17 @@ export interface LibBottomSheetConfig<D = unknown> {
     data?: D;
     panelClass?: string | string[];
     disableClose?: boolean;
+    /**
+     * Accessible name, as text. Overrides `ariaLabelledBy` and a
+     * `libDialogTitle` heading; prefer a visible title.
+     */
     ariaLabel?: string;
+    /**
+     * Id of the element that names the sheet. Not needed when the sheet has a
+     * `libDialogTitle` heading, which registers itself; use it for a heading
+     * that is not one.
+     */
+    ariaLabelledBy?: string;
 }
 
 /** Handle to an open bottom sheet. */
@@ -34,6 +44,10 @@ export class LibBottomSheetRef<T = unknown, R = unknown> {
  * Bottom sheet on CDK Dialog (bottom-anchored, full-width). Provides
  * {@link LibBottomSheetRef} + {@link LIB_BOTTOM_SHEET_DATA} into the opened
  * component.
+ *
+ * Name the sheet: put `libDialogTitle` on its heading (it becomes the sheet's
+ * `aria-labelledby`), or pass `ariaLabelledBy` / `ariaLabel`. A sheet with
+ * none is announced as an unnamed "dialog".
  */
 @Injectable({ providedIn: 'root' })
 export class LibBottomSheetService {
@@ -51,6 +65,7 @@ export class LibBottomSheetService {
             data: data as D,
             disableClose: config?.disableClose,
             ariaLabel: config?.ariaLabel,
+            ariaLabelledBy: config?.ariaLabelledBy,
             // Anchor to the bottom, span the viewport width.
             positionStrategy: this.overlay.position().global().bottom('0').left('0').right('0'),
             width: '100vw',
