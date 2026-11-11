@@ -1,4 +1,4 @@
-import { createAngularConfig } from '../../eslint.angular-base.config.mjs';
+import { createAngularConfig, restrictedTypeImports } from '../../eslint.angular-base.config.mjs';
 
 export default createAngularConfig({
     prefix: 'lib',
@@ -9,24 +9,21 @@ export default createAngularConfig({
         // SDK in the initial bundle of every app using this library (audit
         // TTB-16). Type imports are erased and stay allowed; specs import the
         // test-setup mock. The typescript-eslint rule, so the shared
-        // library-boundary `no-restricted-imports` options are untouched.
+        // library-boundary `no-restricted-imports` options are untouched;
+        // built with restrictedTypeImports, so the shared contracts path
+        // (audit LIB-37) stays in it.
         {
             files: ['src/**/*.ts'],
             ignores: ['src/**/*.spec.ts', 'src/test-setup.ts', 'src/posthog-test-sdk.ts'],
             rules: {
-                '@typescript-eslint/no-restricted-imports': [
-                    'error',
+                '@typescript-eslint/no-restricted-imports': restrictedTypeImports([
                     {
-                        paths: [
-                            {
-                                name: 'posthog-js',
-                                allowTypeImports: true,
-                                message:
-                                    'Load the SDK through POSTHOG_SDK_LOADER (a lazy chunk), or read the loaded instance with loadedPosthog().',
-                            },
-                        ],
+                        name: 'posthog-js',
+                        allowTypeImports: true,
+                        message:
+                            'Load the SDK through POSTHOG_SDK_LOADER (a lazy chunk), or read the loaded instance with loadedPosthog().',
                     },
-                ],
+                ]),
             },
         },
     ],
