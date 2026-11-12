@@ -16,7 +16,7 @@ import { AUTH_BROWSER_REDIRECT } from './auth-redirect.token';
 import { AuthService } from './auth.service';
 import { AuthGuard } from './guards/auth.guard';
 import { SessionStore } from './session-store';
-import type { AuthSnapshot, CurrentUser } from './auth.service';
+import type { AuthSnapshot, CurrentUser, GoogleSignInAuthResult } from './auth.service';
 
 const USER: CurrentUser = { id: 7, email: 'user@example.com', name: 'User', created_at: '' };
 
@@ -33,6 +33,9 @@ function harness(platform = 'browser', authentication: Observable<unknown> = of(
         requests.push(request);
         return request;
     });
+    const authenticateWithGoogleIdToken = vi.fn(() =>
+        of({ accessToken: 'access', refreshToken: 'refresh' }),
+    );
     TestBed.configureTestingModule({
         providers: [
             provideHttpClient(),
@@ -45,6 +48,7 @@ function harness(platform = 'browser', authentication: Observable<unknown> = of(
                 useValue: {
                     getCurrentUser,
                     logout: () => of(undefined),
+                    authenticateWithGoogleIdToken,
                 },
             },
         ],
@@ -54,7 +58,7 @@ function harness(platform = 'browser', authentication: Observable<unknown> = of(
     const signIn = (request: Observable<unknown> = authentication) => store.signIn(request);
     const snapshots: AuthSnapshot[] = [];
     auth.authResolved$.subscribe(snapshot => snapshots.push(snapshot));
-    return { auth, state, requests, snapshots, getCurrentUser, signIn };
+    return { auth, state, requests, snapshots, getCurrentUser, signIn, authenticateWithGoogleIdToken };
 }
 const fail = (request: Subject<CurrentUser>, status: number) =>
     request.error(new HttpErrorResponse({ status }));
@@ -290,6 +294,20 @@ describe('AuthService restoration', () => {
         );
     });
 
+    it('keeps the tokens of an ID-token sign-in out of web storage', async () => {
+        const h = harness();
+        await h.auth.initAuth();
+        await h.auth.signInWithIdToken('id');
+        h.requests[1].next(USER);
+        expect(h.authenticateWithGoogleIdToken).toHaveBeenCalledExactlyOnceWith({
+            googleIdTokenRequest: { idToken: 'id' },
+        });
+        expect(h.snapshots.at(-1)).toEqual({ isSignedIn: true, user: USER });
+        // The session is the httpOnly cookies the API set; the body's copies
+        // of the tokens are discarded.
+        expect(localStorage.length).toBe(0);
+        expect(sessionStorage.length).toBe(0);
+    });
     it('refreshes through the session cookies, sending no token in the body', () => {
         const h = harness();
         const refreshToken = vi.fn((..._args: unknown[]) => of({}));
@@ -405,13 +423,39 @@ describe('AuthService', () => {
         expect('refreshSseToken' in service).toBe(false);
     });
 
-    // Audit CT-11: the ID-token sign-in had no caller in any app, and bearer
-    // mode (tokens in localStorage) and `getAccessToken` went before it. The
-    // session is the httpOnly cookies alone; sign-in is the browser flows.
-    it('has no ID-token sign-in and no token accessor', () => {
-        expect('signInWithIdToken' in service).toBe(false);
+    // Bearer mode (tokens in localStorage) and `getAccessToken` are gone
+    // (audit LIB-01, CT-11): the session is the httpOnly cookies alone.
+    it('has no token accessor', () => {
         expect('getAccessToken' in service).toBe(false);
         http.expectNone(() => true);
+    });
+
+    // NOT uncalled: pmd-online (a submodule, outside this tree's grep) signs
+    // in with its Google Identity Services credential through
+    // `signInWithIdToken(idToken, { includeAuthResult: true })` and imports
+    // `GoogleSignInAuthResult`, in
+    // apps/pmd-online/src/app/core/services/auth/pmd-auth.service.ts.
+    // #1585 (audit CT-11) removed both as dead code and broke that build.
+    it('signs in with a Google ID token for pmd-online through the real generated client', async () => {
+        await service.initAuth();
+        http.expectOne(request => request.url.endsWith('/auth/current-user')).flush(null, {
+            status: 401,
+            statusText: 'Unauthorized',
+        });
+        const result: Promise<GoogleSignInAuthResult | undefined> = service.signInWithIdToken(
+            'gis-credential',
+            { includeAuthResult: true },
+        );
+        const signIn = http.expectOne(request => request.url.endsWith('/auth/google/id-token'));
+        expect(signIn.request.method).toBe('POST');
+        expect(signIn.request.body).toEqual({ idToken: 'gis-credential', includeAuthResult: true });
+        signIn.flush({ accessToken: 'access', refreshToken: 'refresh', authResult: 'linked' });
+        await vi.waitFor(() =>
+            http.expectOne(request => request.url.endsWith('/auth/current-user')).flush(USER),
+        );
+        expect(await result).toBe('linked');
+        expect(localStorage.length).toBe(0);
+        expect(sessionStorage.length).toBe(0);
     });
 
     it('restores through the real generated HTTP client after a sign-in fails', async () => {

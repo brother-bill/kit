@@ -716,8 +716,9 @@ describe('authInterceptor with custom session endpoints', () => {
 describe('AuthService over the store', () => {
     afterEach(() => TestBed.resetTestingModule());
 
-    function setup() {
+    function setup(response: Observable<unknown>) {
         const requests: Subject<unknown>[] = [];
+        const authenticateWithGoogleIdToken = vi.fn(() => response);
         TestBed.configureTestingModule({
             providers: [
                 provideHttpClient(),
@@ -726,6 +727,7 @@ describe('AuthService over the store', () => {
                 {
                     provide: GeneratedAuthService,
                     useValue: {
+                        authenticateWithGoogleIdToken,
                         getCurrentUser: () => {
                             const request = new Subject<unknown>();
                             requests.push(request);
@@ -735,11 +737,41 @@ describe('AuthService over the store', () => {
                 },
             ],
         });
-        return { auth: TestBed.inject(AuthService), requests };
+        return { auth: TestBed.inject(AuthService), authenticateWithGoogleIdToken, requests };
     }
 
+    it.each(['linked', 'link_mismatch'] as const)(
+        'resolves signInWithIdToken to authResult %s when asked for it, and keeps no token',
+        async authResult => {
+            const h = setup(of({ accessToken: 'access', refreshToken: 'refresh', authResult }));
+
+            const result = await h.auth.signInWithIdToken('id', { includeAuthResult: true });
+
+            expect(result).toBe(authResult);
+            expect(h.authenticateWithGoogleIdToken).toHaveBeenCalledExactlyOnceWith({
+                googleIdTokenRequest: { idToken: 'id', includeAuthResult: true },
+            });
+            expect(h.requests).toHaveLength(1);
+            expect(localStorage.length).toBe(0);
+            expect(sessionStorage.length).toBe(0);
+        },
+    );
+
+    it('resolves to undefined when the sign-in confirmed nothing', async () => {
+        const h = setup(of({ accessToken: 'access', refreshToken: 'refresh' }));
+        expect(await h.auth.signInWithIdToken('id', { includeAuthResult: true })).toBeUndefined();
+    });
+
+    it('resolves to undefined, and does not ask, without includeAuthResult', async () => {
+        const h = setup(of({ accessToken: 'a', refreshToken: 'r', authResult: 'linked' }));
+        expect(await h.auth.signInWithIdToken('id')).toBeUndefined();
+        expect(h.authenticateWithGoogleIdToken).toHaveBeenCalledExactlyOnceWith({
+            googleIdTokenRequest: { idToken: 'id' },
+        });
+    });
+
     it('shares the store’s state and status', async () => {
-        const h = setup();
+        const h = setup(of({}));
         const store = TestBed.inject(SessionStore);
         await h.auth.initAuth();
         expect(h.auth.isInitialized$).toBe(store.isInitialized$);

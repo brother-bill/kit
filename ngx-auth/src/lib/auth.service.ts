@@ -8,6 +8,7 @@ import { Router } from '@angular/router';
 import type {
     AuthProviderName,
     AuthProvidersResponse,
+    GoogleSignInResponse,
     PendingLink,
 } from '@singularity/contracts';
 import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
@@ -17,6 +18,27 @@ import { SessionStore } from './session-store';
 import type { AuthSnapshot, CurrentUser, LogoutState, SessionStatus } from './session-store';
 
 export type { AuthSnapshot, CurrentUser, LogoutState, SessionStatus } from './session-store';
+
+/**
+ * What a Google ID-token sign-in confirmed, when asked to (`includeAuthResult`).
+ *
+ * Called from pmd-online (a submodule, so a grep of this tree alone misses
+ * it): `apps/pmd-online/src/app/core/services/auth/pmd-auth.service.ts`
+ * imports this type and passes its Google Identity Services credential to
+ * {@link AuthService.signInWithIdToken}. #1585 (audit CT-11) removed both as
+ * "uncalled" and broke that build; search every submodule before removing
+ * either again.
+ */
+export type GoogleSignInAuthResult = NonNullable<GoogleSignInResponse['authResult']>;
+
+export interface SignInWithIdTokenOptions {
+    /**
+     * Ask the API to say whether the sign-in confirmed a pending link
+     * (`linked`) or matched another account than the one pending
+     * (`link_mismatch`). Off by default.
+     */
+    includeAuthResult?: boolean;
+}
 
 export function authProvider() {
     return () => {
@@ -135,6 +157,32 @@ export class AuthService implements OnDestroy {
             returnUrl, // e.g. /dashboard
         });
         this.injector.get(AUTH_BROWSER_REDIRECT)(`${path}?${params.toString()}`);
+    }
+
+    /**
+     * Signs in with a Google ID token. The API answers by setting the session
+     * cookies; the tokens it also returns in the body are deliberately
+     * discarded, never stored where script can read them. Then the session
+     * is restored from those cookies (see {@link SessionStore.signIn}).
+     *
+     * With `includeAuthResult`, resolves to what the sign-in confirmed about
+     * a pending link (`linked`, `link_mismatch`), or undefined when it
+     * confirmed nothing. Without it, always undefined.
+     *
+     * Caller: pmd-online's Google Identity Services sign-in (see
+     * {@link GoogleSignInAuthResult}). Not dead code.
+     */
+    async signInWithIdToken(
+        idToken: string,
+        options: SignInWithIdTokenOptions = {},
+    ): Promise<GoogleSignInAuthResult | undefined> {
+        const googleIdTokenRequest = options.includeAuthResult
+            ? { idToken, includeAuthResult: true }
+            : { idToken };
+        const response = await this.store.signIn(
+            this.generatedAuthService.authenticateWithGoogleIdToken({ googleIdTokenRequest }),
+        );
+        return options.includeAuthResult ? response.authResult : undefined;
     }
 
     /** See {@link SessionStore.logout}. */

@@ -41,10 +41,10 @@ providers: [
   the session. `failed` clears when another logout starts or the session is
   published signed out some other way. Do not make a `logout` endpoint
   swallow its error into a success; the store can then no longer tell.
-- **`AuthService`** is api-time's browser sign-in flows (Google, Twitch),
+- **`AuthService`** is api-time's sign-in flows (Google, Twitch, ID token),
   identities and pending links, delegating session state to the store. It
-  has no ID-token sign-in and no token accessor (audit CT-11). `authResolved$` (what guards read) stays silent until a restore has a
-  definitive answer.
+  has no token accessor. `authResolved$` (what guards read) stays silent
+  until a restore has a definitive answer.
 - **`authInterceptor`** sends credentials to `apiBaseUrl` only and answers a
   401 by refreshing through the store once, then retrying. A refused refresh
   ends the session (`AuthConfig.onSessionExpired` runs); it never navigates.
@@ -58,6 +58,14 @@ providers: [
   in a background tab (the 10-minute renewal is throttled there) then surfaces
   as a bare 401.
 - **`AuthGuard` / `UnauthGuard`** wait for `authResolved$`.
+
+`signInWithIdToken(idToken, { includeAuthResult: true })` resolves to
+`'linked'`, `'link_mismatch'` or `undefined`; the tokens in the response body
+are discarded. **pmd-online calls it** (its Google Identity Services
+credential, `apps/pmd-online/src/app/core/services/auth/pmd-auth.service.ts`,
+with `GoogleSignInAuthResult`): it lives in a submodule, so search every
+submodule before calling an export here uncalled (#1585 removed both and
+broke that build).
 
 A flow's return URL travels through the API (`signInWithGoogle(returnUrl)`),
 never web storage: the restore reads nothing from `sessionStorage` and
