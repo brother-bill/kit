@@ -67,6 +67,23 @@ import {LibFormFieldComponent, LibLabelComponent, LibInputDirective, LibErrorCom
 
 `<lib-error>` is only shown when the control is in an error state (invalid + touched/dirty). `<lib-hint>` is shown otherwise.
 
+### 1a. Validation the page does itself
+
+A field checked by the page rather than by an Angular validator (on save, or
+an error the server sent back) sets `[invalid]`; the field then shows its
+`<lib-error>` in place of the hint exactly as for a form control:
+
+```html
+<lib-form-field>
+  <lib-label>Slug</lib-label>
+  <input libInput id="slug" [value]="slug()" [invalid]="!!slugError()" (input)="slug.set($any($event.target).value)" />
+  <lib-hint>Lowercase letters, digits and hyphens.</lib-hint>
+  @if (slugError(); as message) {
+    <lib-error>{{ message }}</lib-error>
+  }
+</lib-form-field>
+```
+
 ### 2. Prefixes and Suffixes
 
 ```html
@@ -192,6 +209,7 @@ All components follow WCAG 2.1 AA:
 | `[id]` | `string` | auto | Override the auto-generated control id |
 | `[disabled]` | `boolean` | `false` | Disabled state for non-form usages |
 | `[required]` | `boolean` | `false` | Required state for non-form usages |
+| `[invalid]` | `boolean` | `false` | Error state for non-form usages: validation the page does itself (on save, or an error from the server). Shows `<lib-error>`, sets `aria-invalid`; adds to a bound control's own error state |
 
 ## Migrating from Angular Material
 

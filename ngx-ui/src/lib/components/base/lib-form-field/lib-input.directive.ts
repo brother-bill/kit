@@ -66,6 +66,15 @@ export class LibInputDirective implements LibFormFieldControl, OnInit {
     // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly requiredInput = input(false, { transform: booleanAttribute, alias: 'required' });
 
+    /**
+     * Invalid override for non-form usages: a control whose validation is the
+     * page's own (checked on save, or an error the server sent back) rather
+     * than an Angular validator. True shows the field's `<lib-error>` and sets
+     * `aria-invalid`; with a form control bound it adds to the control's own
+     * error state.
+     */
+    readonly invalid = input(false, { transform: booleanAttribute });
+
     readonly controlType =
         this.element.nativeElement.tagName.toLowerCase() === 'textarea' ? 'textarea' : 'input';
 
@@ -115,6 +124,7 @@ export class LibInputDirective implements LibFormFieldControl, OnInit {
 
     readonly errorState = computed(() => {
         this.tick();
+        if (this.invalid()) return true;
         const c = this.ngControl?.control;
         return !!c && c.invalid && (c.touched || c.dirty);
     });

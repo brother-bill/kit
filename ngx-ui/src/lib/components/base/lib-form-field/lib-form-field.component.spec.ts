@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { describe, it, expect, vi } from 'vitest';
 import { LibFormFieldComponent } from './lib-form-field.component';
@@ -220,6 +220,70 @@ describe('LibFormFieldComponent + LibInputDirective', () => {
         const error = fixture.nativeElement.querySelector('lib-error') as HTMLElement;
         expect(error).not.toBeNull();
         expect(input().getAttribute('aria-describedby') ?? '').toContain(error.id);
+    });
+});
+
+/**
+ * A control validated by the page, not by an Angular validator (checked on
+ * save, or an error the server sent back): `[invalid]` drives the same error
+ * state a touched invalid form control does.
+ */
+describe('LibFormFieldComponent + LibInputDirective — [invalid] without a form control', () => {
+    @Component({
+        standalone: true,
+        imports: [LibFormFieldComponent, LibInputDirective, LibLabelComponent, LibHintComponent, LibErrorComponent],
+        template: `
+            <lib-form-field>
+                <lib-label>Slug</lib-label>
+                <input libInput id="slug" [invalid]="message() !== null" />
+                <lib-hint id="slug-hint">Lowercase letters and hyphens.</lib-hint>
+                @if (message(); as text) {
+                    <lib-error id="slug-error">{{ text }}</lib-error>
+                }
+            </lib-form-field>
+        `,
+    })
+    class PageValidatedHostComponent {
+        readonly message = signal<string | null>(null);
+    }
+
+    function setup() {
+        TestBed.configureTestingModule({ imports: [PageValidatedHostComponent] });
+        const fixture = TestBed.createComponent(PageValidatedHostComponent);
+        fixture.detectChanges();
+        const input = (): HTMLInputElement => fixture.nativeElement.querySelector('input');
+        const field = (): HTMLElement => fixture.nativeElement.querySelector('lib-form-field');
+        return { fixture, input, field };
+    }
+
+    it('is valid, with the hint shown and referenced, until the page says otherwise', () => {
+        const { fixture, input, field } = setup();
+        expect(input().getAttribute('aria-invalid')).toBeNull();
+        expect(field().classList.contains('lib-form-field--invalid')).toBe(false);
+        expect(fixture.nativeElement.querySelector('#slug-hint')).not.toBeNull();
+        expect(input().getAttribute('aria-describedby')).toBe('slug-hint');
+    });
+
+    it('shows the error in place of the hint, sets aria-invalid and references it', () => {
+        const { fixture, input, field } = setup();
+        fixture.componentInstance.message.set('Use lowercase letters.');
+        fixture.detectChanges();
+        expect(input().getAttribute('aria-invalid')).toBe('true');
+        expect(field().classList.contains('lib-form-field--invalid')).toBe(true);
+        expect(fixture.nativeElement.querySelector('#slug-error')?.textContent).toContain('Use lowercase letters.');
+        expect(fixture.nativeElement.querySelector('#slug-hint')).toBeNull();
+        expect(input().getAttribute('aria-describedby')).toContain('slug-error');
+
+        fixture.componentInstance.message.set(null);
+        fixture.detectChanges();
+        expect(input().getAttribute('aria-invalid')).toBeNull();
+        expect(fixture.nativeElement.querySelector('#slug-error')).toBeNull();
+        expect(input().getAttribute('aria-describedby')).toBe('slug-hint');
+    });
+
+    it('keeps the id it is given, so the page can link to the field', () => {
+        const { input } = setup();
+        expect(input().id).toBe('slug');
     });
 });
 
