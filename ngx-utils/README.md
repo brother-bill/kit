@@ -92,6 +92,15 @@ query string would end up in access logs. Nothing connects until `start()`.
 State is a signal: `idle`, `connecting`, `live`, `stale`, `retrying`
 (`retryAt`), `suspended`, `closed` or `ended`.
 
+## Polling while visible
+
+`pollWhileVisible(tick, intervalMs)` is the one timer poll (audit CT-03). It
+skips a tick while the tab is hidden and catches up once on return, only if a
+tick was missed. `tick` decides whether to fetch, so the same helper is the
+fallback behind a live stream: poll only while the stream is not `live`. It
+returns its stop function. Use it in place of a hand-rolled `setInterval` plus
+a visibility check.
+
 ## SEO head
 
 One head service for every site (audit TTM-04). A page's head is a

@@ -11,4 +11,5 @@ export * from './lib/pipes/money.pipe';
 export * from './lib/format/relative-time';
 export * from './lib/format/bytes';
 export * from './lib/sse/resumable-event-source';
+export * from './lib/poll/poll-while-visible';
 export * from './lib/services/seo';
