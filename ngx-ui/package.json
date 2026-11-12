@@ -59,6 +59,9 @@
         },
         "./styles/themes/retro": {
             "sass": "./src/lib/styles/themes/_retro.scss"
+        },
+        "./*": {
+            "default": "./src/lib/*.ts"
         }
     },
     "peerDependencies": {

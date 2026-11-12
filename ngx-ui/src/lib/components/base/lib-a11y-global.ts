@@ -32,3 +32,9 @@ import { LibExternalLinkDirective } from './lib-external-link/lib-external-link.
  * `ValidationRule` entries, not as directives.
  */
 export const LIB_A11Y_GLOBAL_DIRECTIVES = [LibExternalLinkDirective] as const;
+
+// The compiler imports each directive of the array from the module the array
+// was imported from, so a deep-path consumer
+// (`@singularity/ngx-ui/components/base/lib-a11y-global`, kept out of the
+// barrel to keep an app's initial chunk small) needs them exported here too.
+export { LibExternalLinkDirective };

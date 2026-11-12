@@ -1,3 +1,16 @@
+// Every file re-exported here joins the chunk of any entry point whose static
+// import graph reaches this barrel: esbuild assigns code to chunks per file, so
+// one barrel import in an app's bootstrap graph puts every widget below in its
+// initial chunk, whichever lazy route actually uses it (`sideEffects: false`
+// does not help). So code in an app's bootstrap graph (app.config, the root
+// component, app.routes, root-provided services and stores) imports ngx-ui by
+// deep path: `@singularity/ngx-ui/<path under src/lib>`, naming a file, not a
+// directory (tsconfig.base.json `paths`, package.json `exports`). tt-budget
+// does; lazy routes and components keep this barrel. ngx-auth and ngx-utils
+// do not import ngx-ui at all (audit LIB-14), so their barrels cannot reach it.
+// tt-budget's `initial` budget (angular.json) is the tripwire: one barrel
+// import in its bootstrap graph adds ~500 kB.
+
 // ========================================
 // Providers (Recommended entry point)
 // ========================================
