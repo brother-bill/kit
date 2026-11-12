@@ -14,6 +14,7 @@ import { AuthService } from './auth.service';
 import type { AuthSnapshot, CurrentUser } from './auth.service';
 import { AuthGuard } from './guards/auth.guard';
 import { leaveGuardedRoutesOnExpiry } from './guards/route-guarded-by';
+import { SessionStore } from './session-store';
 
 const USER: CurrentUser = { id: 7, email: 'user@example.com', name: 'User', created_at: '' };
 const UNAUTHORIZED = { status: 401, statusText: 'Unauthorized' };
@@ -191,13 +192,10 @@ describe('a refused session refresh', () => {
         const onSessionExpired = vi.fn();
         const h = setup({ onSessionExpired });
         await signedInAt(h, '/minecraft');
-        const restore = h.auth.signInWithIdToken('token');
-        h.http
-            .expectOne(request => request.url.endsWith('/auth/google/id-token'))
-            .flush({
-                accessToken: 'access',
-                refreshToken: 'refresh',
-            });
+        const restore = TestBed.inject(SessionStore).signIn(
+            TestBed.inject(HttpClient).post('/api/sign-in', {}),
+        );
+        h.http.expectOne('/api/sign-in').flush({});
         await restore;
 
         h.auth.expireSession();

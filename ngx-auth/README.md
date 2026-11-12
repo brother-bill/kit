@@ -41,9 +41,9 @@ providers: [
   the session. `failed` clears when another logout starts or the session is
   published signed out some other way. Do not make a `logout` endpoint
   swallow its error into a success; the store can then no longer tell.
-- **`AuthService`** is api-time's sign-in flows (Google, Twitch, ID token),
-  identities, pending links and the SSE token, delegating session state to the
-  store. `authResolved$` (what guards read) stays silent until a restore has a
+- **`AuthService`** is api-time's browser sign-in flows (Google, Twitch),
+  identities and pending links, delegating session state to the store. It
+  has no ID-token sign-in and no token accessor (audit CT-11). `authResolved$` (what guards read) stays silent until a restore has a
   definitive answer.
 - **`authInterceptor`** sends credentials to `apiBaseUrl` only and answers a
   401 by refreshing through the store once, then retrying. A refused refresh
@@ -59,9 +59,9 @@ providers: [
   as a bare 401.
 - **`AuthGuard` / `UnauthGuard`** wait for `authResolved$`.
 
-`signInWithIdToken(idToken, { includeAuthResult: true })` resolves to
-`'linked'`, `'link_mismatch'` or `undefined`; the tokens in the response body
-are discarded. After a logout, `AuthConfig.onLogout` runs in an injection
+A flow's return URL travels through the API (`signInWithGoogle(returnUrl)`),
+never web storage: the restore reads nothing from `sessionStorage` and
+navigates nowhere on its own. After a logout, `AuthConfig.onLogout` runs in an injection
 context instead of the default `navigate(['/'])`.
 
 ### Another session endpoint

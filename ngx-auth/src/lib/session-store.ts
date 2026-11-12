@@ -594,12 +594,6 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
             next: user => {
                 if (!this.isCurrent(version)) return;
                 this.publishAnswer(user);
-
-                const returnUrl = sessionStorage.getItem('authReturnUrl');
-                if (returnUrl) {
-                    sessionStorage.removeItem('authReturnUrl');
-                    void this.router.navigateByUrl(returnUrl);
-                }
             },
             error: (error: unknown) => {
                 if (!this.isCurrent(version)) return;
