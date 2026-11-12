@@ -14,7 +14,6 @@ const runtimePath = resolve(outputRoot, 'fesm2022/singularity-ngx-utils.mjs');
 const dependencies = {
     '@singularity/contracts/analytics-events': resolve(workspaceRoot, 'libs/contracts/dist/src/analytics-events.d.ts'),
     '@singularity/contracts/angular': resolve(workspaceRoot, 'libs/contracts/generated/angular/dist/types/singularity-contracts.d.ts'),
-    '@singularity/ngx-ui': resolve(workspaceRoot, 'dist/libs/ngx-ui/types/singularity-ngx-ui.d.ts'),
 };
 
 function readConfig(name) {
@@ -58,30 +57,39 @@ for (const name of ['tsconfig.build.json', 'tsconfig.lib.prod.json']) {
         assert.ok(!files.some(file => /vitest|test-setup/.test(file.fileName)));
         assert.ok(program.getSourceFile(dependencies['@singularity/contracts/analytics-events']), 'analytics-events declarations must enter the program');
         assert.ok(!files.some(file => file.fileName.includes('/ngx-auth/')), 'ngx-utils must not compile against ngx-auth');
+        assert.ok(!files.some(file => file.fileName.includes('/ngx-ui/')), 'ngx-utils must not compile against ngx-ui');
         assert.ok(!program.getSourceFile(dependencies['@singularity/contracts/angular']), 'ngx-utils must not compile against the generated Angular client');
     });
 }
 
-// Audit LIB-03: an SSE client (the only reason for an ngx-auth peer), a money pipe,
-// an id generator and a feature-flag reader that no app used. They stay gone, so
-// the barrel does not again look like the sanctioned way to do any of them; money
-// is format/money. A frontend that first needs a runtime flag re-adds a GET /flags
-// reader (and this test's expectations) deliberately.
+// Audit LIB-03: an SSE client (the only reason for an ngx-auth peer), an id
+// generator and a feature-flag reader that no app used. They stay gone, so the
+// barrel does not again look like the sanctioned way to do any of them. A
+// frontend that first needs a runtime flag re-adds a GET /flags reader (and this
+// test's expectations) deliberately. MoneyPipe came back deliberately (audit
+// TTB-08) as a thin pipe over format/money, so templates share one formatter.
 test('the public barrel exports none of the removed helpers and reaches neither ngx-auth nor the Angular client', () => {
     const config = readConfig('tsconfig.lib.json');
     const program = ts.createProgram([entryPath], { ...config.options, noEmit: true });
     const checker = program.getTypeChecker();
     const exported = checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(entryPath))).map(symbol => symbol.name);
-    for (const name of ['SseConnection', 'SseManager', 'SseConfig', 'SseEvent', 'SseStatus', 'MoneyPipe', 'generateId', 'FlagsService', 'FlagsStatus']) {
+    for (const name of ['SseConnection', 'SseManager', 'SseConfig', 'SseEvent', 'SseStatus', 'generateId', 'FlagsService', 'FlagsStatus']) {
         assert.ok(!exported.includes(name), `${name} is exported again`);
     }
     // Audit CT-02: the one sanctioned SSE client is the cookie-based resumableEventSource.
-    for (const name of ['formatMoney', 'formatMoneyIn', 'ThemeService', 'resumableEventSource']) assert.ok(exported.includes(name), `${name} is missing`);
+    for (const name of ['formatMoney', 'formatMoneyIn', 'MoneyPipe', 'ThemeService', 'resumableEventSource']) assert.ok(exported.includes(name), `${name} is missing`);
     assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/ngx-auth/')), 'ngx-utils source must not reach ngx-auth');
+    // Audit LIB-14: ngx-ui depends on ngx-utils (its banners render these
+    // services), so ngx-utils reaching ngx-ui back would be a package cycle.
+    assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/ngx-ui/')), 'ngx-utils source must not reach ngx-ui');
+    for (const name of ['LIB_STORAGE', 'persistedSignal', 'ApiAvailabilityService', 'apiAvailabilityInterceptor', 'ConnectionQualityService',
+        'ConnectionHealthService', 'withChunkLoadRetry', 'ChunkLoadRecoveryService']) assert.ok(exported.includes(name), `${name} is missing`);
     assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/contracts/generated/angular/')), 'ngx-utils source must not reach the generated Angular client');
     const manifest = JSON.parse(readFileSync(resolve(packageRoot, 'package.json'), 'utf8'));
     assert.ok(!Object.hasOwn(manifest.peerDependencies, '@singularity/ngx-auth'), 'ngx-auth is not a peer of ngx-utils');
     assert.ok(!Object.hasOwn(manifest.devDependencies ?? {}, '@singularity/ngx-auth'));
+    assert.ok(!Object.hasOwn(manifest.peerDependencies, '@singularity/ngx-ui'), 'ngx-ui is not a peer of ngx-utils (LIB-14)');
+    assert.ok(!Object.hasOwn(manifest.devDependencies ?? {}, '@singularity/ngx-ui'));
 });
 
 test('public declarations preserve every source export and typecheck for consumers', () => {
@@ -122,6 +130,7 @@ test('production runtime keeps workspace dependencies external and Angular compi
     assert.ok(imports.includes('@singularity/contracts/analytics-events'));
     assert.ok(!imports.includes('@singularity/contracts/angular'), 'ngx-utils must not import the generated Angular client');
     assert.ok(!imports.includes('@singularity/ngx-auth'), 'ngx-utils must not import ngx-auth');
+    assert.ok(!imports.includes('@singularity/ngx-ui'), 'ngx-utils must not import ngx-ui');
     assert.ok(!imports.includes('@singularity/contracts'), 'The contracts root must not enter the runtime');
     assert.ok(!/\b(?:zod|zodios|\w+Schema)\b/.test(runtime), 'Contract schemas must not be bundled');
     assert.ok(imports.every(specifier => !specifier.startsWith('.') && !specifier.includes('/libs/') && !specifier.includes('/dist/')));
@@ -136,4 +145,5 @@ test('production runtime keeps workspace dependencies external and Angular compi
     assert.equal(manifest.exports['.'].types, './types/singularity-ngx-utils.d.ts');
     assert.ok(manifest.peerDependencies['@singularity/contracts']);
     assert.ok(!manifest.peerDependencies['@singularity/ngx-auth'], 'ngx-auth is not a peer of ngx-utils');
+    assert.ok(!manifest.peerDependencies['@singularity/ngx-ui'], 'ngx-ui is not a peer of ngx-utils');
 });

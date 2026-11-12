@@ -4,7 +4,7 @@ import {
     LibUiScaleService,
     provideUiScale,
 } from '../../../services/ui-scale/lib-ui-scale.service';
-import { LibMemoryStorage } from '../../../storage/lib-storage';
+import { LibMemoryStorage } from '@singularity/ngx-utils';
 import { LibUiScaleControlComponent } from './lib-ui-scale-control.component';
 
 function setViewportWidth(width: number): void {

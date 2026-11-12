@@ -10,8 +10,8 @@ import {
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
 import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
-import { ApiAvailabilityService } from '@singularity/ngx-ui';
-import type { ApiAvailabilityState } from '@singularity/ngx-ui';
+import { ApiAvailabilityService } from '@singularity/ngx-utils';
+import type { ApiAvailabilityState } from '@singularity/ngx-utils';
 import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import type { Observable } from 'rxjs';
 import { vi } from 'vitest';

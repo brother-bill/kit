@@ -7,7 +7,7 @@ import {
     LibUiScaleService,
     provideUiScale,
 } from './lib-ui-scale.service';
-import { LIB_STORAGE, LibMemoryStorage, safeLocalStorage } from '../../storage/lib-storage';
+import { LIB_STORAGE, LibMemoryStorage, safeLocalStorage } from '@singularity/ngx-utils';
 
 /**
  * jsdom has no layout, so `innerWidth` is whatever it is told. The real

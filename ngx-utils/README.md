@@ -62,8 +62,44 @@ arguments: `{{ amount | money }}`, `{{ amount | money : account.currency }}`,
 `{{ total | money : code : 0 }}`. A missing amount prints nothing, not
 "$0.00". Prefer it to Angular's `| currency`, which follows `LOCALE_ID` and
 its own digit rules, so the same amount could read two ways on one screen.
-`lib-currency-cell` in ngx-ui copies the forced-cents case by hand (ngx-ui
-cannot import this lib); change both together.
+`lib-currency-cell` in ngx-ui copies the forced-cents case by hand (written
+when ngx-ui could not import this lib; since LIB-14 it can); change both
+together until it calls this one.
+
+## Storage
+
+`LIB_STORAGE` is the one place the libs persist a preference: `getItem` /
+`setItem` over the document's `localStorage` that never throw (a sandboxed
+iframe or blocked site data reads as nothing saved and drops writes; audit
+LIB-11). `persistedSignal(key, { initial, version, parse })` is a
+`WritableSignal` saved through it as versioned JSON. Specs and stories provide
+`{ provide: LIB_STORAGE, useClass: LibMemoryStorage }`. `ThemeService` here and
+ngx-ui's UI scale, gamepad bindings and `[libResizable]` all use it. Moved from
+ngx-ui with audit LIB-14; ngx-ui re-exports it for one release.
+
+## Networking
+
+No UI; ngx-ui's banners render them. Moved from ngx-ui with audit LIB-14,
+which re-exports the names it had for one release; import them from here.
+
+- `provideApiAvailability(config)` + `apiAvailabilityInterceptor`:
+  `ApiAvailabilityService.state` is `available`, `checking` (a probe of
+  `healthPath` is in flight), `offline` or `outage`. One failing endpoint is
+  not an outage until the health probe fails too. ngx-auth's session store
+  watches it to retry a restore once the API is back. Shown by
+  `lib-api-availability-banner`.
+- `ConnectionQualityService`: `slow` while an API call (`trackLatency`) or a
+  chunk is in flight past `CONNECTION_QUALITY_CONFIG.slowAfterMs`, when enough
+  recent operations were slow or failed, or after a lazy chunk failed. Kept
+  apart from availability: a slow API is still `available`.
+- `provideConnectionHealth(config)` + `connectionHealthInterceptor`:
+  `ConnectionHealthService.state` is `ok`, `slow` or `unreachable`, judged by
+  `judgeConnection` from recent samples of the app's own origin, the API and a
+  CDN. Shown by `lib-connection-health-banner`.
+- `withChunkLoadRetry(routes)` retries a lazy route's failed chunk;
+  `provideChunkLoadRecovery()` records a navigation whose chunk never arrived
+  (`ChunkLoadRecoveryService.failedUrl`, `retry()` loads it as a new
+  document). Shown by `lib-page-load-error`.
 
 ## Server-sent events
 
@@ -134,7 +170,6 @@ regeneration is required):
 
 ```bash
 pnpm --filter @singularity/contracts run build
-pnpm --filter @singularity/ngx-ui run build
 ```
 
 The root target runs those prerequisites through Turbo. Disable cache reads and
@@ -145,7 +180,9 @@ pnpm run build:ngx-utils --dry=json
 pnpm run build:ngx-utils --cache=local:,remote:
 ```
 
-The graph is contracts + ngx-ui → ngx-utils. ngx-utils does not depend on
+The graph is contracts → ngx-utils → ngx-ui, ngx-auth, ngx-sky. ngx-utils
+depends on no other ngx lib, and must not: ngx-ui imports it (audit LIB-14),
+so an import of ngx-ui here would be a package cycle. ngx-utils does not depend on
 ngx-auth (it dropped that peer with its unused SSE client, audit LIB-03), so a
 consumer needs neither ngx-auth nor its peers. Nor does it read feature flags:
 its unused `FlagsService` went in the same audit, so the first frontend that

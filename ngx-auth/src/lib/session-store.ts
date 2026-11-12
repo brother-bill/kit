@@ -14,7 +14,7 @@ import { toObservable } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import type { AuthIdentity, UserPublic } from '@singularity/contracts';
 import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
-import { ApiAvailabilityService } from '@singularity/ngx-ui';
+import { ApiAvailabilityService } from '@singularity/ngx-utils';
 import type { Subscription } from 'rxjs';
 import { BehaviorSubject, Observable, Subject, combineLatest, defer, firstValueFrom } from 'rxjs';
 import { filter, finalize, map, shareReplay, tap } from 'rxjs/operators';

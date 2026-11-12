@@ -2,8 +2,6 @@ import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import type { Routes } from '@angular/router';
-import { TranslateLoader, TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     CONNECTION_QUALITY_CONFIG,
@@ -15,7 +13,6 @@ import {
     FULL_PAGE_NAVIGATION,
     provideChunkLoadRecovery,
 } from './chunk-load-recovery.service';
-import { LibPageLoadErrorComponent } from './page-load-error.component';
 
 const chromeError = () =>
     new TypeError(
@@ -163,33 +160,13 @@ describe('withChunkLoadRetry', () => {
     });
 });
 
-class PageErrorTranslations {
-    getTranslation() {
-        return of({
-            service_availability: {
-                page_error_title: 'This page didn’t load',
-                page_error_description: 'Check your connection and try again.',
-                page_error_retry: 'Retry',
-            },
-        });
-    }
-}
 
-describe('ChunkLoadRecoveryService + LibPageLoadErrorComponent', () => {
-    afterEach(() => {
-        vi.useRealTimers();
-        TestBed.resetTestingModule();
-    });
+describe('ChunkLoadRecoveryService', () => {
+    afterEach(() => TestBed.resetTestingModule());
 
     function setup(loadComponent: () => Promise<typeof TransactionsPage>) {
         const assign = vi.fn();
         TestBed.configureTestingModule({
-            imports: [
-                LibPageLoadErrorComponent,
-                TranslateModule.forRoot({
-                    loader: { provide: TranslateLoader, useClass: PageErrorTranslations },
-                }),
-            ],
             providers: [
                 provideZonelessChangeDetection(),
                 provideRouter(
@@ -205,11 +182,7 @@ describe('ChunkLoadRecoveryService + LibPageLoadErrorComponent', () => {
                 { provide: FULL_PAGE_NAVIGATION, useValue: assign },
             ],
         });
-        TestBed.inject(TranslateService).use('en');
-        const fixture = TestBed.createComponent(LibPageLoadErrorComponent);
-        fixture.detectChanges();
         return {
-            fixture,
             assign,
             router: TestBed.inject(Router),
             recovery: TestBed.inject(ChunkLoadRecoveryService),
@@ -217,53 +190,26 @@ describe('ChunkLoadRecoveryService + LibPageLoadErrorComponent', () => {
         };
     }
 
-    it('shows a visible error with Retry instead of a blank page, and reloads the page on Retry', async () => {
-        const { fixture, assign, router, recovery, quality } = setup(() =>
-            Promise.reject(chromeError()),
-        );
-        expect(fixture.nativeElement.textContent.trim()).toBe('');
+    it('records the URL whose chunk never arrived, and retry() loads it as a new document', async () => {
+        const { assign, router, recovery, quality } = setup(() => Promise.reject(chromeError()));
+        recovery.retry();
+        expect(assign).not.toHaveBeenCalled();
 
         await router.navigateByUrl('/transactions').catch(() => undefined);
-        await fixture.whenStable();
-
         expect(recovery.failedUrl()).toBe('/transactions');
         expect(quality.slow()).toBe(true);
-        const banner = fixture.nativeElement.querySelector('.lib-alert-banner') as HTMLElement;
-        expect(banner.getAttribute('role')).toBe('alert');
-        expect(banner.textContent).toContain('This page didn’t load');
 
-        const retry = banner.querySelector('button') as HTMLButtonElement;
-        expect(retry.textContent.trim()).toBe('Retry');
-        retry.click();
+        recovery.retry();
         expect(assign).toHaveBeenCalledWith('/transactions');
     });
 
-    it('renders no element while idle, so :host:empty hides it and a sizing parent gives it no room', async () => {
-        const { fixture, router } = setup(() => Promise.reject(chromeError()));
-        const host = fixture.nativeElement as HTMLElement;
-        expect(host.childElementCount).toBe(0);
-        expect(host.matches(':empty')).toBe(true);
-
-        await router.navigateByUrl('/transactions').catch(() => undefined);
-        await fixture.whenStable();
-        expect(host.childElementCount).toBe(1);
-        expect(host.matches(':empty')).toBe(false);
-
-        await router.navigateByUrl('/home');
-        await fixture.whenStable();
-        expect(host.childElementCount).toBe(0);
-        expect(host.matches(':empty')).toBe(true);
-    });
-
-    it('clears the error after the next successful navigation', async () => {
-        const { fixture, router, recovery } = setup(() => Promise.reject(chromeError()));
+    it('clears the failure after the next successful navigation', async () => {
+        const { router, recovery } = setup(() => Promise.reject(chromeError()));
         await router.navigateByUrl('/transactions').catch(() => undefined);
         expect(recovery.failedUrl()).toBe('/transactions');
 
         await router.navigateByUrl('/home');
-        await fixture.whenStable();
         expect(recovery.failedUrl()).toBeNull();
-        expect(fixture.nativeElement.querySelector('.lib-alert-banner')).toBeNull();
     });
 
     it('does not treat a page that threw as a connection problem', async () => {

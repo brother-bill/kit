@@ -1,7 +1,7 @@
 import { ApplicationInitStatus, PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { LIB_STORAGE, LibMemoryStorage } from '@singularity/ngx-ui';
+import { LIB_STORAGE, LibMemoryStorage } from '../../storage/lib-storage';
 import {
     ThemeService,
     ThemeMode,

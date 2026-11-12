@@ -1,10 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/angular';
 import { applicationConfig, moduleMetadata } from '@storybook/angular';
 import { signal } from '@angular/core';
-import { ApiAvailabilityService } from '../api-availability/api-availability.service';
-import type { ApiAvailabilityState } from '../api-availability/api-availability.service';
-import { ConnectionHealthService } from './connection-health.service';
-import type { ConnectionHealthState } from './connection-health';
+import { ApiAvailabilityService, ConnectionHealthService } from '@singularity/ngx-utils';
+import type { ApiAvailabilityState, ConnectionHealthState } from '@singularity/ngx-utils';
 import { LibConnectionHealthBannerComponent } from './connection-health-banner.component';
 
 interface BannerArgs {

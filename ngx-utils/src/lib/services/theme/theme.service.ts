@@ -21,7 +21,7 @@ import {
     tap,
 } from 'rxjs';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
-import { LIB_STORAGE } from '@singularity/ngx-ui';
+import { LIB_STORAGE } from '../../storage/lib-storage';
 
 /**
  * Theme Mode - Controls light/dark color scheme.

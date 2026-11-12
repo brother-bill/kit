@@ -4,7 +4,7 @@
     "private": true,
     "scripts": {
         "typecheck": "node ../../scripts/check-library-freshness.mjs --generated-only && tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
-        "build": "node ../../scripts/check-library-freshness.mjs --generated-only && node ../../scripts/library-build-receipt.mjs build --package @singularity/ngx-ui -- ng-packagr -p ng-package.json",
+        "build": "node ../../scripts/check-library-freshness.mjs --consumer libs/ngx-ui --tsconfig tsconfig.build.json && node ../../scripts/library-build-receipt.mjs build --package @singularity/ngx-ui -- ng-packagr -p ng-package.json -c tsconfig.build.json",
         "storybook": "ng run ngx-ui:storybook",
         "build-storybook": "node ../../scripts/check-library-freshness.mjs --generated-only && ng run ngx-ui:build-storybook",
         "test-storybook:dev": "test-storybook --url http://localhost:6006",
@@ -69,6 +69,7 @@
         "@angular/forms": "catalog:",
         "@angular/router": "catalog:",
         "@ngx-translate/core": "^16.0.0",
+        "@singularity/ngx-utils": "workspace:*",
         "rxjs": "catalog:"
     },
     "sideEffects": false,
@@ -83,6 +84,7 @@
         "@fontsource-variable/public-sans": "^5.3.0",
         "@material-symbols/svg-400": "^0.47.2",
         "@material/material-color-utilities": "0.3.0",
+        "@singularity/ngx-utils": "workspace:*",
         "@storybook/angular": "^10.4.2",
         "@types/jest-image-snapshot": "^6.4.1",
         "jest-image-snapshot": "^6.5.2"

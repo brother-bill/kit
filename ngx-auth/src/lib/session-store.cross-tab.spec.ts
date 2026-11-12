@@ -2,8 +2,8 @@ import { EnvironmentInjector, PLATFORM_ID, createEnvironmentInjector, signal } f
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
-import { ApiAvailabilityService } from '@singularity/ngx-ui';
-import type { ApiAvailabilityState } from '@singularity/ngx-ui';
+import { ApiAvailabilityService } from '@singularity/ngx-utils';
+import type { ApiAvailabilityState } from '@singularity/ngx-utils';
 import { Observable, firstValueFrom, of } from 'rxjs';
 import { vi } from 'vitest';
 import { AUTH_CONFIG } from './auth-config.token';

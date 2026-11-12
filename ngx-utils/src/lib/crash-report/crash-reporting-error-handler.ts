@@ -6,7 +6,7 @@ import {
     makeEnvironmentProviders,
     provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { API_CONTRACTS_MISMATCH_REPORTER, type ApiContractsMismatch } from '@singularity/ngx-ui';
+import { API_CONTRACTS_MISMATCH_REPORTER, type ApiContractsMismatch } from '../services/api-availability/api-availability.service';
 import { CRASH_REPORTING_OPTIONS, CrashReportService } from './crash-report.service';
 import type { CrashReportingOptions } from './crash-report.types';
 
@@ -37,7 +37,7 @@ export class CrashReportingErrorHandler implements ErrorHandler {
 export const CONTRACTS_MISMATCH_WHERE = 'api/contracts';
 
 /**
- * Sends ngx-ui's contracts mismatch (this build and the API it reached were
+ * Sends the API availability interceptor's contracts mismatch (this build and the API it reached were
  * generated from different specs, audit LIB-36) as a warning, tagged with
  * both hashes. One message, so the dedupe holds it to one report per session
  * on top of the interceptor's own once.
@@ -54,7 +54,7 @@ export function contractsMismatchReporter(): (mismatch: ApiContractsMismatch) =>
 
 /**
  * Client crash reporting for an app: the window's global error listeners,
- * the `ErrorHandler` they report to, where reports go, and where ngx-ui's
+ * the `ErrorHandler` they report to, where reports go, and where the API availability
  * contracts mismatch goes (`contractsMismatchReporter`).
  *
  *     provideCrashReporting({ dsn: environment.sentryDsn, scrub: scrubRequestBodiesAndAmounts })

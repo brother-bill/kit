@@ -17,7 +17,7 @@ import {
     type WritableSignal,
 } from '@angular/core';
 import { SIGNAL } from '@angular/core/primitives/signals';
-import { LIB_STORAGE, LibMemoryStorage, type LibStorage } from '../../storage/lib-storage';
+import { LIB_STORAGE, LibMemoryStorage, type LibStorage } from '@singularity/ngx-utils';
 import {
     UI_SCALE_PREFERENCE_DEFAULT,
     clampUiScalePreference,

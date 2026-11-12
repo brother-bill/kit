@@ -3,7 +3,7 @@ import { Component, signal } from '@angular/core';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { LibResizableDirective } from './lib-resizable.directive';
-import { LIB_STORAGE, LibMemoryStorage, safeLocalStorage } from '../../../storage/lib-storage';
+import { LIB_STORAGE, LibMemoryStorage, safeLocalStorage } from '@singularity/ngx-utils';
 
 @Component({
     standalone: true,

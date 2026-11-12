@@ -13,7 +13,7 @@ import {
     type Type,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { LIB_STORAGE, LibMemoryStorage, type LibStorage } from '../../../storage/lib-storage';
+import { LIB_STORAGE, LibMemoryStorage, type LibStorage } from '@singularity/ngx-utils';
 import { LibGamepadService } from '../lib-gamepad.service';
 import type {
     LibGamepadActionMapping,

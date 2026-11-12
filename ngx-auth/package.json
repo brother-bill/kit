@@ -14,7 +14,7 @@
         "@angular/common": "catalog:",
         "@angular/core": "catalog:",
         "@singularity/contracts": "workspace:*",
-        "@singularity/ngx-ui": "workspace:*",
+        "@singularity/ngx-utils": "workspace:*",
         "rxjs": "catalog:",
         "@angular/router": "catalog:"
     },
@@ -22,7 +22,7 @@
         "@angular/common": "catalog:",
         "@angular/core": "catalog:",
         "@angular/router": "catalog:",
-        "@singularity/ngx-ui": "workspace:*"
+        "@singularity/ngx-utils": "workspace:*"
     },
     "sideEffects": false
 }

@@ -8,8 +8,6 @@ import {
     safeLocalStorage,
     safeSessionStorage,
 } from './lib-storage';
-import { LibUiScaleMemoryStorage } from '../services/ui-scale/lib-ui-scale.service';
-import { LibGamepadBindingsMemoryStorage } from '../services/gamepad/remap/lib-gamepad-bindings.service';
 
 /**
  * A window whose `localStorage` getter throws, as a sandboxed iframe's or a
@@ -160,11 +158,5 @@ describe('LibMemoryStorage', () => {
         expect(new LibMemoryStorage().getItem(KEY)).toBeNull();
         one.removeItem(KEY);
         expect(one.getItem(KEY)).toBeNull();
-    });
-
-    it('is the class behind both deprecated per-service names', () => {
-        expect(LibUiScaleMemoryStorage).toBe(LibMemoryStorage);
-        expect(LibGamepadBindingsMemoryStorage).toBe(LibMemoryStorage);
-        expect(new LibUiScaleMemoryStorage()).toBeInstanceOf(LibMemoryStorage);
     });
 });

@@ -1,7 +1,7 @@
 import { ErrorHandler, Injectable, InjectionToken, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { CRASH_REPORTING_OPTIONS, CrashReportService, SENTRY_SDK_LOADER } from './crash-report.service';
-import { API_CONTRACTS_MISMATCH_REPORTER } from '@singularity/ngx-ui';
+import { API_CONTRACTS_MISMATCH_REPORTER } from '../services/api-availability/api-availability.service';
 import {
     CONTRACTS_MISMATCH_WHERE,
     CrashReportingErrorHandler,

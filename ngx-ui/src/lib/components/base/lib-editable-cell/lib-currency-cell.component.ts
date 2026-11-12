@@ -28,7 +28,8 @@ const moneyFormatters = new Map<string, Intl.NumberFormat>();
  * as `formatMoneyIn(amount, currency, { fractionDigits: 2 })` in
  * `@singularity/ngx-utils`, the shared money
  * formatting the apps use beside this cell; kept in sync by hand because this
- * lib sits below that one and cannot import it. A code `Intl` rejects prints
+ * lib sat below that one when it was written. Since audit LIB-14 ngx-ui
+ * depends on ngx-utils, so this copy can become a call. A code `Intl` rejects prints
  * the bare number with the code, so a bad record never breaks the row.
  */
 function formatCellMoney(amount: number, currency: string): string {

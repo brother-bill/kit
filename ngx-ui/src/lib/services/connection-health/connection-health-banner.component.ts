@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { ApiAvailabilityService } from '../api-availability/api-availability.service';
-import { ConnectionHealthService } from './connection-health.service';
+import { ApiAvailabilityService, ConnectionHealthService } from '@singularity/ngx-utils';
 import { LibAlertBannerComponent } from '../../components/base/lib-alert-banner/lib-alert-banner.component';
 import { LibExternalLinkDirective } from '../../components/base/lib-external-link/lib-external-link.directive';
 import { LibTranslatePipe } from '../../providers/lib-translate.pipe';

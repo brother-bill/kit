@@ -11,7 +11,7 @@ import type {
 } from '../lib-gamepad.types';
 import { LibGamepadButton, LibGamepadInputDevice } from '../lib-gamepad.types';
 import type { LibGamepadBindingsOptions } from './lib-gamepad-bindings.service';
-import { LIB_STORAGE, LibMemoryStorage } from '../../../storage/lib-storage';
+import { LIB_STORAGE, LibMemoryStorage } from '@singularity/ngx-utils';
 import {
     LIB_GAMEPAD_BINDINGS_STORAGE_KEY,
     LibGamepadBindingsService,

@@ -16,7 +16,6 @@
         "@angular/platform-browser": "catalog:",
         "@angular/router": "catalog:",
         "@singularity/contracts": "workspace:*",
-        "@singularity/ngx-ui": "workspace:*",
         "rxjs": "catalog:",
         "@ngx-translate/core": "^16.0.0",
         "@ngrx/signals": "catalog:",
@@ -29,7 +28,6 @@
         "@angular/common": "catalog:",
         "@angular/core": "catalog:",
         "@angular/platform-browser": "catalog:",
-        "@angular/router": "catalog:",
-        "@singularity/ngx-ui": "workspace:*"
+        "@angular/router": "catalog:"
     }
 }

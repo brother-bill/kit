@@ -1,0 +1,19 @@
+{
+    "extends": "./tsconfig.lib.prod.json",
+    // Packaging exception (as ngx-auth, ngx-sky, ngx-utils): ng-packagr
+    // compiles against the built ngx-utils, guarded by the build script
+    // after Turbo ^build. Typecheck, tests and apps resolve it from source.
+    // ngx-ui depends on ngx-utils since audit LIB-14 moved storage and the
+    // networking services there; ngx-utils must never import ngx-ui back.
+    "compilerOptions": {
+        "paths": {
+            "@singularity/ngx-utils": ["dist/libs/ngx-utils/types/singularity-ngx-utils.d.ts"]
+        }
+    },
+    "exclude": [
+        "src/**/*.spec.ts",
+        "src/**/*.test.ts",
+        "src/**/*.stories.ts",
+        "src/test-setup.ts"
+    ]
+}

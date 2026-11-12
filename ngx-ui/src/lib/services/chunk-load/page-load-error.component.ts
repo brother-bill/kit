@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { LibAlertBannerComponent } from '../../components/base/lib-alert-banner/lib-alert-banner.component';
 import { LibTranslatePipe } from '../../providers/lib-translate.pipe';
-import { ChunkLoadRecoveryService } from './chunk-load-recovery.service';
+import { ChunkLoadRecoveryService } from '@singularity/ngx-utils';
 
 /**
  * The visible half of ChunkLoadRecoveryService: place it next to the

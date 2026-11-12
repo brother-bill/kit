@@ -13,3 +13,17 @@ export * from './lib/format/bytes';
 export * from './lib/sse/resumable-event-source';
 export * from './lib/poll/poll-while-visible';
 export * from './lib/services/seo';
+
+// Storage: one never-throwing localStorage and signals persisted through it
+// (moved from ngx-ui, audit LIB-14).
+export * from './lib/storage/lib-storage';
+export * from './lib/storage/persisted-signal';
+
+// Networking: API availability, connection quality and health, chunk-load
+// recovery. No UI: the banners that show them live in ngx-ui (audit LIB-14).
+export * from './lib/services/api-availability/api-availability.service';
+export * from './lib/services/connection-quality/connection-quality.service';
+export * from './lib/services/connection-health/connection-health';
+export * from './lib/services/connection-health/connection-health.service';
+export * from './lib/services/chunk-load/chunk-load';
+export * from './lib/services/chunk-load/chunk-load-recovery.service';

@@ -4,7 +4,7 @@ import {
     LIB_UI_SCALE_STORAGE_KEY,
     provideUiScale,
 } from '../../../services/ui-scale/lib-ui-scale.service';
-import { LibMemoryStorage } from '../../../storage/lib-storage';
+import { LibMemoryStorage } from '@singularity/ngx-utils';
 import { fluidUiScale } from '../../../services/ui-scale/ui-scale-curve';
 import { LibUiScaleControlComponent } from './lib-ui-scale-control.component';
 

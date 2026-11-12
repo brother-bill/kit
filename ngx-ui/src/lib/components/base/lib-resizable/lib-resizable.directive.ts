@@ -10,7 +10,7 @@ import {
     Renderer2,
     RendererStyleFlags2,
 } from '@angular/core';
-import { LIB_STORAGE } from '../../../storage/lib-storage';
+import { LIB_STORAGE } from '@singularity/ngx-utils';
 import { injectLibText } from '../../../providers/lib-default-strings';
 
 /**

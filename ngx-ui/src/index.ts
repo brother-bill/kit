@@ -108,10 +108,15 @@ export * from './lib/components/base/lib-skip-link';
 export * from './lib/components/base/lib-stacked-sections';
 
 // ========================================
-// Storage
+// Moved to @singularity/ngx-utils (audit LIB-14): storage, API availability,
+// connection quality and health, chunk-load recovery. Deprecated re-exports
+// for one release; import them from ngx-utils.
 // ========================================
-export * from './lib/storage/lib-storage';
-export * from './lib/storage/persisted-signal';
+export * from './lib/ngx-utils-reexports';
+
+// ========================================
+// Dates
+// ========================================
 export * from './lib/dates/date-only';
 
 // ========================================
@@ -132,21 +137,11 @@ export {
 } from './lib/services/snackbar/lib-snackbar.service';
 export * from './lib/services/bottom-sheet/lib-bottom-sheet.service';
 export * from './lib/services/virtual-scroll';
-export * from './lib/services/api-availability/api-availability.service';
+// The banners of ngx-utils's networking services (the services moved, LIB-14)
 export * from './lib/services/api-availability/api-availability-banner.component';
-export {
-    CONNECTION_QUALITY_CONFIG,
-    type ConnectionQualityConfig,
-    type ConnectionOutcome,
-    type ConnectionOperation,
-} from './lib/services/connection-quality/connection-quality.service';
-export * from './lib/services/chunk-load/chunk-load';
-export { provideChunkLoadRecovery } from './lib/services/chunk-load/chunk-load-recovery.service';
 export * from './lib/services/chunk-load/page-load-error.component';
 // Route titles (WCAG 2.4.2) and focus-on-navigate (2.4.3, 4.1.3) for SPAs
 export * from './lib/services/route-a11y';
-export * from './lib/services/connection-health/connection-health';
-export * from './lib/services/connection-health/connection-health.service';
 export * from './lib/services/connection-health/connection-health-banner.component';
 
 // ========================================
@@ -175,7 +170,11 @@ export * from './lib/components/game/lib-game-glyph/lib-game-glyph.component';
 export * from './lib/components/game/lib-game-glyph/lib-game-glyph.tables';
 
 // ========================================
-// Browser-API Services (require window/navigator)
+// Gamepad and sound services. The rule (audit LIB-14): ngx-ui holds what
+// renders or styles; ngx-utils holds everything else, browser APIs
+// included, so a new non-UI service goes there. These predate the rule and
+// stay until they are moved on their own ticket (the game components above
+// use them).
 // ========================================
 export * from './lib/services/gamepad/lib-gamepad.service';
 export * from './lib/services/gamepad/lib-gamepad.types';
