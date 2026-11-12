@@ -1,12 +1,13 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    computed,
     input,
     output,
     ViewEncapsulation,
 } from '@angular/core';
 import { LibIconComponent } from '../lib-icon/lib-icon.component';
-import { injectOptionalTranslate } from '../../../providers/optional-translate';
+import { LibTranslatePipe } from '../../../providers/lib-translate.pipe';
 import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.types';
 
 /**
@@ -23,7 +24,7 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
 @Component({
     selector: 'lib-grid-table-header',
     standalone: true,
-    imports: [LibIconComponent],
+    imports: [LibIconComponent, LibTranslatePipe],
     host: {
         class: 'lib-grid-table-header',
         '[class.sortable]': 'column().sortable',
@@ -35,7 +36,7 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
             type="button"
             class="header-sort-button"
             tabindex="-1"
-            [attr.aria-label]="getSortAriaLabel()"
+            [attr.aria-label]="sortLabelKey() | translate: labelParams()"
             (click)="onSortClick($event)">
             <span class="header-text">{{ column().header }}</span>
             <lib-icon class="sort-icon" [class.active]="sortDirection() !== null" [name]="sortDirection() === 'asc'
@@ -52,7 +53,7 @@ import type { ColumnSortDirection, GridTableColumnDef } from './lib-grid-table.t
             class="header-filter-button"
             [class.filtered]="isFiltered()"
             (click)="onFilterClick($event)"
-            [attr.aria-label]="getFilterAriaLabel()"
+            [attr.aria-label]="'a11y.filter_by' | translate: labelParams()"
             tabindex="-1">
             <lib-icon [name]="isFiltered() ? 'filter_alt' : 'filter_alt_off'" />
         </button>
@@ -229,41 +230,21 @@ export class LibGridTableHeaderComponent {
         this.filterClick.emit();
     }
 
-    private readonly translate = injectOptionalTranslate();
-
     /**
-     * Get the ARIA label for the sort button.
-     * Uses ngx-translate when available; English string fallback otherwise.
+     * The `a11y.*` key naming the sort button for the current direction.
+     * Resolved by LibTranslatePipe: the app's translation when its catalogue
+     * has the key, else the English text in LIB_DEFAULT_STRINGS, never the
+     * raw key (audit LIB-29). The pipe also re-renders this OnPush header when
+     * the app's translations load or its language changes.
      */
-    getSortAriaLabel(): string {
-        const header = this.column().header;
+    protected readonly sortLabelKey = computed(() => {
         const direction = this.sortDirection();
+        return direction === null
+            ? 'a11y.sort_by'
+            : direction === 'asc'
+            ? 'a11y.sorted_ascending'
+            : 'a11y.sorted_descending';
+    });
 
-        if (this.translate) {
-            const key =
-                direction === null
-                    ? 'a11y.sort_by'
-                    : direction === 'asc'
-                    ? 'a11y.sorted_ascending'
-                    : 'a11y.sorted_descending';
-            return this.translate.instant(key, { column: header });
-        }
-
-        if (direction === null) {
-            return `Sort by ${header}`;
-        } else if (direction === 'asc') {
-            return `${header}, sorted ascending. Click to sort descending`;
-        } else {
-            return `${header}, sorted descending. Click to remove sort`;
-        }
-    }
-
-    /** Get the ARIA label for the filter button. */
-    getFilterAriaLabel(): string {
-        const header = this.column().header;
-        if (this.translate) {
-            return this.translate.instant('a11y.filter_by', { column: header });
-        }
-        return `Filter by ${header}`;
-    }
+    protected readonly labelParams = computed(() => ({ column: this.column().header }));
 }

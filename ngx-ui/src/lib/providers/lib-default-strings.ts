@@ -34,6 +34,12 @@ export const LIB_DEFAULT_STRINGS: Readonly<Partial<Record<string, string>>> = {
     'a11y.resize_panel': 'Resize panel',
     'a11y.cancel': 'Cancel',
     'a11y.confirm': 'Confirm',
+    // lib-grid-table-header's sort and filter buttons. aria-sort on the th
+    // carries the state too; the name adds what the next press does.
+    'a11y.sort_by': 'Sort by {{column}}',
+    'a11y.sorted_ascending': '{{column}}, sorted ascending. Click to sort descending',
+    'a11y.sorted_descending': '{{column}}, sorted descending. Click to remove sort',
+    'a11y.filter_by': 'Filter by {{column}}',
 };
 
 const PLACEHOLDER = /{{\s*([\w.]+)\s*}}/g;
