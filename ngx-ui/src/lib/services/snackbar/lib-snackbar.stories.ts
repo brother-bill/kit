@@ -13,7 +13,9 @@ import { LibSnackbarService } from './lib-snackbar.service';
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap">
             <button libBtn appearance="filled" type="button" (click)="undo()">Remove an item (Undo, 5 s)</button>
             <button libBtn appearance="outlined" type="button" (click)="saved()">Save (2.5 s)</button>
-            <button libBtn appearance="outlined" type="button" (click)="sticky()">Offer a reload (stays)</button>
+            <button libBtn appearance="outlined" type="button" class="open-sticky" (click)="sticky()">
+                Offer a reload (stays)
+            </button>
         </div>
     `,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,3 +58,35 @@ export default meta;
 type Story = StoryObj<SnackbarDemoComponent>;
 
 export const Default: Story = {};
+
+/**
+ * A snackbar open, so the axe gate, the hover-contrast sweep (its action
+ * button) and the theme matrix check it as painted in the overlay (audit
+ * LIB-20). It is the one with no duration, so it is still there when they
+ * run. The play function asserts what axe cannot: the message reaches
+ * assistive tech through the announcer's polite live region, and the
+ * snackbar is not a second live region of its own.
+ */
+export const Open: Story = {
+    play: async () => {
+        const { expect, userEvent, waitFor } = await import('storybook/test');
+
+        await userEvent.click(document.querySelector<HTMLButtonElement>('.open-sticky')!);
+
+        await waitFor(() => expect(document.querySelector('lib-snackbar')).not.toBeNull(), { timeout: 3000 });
+        const snackbar = document.querySelector<HTMLElement>('lib-snackbar')!;
+        await expect(snackbar.querySelector('.lib-snackbar__message')?.textContent.trim()).toBe(
+            'A new version is ready',
+        );
+        await expect(snackbar.querySelector('.lib-snackbar__action')?.textContent.trim()).toBe('Reload');
+        await expect(snackbar.hasAttribute('aria-live')).toBe(false);
+        await waitFor(
+            async () => {
+                const region = document.querySelector('.cdk-live-announcer-element');
+                await expect(region?.getAttribute('aria-live')).toBe('polite');
+                await expect(region?.textContent).toContain('A new version is ready');
+            },
+            { timeout: 3000 },
+        );
+    },
+};

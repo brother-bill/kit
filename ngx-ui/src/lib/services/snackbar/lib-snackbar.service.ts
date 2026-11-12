@@ -133,9 +133,16 @@ export class LibSnackbarRef {
         .lib-snackbar__message {
             flex: 1 1 auto;
         }
-        .lib-snackbar__action.lib-btn {
+        /*
+         * The action sits on the inverse surface, so it takes the inverse
+         * primary. Through the button's own role token, from a selector that
+         * outranks the look-scoped html.look-* .lib-btn--text rule: a
+         * plain color here lost to it, and the action painted the page's
+         * primary on the inverse surface, 2.01:1 (audit LIB-20).
+         */
+        .lib-snackbar .lib-snackbar__action.lib-btn {
             flex: 0 0 auto;
-            color: var(--ui-inverse-primary, var(--ui-primary-container));
+            --lb-main: var(--ui-inverse-primary, var(--ui-primary-container));
         }
         @keyframes lib-snackbar-in {
             from {
