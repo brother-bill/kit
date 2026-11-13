@@ -112,7 +112,7 @@
                             type="button"
                             class="day-button"
                             [tabindex]="month.monthKey === tabMonthKey() ? undefined : -1"
-                            [attr.aria-label]="cellAriaLabel(cell)"
+                            [attr.aria-label]="cellAriaLabel(cell, month)"
                             [attr.data-day]="cell.day"
                             [attr.data-date-key]="cell.dateKey"
                             [attr.aria-pressed]="isSelectedDay(cell) || isDaySelected(cell)"
@@ -157,7 +157,7 @@
                             <span class="day-projected-mark" aria-hidden="true">
                                 <lib-icon class="day-projected-icon" name="autorenew" />
                                 @if (projectedCount(cell) > 1) {
-                                <span class="day-projected-count">{{ projectedCount(cell) }}</span>
+                                {{ ' ' }}<span class="day-projected-count">{{ projectedCount(cell) }}</span>
                                 }
                             </span>
                             }
@@ -173,51 +173,43 @@
                                 aria-hidden="true"></span>
                             } }
 
-                            @if (hasData(cell) && !fitTiny(month)) { @if (getDayData(cell); as data) {
+                            @if (hasData(cell) && !fitTiny(month)) {
                             <div class="day-data" [class.day-data--single]="fitCompact(month)">
                                 <!-- Every figure wears ONE sign: + money in, − money
                                      out. The sign is the direction, never color alone
                                      (WCAG 1.4.1); a figure too wide for the cell is
                                      abbreviated ($3.2K), loses its symbol (−115) or
-                                     is set smaller — never cut. -->
-                                @if (fitCompact(month)) {
-                                <!-- One line. Both kinds present: the net, its sign
-                                     and color from which way it went, the breakdown
-                                     in the tooltip. One kind: that one. -->
-                                @if (showInflow() && showOutflow() && data.inflow !== 0 && data.outflow !== 0) {
-                                @let net = dayNet(data);
-                                @let netAmount = dayAmount(net.sign, net.magnitude, month);
+                                     is set smaller — never cut. One line (compact):
+                                     both kinds present, the net, its sign and color
+                                     from which way it went, the breakdown in the
+                                     tooltip; one kind, that one. Two lines: each
+                                     kind. `dayFigures` decides, and the aria-label
+                                     starts with the same text.
+
+                                     The {{ ' ' }} before each figure is a real space
+                                     between the visible words (a flex container
+                                     renders none of it), so "1 −15" reads as two
+                                     words and not "1−15" to whatever reads the
+                                     cell's text: the name has to contain it as
+                                     shown (WCAG 2.5.3). -->
+                                @for (figure of dayFigures(cell, month); track figure.kind) {
+                                {{ ' ' }}@switch (figure.kind) { @case ('net') {
                                 <span
                                     class="day-net"
-                                    [class.day-net--up]="net.sign === '+'"
-                                    [class.day-net--down]="net.sign === '−'"
-                                    [style.font-size.em]="netAmount.scale < 1 ? netAmount.scale : null">{{ netAmount.text }}</span>
-                                } @else if (showInflow() && data.inflow !== 0) {
-                                @let inAmount = dayAmount('+', data.inflow, month);
+                                    [class.day-net--up]="figure.sign === '+'"
+                                    [class.day-net--down]="figure.sign === '−'"
+                                    [style.font-size.em]="figure.amount.scale < 1 ? figure.amount.scale : null">{{ figure.amount.text }}</span>
+                                } @case ('inflow') {
                                 <span
                                     class="day-inflow"
-                                    [style.font-size.em]="inAmount.scale < 1 ? inAmount.scale : null">{{ inAmount.text }}</span>
-                                } @else if (showOutflow() && data.outflow !== 0) {
-                                @let outAmount = dayAmount('−', data.outflow, month);
+                                    [style.font-size.em]="figure.amount.scale < 1 ? figure.amount.scale : null">{{ figure.amount.text }}</span>
+                                } @case ('outflow') {
                                 <span
                                     class="day-outflow"
-                                    [style.font-size.em]="outAmount.scale < 1 ? outAmount.scale : null">{{ outAmount.text }}</span>
-                                }
-                                } @else {
-                                @if (showInflow() && data.inflow !== 0) {
-                                @let inLine = dayAmount('+', data.inflow, month);
-                                <span
-                                    class="day-inflow"
-                                    [style.font-size.em]="inLine.scale < 1 ? inLine.scale : null">{{ inLine.text }}</span>
-                                } @if (showOutflow() && data.outflow !== 0) {
-                                @let outLine = dayAmount('−', data.outflow, month);
-                                <span
-                                    class="day-outflow"
-                                    [style.font-size.em]="outLine.scale < 1 ? outLine.scale : null">{{ outLine.text }}</span>
-                                }
-                                }
+                                    [style.font-size.em]="figure.amount.scale < 1 ? figure.amount.scale : null">{{ figure.amount.text }}</span>
+                                } } }
                             </div>
-                            } }
+                            }
                         </button>
                         } @else {
                         <span class="day-placeholder" aria-hidden="true">

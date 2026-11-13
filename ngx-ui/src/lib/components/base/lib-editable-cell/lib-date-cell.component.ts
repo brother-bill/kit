@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { formatDate } from '@angular/common';
 import {
     afterRenderEffect,
     ChangeDetectionStrategy,
@@ -8,6 +8,7 @@ import {
     type ElementRef,
     inject,
     input,
+    LOCALE_ID,
     model,
     output,
     signal,
@@ -52,7 +53,6 @@ import {
 @Component({
     selector: 'lib-date-cell',
     imports: [
-        DatePipe,
         FormsModule,
         LibBtnDirective,
         LibDatepickerComponent,
@@ -86,7 +86,7 @@ import {
                 [tooltip]="'lib_date_cell.modified_tooltip' | translate" />
             <lib-cell-error-indicator [show]="!!error()" />
             <span class="cell-value">
-                {{ displayValue() | date : dateFormat() }}
+                {{ displayText() }}
             </span>
         </button>
 
@@ -334,17 +334,24 @@ export class LibDateCellComponent {
         return this.toDate(val);
     });
 
-    /** ARIA label for the cell */
-    ariaLabel = computed(() => {
+    /** The locale the date is formatted in (the app's, as DatePipe's). */
+    private readonly locale = inject(LOCALE_ID);
+
+    /** The date as the cell shows it, in `dateFormat`; empty when none. */
+    displayText = computed(() => {
         const date = this.displayValue();
-        const formatted = date
-            ? new Intl.DateTimeFormat('en-US', {
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-              }).format(date)
-            : 'No date';
-        const base = `Date: ${formatted}${this.hasOverride() ? ' (modified)' : ''}`;
+        return date ? formatDate(date, this.dateFormat(), this.locale) : '';
+    });
+
+    /**
+     * ARIA label for the cell: "Date: " and then the date exactly as the
+     * cell shows it (`displayText`). WCAG 2.5.3, label in name (axe
+     * label-content-name-mismatch): a speech user says what they see
+     * ("click Nov 13, 2026"), so the visible text has to be part of the
+     * name. Spelling the month out ("November 13, 2026") broke that.
+     */
+    ariaLabel = computed(() => {
+        const base = `Date: ${this.displayText() || 'No date'}${this.hasOverride() ? ' (modified)' : ''}`;
         return this.readonly() || this.disabled() ? base : `${base}. Click to edit.`;
     });
 

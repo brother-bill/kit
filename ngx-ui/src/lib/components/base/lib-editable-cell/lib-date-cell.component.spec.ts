@@ -60,3 +60,54 @@ describe('LibDateCellComponent — saving a picked day', () => {
         expect(saves).toEqual([]);
     });
 });
+
+/**
+ * The cell's accessible name carries the date as it is shown (WCAG 2.5.3,
+ * label in name; axe `label-content-name-mismatch`): "Date: Nov 13, 2026",
+ * never a spelled-out "November 13, 2026" beside a visible "Nov 13, 2026".
+ */
+describe('LibDateCellComponent — accessible name', () => {
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+    });
+
+    const render = (inputs: Record<string, unknown>) => {
+        const fixture = TestBed.createComponent(LibDateCellComponent);
+        for (const [name, value] of Object.entries(inputs)) {
+            fixture.componentRef.setInput(name, value);
+        }
+        fixture.detectChanges();
+        const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+            'button.lib-date-cell',
+        )!;
+        const visible = button.querySelector('.cell-value')!.textContent!.trim();
+        return { button, visible, name: button.getAttribute('aria-label')! };
+    };
+
+    it('shows the date in the default format and names the button with that same text', () => {
+        const { visible, name } = render({ value: '2026-11-13' });
+        expect(visible).toBe('Nov 13, 2026');
+        expect(name).toBe('Date: Nov 13, 2026. Click to edit.');
+        expect(name).toContain(visible);
+    });
+
+    it('follows a custom dateFormat in both the text and the name', () => {
+        const { visible, name } = render({ value: '2026-11-13', dateFormat: 'MM/dd/y' });
+        expect(visible).toBe('11/13/2026');
+        expect(name).toBe('Date: 11/13/2026. Click to edit.');
+    });
+
+    it('drops the edit hint when readonly or disabled, and marks an override', () => {
+        expect(render({ value: '2026-11-13', readonly: true }).name).toBe('Date: Nov 13, 2026');
+        expect(render({ value: '2026-11-13', disabled: true }).name).toBe('Date: Nov 13, 2026');
+        expect(
+            render({ value: '2026-11-13', originalValue: '2026-11-10', readonly: true }).name,
+        ).toBe('Date: Nov 13, 2026 (modified)');
+    });
+
+    it('says "No date" for an empty value, with no visible text to contradict it', () => {
+        const { visible, name } = render({ value: '', readonly: true });
+        expect(visible).toBe('');
+        expect(name).toBe('Date: No date');
+    });
+});

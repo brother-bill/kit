@@ -217,7 +217,15 @@ export class LibGridTableComponent<T> {
 
     // ==================== Expandable Rows ====================
 
-    /** Template to render below a row when expanded */
+    /**
+     * Template to render below a row when expanded.
+     *
+     * The row itself carries no `aria-expanded`: ARIA allows it on a row only
+     * in a treegrid, and this table is a grid. A control in the row that
+     * toggles the detail carries `aria-expanded` and `aria-controls` itself
+     * (tt-budget's split-count button does). The detail row is rendered
+     * directly after its row, so it is the next row a screen reader reaches.
+     */
     readonly expandedRowTemplate = input<TemplateRef<GridTableCellContext<T>> | null>(null);
 
     /** Two-way bound set of expanded row keys */

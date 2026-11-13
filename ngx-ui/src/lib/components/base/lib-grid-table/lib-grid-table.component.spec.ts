@@ -379,3 +379,75 @@ describe('LibGridTableComponent cell editors', () => {
         expect(button.contains(rowFor(2).querySelector('.logo-slot'))).toBe(true);
     });
 });
+
+@Component({
+    standalone: true,
+    imports: [LibGridTableComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        <lib-grid-table
+            [dataSource]="rows"
+            [columns]="columns"
+            [rowKey]="rowKey"
+            selectionMode="single"
+            [expandedRowTemplate]="detail"
+            [(expandedRowKeys)]="expanded"
+            viewportHeight="400px"
+            ariaLabel="Rows" />
+
+        <ng-template #detail let-row>
+            <p class="row-detail">{{ row.payee }} detail</p>
+        </ng-template>
+    `,
+})
+class ExpandableHostComponent {
+    readonly rows = ROWS.filter(row => !row.isGroupHeader);
+    readonly rowKey = (row: Row): number => row.id;
+    readonly expanded = signal<Set<string | number>>(new Set([2]));
+    readonly columns: GridTableColumnDef<Row>[] = [
+        { id: 'payee', header: 'Payee', valueAccessor: row => row.payee },
+    ];
+}
+
+/**
+ * Expandable rows in a grid: ARIA allows `aria-expanded` on a row only in a
+ * treegrid (axe `aria-conditional-attr`), so no row carries it, expanded or
+ * not; `aria-selected`, which a grid row may have, stays.
+ */
+describe('LibGridTableComponent expandable rows', () => {
+    let fixture: ComponentFixture<ExpandableHostComponent>;
+    let el: HTMLElement;
+
+    const settle = async () => {
+        for (let i = 0; i < 3; i++) {
+            fixture.detectChanges();
+            await fixture.whenStable();
+        }
+        fixture.detectChanges();
+    };
+
+    beforeEach(async () => {
+        TestBed.configureTestingModule({ imports: [ExpandableHostComponent] });
+        fixture = TestBed.createComponent(ExpandableHostComponent);
+        el = fixture.nativeElement as HTMLElement;
+        await settle();
+    });
+
+    it('is a grid whose rows carry aria-selected but never aria-expanded', () => {
+        expect(el.querySelector('table.body-table')!.getAttribute('role')).toBe('grid');
+        const rows = Array.from(el.querySelectorAll<HTMLElement>('tbody tr.data-row'));
+        expect(rows.length).toBe(3);
+        for (const row of rows) {
+            expect(row.hasAttribute('aria-expanded')).toBe(false);
+            expect(row.getAttribute('aria-selected')).toBe('false');
+        }
+    });
+
+    it('renders the expanded row’s detail as the row right after it', () => {
+        const row = el.querySelector<HTMLElement>('tbody tr.data-row[data-row-key="2"]')!;
+        const next = row.nextElementSibling as HTMLElement;
+        expect(next.classList.contains('expanded-detail-row')).toBe(true);
+        expect(next.textContent).toContain('Grocery Basket detail');
+        expect(el.querySelectorAll('tbody tr.expanded-detail-row').length).toBe(1);
+    });
+});

@@ -2497,6 +2497,10 @@ export async function startCity(
             alpha: true,
             antialias: true,
             powerPreference: 'low-power',
+            // As the star field's context (star-field.ts): a software-only
+            // GL would hold the page's main thread, so no city there. Three
+            // throws when the context is refused, and the sky stands alone.
+            failIfMajorPerformanceCaveat: true,
         });
     } catch {
         return null;

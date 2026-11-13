@@ -172,10 +172,11 @@
                         [attr.data-row-index]="i"
                         [attr.data-row-key]="rowKey()(row)"
                         [attr.aria-selected]="rowStates().get(rowKey()(row))?.selected ?? false"
-                        [attr.aria-expanded]="
-                            expandedRowTemplate() ? isRowExpanded(rowKey()(row)) : null
-                        "
                         (click)="onRowClick(row, $event)">
+                        <!-- No aria-expanded here: ARIA allows it on a row only in a
+                             treegrid, and this is a grid (axe aria-conditional-attr).
+                             The control that expands a row carries it instead; see
+                             expandedRowTemplate. -->
                         <ng-container
                             [ngTemplateOutlet]="dataRowTemplate"
                             [ngTemplateOutletContext]="{ row: row, index: i }" />

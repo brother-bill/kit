@@ -295,4 +295,39 @@ describe('LibGridCalendarComponent (one sign per figure)', () => {
         expect(label).toContain('Out −$757');
         expect(label).toContain('Net +$3,243');
     });
+
+    /**
+     * WCAG 2.5.3, label in name (axe label-content-name-mismatch): a speech
+     * user says what the day shows, so the name starts with it word for word,
+     * the shortened figures ('+3K', '−120') included; the full breakdown
+     * follows. The visible words are separated by real spaces in the DOM, as
+     * the name separates them.
+     */
+    it('starts each day’s name with exactly the text it shows', async () => {
+        const { host } = await amountsFixture(390, 844);
+        const shown = (day: HTMLElement): string => day.textContent!.replace(/\s+/g, ' ').trim();
+        const sanitize = (text: string): string =>
+            text.replace(/[,+$]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+        const august1 = host.querySelector<HTMLElement>('[data-date-key="2026-08-01"]')!;
+        expect(shown(august1)).toBe('1 +3K');
+        expect(august1.getAttribute('aria-label')).toMatch(/^1 \+3K, .*In \+\$4,000/);
+
+        const august5 = host.querySelector<HTMLElement>('[data-date-key="2026-08-05"]')!;
+        expect(shown(august5)).toBe('5 −120');
+        expect(august5.getAttribute('aria-label')).toMatch(/^5 −120, /);
+
+        for (const day of Array.from(host.querySelectorAll<HTMLElement>('button.day-button'))) {
+            const label = day.getAttribute('aria-label');
+            if (!label) continue;
+            expect(sanitize(label), `${label} names "${shown(day)}"`).toContain(sanitize(shown(day)));
+        }
+    });
+
+    it('keeps the plain date for a day that shows only its number', async () => {
+        const { host } = await amountsFixture(390, 844);
+        const empty = host.querySelector<HTMLElement>('[data-date-key="2026-08-02"]')!;
+        expect(empty.textContent!.trim()).toBe('2');
+        expect(empty.getAttribute('aria-label')).not.toMatch(/^2 /);
+    });
 });

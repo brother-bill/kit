@@ -1002,6 +1002,16 @@ export async function startStarField(
         antialias: false,
         powerPreference: 'low-power',
         preserveDrawingBuffer: false,
+        // NO GPU, NO SHADER SKY. With no usable GPU (none at all, a
+        // blocklisted driver, a VM, a remote desktop, headless Chromium in
+        // CI) the browser falls back to SwiftShader, which runs every draw on
+        // the CPU. Measured on tt-marketing's landing page, 2026-11-13: the
+        // two sky canvases at 60 fps held the main thread for seconds at a
+        // time (a no-op script took 3.6 s), so scrolling, reveals and input
+        // stalled for the visitor. The browser calls that a major performance
+        // caveat; asking it to fail on one gets a null context, and the
+        // component shows the SVG sky, which is complete on its own.
+        failIfMajorPerformanceCaveat: true,
     });
     if (!gl) return null;
 

@@ -48,8 +48,9 @@ import { isTouchOnly } from './render-budget';
  * TWO LAYERS, and the lower one is real content rather than a placeholder:
  *
  *   BASE — an inline-SVG field of ~640 stars over a nebula wash. Complete on
- *   its own, server-rendered, and what a visitor gets when WebGL is missing,
- *   the context is lost, the chunk fails, or motion is off.
+ *   its own, server-rendered, and what a visitor gets when WebGL is missing
+ *   or only software-rendered (no usable GPU; see `startStarField`), the
+ *   context is lost, or the chunk fails.
  *
  *   FIELD — a fragment shader on a full-screen quad, dynamically imported so
  *   it never reaches the initial bundle. Domain-warped fBm gas, stars with a

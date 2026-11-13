@@ -49,6 +49,13 @@ import { measureRootFontPx, scaleDesignPx } from '../lib-grid-table/lib-grid-tab
 
 const DAYS_PER_WEEK = 7;
 
+/** One figure a day cell shows: which line it is, its sign, its fitted text. */
+interface DayFigure {
+    kind: 'net' | 'inflow' | 'outflow';
+    sign: DayAmountSign;
+    amount: FittedDayAmount;
+}
+
 /**
  * How long after a keyboard-opened context menu a `contextmenu` event is
  * taken to be the same key press echoing, not a new request.
@@ -464,16 +471,63 @@ export class LibGridCalendarComponent implements AfterViewInit, OnDestroy {
     }
 
     /**
+     * The figures a day shows, in order, as its cell shows them: none in the
+     * tiny rung (a dot instead); on the one-line (compact) rung the net when
+     * money went both ways, else the one kind there is; otherwise a line for
+     * each kind. The template renders exactly these, and the day's name
+     * starts with their text (`cellAriaLabel`).
+     */
+    protected dayFigures(cell: CalendarDayCell, month: CalendarMonthBlock): DayFigure[] {
+        if (!this.hasData(cell) || this.fitTiny(month)) return [];
+        const data = this.getDayData(cell);
+        if (!data) return [];
+        const inflow = this.showInflow() && data.inflow !== 0;
+        const outflow = this.showOutflow() && data.outflow !== 0;
+        const figure = (kind: DayFigure['kind'], sign: DayAmountSign, magnitude: number): DayFigure => ({
+            kind,
+            sign,
+            amount: this.dayAmount(sign, magnitude, month),
+        });
+        if (this.fitCompact(month)) {
+            if (inflow && outflow) {
+                const net = this.dayNet(data);
+                return [figure('net', net.sign, net.magnitude)];
+            }
+            if (inflow) return [figure('inflow', '+', data.inflow)];
+            if (outflow) return [figure('outflow', '−', data.outflow)];
+            return [];
+        }
+        const figures: DayFigure[] = [];
+        if (inflow) figures.push(figure('inflow', '+', data.inflow));
+        if (outflow) figures.push(figure('outflow', '−', data.outflow));
+        return figures;
+    }
+
+    /**
      * The day button's accessible name: the date, plus the amount breakdown
      * when the day has data. The visible amounts sit inside the button but an
      * aria-label overrides inner text — and in the compact/tiny fit rungs
      * part or all of the figures leave the cell entirely, so the label is the
      * only channel that always carries them.
+     *
+     * When the day shows more than its number (a figure, a projected count),
+     * the name STARTS with what it shows, word for word ("1 −15, November 1,
+     * 2026, In +$41 · Out −$56 · Net −$15"): WCAG 2.5.3, label in name (axe
+     * label-content-name-mismatch). A speech user says what they see, and a
+     * shortened figure ("+3K", "−115") is not in the breakdown that follows.
+     * A day showing only its number keeps the plain date, which contains it.
      */
-    protected cellAriaLabel(cell: CalendarDayCell): string {
+    protected cellAriaLabel(cell: CalendarDayCell, month: CalendarMonthBlock): string {
         const data = this.getDayData(cell);
         if (!data || data.count === 0) return cell.ariaLabel;
-        const parts = [cell.ariaLabel, this.dayBreakdown(data)].filter(Boolean);
+        const shown = [
+            String(cell.day),
+            ...(this.hasProjected(cell) && this.projectedCount(cell) > 1 ? [String(this.projectedCount(cell))] : []),
+            ...this.dayFigures(cell, month).map(figure => figure.amount.text),
+        ];
+        const parts = [shown.length > 1 ? shown.join(' ') : '', cell.ariaLabel, this.dayBreakdown(data)].filter(
+            Boolean,
+        );
         // Said in words, not only in gold: a projected day announces itself
         // even when the figures behind it are zero.
         if (data.projectedCount) parts.push(`${this.projectedLabel()}: ${data.projectedCount}`);
