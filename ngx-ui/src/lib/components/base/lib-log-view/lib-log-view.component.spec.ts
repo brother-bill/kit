@@ -8,7 +8,11 @@ import { LibLogViewComponent, type LibLogLine } from './lib-log-view.component';
 @Component({
     standalone: true,
     imports: [LibLogViewComponent],
-    template: `<lib-log-view [lines]="lines()" [label]="label()" [lineNumbers]="lineNumbers()" />`,
+    template: `<lib-log-view
+        [lines]="lines()"
+        [label]="label()"
+        [lineNumbers]="lineNumbers()"
+        [minLines]="minLines()" />`,
 })
 class HostComponent {
     lines = signal<LibLogLine[]>([
@@ -19,6 +23,7 @@ class HostComponent {
     ]);
     label = signal('Job #244 log');
     lineNumbers = signal(false);
+    minLines = signal(0);
 }
 
 describe('LibLogViewComponent', () => {
@@ -210,6 +215,24 @@ describe('LibLogViewComponent', () => {
         expect(
             renderedLines().filter(l => l.classList.contains('is-selected')),
         ).toHaveLength(3);
+    });
+
+    it('floors the view at minLines rows only when asked (layout itself is the stories\' to check)', async () => {
+        const { fixture, host } = await setup();
+        const view = (fixture.nativeElement as HTMLElement).querySelector('lib-log-view') as HTMLElement;
+        // Unset: nothing changes for a view that may shrink to nothing.
+        expect(view.classList.contains('lib-log-view--min-lines')).toBe(false);
+        expect(view.style.getPropertyValue('--lib-log-view-min-lines')).toBe('');
+
+        host.minLines.set(3);
+        fixture.detectChanges();
+        expect(view.classList.contains('lib-log-view--min-lines')).toBe(true);
+        expect(view.style.getPropertyValue('--lib-log-view-min-lines')).toBe('3');
+
+        host.minLines.set(0);
+        fixture.detectChanges();
+        expect(view.classList.contains('lib-log-view--min-lines')).toBe(false);
+        expect(view.style.getPropertyValue('--lib-log-view-min-lines')).toBe('');
     });
 
     it('shows the empty label when there is nothing yet', async () => {

@@ -6,6 +6,7 @@ import {
     ElementRef,
     ViewEncapsulation,
     computed,
+    numberAttribute,
     effect,
     inject,
     input,
@@ -105,6 +106,8 @@ interface LogRow {
     host: {
         '[style.--lib-log-view-digits]': 'digits()',
         '[style.--lib-log-view-cols]': 'layout().maxCols',
+        '[class.lib-log-view--min-lines]': 'minLines() > 0',
+        '[style.--lib-log-view-min-lines]': 'minLines() > 0 ? minLines() : null',
         '(click)': 'onHostClick($event)',
     },
     template: `
@@ -254,6 +257,20 @@ interface LogRow {
             min-block-size: 0;
         }
 
+        /* minLines: a flex parent may shrink the view, but never below its
+           bar plus that many rows, so the bar's controls and some of the log
+           stay on screen. min-content is the bar plus the viewport's own
+           floor (the probe and the status are out of flow); whatever holds
+           the view then has to scroll to it, which is reachable, where a
+           view squeezed under its bar is clipped by its own overflow. */
+        lib-log-view.lib-log-view--min-lines {
+            min-block-size: min-content;
+        }
+
+        lib-log-view.lib-log-view--min-lines .lib-log-view__viewport {
+            min-block-size: calc(var(--lib-log-view-min-lines) * 1lh);
+        }
+
         .lib-log-view__viewport:focus-visible {
             outline: 2px solid var(--ui-primary);
             outline-offset: -2px;
@@ -388,6 +405,14 @@ export class LibLogViewComponent implements AfterViewInit {
 
     /** What an empty log says. */
     readonly emptyLabel = input('No output yet.');
+
+    /**
+     * The fewest rows the view keeps when a flex parent shrinks it (its
+     * `--lib-log-view-height` is a preferred size, not a floor). Above 0 the
+     * bar is kept whole too, so the container must scroll to what does not
+     * fit. 0, the default, lets the view shrink to nothing.
+     */
+    readonly minLines = input(0, { transform: numberAttribute });
 
     private readonly followState = signal(true);
 
