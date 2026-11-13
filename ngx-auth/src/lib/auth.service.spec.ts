@@ -33,9 +33,7 @@ function harness(platform = 'browser', authentication: Observable<unknown> = of(
         requests.push(request);
         return request;
     });
-    const authenticateWithGoogleIdToken = vi.fn(() =>
-        of({ accessToken: 'access', refreshToken: 'refresh' }),
-    );
+    const authenticateWithGoogleIdToken = vi.fn(() => of({}));
     TestBed.configureTestingModule({
         providers: [
             provideHttpClient(),
@@ -294,7 +292,7 @@ describe('AuthService restoration', () => {
         );
     });
 
-    it('keeps the tokens of an ID-token sign-in out of web storage', async () => {
+    it('keeps an ID-token sign-in out of web storage', async () => {
         const h = harness();
         await h.auth.initAuth();
         await h.auth.signInWithIdToken('id');
@@ -303,8 +301,8 @@ describe('AuthService restoration', () => {
             googleIdTokenRequest: { idToken: 'id' },
         });
         expect(h.snapshots.at(-1)).toEqual({ isSignedIn: true, user: USER });
-        // The session is the httpOnly cookies the API set; the body's copies
-        // of the tokens are discarded.
+        // The session is the httpOnly cookies the API set; the body carries
+        // no tokens, and nothing is written to web storage.
         expect(localStorage.length).toBe(0);
         expect(sessionStorage.length).toBe(0);
     });
@@ -449,7 +447,7 @@ describe('AuthService', () => {
         const signIn = http.expectOne(request => request.url.endsWith('/auth/google/id-token'));
         expect(signIn.request.method).toBe('POST');
         expect(signIn.request.body).toEqual({ idToken: 'gis-credential', includeAuthResult: true });
-        signIn.flush({ accessToken: 'access', refreshToken: 'refresh', authResult: 'linked' });
+        signIn.flush({ authResult: 'linked' });
         await vi.waitFor(() =>
             http.expectOne(request => request.url.endsWith('/auth/current-user')).flush(USER),
         );

@@ -21,6 +21,8 @@ export type { AuthSnapshot, CurrentUser, LogoutState, SessionStatus } from './se
 
 /**
  * What a Google ID-token sign-in confirmed, when asked to (`includeAuthResult`).
+ * It is all that sign-in's response body carries: the session itself is the
+ * cookies the API set, and the body holds no access or refresh token.
  *
  * Called from pmd-online (a submodule, so a grep of this tree alone misses
  * it): `apps/pmd-online/src/app/core/services/auth/pmd-auth.service.ts`
@@ -161,9 +163,9 @@ export class AuthService implements OnDestroy {
 
     /**
      * Signs in with a Google ID token. The API answers by setting the session
-     * cookies; the tokens it also returns in the body are deliberately
-     * discarded, never stored where script can read them. Then the session
-     * is restored from those cookies (see {@link SessionStore.signIn}).
+     * cookies and returns no credentials in the body (owner, LIB-05), so
+     * there is no token here to store where script can read it. Then the
+     * session is restored from those cookies (see {@link SessionStore.signIn}).
      *
      * With `includeAuthResult`, resolves to what the sign-in confirmed about
      * a pending link (`linked`, `link_mismatch`), or undefined when it
