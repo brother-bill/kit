@@ -6,9 +6,6 @@
  * Used by both CalendarMonthVirtualScrollStrategy and GridTableVirtualScrollStrategy.
  */
 
-import type { ListRange } from '@angular/cdk/collections';
-import type { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
-
 // ============================================
 // Height Cache Types
 // ============================================
@@ -103,68 +100,6 @@ export class VirtualScrollHeightCache {
 }
 
 // ============================================
-// Range Calculation Utilities
-// ============================================
-
-export interface RangeCalculationParams {
-    /** Current scroll offset in pixels */
-    scrollOffset: number;
-    /** Size of the viewport in pixels */
-    viewportSize: number;
-    /** Total number of items in the data source */
-    dataLength: number;
-    /** Buffer size in pixels to render beyond viewport */
-    bufferPx: number;
-    /** Additional item buffer count (added to pixel buffer calculation) */
-    itemBuffer?: number;
-}
-
-export interface RangeCalculationResult {
-    /** The calculated rendered range */
-    range: ListRange;
-    /** Index of the first item visible in the viewport */
-    scrollIndex: number;
-    /** Number of items visible in the viewport */
-    visibleCount: number;
-}
-
-/**
- * Calculate the range of items to render based on scroll position.
- *
- * @param params Calculation parameters
- * @param getItemOffset Function to get the offset for a given item index
- * @param getIndexForOffset Function to get the item index for a given offset
- * @param getItemsInViewport Function to count items in viewport from start index
- */
-export function calculateRenderedRange(
-    params: RangeCalculationParams,
-    getItemOffset: (index: number) => number,
-    getIndexForOffset: (offset: number) => number,
-    getItemsInViewport: (startIndex: number, viewportSize: number) => number,
-): RangeCalculationResult {
-    const { scrollOffset, viewportSize, dataLength, bufferPx, itemBuffer = 0 } = params;
-
-    // Find the first visible item
-    const scrollIndex = getIndexForOffset(scrollOffset);
-
-    // Calculate how many items fit in the viewport
-    const visibleCount = getItemsInViewport(scrollIndex, viewportSize);
-
-    // Calculate buffer in terms of items
-    // Estimate item height from viewport/visible count
-    const avgItemHeight = visibleCount > 0 ? viewportSize / visibleCount : 50;
-    const bufferCount = Math.ceil(bufferPx / avgItemHeight) + itemBuffer;
-
-    // Calculate the new range
-    const range: ListRange = {
-        start: Math.max(0, scrollIndex - bufferCount),
-        end: Math.min(dataLength, scrollIndex + visibleCount + bufferCount),
-    };
-
-    return { range, scrollIndex, visibleCount };
-}
-
-// ============================================
 // Scroll Index Hysteresis
 // ============================================
 
@@ -250,109 +185,4 @@ export function resetHysteresisState(state: HysteresisState): void {
     state.lastEmittedIndex = -1;
     state.lastContentOffset = -1;
     state.lastScrollOffset = -1;
-}
-
-// ============================================
-// DOM Height Measurement Utilities
-// ============================================
-
-export interface DOMHeightMeasurementOptions {
-    /** CSS selector or tag name to identify items */
-    itemSelector: string;
-    /** Attribute name containing the item key/ID */
-    keyAttribute: string;
-    /** Additional padding to add to measured height (e.g., for margins) */
-    additionalPadding?: number;
-}
-
-/**
- * Measure heights of rendered items from DOM and update cache.
- *
- * @param wrapper The scroll wrapper element containing rendered items
- * @param cache The height cache to update
- * @param options Measurement options
- * @returns True if any heights were updated
- */
-export function measureDOMHeights(
-    wrapper: ChildNode | null,
-    cache: VirtualScrollHeightCache,
-    options: DOMHeightMeasurementOptions,
-): boolean {
-    if (!wrapper) return false;
-
-    const { itemSelector, keyAttribute, additionalPadding = 0 } = options;
-    const nodes = Array.from(wrapper.childNodes);
-    let cacheUpdated = false;
-
-    for (const child of nodes) {
-        const node = child as HTMLElement;
-
-        // Check if the node matches our item selector
-        if (node.nodeType === Node.ELEMENT_NODE && node.matches(itemSelector)) {
-            const key = node.getAttribute(keyAttribute);
-
-            if (key !== null) {
-                // Update if we don't have an actual measurement yet
-                if (!cache.hasActual(key)) {
-                    const rectHeight = node.getBoundingClientRect().height;
-
-                    if (rectHeight > 0) {
-                        // Add padding (for margins not included in getBoundingClientRect)
-                        const height = rectHeight + additionalPadding;
-
-                        cache.set(key, {
-                            value: height,
-                            source: 'actual',
-                        });
-
-                        cacheUpdated = true;
-                    }
-                }
-            }
-        }
-    }
-
-    return cacheUpdated;
-}
-
-// ============================================
-// Viewport Utilities
-// ============================================
-
-/**
- * Check if a range update is significant enough to apply.
- * Helps prevent jitter from small oscillations.
- */
-export function isSignificantRangeChange(
-    currentRange: ListRange,
-    newRange: ListRange,
-    currentOffset: number,
-    newOffset: number,
-    offsetThreshold = 20,
-): { shouldUpdateRange: boolean; shouldUpdateOffset: boolean } {
-    const rangeStartChanged = newRange.start !== currentRange.start;
-    const rangeEndChanged = newRange.end !== currentRange.end;
-
-    // Only update offset if the change is significant
-    const offsetDiff = Math.abs(newOffset - currentOffset);
-    const shouldUpdateOffset = currentOffset < 0 || offsetDiff > offsetThreshold;
-
-    return {
-        shouldUpdateRange: rangeStartChanged || rangeEndChanged,
-        shouldUpdateOffset: rangeStartChanged && shouldUpdateOffset,
-    };
-}
-
-/**
- * Update viewport with new rendered range and offset.
- */
-export function updateViewportRange(
-    viewport: CdkVirtualScrollViewport,
-    range: ListRange,
-    contentOffset: number,
-    state: HysteresisState,
-): void {
-    viewport.setRenderedRange(range);
-    viewport.setRenderedContentOffset(contentOffset);
-    state.lastContentOffset = contentOffset;
 }

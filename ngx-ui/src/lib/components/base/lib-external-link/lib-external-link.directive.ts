@@ -38,10 +38,14 @@ type ExternalOverride = boolean | 'auto' | '';
  * Global configuration:
  * ```ts
  * providers: [
- *   provideLibExternalLinkConfig({
- *     screenReaderLabelKey: 'my_app.external_link',
- *     rel: 'noopener noreferrer nofollow',
- *   }),
+ *   {
+ *     provide: LIB_EXTERNAL_LINK_CONFIG,
+ *     useValue: {
+ *       ...DEFAULT_LIB_EXTERNAL_LINK_CONFIG,
+ *       screenReaderLabelKey: 'my_app.external_link',
+ *       rel: 'noopener noreferrer nofollow',
+ *     },
+ *   },
  * ]
  * ```
  *

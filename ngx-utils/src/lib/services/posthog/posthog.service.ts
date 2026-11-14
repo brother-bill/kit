@@ -57,10 +57,6 @@ export const POSTHOG_SDK_LOADER = new InjectionToken<() => Promise<PosthogSdk>>(
     factory: () => () => import('posthog-js').then(module => module.default),
 });
 
-export function posthogProvider() {
-    return () => inject(PosthogService).initPosthog();
-}
-
 /** Calls made before the SDK arrives are replayed once it does, up to this many. */
 const MAX_PENDING = 50;
 

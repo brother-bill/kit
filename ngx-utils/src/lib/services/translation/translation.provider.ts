@@ -6,11 +6,6 @@ import { TranslateHttpLoader } from '@ngx-translate/http-loader';
 import { catchError, firstValueFrom, of } from 'rxjs';
 import type { Observable } from 'rxjs';
 
-// path relies on "input" in angular.json
-export function createTranslateLoader(http: HttpClient, path = 'i18n/') {
-    return new TranslateHttpLoader(http, path, '.json');
-}
-
 /**
  * Empty translation loader for SSR - translations load client-side after hydration
  */

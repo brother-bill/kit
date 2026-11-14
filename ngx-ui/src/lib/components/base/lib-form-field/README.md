@@ -210,21 +210,3 @@ All components follow WCAG 2.1 AA:
 | `[disabled]` | `boolean` | `false` | Disabled state for non-form usages |
 | `[required]` | `boolean` | `false` | Required state for non-form usages |
 | `[invalid]` | `boolean` | `false` | Error state for non-form usages: validation the page does itself (on save, or an error from the server). Shows `<lib-error>`, sets `aria-invalid`; adds to a bound control's own error state |
-
-## Migrating from Angular Material
-
-Historical reference for projects porting from `@angular/material` form fields.
-
-| Angular Material | ngx-ui replacement |
-|---|---|
-| `mat-form-field` | `lib-form-field` |
-| `mat-label` | `lib-label` |
-| `mat-error` | `lib-error` |
-| `mat-hint` | `lib-hint` |
-| `matInput` | `libInput` |
-| `matIconPrefix` / `matTextPrefix` | `libPrefix` |
-| `matIconSuffix` / `matTextSuffix` | `libSuffix` |
-| `MatFormFieldModule` | `LibFormFieldComponent` + parts (standalone imports) |
-| `MatInputModule` | `LibInputDirective` |
-
-`@angular/material` is not installed in this project — the imports above are the only supported API.

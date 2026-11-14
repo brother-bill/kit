@@ -27,14 +27,3 @@ export interface PillFilterOption {
     /** For hierarchical children: reference to parent value */
     parent?: string;
 }
-
-/**
- * Event emitted when filter selection changes
- */
-export interface PillFilterChangeEvent {
-    /** Currently selected values */
-    value: string[];
-
-    /** The option that was toggled (if applicable) */
-    toggledOption?: PillFilterOption;
-}

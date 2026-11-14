@@ -28,8 +28,6 @@ export const LIB_GAME_MENU_SOUNDS = {
     back: 'menuBack',
 } as const;
 
-export type LibGameMenuSoundKey = keyof typeof LIB_GAME_MENU_SOUNDS;
-
 /**
  * Input action names registered by `LibGameMenuComponent` on
  * `LibGamepadService`. Consumers wanting to override or extend key/button
@@ -56,5 +54,3 @@ export const LIB_GAME_MENU_ACTIONS = {
     CONFIRM: 'libGameMenuConfirm',
     BACK: 'libGameMenuBack',
 } as const;
-
-export type LibGameMenuAction = (typeof LIB_GAME_MENU_ACTIONS)[keyof typeof LIB_GAME_MENU_ACTIONS];

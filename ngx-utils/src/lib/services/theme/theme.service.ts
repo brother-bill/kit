@@ -72,8 +72,6 @@ export type AppTheme = ThemeMode;
 export const THEME_MODE_KEY = 'user-theme-mode';
 export const THEME_LOOK_KEY = 'user-theme-look';
 export const THEME_CONTRAST_KEY = 'user-theme-contrast';
-/** @deprecated Use THEME_MODE_KEY instead */
-export const themeKey = THEME_MODE_KEY;
 
 /**
  * Full theme configuration. `mode` is the stored preference — it may be

@@ -66,7 +66,6 @@ export * from './lib/components/base/lib-a11y-global';
 export * from './lib/components/patterns/day-night-toggle/day-night-toggle.component';
 export * from './lib/components/patterns/lib-confirm-dialog';
 export * from './lib/components/patterns/finance';
-export * from './lib/components/patterns/lib-ui-scale-control';
 
 // ========================================
 // Components - Base
@@ -149,7 +148,6 @@ export {
     type LibSnackbarConfig,
 } from './lib/services/snackbar/lib-snackbar.service';
 export * from './lib/services/bottom-sheet/lib-bottom-sheet.service';
-export * from './lib/services/virtual-scroll';
 // The banners of ngx-utils's networking services (the services moved, LIB-14)
 export * from './lib/services/api-availability/api-availability-banner.component';
 export * from './lib/services/chunk-load/page-load-error.component';

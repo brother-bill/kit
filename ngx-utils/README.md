@@ -10,8 +10,9 @@ barrel and `ClientFunnelEvent` API are unchanged. Both package build configurati
 resolve this dependency to `libs/contracts/dist/src/analytics-events.d.ts`,
 keeping dependency source out of ng-packagr.
 
-Provide `UTILS_CONFIG` with `POSTHOG_KEY` and `POSTHOG_HOST`, then run
-`posthogProvider()` through an Angular app initializer. Analytics is a no-op
+Provide `UTILS_CONFIG` with `POSTHOG_KEY` and `POSTHOG_HOST`, then call
+`inject(PosthogService).initPosthog()` from an app initializer (after any
+consent or opt-out check). Analytics is a no-op
 in development and on the server; SDK failures never interrupt the app.
 
 `POSTHOG_MODE` defaults to `app`, retaining PostHog's default persistence.
@@ -213,72 +214,6 @@ Runtime checks require the narrow analytics import and reject contracts-root
 imports, bundled schemas and source/dist-relative dependency specifiers. E2E is
 left to CI for fleet jobs.
 
-## Marketing stats comparison (2026-10-14)
-
-After building prerequisites, `pnpm exec ng build --configuration production
---stats-json` from `apps/tt-marketing` passed before and after this import change:
-480.53 kB initial, 124.35 kB estimated transfer, with identical emitted outputs.
-Before, attribution and PosthogService resolved through contracts root → generated
-schemas → Zod/Zodios. After, both resolve directly to `analytics-events.js`,
-which has no imports; root, schemas, Zod and Zodios disappear from stats inputs.
-The current consumer tree-shakes analytics from emitted browser outputs in both
-runs, so these results do not reproduce ticket 1's recorded budget failure or
-723,403 bytes of schemas/dependencies. Ticket 3 provides the final consumer gate.
-The production build still reports the analytics CommonJS warning and component
-style warnings for grid-table (11.16 kB) and grid-calendar (11.98 kB), each above
-its 10 kB warning budget; no error budget failed in this checkout.
-
-## Confirmed failure and configuration boundary
-
-At unchanged revision `954191d4e115699b52abe978569f08c0cad8aa93`, both commands
-below failed before configuration changes:
-
-```bash
-# Working directory: libs/ngx-utils
-pnpm exec ng build ngx-utils --configuration production
-pnpm exec ng build ngx-utils --configuration development
-```
-
-Resolved versions: TypeScript 5.9.3, ng-packagr 21.2.5, Angular compiler-cli
-21.2.15 and Angular CLI 21.2.13. The error was:
-
-```text
-TypeError: Cannot destructure property 'pos' of 'file.referencedFiles[index]' as it is undefined.
-    at getReferencedFileLocation (typescript/lib/typescript.js:126740:10)
-    at fileIncludeReasonToDiagnostics (typescript/lib/typescript.js:133580:31)
-    at processReason (typescript/lib/typescript.js:130143:62)
-    at Array.forEach (<anonymous>)
-    at createDiagnosticExplainingFile (typescript/lib/typescript.js:130095:42)
-    at typescript/lib/typescript.js:130046:11
-    at Array.forEach (<anonymous>)
-    at Object.getCombinedDiagnostics (typescript/lib/typescript.js:130044:70)
-    at getProgramDiagnostics (typescript/lib/typescript.js:127993:57)
-    at getSemanticDiagnosticsForFile (typescript/lib/typescript.js:128024:7)
-```
-
-A Node inspector session paused on the exception without modifying the
-installed toolchain. The underlying diagnostic was **TS6059**, for
-`libs/contracts/generated/angular/index.ngtypecheck.ts` outside ng-packagr's
-`libs/ngx-utils/src` rootDir. The failing reference location was index 0 on
-`libs/contracts/generated/angular/index.ts`, whose `referencedFiles` was empty.
-Angular adds shim references during program construction and restores original
-references; TypeScript crashed while explaining the out-of-root shim inclusion.
-Plain TypeScript with ng-packagr's rootDir exposes TS6059 directly.
-
-The inherited aliases resolved contracts/angular and ngx-auth to their
-`index.ts` sources, pulling contracts, auth and transitively ngx-ui into the
-package compilation. This reproduced on unchanged HEAD and is not evidence
-against the originating implementation. Prerequisites built successfully using
-their existing scripts; missing declaration outputs are a separate prerequisite
-error, not the observed reference-location crash.
-
-`tsconfig.build.json` follows ngx-auth's packaging boundary: dependencies resolve
-to emitted declarations, and both Angular build configurations select it
-(production through `tsconfig.lib.prod.json`, retaining partial compilation).
-Editor, application and unit-test source aliases remain inherited in the normal
-library/spec configurations. The parsed library inputs also included
-`src/test-setup.ts`, which imports Vitest and accesses `window`; packaging
-explicitly excludes it along with specs/tests. ng-packagr narrows its entry
-roots to `src/index.ts`, so this setup file was not the identified crashing
-reference. No strictness relaxation, global alias changes or toolchain patch is
-needed.
+Packaging resolves workspace dependencies to emitted declarations
+(`tsconfig.build.json`); resolving them to source pulls files outside
+ng-packagr's rootDir and crashes TypeScript while reporting TS6059.

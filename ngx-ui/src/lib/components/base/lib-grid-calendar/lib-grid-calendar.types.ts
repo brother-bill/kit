@@ -120,18 +120,6 @@ export interface CalendarVisibleRangeEvent {
 }
 
 /**
- * Configuration for the calendar header display.
- */
-export interface CalendarHeaderConfig {
-    /** Show year label above month name */
-    showYear: boolean;
-    /** Show navigation buttons (prev/next month) */
-    showNavigation: boolean;
-    /** Show "today" button to jump to current date */
-    showTodayButton: boolean;
-}
-
-/**
  * Weekday header information.
  */
 export interface CalendarWeekday {

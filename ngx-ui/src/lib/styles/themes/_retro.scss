@@ -1,10 +1,10 @@
 /**
  * Retro Theme Preset
  *
- * Retro/pixelated aesthetic that layers on TOP of Material's color system:
- * - Uses the SAME --mat-sys-* color tokens as Material theme
+ * Retro/pixelated aesthetic layered on the library's own colour tokens:
+ * - Uses the same --ui-* colour tokens as the default look
  * - Only changes visual style: fonts, borders, shadows, border-radius
- * - Light/dark mode colors come from Material's palette
+ * - Light/dark mode colours come from the shared palette
  *
  * Applied via .look-retro class on html element
  */
@@ -193,8 +193,7 @@
         // BUTTON OVERRIDES (visual only)
         // ==========================================
         button,
-        [role='button'],
-        .mat-mdc-button-base {
+        [role='button'] {
             font-family: var(--button-font-family) !important;
             font-size: var(--button-font-size) !important;
             text-transform: var(--button-text-transform);
@@ -218,58 +217,15 @@
             }
         }
 
-        // Material filled/fab buttons
-        .mat-mdc-unelevated-button,
-        .mat-mdc-raised-button,
-        .mat-mdc-fab,
-        .mat-mdc-mini-fab {
-            --mdc-filled-button-container-shape: 0px !important;
-            --mdc-protected-button-container-shape: 0px !important;
-            --mat-fab-container-shape: 0px !important;
-            --mat-fab-small-container-shape: 0px !important;
-        }
-
-        // Material outlined buttons
-        .mat-mdc-outlined-button {
-            --mdc-outlined-button-container-shape: 0px !important;
-            border-width: 2px !important;
-            box-shadow: var(--retro-flat-shadow) !important;
-
-            &:active {
-                transform: translate(2px, 2px);
-                box-shadow: 2px 0px 0px 0px var(--ui-outline),
-                    0px 2px 0px 0px var(--ui-outline) !important;
-            }
-        }
-
-        // Icon buttons
-        .mat-mdc-icon-button {
-            --mdc-icon-button-state-layer-size: 32px !important;
-            border-radius: 0 !important;
-        }
-
         // ==========================================
         // INPUT OVERRIDES (visual only)
         // ==========================================
         input,
         textarea,
-        select,
-        .mat-mdc-form-field {
+        select {
             font-family: var(--input-font-family);
             font-size: var(--input-font-size);
             border-radius: var(--input-radius);
-        }
-
-        // Material form fields
-        .mat-mdc-text-field-wrapper {
-            border-radius: 0 !important;
-        }
-
-        .mdc-text-field--outlined .mdc-notched-outline {
-            .mdc-notched-outline__leading,
-            .mdc-notched-outline__trailing {
-                border-radius: 0 !important;
-            }
         }
 
         input:not([type='checkbox']):not([type='radio']) {
@@ -289,52 +245,9 @@
         }
 
         // ==========================================
-        // CARD OVERRIDES (visual only)
-        // ==========================================
-        .mat-mdc-card,
-        mat-card,
-        [mat-card] {
-            border-radius: var(--card-radius) !important;
-            box-shadow: var(--card-shadow) !important;
-        }
-
-        // ==========================================
-        // DIALOG OVERRIDES (visual only)
-        // ==========================================
-        .mat-mdc-dialog-container .mdc-dialog__surface {
-            border-radius: var(--dialog-radius) !important;
-            box-shadow: var(--dialog-shadow) !important;
-        }
-
-        // ==========================================
-        // TAB OVERRIDES (visual only)
-        // ==========================================
-        .mat-mdc-tab-group,
-        .mat-mdc-tab-nav-bar {
-            .mat-mdc-tab {
-                font-family: var(--font-family-base);
-                font-size: var(--font-size-base);
-                border-radius: 0;
-            }
-
-            .mdc-tab-indicator__content--underline {
-                border-top-width: 4px;
-            }
-        }
-
-        // ==========================================
-        // SIDENAV OVERRIDES (visual only)
-        // ==========================================
-        .mat-sidenav,
-        .mat-drawer {
-            box-shadow: var(--retro-flat-shadow);
-        }
-
-        // ==========================================
         // TABLE OVERRIDES (visual only)
         // ==========================================
-        table,
-        .mat-mdc-table {
+        table {
             font-family: var(--font-family-base);
             font-size: var(--font-size-base);
 
@@ -415,51 +328,6 @@
         // Note: retro-menu token + component styles are emitted at top level
         // below (outside the `html.look-retro` nest) so the `.look-material`
         // fallback rule can target the document root correctly.
-
-        // Material list items
-        .mat-mdc-list-item,
-        .mat-mdc-list-item-title,
-        .mat-mdc-list-item-line,
-        .mdc-list-item__primary-text,
-        .mdc-list-item__secondary-text {
-            font-family: var(--font-family-base) !important;
-            font-size: var(--font-size-base) !important;
-        }
-
-        // Material cards
-        .mat-mdc-card,
-        .mat-mdc-card-title,
-        .mat-mdc-card-subtitle,
-        .mat-mdc-card-content,
-        mat-card-title,
-        mat-card-subtitle,
-        mat-card-content {
-            font-family: var(--font-family-base) !important;
-        }
-
-        // Material expansion panels
-        .mat-expansion-panel,
-        .mat-expansion-panel-header-title,
-        .mat-expansion-panel-header-description {
-            font-family: var(--font-family-base) !important;
-        }
-
-        // Material select and options
-        .mat-mdc-select,
-        .mat-mdc-option,
-        .mdc-list-item {
-            font-family: var(--font-family-base) !important;
-        }
-
-        // Material menu
-        .mat-mdc-menu-item {
-            font-family: var(--font-family-base) !important;
-        }
-
-        // Material tooltip
-        .mat-mdc-tooltip {
-            font-family: var(--font-family-base) !important;
-        }
 
         // Headings
         h1,

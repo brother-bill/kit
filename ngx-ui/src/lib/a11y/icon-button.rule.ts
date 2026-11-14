@@ -18,7 +18,7 @@ export const iconButtonRule: ValidationRule = {
         if (!hasLabel) {
             // Check if it only contains icons
             const hasOnlyIcons =
-                element.querySelector('mat-icon, lib-icon') &&
+                element.querySelector('lib-icon') &&
                 !Array.from(element.childNodes).some(
                     node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
                 );

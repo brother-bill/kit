@@ -296,45 +296,6 @@ export interface GridTableFocusChange {
 }
 
 /**
- * Configuration options for the grid table
- */
-export interface GridTableConfig {
-    /** Default selection mode */
-    selectionMode: SelectionMode;
-
-    /** Whether range selection is enabled */
-    enableRangeSelection: boolean;
-
-    /** Whether headers are sticky */
-    stickyHeader: boolean;
-
-    /** Message shown when data is empty */
-    emptyMessage: string;
-
-    /** Focus mode for keyboard navigation */
-    focusMode: 'roving' | 'activedescendant';
-
-    /** Row wrap behavior for keyboard navigation */
-    rowWrap: 'wrap' | 'nowrap' | 'continuous';
-
-    /** Column wrap behavior for keyboard navigation */
-    colWrap: 'wrap' | 'nowrap' | 'continuous';
-}
-
-/**
- * Default configuration values
- */
-export const DEFAULT_GRID_TABLE_CONFIG: GridTableConfig = {
-    selectionMode: 'none',
-    enableRangeSelection: true,
-    stickyHeader: false,
-    emptyMessage: 'No data',
-    focusMode: 'roving',
-    rowWrap: 'nowrap',
-    colWrap: 'wrap',
-};
-
-/**
  * Context provided to full-width row templates.
  * These rows span all columns and render a single cell.
  */

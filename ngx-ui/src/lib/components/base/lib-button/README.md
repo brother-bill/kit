@@ -1,6 +1,6 @@
 # libBtn Directive
 
-The `libBtn` directive applies self-contained ngx-ui styling to native `<button>` and `<a>` elements via `--ui-*` design tokens. No Angular Material dependency — no `MatButtonModule`, no `mat-button` attribute, no `<mat-icon>`.
+The `libBtn` directive applies self-contained ngx-ui styling to native `<button>` and `<a>` elements via `--ui-*` design tokens.
 
 ## Features
 
@@ -37,8 +37,6 @@ import { LibToolTipDirective } from '@singularity/ngx-ui';
 })
 export class ExampleComponent {}
 ```
-
-> There is no `MatButtonModule` or any other Material import required.
 
 ### 2. (Optional) Global Configuration
 
@@ -111,7 +109,7 @@ The `appearance` attribute controls the visual style. Default is `text`.
 
 ### Buttons with Icons
 
-Icons use `<lib-icon name="...">` (not `<mat-icon>`). Place before or after the label text.
+Icons use `<lib-icon name="...">`. Place before or after the label text.
 
 ```html
 <!-- Icon at start -->
@@ -158,7 +156,7 @@ Icon-only buttons use `appearance="icon"`. They **must** have an accessible labe
 </button>
 ```
 
-Tooltips use `libTooltip="..."` (string) or `[libTooltip]="expression"` for dynamic labels — **not** `matTooltip`.
+Tooltips use `libTooltip="..."` (string) or `[libTooltip]="expression"` for dynamic labels.
 
 ### Loading States
 
@@ -345,29 +343,3 @@ export class CustomComponent {}
 <!-- Correct: [loading] on the same element as libBtn -->
 <button appearance="filled" libBtn [loading]="isSubmitting">Submit</button>
 ```
-
----
-
-## Migrating from `mat-button` (historical reference)
-
-> This section is for porting code written against the old `@angular/material` integration.
-> All `mat-*` attributes and imports have been **fully removed**. The table below maps the old
-> Material API to the current ngx-ui API.
-
-| Old (Material) | New (ngx-ui) |
-|---|---|
-| `import { MatButtonModule }` | `import { LibBtnDirective }` |
-| `<button mat-button>` | `<button appearance="text" libBtn>` |
-| `<button mat-raised-button>` | `<button appearance="elevated" libBtn>` |
-| `<button mat-flat-button>` | `<button appearance="filled" libBtn>` |
-| `<button mat-stroked-button>` | `<button appearance="outlined" libBtn>` |
-| `<button mat-icon-button>` | `<button appearance="icon" libBtn>` |
-| `<button mat-fab>` | `<button appearance="fab" libBtn>` |
-| `<button mat-mini-fab>` | `<button appearance="mini-fab" libBtn>` |
-| `color="primary"` | `libBtn` (or `libBtn="primary"`) |
-| `color="accent"` | `libBtn="secondary"` |
-| `color="warn"` | `libBtn="warn"` |
-| `matTooltip="..."` | `libTooltip="..."` |
-| `<mat-icon>name</mat-icon>` | `<lib-icon name="name" />` |
-| `import { MatTooltipModule }` | `import { LibToolTipDirective }` |
-| `import { MatIconModule }` | `import { LibIconComponent }` |
