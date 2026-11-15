@@ -1,0 +1,430 @@
+/**
+ * Builds an OpenAPI 3.1 document from route definitions, with `z.toJSONSchema`
+ * and nothing else doing the schema work:
+ *
+ * - Registry form. Every schema with `.meta({ id })` that a route reaches is
+ *   a component, named by `uri` (`#/components/schemas/<id>`). Inline route
+ *   schemas (a parameter object, an anonymous body) join the same registry
+ *   under a reserved slot id, so their `$ref`s resolve the same way, and are
+ *   inlined into the operation afterwards.
+ * - Request bodies convert with `io: 'input'`, responses with `io: 'output'`.
+ *   Parameters take their schema from `io: 'output'` (what the server decodes
+ *   the wire string to: `z.stringbool()` is `boolean`, `z.coerce.number()` an
+ *   `integer`) and `required` from `io: 'input'` (whether a client may omit
+ *   it). A component reached from both sides must convert the same way on
+ *   both, or the build fails: give the two shapes two ids.
+ * - Every correction to zod's output is an `override` (`correct` below),
+ *   applied as each schema is emitted. Nothing rewrites the emitted text.
+ *
+ * The document is complete on its own: `info`, `servers`, `tags`,
+ * `securitySchemes` and the global `security` are arguments, and the build
+ * refuses a route naming a tag or scheme the document does not declare.
+ */
+import { z } from 'zod';
+import { routeBody, type HttpMethod, type RouteDefinition, type SecurityRequirement } from './route';
+
+export type JsonSchema = Record<string, unknown>;
+
+export interface OpenApiInfo {
+    readonly title: string;
+    readonly version: string;
+    readonly description?: string;
+    readonly contact?: { readonly name?: string; readonly url?: string; readonly email?: string };
+}
+export interface OpenApiServer { readonly url: string; readonly description?: string }
+export interface OpenApiTag { readonly name: string; readonly description?: string }
+export type SecuritySchemeObject =
+    | { readonly type: 'apiKey'; readonly in: 'header' | 'query' | 'cookie'; readonly name: string; readonly description?: string }
+    | { readonly type: 'http'; readonly scheme: string; readonly bearerFormat?: string; readonly description?: string };
+
+export interface DocumentOptions {
+    readonly info: OpenApiInfo;
+    readonly servers: readonly OpenApiServer[];
+    readonly tags: readonly OpenApiTag[];
+    readonly securitySchemes: Readonly<Record<string, SecuritySchemeObject>>;
+    /** The document's global security, applying to any route that sets none. */
+    readonly security: readonly SecurityRequirement[];
+    readonly routes: readonly RouteDefinition[];
+}
+
+export interface OpenApiParameter {
+    name: string;
+    in: 'path' | 'query' | 'header';
+    required: boolean;
+    description?: string;
+    deprecated?: boolean;
+    schema: JsonSchema;
+}
+export interface OpenApiOperation {
+    summary: string;
+    description?: string;
+    operationId: string;
+    tags: string[];
+    security?: SecurityRequirement[];
+    deprecated?: boolean;
+    parameters?: OpenApiParameter[];
+    requestBody?: { description?: string; required: boolean; content: Partial<Record<string, { schema: JsonSchema }>> };
+    responses: Partial<Record<string, { description: string; content?: Partial<Record<string, { schema: JsonSchema }>> }>>;
+}
+export interface OpenApiDocument {
+    openapi: '3.1.0';
+    info: OpenApiInfo;
+    servers: OpenApiServer[];
+    tags: OpenApiTag[];
+    paths: Partial<Record<string, Partial<Record<HttpMethod, OpenApiOperation>>>>;
+    components: { schemas: Partial<Record<string, JsonSchema>>; securitySchemes: Record<string, SecuritySchemeObject> };
+    security: SecurityRequirement[];
+}
+
+export const componentUri = (id: string): string => `#/components/schemas/${id}`;
+const SLOT = '~slot-';
+const ERROR_PREFIX = 'http document: ';
+const SHARED = '__shared';
+type Io = 'input' | 'output';
+
+// ── corrections ─────────────────────────────────────────────────────────────
+
+const COMPOSITE = ['$ref', 'enum', 'const', 'anyOf', 'oneOf', 'allOf'] as const;
+
+interface ZodInternals {
+    _zod: {
+        def: {
+            type: string;
+            check?: string;
+            format?: string;
+            pattern?: RegExp;
+            innerType?: ZodInternals;
+        };
+    };
+}
+const internals = (schema: unknown): ZodInternals['_zod'] => (schema as ZodInternals)._zod;
+const isNullBranch = (branch: unknown): boolean =>
+    typeof branch === 'object' && branch !== null && Object.keys(branch).length === 1 && (branch as JsonSchema)['type'] === 'null';
+
+/**
+ * The `override`: what zod writes, said the way the document says it. Each
+ * rule is idempotent, so a parent may re-apply it to a child it absorbs.
+ *
+ * 1. A string format zod knows (`z.iso.datetime()`, `z.email()`…) is its
+ *    `format`; zod's implementation regex is not copied in as `pattern`.
+ * 2. `z.record(z.string(), V)` is `additionalProperties: V` with no
+ *    `propertyNames` (every JSON key is a string); `V = z.unknown()` is
+ *    `additionalProperties: true`.
+ * 3. A nullable primitive or array is `type: [T, 'null']` beside its own
+ *    keywords (`maxLength`, `pattern`, `format`, `description`), not an
+ *    `anyOf`. Anything else nullable (a `$ref`, an enum) is
+ *    `oneOf: [X, { type: 'null' }]`, the spec's spelling.
+ * 4. `z.discriminatedUnion` is a plain `oneOf`, with no `discriminator`.
+ *    Each branch already pins the property to its own value, which is all a
+ *    validator or generator needs; given a `discriminator`, the Rust
+ *    generator emits an internally tagged enum whose branches still require
+ *    the tag, so every value fails to deserialize. typescript-angular emits
+ *    the same union either way.
+ */
+// Not corrected, on purpose: `.int()` keeps the `minimum`/`maximum` zod
+// writes (±(2^53−1), the range it accepts). typescript-angular ignores them;
+// the Rust generator, with `bestFitInt`, reads them as `i64` where a bare
+// `integer` would be `i32`. A `format: int64` would say the same but changes
+// the Angular services' `encodeParam` arguments.
+function correct(zodSchema: unknown, json: JsonSchema): void {
+    const zod = internals(zodSchema);
+    const def = zod.def;
+
+    if (def.check === 'string_format' && typeof json['format'] === 'string' && def.pattern !== undefined
+        && json['pattern'] === def.pattern.source) {
+        delete json['pattern'];
+    }
+
+    if (def.type === 'record') {
+        const names = json['propertyNames'] as JsonSchema | undefined;
+        if (names !== undefined && Object.keys(names).length === 1 && names['type'] === 'string') delete json['propertyNames'];
+        const values = json['additionalProperties'];
+        if (typeof values === 'object' && values !== null && Object.keys(values).length === 0) json['additionalProperties'] = true;
+    }
+
+    if (def.type === 'nullable' && Array.isArray(json['anyOf']) && json['anyOf'].length === 2 && isNullBranch(json['anyOf'][1])) {
+        const inner = json['anyOf'][0] as JsonSchema;
+        if (def.innerType !== undefined && !('$ref' in inner)) correct(def.innerType, inner);
+        const type = inner['type'];
+        delete json['anyOf'];
+        if (typeof type === 'string' && type !== 'object' && COMPOSITE.every(key => !(key in inner))) {
+            Object.assign(json, { ...inner, ...json, type: [type, 'null'] });
+        } else {
+            json['oneOf'] = [inner, { type: 'null' }];
+        }
+    }
+}
+
+// ── conversion ──────────────────────────────────────────────────────────────
+
+const componentId = (schema: z.ZodType): string | undefined => z.globalRegistry.get(schema)?.id;
+
+interface Conversion { readonly root: Map<z.ZodType, JsonSchema>; readonly components: Partial<Record<string, JsonSchema>> }
+
+const duplicateId = (id: string): Error =>
+    new Error(`${ERROR_PREFIX}component id ${id} names two different schemas; every \`.meta({ id })\` must be unique in the process`);
+
+/**
+ * Converts `roots` in one registry pass. A component a root reaches but the
+ * registry does not hold comes back under `__shared`; it is added by its id
+ * (the global registry's id index) and the pass repeats until none does.
+ *
+ * zod lets a second schema take an id the global registry already holds (the
+ * index then names the later one). Two roots sharing an id are refused here;
+ * two reached ones zod's conversion refuses itself, and its error is
+ * rethrown as this builder's. An id the local registry already holds coming
+ * back under `__shared` is the same clash, refused rather than looped on.
+ */
+function convert(roots: readonly z.ZodType[], io: Io): Conversion {
+    const registry = z.registry<{ id: string }>();
+    const slotOf = new Map<z.ZodType, string>();
+    for (const root of roots) {
+        if (registry.has(root)) continue;
+        const id = componentId(root) ?? `${SLOT}${slotOf.size}`;
+        if (id.startsWith(SLOT)) slotOf.set(root, id);
+        else if (registry._idmap.has(id)) throw duplicateId(id);
+        registry.add(root, { id });
+    }
+    for (;;) {
+        let schemas: Partial<Record<string, JsonSchema>>;
+        try {
+            ({ schemas } = z.toJSONSchema(registry, {
+                io,
+                target: 'draft-2020-12',
+                uri: componentUri,
+                unrepresentable: 'throw',
+                cycles: 'ref',
+                reused: 'inline',
+                override: ({ zodSchema, jsonSchema }) => correct(zodSchema, jsonSchema as JsonSchema),
+            }) as { schemas: Partial<Record<string, JsonSchema>> });
+        } catch (error) {
+            // zod's own refusal of two reached schemas sharing an id, said as ours.
+            const id = error instanceof Error ? /^Duplicate schema id "(.+?)"/.exec(error.message)?.[1] : undefined;
+            throw id === undefined ? error : duplicateId(id);
+        }
+        const shared = schemas[SHARED]?.['$defs'] as Record<string, unknown> | undefined;
+        if (shared === undefined) {
+            const root = new Map<z.ZodType, JsonSchema>();
+            const components: Partial<Record<string, JsonSchema>> = {};
+            for (const [id, body] of Object.entries(schemas)) {
+                const { $schema: _schema, $id: _id, ...json } = body ?? {};
+                if (!id.startsWith(SLOT)) components[id] = json;
+            }
+            for (const schema of roots) {
+                const id = componentId(schema);
+                if (id !== undefined) {
+                    root.set(schema, { $ref: componentUri(id) });
+                } else {
+                    const { $schema: _schema, $id: _id, ...json } = schemas[slotOf.get(schema) ?? ''] ?? {};
+                    root.set(schema, json);
+                }
+            }
+            assertNoSlotRefs({ ...components, ...Object.fromEntries([...root].map(([, json], i) => [String(i), json])) });
+            return { root, components };
+        }
+        for (const id of Object.keys(shared)) {
+            const schema = z.globalRegistry._idmap.get(id);
+            if (schema === undefined) throw new Error(`${ERROR_PREFIX}component ${id} is reached but not registered`);
+            if (registry._idmap.has(id)) throw duplicateId(id);
+            registry.add(schema, { id });
+        }
+    }
+}
+
+function assertNoSlotRefs(tree: unknown): void {
+    if (Array.isArray(tree)) return tree.forEach(assertNoSlotRefs);
+    if (typeof tree !== 'object' || tree === null) return;
+    for (const [key, value] of Object.entries(tree)) {
+        if (key === '$ref' && typeof value === 'string' && value.includes(SLOT)) {
+            throw new Error(ERROR_PREFIX + 'an inline route schema is reused inside another schema; give it `.meta({ id })`');
+        }
+        assertNoSlotRefs(value);
+    }
+}
+
+function refsIn(tree: unknown, into: Set<string>): Set<string> {
+    if (Array.isArray(tree)) tree.forEach(item => refsIn(item, into));
+    else if (typeof tree === 'object' && tree !== null) {
+        for (const [key, value] of Object.entries(tree)) {
+            if (key === '$ref' && typeof value === 'string' && value.startsWith(componentUri(''))) into.add(value.slice(componentUri('').length));
+            else refsIn(value, into);
+        }
+    }
+    return into;
+}
+
+/** The components `roots` reach, transitively. */
+function closure(roots: Iterable<JsonSchema>, components: Partial<Record<string, JsonSchema>>): Set<string> {
+    const reached = new Set<string>();
+    const queue = [...refsIn([...roots], new Set())];
+    while (queue.length > 0) {
+        const id = queue.pop() as string;
+        if (reached.has(id)) continue;
+        reached.add(id);
+        queue.push(...refsIn(components[id], new Set()));
+    }
+    return reached;
+}
+
+// ── the document ────────────────────────────────────────────────────────────
+
+const LOCATIONS = [['params', 'path'], ['query', 'query'], ['headers', 'header']] as const;
+
+/**
+ * One complete document from `options`. Pure: each call converts its own
+ * routes in registries of its own, so one process may build any number of
+ * documents (api-time's, discord-bot's, pmd-world's), each holding only the
+ * components its routes reach. Component ids are zod's global registry's,
+ * though, and so unique per process across every document loaded (README.md).
+ * A refusal names the document by its `info.title`.
+ */
+export function buildOpenApiDocument(options: DocumentOptions): OpenApiDocument {
+    try {
+        return build(options);
+    } catch (error) {
+        if (error instanceof Error && error.message.startsWith(ERROR_PREFIX)) {
+            error.message = `http document ${JSON.stringify(options.info.title)}: ${error.message.slice(ERROR_PREFIX.length)}`;
+        }
+        throw error;
+    }
+}
+
+function build(options: DocumentOptions): OpenApiDocument {
+    const { routes } = options;
+    validate(options);
+
+    const inputRoots: z.ZodType[] = [];
+    const outputRoots: z.ZodType[] = [];
+    for (const route of routes) {
+        for (const [slot] of LOCATIONS) {
+            const object = route[slot];
+            if (object === undefined) continue;
+            inputRoots.push(object);
+            outputRoots.push(object);
+        }
+        const body = routeBody(route);
+        if (body !== undefined) inputRoots.push(body.schema);
+        for (const response of Object.values(route.responses)) if (response?.body !== undefined) outputRoots.push(response.body);
+    }
+    const input = convert(inputRoots, 'input');
+    const output = convert(outputRoots, 'output');
+
+    const paths: OpenApiDocument['paths'] = {};
+    const inputSide: JsonSchema[] = [];
+    const outputSide: JsonSchema[] = [];
+    for (const route of routes) {
+        const parameters: OpenApiParameter[] = [];
+        for (const [slot, location] of LOCATIONS) {
+            const object = route[slot];
+            if (object === undefined) continue;
+            const decoded = output.root.get(object) as JsonSchema;
+            const accepted = input.root.get(object) as JsonSchema;
+            const required = new Set((accepted['required'] as string[] | undefined) ?? []);
+            for (const [name, property] of Object.entries((decoded['properties'] ?? {}) as Record<string, JsonSchema>)) {
+                const { description, deprecated, ...schema } = property;
+                if (location === 'path' && !required.has(name)) throw new Error(`${ERROR_PREFIX}${route.operationId}: path parameter ${name} must be required`);
+                outputSide.push(schema);
+                parameters.push({
+                    name,
+                    in: location,
+                    required: location === 'path' || required.has(name),
+                    ...(typeof description === 'string' ? { description } : {}),
+                    ...(deprecated === true ? { deprecated } : {}),
+                    schema,
+                });
+            }
+        }
+
+        const body = routeBody(route);
+        let requestBody: OpenApiOperation['requestBody'];
+        if (body !== undefined) {
+            const schema = input.root.get(body.schema) as JsonSchema;
+            inputSide.push(schema);
+            requestBody = {
+                ...(body.description !== undefined ? { description: body.description } : {}),
+                required: body.required ?? !body.schema.safeParse(undefined).success,
+                content: { [body.contentType ?? 'application/json']: { schema } },
+            };
+        }
+        const operation: OpenApiOperation = {
+            summary: route.summary,
+            ...(route.description !== undefined ? { description: route.description } : {}),
+            operationId: route.operationId,
+            tags: [...route.tags],
+            ...(route.security !== undefined ? { security: route.security.map(requirement => ({ ...requirement })) } : {}),
+            ...(route.deprecated === true ? { deprecated: true } : {}),
+            ...(parameters.length > 0 ? { parameters } : {}),
+            ...(requestBody !== undefined ? { requestBody } : {}),
+            responses: {},
+        };
+        for (const [status, response] of Object.entries(route.responses)) {
+            if (response === undefined) continue;
+            if (response.body === undefined) {
+                operation.responses[status] = { description: response.description };
+                continue;
+            }
+            const schema = output.root.get(response.body) as JsonSchema;
+            outputSide.push(schema);
+            operation.responses[status] = {
+                description: response.description,
+                content: { [response.contentType ?? 'application/json']: { schema } },
+            };
+        }
+        (paths[route.path] ??= {})[route.method] = operation;
+    }
+
+    const inputIds = closure(inputSide, input.components);
+    const outputIds = closure(outputSide, output.components);
+    const schemas: Partial<Record<string, JsonSchema>> = {};
+    for (const id of [...new Set([...inputIds, ...outputIds])].sort()) {
+        const fromInput = inputIds.has(id) ? input.components[id] : undefined;
+        const fromOutput = outputIds.has(id) ? output.components[id] : undefined;
+        if (fromInput !== undefined && fromOutput !== undefined && JSON.stringify(sortKeys(fromInput)) !== JSON.stringify(sortKeys(fromOutput))) {
+            throw new Error(`${ERROR_PREFIX}component ${id} converts differently as a request and as a response; give each side its own id`);
+        }
+        schemas[id] = (fromOutput ?? fromInput) as JsonSchema;
+    }
+
+    return {
+        openapi: '3.1.0',
+        info: options.info,
+        servers: [...options.servers],
+        tags: [...options.tags],
+        paths,
+        components: { schemas, securitySchemes: { ...options.securitySchemes } },
+        security: options.security.map(requirement => ({ ...requirement })),
+    };
+}
+
+function sortKeys(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(sortKeys);
+    if (typeof value !== 'object' || value === null) return value;
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, sortKeys((value as JsonSchema)[key])]));
+}
+
+function validate({ routes, tags, securitySchemes, security }: DocumentOptions): void {
+    const fail = (message: string): never => { throw new Error(`${ERROR_PREFIX}${message}`); };
+    const declaredTags = new Set(tags.map(tag => tag.name));
+    const schemeNames = new Set(Object.keys(securitySchemes));
+    const checkSecurity = (where: string, requirements: readonly SecurityRequirement[]) => {
+        for (const requirement of requirements) for (const name of Object.keys(requirement)) {
+            if (!schemeNames.has(name)) fail(`${where} names security scheme ${name}, which the document does not declare`);
+        }
+    };
+    checkSecurity('the global security', security);
+    const operationIds = new Set<string>();
+    const operations = new Set<string>();
+    for (const route of routes) {
+        if (operationIds.has(route.operationId)) fail(`operationId ${route.operationId} is declared twice`);
+        operationIds.add(route.operationId);
+        const key = `${route.method.toUpperCase()} ${route.path}`;
+        if (operations.has(key)) fail(`${key} is declared twice`);
+        operations.add(key);
+        for (const tag of route.tags) if (!declaredTags.has(tag)) fail(`${route.operationId} has tag ${tag}, which the document does not declare`);
+        if (route.security !== undefined) checkSecurity(route.operationId, route.security);
+        const templated = [...route.path.matchAll(/\{([^}]+)\}/g)].map(match => match[1] as string).sort();
+        const declared = Object.keys(route.params?.shape ?? {}).sort();
+        if (templated.join() !== declared.join()) fail(`${route.operationId}: path ${route.path} has {${templated.join('}, {')}} but params declares ${declared.join(', ') || 'none'}`);
+        if (Object.keys(route.responses).length === 0) fail(`${route.operationId} declares no response`);
+    }
+}

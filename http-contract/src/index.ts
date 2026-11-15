@@ -1,0 +1,37 @@
+/**
+ * @singularity/http-contract: HTTP routes as zod schemas, and the OpenAPI 3.1
+ * document built from them. zod-only (a peer) and nothing else, so any
+ * contract library can describe its service's routes with it: libs/contracts
+ * for api-time, and in time discord-bot's and pmd-world's (README.md).
+ */
+export {
+    defineRoute,
+    requirementsOf,
+    routeBody,
+    type HttpMethod,
+    type MediaType,
+    type ParameterObject,
+    type RouteBody,
+    type RouteDefinition,
+    type RouteInput,
+    type RouteResponse,
+    type RouteResult,
+    type SecurityRequirement,
+    type StatusCode,
+    type SuccessStatus,
+} from './route';
+export {
+    buildOpenApiDocument,
+    componentUri,
+    type DocumentOptions,
+    type JsonSchema,
+    type OpenApiDocument,
+    type OpenApiInfo,
+    type OpenApiOperation,
+    type OpenApiParameter,
+    type OpenApiServer,
+    type OpenApiTag,
+    type SecuritySchemeObject,
+} from './document';
+export { boolParam, intParam } from './params';
+export { doc } from './text';

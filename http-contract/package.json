@@ -1,0 +1,31 @@
+{
+    "name": "@singularity/http-contract",
+    "version": "0.0.1",
+    "private": true,
+    "description": "HTTP route definitions as zod schemas, and the OpenAPI 3.1 document builder that reads them (libs/contracts/docs/zod-source-of-truth.md)",
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        }
+    },
+    "scripts": {
+        "lint": "eslint .",
+        "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.spec.json",
+        "test": "pnpm run build && tsc -p tsconfig.spec.json && node --test .test-dist/test/*.spec.js",
+        "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && node ../../scripts/library-build-receipt.mjs build --package @singularity/http-contract -- tsc -p tsconfig.json",
+        "clean": "rm -rf dist .test-dist"
+    },
+    "peerDependencies": {
+        "zod": "catalog:"
+    },
+    "devDependencies": {
+        "@types/node": "^22.0.0",
+        "eslint": "^9.8.0",
+        "typescript": "^5.9.3",
+        "typescript-eslint": "8.47.0"
+    },
+    "sideEffects": false
+}

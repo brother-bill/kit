@@ -1,7 +1,7 @@
 /**
  * The route-definition format: one HTTP operation, described by zod schemas,
  * from which the OpenAPI document is built (`buildOpenApiDocument`) and to
- * which a server is held (docs/zod-source-of-truth.md, item 5).
+ * which a server is held (libs/contracts/docs/zod-source-of-truth.md, item 5).
  *
  * A definition carries everything the document needs and nothing the
  * document has to infer from TypeScript:
@@ -77,6 +77,20 @@ export interface RouteDefinition {
  */
 export function defineRoute<const R extends RouteDefinition>(route: R): R {
     return route;
+}
+
+/**
+ * A `requires(...)` for one document's security schemes: each name is checked
+ * against the schemes' keys when it compiles, and `buildOpenApiDocument`
+ * checks it again against the document it builds.
+ *
+ *     export const requires = requirementsOf(securitySchemes);
+ *     defineRoute({ ..., security: requires('cookieAuth') });
+ */
+export function requirementsOf<const S extends Readonly<Record<string, unknown>>>(
+    _schemes: S,
+): (...schemes: readonly (keyof S & string)[]) => SecurityRequirement[] {
+    return (...schemes) => schemes.map(scheme => ({ [scheme]: [] }));
 }
 
 /** The body slot in its long form. */

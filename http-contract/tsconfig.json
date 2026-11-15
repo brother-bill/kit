@@ -1,0 +1,27 @@
+{
+    "compilerOptions": {
+        "target": "ES2022",
+        "module": "commonjs",
+        "moduleResolution": "node",
+        "lib": ["ES2022"],
+        // No ambient @types: src/ needs none (libs/contracts/tsconfig.json says why).
+        "types": [],
+        "declaration": true,
+        "declarationMap": true,
+        "sourceMap": true,
+        "rootDir": "src",
+        "outDir": "dist",
+        "strict": true,
+        "esModuleInterop": true,
+        "skipLibCheck": true,
+        "forceConsistentCasingInFileNames": true,
+        "baseUrl": ".",
+        // The one zod (pnpm-workspace.yaml: public-hoisted, a singleton), as
+        // libs/contracts resolves it: component ids live in its global registry.
+        "paths": {
+            "zod": ["../../node_modules/zod"]
+        }
+    },
+    "include": ["src/**/*.ts"],
+    "exclude": ["node_modules", "dist", ".test-dist", "src/**/*.spec.ts"]
+}
