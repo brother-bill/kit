@@ -148,7 +148,7 @@ which pins every in-tree Angular package (not the submodules) to
 `createAngularConfig` with its promise, `no-explicit-any` and strict a11y
 rules on (audit LIB-41). Pre-push runs them when this folder, either shared
 config or the allowlist script changes; `verify.yml` runs the script on every
-push to `main` once `deploy/github/verify-eslint-plugin.patch` is applied.
+push to `main` (installed 2026-11-15).
 
 ## Adding New Rules
 
