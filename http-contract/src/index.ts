@@ -26,12 +26,14 @@ export {
     type DocumentOptions,
     type JsonSchema,
     type OpenApiDocument,
+    type OpenApiHeader,
     type OpenApiInfo,
     type OpenApiOperation,
     type OpenApiParameter,
+    type OpenApiResponse,
     type OpenApiServer,
     type OpenApiTag,
     type SecuritySchemeObject,
 } from './document';
-export { boolParam, intParam } from './params';
+export { boolParam, intParam, numParam } from './params';
 export { doc } from './text';

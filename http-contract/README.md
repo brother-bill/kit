@@ -12,7 +12,7 @@ generated clients). Compiled CommonJS and declarations live in `dist/`.
 |---|---|
 | `defineRoute`, `RouteDefinition`, `RouteInput`, `RouteResult` | One operation as zod schemas, and the types a handler or a client reads off it. |
 | `requirementsOf(schemes)` | A document's `requires('cookieAuth')`, checked against its schemes' names when it compiles. |
-| `intParam()`, `boolParam()` | The strict parameter codecs: `/^-?\d+$/` to a safe integer, and exactly `true`/`false`. |
+| `intParam(decoded?)`, `numParam(decoded?)`, `boolParam()` | The strict parameter codecs: `/^-?\d+$/` to a safe integer, a plain decimal to a number (each with its bounds, `intParam(z.int().min(1))`), and exactly `true`/`false`. |
 | `buildOpenApiDocument(options)` | A complete OpenAPI 3.1 document from routes (`z.toJSONSchema`, registry form, with the corrections in `override`). |
 | `doc```, `componentUri` | A description written like a YAML `\|` block; `#/components/schemas/<id>`. |
 
@@ -50,6 +50,24 @@ The format and the builder's rules (what is a component, how parameters,
 defaults, nullables, records and unions are spelled, what the build refuses)
 are the decision record's "The route format" and "The document builder"; the
 tests in `test/` hold each of them.
+
+Added for the converted YAML (`libs/contracts/scripts/yaml-to-zod`), each
+tested in `test/conversion.spec.ts`:
+
+- A response's `headers` (a zod object, one property per header) and
+  `alternatives` (the same response in other media types, `text/plain`
+  beside JSON).
+- `components`: schemas the document carries whether or not a route reaches
+  them (a document's declared `components.schemas`).
+- `defaultedProperties: 'optional'`: a property with a default is optional on
+  both sides, as OpenAPI's `default` means it, so a component a request and a
+  response share converts one way. The default, `'required'`, keeps the
+  spike's rule (two ids).
+- Corrections: a numeric literal is an integer `enum` (of one value too); a
+  loose object is `additionalProperties: true`; a nullable inline object is
+  `type: [object, 'null']`; a format beside an author's `.regex()` keeps
+  `format` and that `pattern`; and what zod restates beside a `$ref` after a
+  correction is dropped.
 
 ## More than one document
 

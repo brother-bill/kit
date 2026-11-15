@@ -11,8 +11,9 @@
  * - `params`, `query`, `headers`: zod objects, one property per parameter.
  *   A parameter's description is its schema's `.meta({ description })`.
  * - `body`: the JSON request body (or `{ schema, contentType, required }`).
- * - `responses`, keyed by status code, each with its own description and an
- *   optional body schema and media type (`text/event-stream` for SSE).
+ * - `responses`, keyed by status code, each with its own description, an
+ *   optional body schema and media type (`text/event-stream` for SSE), other
+ *   media types of the same response, and response headers.
  *
  * A component is a schema with `.meta({ id })`; its descriptions and examples
  * are `.meta` too. Nothing here is zod-specific beyond the schema slots, so a
@@ -45,6 +46,18 @@ export interface RouteResponse<S extends z.ZodType = z.ZodType> {
     readonly body?: S;
     /** Defaults to `application/json`. */
     readonly contentType?: MediaType;
+    /**
+     * The same response in other media types, chosen by `Accept` (a dotenv
+     * `text/plain` beside the JSON): media type to its schema. `body` stays
+     * the response a handler returns and `RouteResult` types.
+     */
+    readonly alternatives?: Readonly<Record<MediaType, z.ZodType>>;
+    /**
+     * Response headers, one property per header (`Retry-After`), each
+     * described by its schema's `.meta({ description })`. A header is
+     * `required` in the document only when its property is.
+     */
+    readonly headers?: ParameterObject;
 }
 
 export type StatusCode = `${1 | 2 | 3 | 4 | 5}${number}` | 'default';

@@ -45,6 +45,22 @@ export interface DocumentOptions {
     /** The document's global security, applying to any route that sets none. */
     readonly security: readonly SecurityRequirement[];
     readonly routes: readonly RouteDefinition[];
+    /**
+     * Components the document carries whether or not a route reaches them
+     * (a document's declared `components.schemas`, which clients generate
+     * models for). Each must have `.meta({ id })`. One no route reaches
+     * converts as a response does.
+     */
+    readonly components?: readonly z.ZodType[];
+    /**
+     * How a property with a `.default()` is described in a response.
+     * `'required'` (the default): as zod's output side has it, always present,
+     * so a component with one reached from a request and a response converts
+     * two ways and needs two ids. `'optional'`: as OpenAPI's `default` means
+     * it, optional with its default on both sides, so the component is one.
+     * The converted YAML uses `'optional'`, which is how the YAML spells it.
+     */
+    readonly defaultedProperties?: 'required' | 'optional';
 }
 
 export interface OpenApiParameter {
@@ -55,6 +71,17 @@ export interface OpenApiParameter {
     deprecated?: boolean;
     schema: JsonSchema;
 }
+export interface OpenApiHeader {
+    description?: string;
+    required?: true;
+    deprecated?: boolean;
+    schema: JsonSchema;
+}
+export interface OpenApiResponse {
+    description: string;
+    headers?: Record<string, OpenApiHeader>;
+    content?: Partial<Record<string, { schema: JsonSchema }>>;
+}
 export interface OpenApiOperation {
     summary: string;
     description?: string;
@@ -64,7 +91,7 @@ export interface OpenApiOperation {
     deprecated?: boolean;
     parameters?: OpenApiParameter[];
     requestBody?: { description?: string; required: boolean; content: Partial<Record<string, { schema: JsonSchema }>> };
-    responses: Partial<Record<string, { description: string; content?: Partial<Record<string, { schema: JsonSchema }>> }>>;
+    responses: Partial<Record<string, OpenApiResponse>>;
 }
 export interface OpenApiDocument {
     openapi: '3.1.0';
@@ -81,10 +108,13 @@ const SLOT = '~slot-';
 const ERROR_PREFIX = 'http document: ';
 const SHARED = '__shared';
 type Io = 'input' | 'output';
+interface Side { readonly io: Io; readonly defaultedProperties: 'required' | 'optional' }
 
 // ── corrections ─────────────────────────────────────────────────────────────
 
 const COMPOSITE = ['$ref', 'enum', 'const', 'anyOf', 'oneOf', 'allOf'] as const;
+/** zod's string format names, as JSON Schema's `format`. */
+const JSON_FORMATS: Partial<Record<string, string>> = { datetime: 'date-time', url: 'uri', guid: 'uuid' };
 
 interface ZodInternals {
     _zod: {
@@ -94,6 +124,8 @@ interface ZodInternals {
             format?: string;
             pattern?: RegExp;
             innerType?: ZodInternals;
+            values?: readonly unknown[];
+            shape?: Readonly<Partial<Record<string, ZodInternals>>>;
         };
     };
 }
@@ -106,52 +138,119 @@ const isNullBranch = (branch: unknown): boolean =>
  * rule is idempotent, so a parent may re-apply it to a child it absorbs.
  *
  * 1. A string format zod knows (`z.iso.datetime()`, `z.email()`…) is its
- *    `format`; zod's implementation regex is not copied in as `pattern`.
+ *    `format`; zod's implementation regex is not copied in as `pattern`,
+ *    and a `.regex()` of the author's beside it is the `pattern`.
  * 2. `z.record(z.string(), V)` is `additionalProperties: V` with no
  *    `propertyNames` (every JSON key is a string); `V = z.unknown()` is
  *    `additionalProperties: true`.
- * 3. A nullable primitive or array is `type: [T, 'null']` beside its own
- *    keywords (`maxLength`, `pattern`, `format`, `description`), not an
- *    `anyOf`. Anything else nullable (a `$ref`, an enum) is
- *    `oneOf: [X, { type: 'null' }]`, the spec's spelling.
+ * 3. A nullable primitive, array or inline object (or record) is
+ *    `type: [T, 'null']` beside its own keywords (`maxLength`, `pattern`,
+ *    `format`, `properties`, `description`), not an `anyOf`. Anything else
+ *    nullable (a `$ref`, an enum) is `oneOf: [X, { type: 'null' }]`, the
+ *    spec's spelling.
+ * 2b. Any other object open to unknown keys (`z.looseObject`) is
+ *    `additionalProperties: true`, not zod's `{}`.
  * 4. `z.discriminatedUnion` is a plain `oneOf`, with no `discriminator`.
  *    Each branch already pins the property to its own value, which is all a
  *    validator or generator needs; given a `discriminator`, the Rust
  *    generator emits an internally tagged enum whose branches still require
  *    the tag, so every value fails to deserialize. typescript-angular emits
  *    the same union either way.
+ * 5. A numeric `z.literal` is an `enum`, even of one value, and `integer`
+ *    when every value is one: `type: integer, enum: [409]`, as the YAML
+ *    spells it, so the clients' enums do not change (zod writes
+ *    `type: number, const: 409`). A boolean literal keeps `const`
+ *    (`MinecraftSupportCapabilities`).
+ * 6. With `defaultedProperties: 'optional'`, a response object does not
+ *    list a property that has a default in `required`, as a request's does
+ *    not (zod's output side always lists it).
  */
 // Not corrected, on purpose: `.int()` keeps the `minimum`/`maximum` zod
 // writes (±(2^53−1), the range it accepts). typescript-angular ignores them;
 // the Rust generator, with `bestFitInt`, reads them as `i64` where a bare
 // `integer` would be `i32`. A `format: int64` would say the same but changes
 // the Angular services' `encodeParam` arguments.
-function correct(zodSchema: unknown, json: JsonSchema): void {
+function correct(zodSchema: unknown, json: JsonSchema, side: Side): void {
     const zod = internals(zodSchema);
     const def = zod.def;
+    if ('$ref' in json) return dropRestatements(def, json, side);
 
-    if (def.check === 'string_format' && typeof json['format'] === 'string' && def.pattern !== undefined
-        && json['pattern'] === def.pattern.source) {
-        delete json['pattern'];
+    if (side.io === 'output' && side.defaultedProperties === 'optional' && def.type === 'object' && Array.isArray(json['required'])) {
+        const shape = def.shape ?? {};
+        const required = (json['required'] as string[]).filter(name => (shape[name] === undefined || internals(shape[name]).def.type !== 'default'));
+        if (required.length > 0) json['required'] = required;
+        else delete json['required'];
+    }
+
+    if (def.check === 'string_format') {
+        const own = def.pattern?.source;
+        if (own !== undefined && json['pattern'] === own) delete json['pattern'];
+        // With a pattern of its own beside the format's, zod moves both into
+        // `allOf` and drops `format`: keep the author's, restore the format.
+        if (Array.isArray(json['allOf'])) {
+            const isPattern = (branch: unknown): branch is { pattern: string } =>
+                typeof branch === 'object' && branch !== null && Object.keys(branch).length === 1 && typeof (branch as JsonSchema)['pattern'] === 'string';
+            const rest = (json['allOf'] as unknown[]).filter(branch => !(isPattern(branch) && branch.pattern === own));
+            const [only] = rest;
+            if (rest.length === 1 && isPattern(only) && !('pattern' in json)) {
+                json['pattern'] = only.pattern;
+                delete json['allOf'];
+            } else if (rest.length === 0) {
+                delete json['allOf'];
+            } else {
+                json['allOf'] = rest;
+            }
+        }
+        if (json['format'] === undefined && def.format !== undefined) json['format'] = JSON_FORMATS[def.format] ?? def.format;
     }
 
     if (def.type === 'record') {
         const names = json['propertyNames'] as JsonSchema | undefined;
         if (names !== undefined && Object.keys(names).length === 1 && names['type'] === 'string') delete json['propertyNames'];
+    }
+    if (def.type === 'record' || def.type === 'object') {
         const values = json['additionalProperties'];
         if (typeof values === 'object' && values !== null && Object.keys(values).length === 0) json['additionalProperties'] = true;
     }
 
+    if (def.type === 'literal' && def.values !== undefined && def.values.length > 0 && def.values.every(v => typeof v === 'number')) {
+        if ('const' in json) {
+            json['enum'] = [json['const']];
+            delete json['const'];
+        }
+        if (def.values.every(v => Number.isInteger(v))) json['type'] = 'integer';
+    }
+
     if (def.type === 'nullable' && Array.isArray(json['anyOf']) && json['anyOf'].length === 2 && isNullBranch(json['anyOf'][1])) {
         const inner = json['anyOf'][0] as JsonSchema;
-        if (def.innerType !== undefined && !('$ref' in inner)) correct(def.innerType, inner);
+        if (def.innerType !== undefined && !('$ref' in inner)) correct(def.innerType, inner, side);
         const type = inner['type'];
         delete json['anyOf'];
-        if (typeof type === 'string' && type !== 'object' && COMPOSITE.every(key => !(key in inner))) {
+        if (typeof type === 'string' && COMPOSITE.every(key => !(key in inner))) {
             Object.assign(json, { ...inner, ...json, type: [type, 'null'] });
         } else {
             json['oneOf'] = [inner, { type: 'null' }];
         }
+    }
+}
+
+/**
+ * A component with metadata of its own (`Goal.meta({ description })`) is a
+ * clone, written as a `$ref` plus the keys where the clone's JSON differs
+ * from the component's. zod compares the clone's uncorrected JSON with the
+ * corrected component, so every key a correction changed reappears beside
+ * the reference, restating the component wrongly. Those restatements, and
+ * only those, are dropped; the reference's own annotations stay.
+ */
+function dropRestatements(def: ZodInternals['_zod']['def'], json: JsonSchema, side: Side): void {
+    if (def.type === 'literal' && json['type'] === 'number') delete json['type'];
+    if (def.check === 'string_format' && def.pattern !== undefined && json['pattern'] === def.pattern.source) delete json['pattern'];
+    if (def.type === 'record' || def.type === 'object') {
+        const values = json['additionalProperties'];
+        if (typeof values === 'object' && values !== null && Object.keys(values).length === 0) delete json['additionalProperties'];
+        const names = json['propertyNames'] as JsonSchema | undefined;
+        if (def.type === 'record' && names !== undefined && Object.keys(names).length === 1 && names['type'] === 'string') delete json['propertyNames'];
+        if (def.type === 'object' && side.io === 'output' && side.defaultedProperties === 'optional') delete json['required'];
     }
 }
 
@@ -175,7 +274,8 @@ const duplicateId = (id: string): Error =>
  * rethrown as this builder's. An id the local registry already holds coming
  * back under `__shared` is the same clash, refused rather than looped on.
  */
-function convert(roots: readonly z.ZodType[], io: Io): Conversion {
+function convert(roots: readonly z.ZodType[], side: Side): Conversion {
+    const { io } = side;
     const registry = z.registry<{ id: string }>();
     const slotOf = new Map<z.ZodType, string>();
     for (const root of roots) {
@@ -195,7 +295,7 @@ function convert(roots: readonly z.ZodType[], io: Io): Conversion {
                 unrepresentable: 'throw',
                 cycles: 'ref',
                 reused: 'inline',
-                override: ({ zodSchema, jsonSchema }) => correct(zodSchema, jsonSchema as JsonSchema),
+                override: ({ zodSchema, jsonSchema }) => correct(zodSchema, jsonSchema as JsonSchema, side),
             }) as { schemas: Partial<Record<string, JsonSchema>> });
         } catch (error) {
             // zod's own refusal of two reached schemas sharing an id, said as ours.
@@ -304,10 +404,21 @@ function build(options: DocumentOptions): OpenApiDocument {
         }
         const body = routeBody(route);
         if (body !== undefined) inputRoots.push(body.schema);
-        for (const response of Object.values(route.responses)) if (response?.body !== undefined) outputRoots.push(response.body);
+        for (const response of Object.values(route.responses)) {
+            if (response === undefined) continue;
+            if (response.body !== undefined) outputRoots.push(response.body);
+            outputRoots.push(...Object.values(response.alternatives ?? {}));
+            if (response.headers !== undefined) outputRoots.push(response.headers);
+        }
     }
-    const input = convert(inputRoots, 'input');
-    const output = convert(outputRoots, 'output');
+    const declared = options.components ?? [];
+    for (const schema of declared) {
+        if (componentId(schema) === undefined) throw new Error(`${ERROR_PREFIX}a declared component has no \`.meta({ id })\``);
+        outputRoots.push(schema);
+    }
+    const defaultedProperties = options.defaultedProperties ?? 'required';
+    const input = convert(inputRoots, { io: 'input', defaultedProperties });
+    const output = convert(outputRoots, { io: 'output', defaultedProperties });
 
     const paths: OpenApiDocument['paths'] = {};
     const inputSide: JsonSchema[] = [];
@@ -359,30 +470,51 @@ function build(options: DocumentOptions): OpenApiDocument {
         };
         for (const [status, response] of Object.entries(route.responses)) {
             if (response === undefined) continue;
-            if (response.body === undefined) {
-                operation.responses[status] = { description: response.description };
-                continue;
+            const emitted: OpenApiResponse = { description: response.description };
+            if (response.headers !== undefined) {
+                const headers = output.root.get(response.headers) as JsonSchema;
+                const required = new Set((headers['required'] as string[] | undefined) ?? []);
+                emitted.headers = {};
+                for (const [name, property] of Object.entries((headers['properties'] ?? {}) as Record<string, JsonSchema>)) {
+                    const { description, deprecated, ...schema } = property;
+                    outputSide.push(schema);
+                    emitted.headers[name] = {
+                        ...(typeof description === 'string' ? { description } : {}),
+                        ...(required.has(name) ? { required: true as const } : {}),
+                        ...(deprecated === true ? { deprecated } : {}),
+                        schema,
+                    };
+                }
             }
-            const schema = output.root.get(response.body) as JsonSchema;
-            outputSide.push(schema);
-            operation.responses[status] = {
-                description: response.description,
-                content: { [response.contentType ?? 'application/json']: { schema } },
-            };
+            if (response.body !== undefined) {
+                const content: NonNullable<OpenApiResponse['content']> = {};
+                for (const [type, body] of [[response.contentType ?? 'application/json', response.body] as const, ...Object.entries(response.alternatives ?? {})]) {
+                    if (type in content) throw new Error(`${ERROR_PREFIX}${route.operationId}: response ${status} declares ${type} twice`);
+                    const schema = output.root.get(body) as JsonSchema;
+                    outputSide.push(schema);
+                    content[type] = { schema };
+                }
+                emitted.content = content;
+            } else if (response.alternatives !== undefined) {
+                throw new Error(`${ERROR_PREFIX}${route.operationId}: response ${status} has alternatives but no body`);
+            }
+            operation.responses[status] = emitted;
         }
         (paths[route.path] ??= {})[route.method] = operation;
     }
 
     const inputIds = closure(inputSide, input.components);
     const outputIds = closure(outputSide, output.components);
+    // A declared component no route reaches (nor anything it reaches) takes its response form.
+    const declaredIds = closure(declared.map(schema => output.root.get(schema) as JsonSchema), output.components);
     const schemas: Partial<Record<string, JsonSchema>> = {};
-    for (const id of [...new Set([...inputIds, ...outputIds])].sort()) {
+    for (const id of [...new Set([...inputIds, ...outputIds, ...declaredIds])].sort()) {
         const fromInput = inputIds.has(id) ? input.components[id] : undefined;
         const fromOutput = outputIds.has(id) ? output.components[id] : undefined;
         if (fromInput !== undefined && fromOutput !== undefined && JSON.stringify(sortKeys(fromInput)) !== JSON.stringify(sortKeys(fromOutput))) {
             throw new Error(`${ERROR_PREFIX}component ${id} converts differently as a request and as a response; give each side its own id`);
         }
-        schemas[id] = (fromOutput ?? fromInput) as JsonSchema;
+        schemas[id] = (fromOutput ?? fromInput ?? output.components[id]) as JsonSchema;
     }
 
     return {
