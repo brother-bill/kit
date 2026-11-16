@@ -14,6 +14,7 @@
  * - `responses`, keyed by status code, each with its own description, an
  *   optional body schema and media type (`text/event-stream` for SSE), other
  *   media types of the same response, and response headers.
+ * - `extensions`: `x-` keys written onto the operation verbatim.
  *
  * A component is a schema with `.meta({ id })`; its descriptions and examples
  * are `.meta` too. Nothing here is zod-specific beyond the schema slots, so a
@@ -81,7 +82,16 @@ export interface RouteDefinition {
     readonly headers?: ParameterObject;
     readonly body?: z.ZodType | RouteBody;
     readonly responses: Readonly<Partial<Record<StatusCode, RouteResponse>>>;
+    /**
+     * Specification extensions written onto the operation as they are
+     * (`x-test-vectors`: a signing protocol's machine-readable vectors). Each
+     * key starts `x-`; the value is plain JSON data.
+     */
+    readonly extensions?: Readonly<Record<ExtensionKey, unknown>>;
 }
+
+/** An OpenAPI specification extension's key. */
+export type ExtensionKey = `x-${string}`;
 
 /**
  * Declares a route. The identity function, typed with `const` so the schemas

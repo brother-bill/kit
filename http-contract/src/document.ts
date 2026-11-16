@@ -21,7 +21,7 @@
  * refuses a route naming a tag or scheme the document does not declare.
  */
 import { z } from 'zod';
-import { routeBody, type HttpMethod, type RouteDefinition, type SecurityRequirement } from './route';
+import { routeBody, type ExtensionKey, type HttpMethod, type RouteDefinition, type SecurityRequirement } from './route';
 
 export type JsonSchema = Record<string, unknown>;
 
@@ -33,9 +33,12 @@ export interface OpenApiInfo {
 }
 export interface OpenApiServer { readonly url: string; readonly description?: string }
 export interface OpenApiTag { readonly name: string; readonly description?: string }
-export type SecuritySchemeObject =
+/** Specification extensions (`x-test-vectors`), written as they are. */
+export type Extensions = Readonly<Record<ExtensionKey, unknown>>;
+export type SecuritySchemeObject = (
     | { readonly type: 'apiKey'; readonly in: 'header' | 'query' | 'cookie'; readonly name: string; readonly description?: string }
-    | { readonly type: 'http'; readonly scheme: string; readonly bearerFormat?: string; readonly description?: string };
+    | { readonly type: 'http'; readonly scheme: string; readonly bearerFormat?: string; readonly description?: string }
+) & Extensions;
 
 export interface DocumentOptions {
     readonly info: OpenApiInfo;
@@ -101,6 +104,7 @@ export interface OpenApiOperation {
     parameters?: OpenApiParameter[];
     requestBody?: { description?: string; required: boolean; content: Partial<Record<string, { schema: JsonSchema }>> };
     responses: Partial<Record<string, OpenApiResponse>>;
+    [extension: ExtensionKey]: unknown;
 }
 export interface OpenApiDocument {
     openapi: '3.1.0';
@@ -534,6 +538,7 @@ function build(options: DocumentOptions): OpenApiDocument {
             ...(parameters.length > 0 ? { parameters } : {}),
             ...(requestBody !== undefined ? { requestBody } : {}),
             responses: {},
+            ...route.extensions,
         };
         for (const [status, response] of Object.entries(route.responses)) {
             if (response === undefined) continue;
@@ -601,6 +606,8 @@ function sortKeys(value: unknown): unknown {
     return Object.fromEntries(Object.keys(value).sort().map(key => [key, sortKeys((value as JsonSchema)[key])]));
 }
 
+const KNOWN_SCHEME_KEYS = new Set(['type', 'in', 'name', 'description', 'scheme', 'bearerFormat']);
+
 function validate({ routes, tags, securitySchemes, security }: DocumentOptions): void {
     const fail = (message: string): never => { throw new Error(`${ERROR_PREFIX}${message}`); };
     const declaredTags = new Set(tags.map(tag => tag.name));
@@ -625,5 +632,11 @@ function validate({ routes, tags, securitySchemes, security }: DocumentOptions):
         const declared = Object.keys(route.params?.shape ?? {}).sort();
         if (templated.join() !== declared.join()) fail(`${route.operationId}: path ${route.path} has {${templated.join('}, {')}} but params declares ${declared.join(', ') || 'none'}`);
         if (Object.keys(route.responses).length === 0) fail(`${route.operationId} declares no response`);
+        for (const key of Object.keys(route.extensions ?? {})) if (!key.startsWith('x-')) fail(`${route.operationId}: extension ${key} does not start with x-`);
+    }
+    for (const [name, scheme] of Object.entries(securitySchemes)) {
+        for (const key of Object.keys(scheme)) {
+            if (!KNOWN_SCHEME_KEYS.has(key) && !key.startsWith('x-')) fail(`security scheme ${name}: ${key} is neither a field nor an x- extension`);
+        }
     }
 }

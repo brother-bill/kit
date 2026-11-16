@@ -39,6 +39,15 @@ void describe('the document', () => {
         assert.deepEqual(operation.security, [{ cookieAuth: [] }]);
     });
 
+    void test('writes a route\'s x- extensions onto its operation, and a scheme\'s onto the scheme', () => {
+        const vectors = [{ name: 'v', inputs: { body: '{}' }, expected: { signature: 'ab' } }];
+        const schemes = { ...securitySchemes, signed: { type: 'apiKey', in: 'header', name: 'X-Sig', 'x-test-vectors': vectors } } as const;
+        const built = build([route({ extensions: { 'x-test-vectors': vectors } })], { securitySchemes: schemes });
+        assert.deepEqual(built.paths['/x']?.get?.['x-test-vectors'], vectors);
+        assert.deepEqual(built.components.securitySchemes['signed']['x-test-vectors'], vectors);
+        assert.equal(build([route({})]).paths['/x']?.get?.['x-test-vectors'], undefined);
+    });
+
     void test('may declare no security at all', () => {
         const built = build([route({ security: [] })], { securitySchemes: {}, security: [] });
         assert.deepEqual(built.components.securitySchemes, {});
@@ -55,6 +64,14 @@ void describe('refusals', () => {
         assert.throws(() => build([route({ path: '/x/{id}' })]), /params declares none/);
         assert.throws(() => build([route({ path: '/x/{id}', params: z.object({ other: z.string() }) })]), /\{id\} but params declares other/);
         assert.throws(() => build([route({ path: '/x/{id}', params: z.object({ id: z.string().optional() }) })]), /path parameter id must be required/);
+    });
+
+    void test('an extension key that does not start with x-, on a route or a scheme', () => {
+        assert.throws(() => build([route({ extensions: { responses: {} } })]), /extension responses does not start with x-/);
+        assert.throws(
+            () => build([route({})], { securitySchemes: { ...securitySchemes, odd: { type: 'http', scheme: 'bearer', vectors: [] } as never } }),
+            /security scheme odd: vectors is neither a field nor an x- extension/,
+        );
     });
 
     void test('a duplicate operationId, a duplicate method and path, and a route with no response', () => {
