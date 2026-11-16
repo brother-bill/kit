@@ -73,6 +73,18 @@ export interface DocumentOptions {
      * The converted YAML uses `'optional'`, which is how the YAML spells it.
      */
     readonly defaultedProperties?: 'required' | 'optional';
+    /**
+     * How a `z.object` (which strips unknown keys rather than refusing
+     * them) is described in a response. `'closed'` (the default): as zod's
+     * output side has it, `additionalProperties: false`, while its request
+     * side leaves it open, so a component of one reached from a request and
+     * a response converts two ways and needs two ids. `'open'`: as the
+     * request side has it, with no `additionalProperties`, so the
+     * component is one. The object's contract is its declared properties
+     * either way: the server drops any other key, it does not refuse it.
+     * `z.strictObject` and `z.looseObject` are unaffected.
+     */
+    readonly strippedObjects?: 'closed' | 'open';
 }
 
 export interface OpenApiParameter {
@@ -121,7 +133,7 @@ const SLOT = '~slot-';
 const ERROR_PREFIX = 'http document: ';
 const SHARED = '__shared';
 type Io = 'input' | 'output';
-interface Side { readonly io: Io; readonly defaultedProperties: 'required' | 'optional' }
+interface Side { readonly io: Io; readonly defaultedProperties: 'required' | 'optional'; readonly strippedObjects: 'closed' | 'open' }
 
 // ── corrections ─────────────────────────────────────────────────────────────
 
@@ -141,6 +153,7 @@ interface ZodInternals {
             innerType?: ZodInternals;
             values?: readonly unknown[];
             shape?: Readonly<Partial<Record<string, ZodInternals>>>;
+            catchall?: ZodInternals;
         };
     };
 }
@@ -186,6 +199,9 @@ const isNullBranch = (branch: unknown): boolean =>
  *    `.meta({ documentRequired: true })` is listed all the same: a response
  *    that always carries a property the validator would default (the spec's
  *    `required` beside a `default`). The marker itself is not written.
+ * 7. With `strippedObjects: 'open'`, a response `z.object` (no catchall:
+ *    unknown keys are stripped) has no `additionalProperties: false`, as
+ *    its request side does not.
  */
 // Not corrected, on purpose: `.int()` keeps the `minimum`/`maximum` zod
 // writes (±(2^53−1), the range it accepts). typescript-angular ignores them;
@@ -208,6 +224,8 @@ function correct(zodSchema: unknown, json: JsonSchema, side: Side): void {
         if (required.length > 0) json['required'] = required;
         else delete json['required'];
     }
+
+    if (isOpenedStrip(def, json, side)) delete json['additionalProperties'];
 
     if (def.check === 'string_format') {
         const own = def.pattern?.source;
@@ -285,7 +303,14 @@ function dropRestatements(def: ZodInternals['_zod']['def'], json: JsonSchema, si
         const names = json['propertyNames'] as JsonSchema | undefined;
         if (def.type === 'record' && names !== undefined && Object.keys(names).length === 1 && names['type'] === 'string') delete json['propertyNames'];
         if (def.type === 'object' && side.io === 'output' && side.defaultedProperties === 'optional') delete json['required'];
+        if (isOpenedStrip(def, json, side)) delete json['additionalProperties'];
     }
+}
+
+/** Correction 7: a stripping `z.object`'s `additionalProperties: false`, on a response, under `strippedObjects: 'open'`. */
+function isOpenedStrip(def: ZodInternals['_zod']['def'], json: JsonSchema, side: Side): boolean {
+    return side.io === 'output' && side.strippedObjects === 'open' && def.type === 'object'
+        && def.catchall === undefined && json['additionalProperties'] === false;
 }
 
 // ── conversion ──────────────────────────────────────────────────────────────
@@ -480,8 +505,9 @@ function build(options: DocumentOptions): OpenApiDocument {
         outputRoots.push(schema);
     }
     const defaultedProperties = options.defaultedProperties ?? 'required';
-    const input = convert(inputRoots, { io: 'input', defaultedProperties }, ids);
-    const output = convert(outputRoots, { io: 'output', defaultedProperties }, ids);
+    const strippedObjects = options.strippedObjects ?? 'closed';
+    const input = convert(inputRoots, { io: 'input', defaultedProperties, strippedObjects }, ids);
+    const output = convert(outputRoots, { io: 'output', defaultedProperties, strippedObjects }, ids);
 
     const paths: OpenApiDocument['paths'] = {};
     const inputSide: JsonSchema[] = [];

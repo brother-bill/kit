@@ -91,6 +91,30 @@ void describe("defaultedProperties: 'optional'", () => {
     });
 });
 
+void describe("strippedObjects: 'open'", () => {
+    const Pokemon = z.object({ species: z.string().max(20) }).meta({ id: 'ConvPokemon' });
+    const routes = [
+        route({ operationId: 'store', method: 'put', body: Pokemon }),
+        route({ operationId: 'read', path: '/y', responses: { 200: { description: 'ok', body: z.strictObject({ party: z.array(Pokemon) }) } } }),
+    ];
+
+    void test('lets a request and a response share a stripping z.object, open on both sides', () => {
+        assert.throws(() => build(routes), /ConvPokemon converts differently/);
+        const built = build(routes, { strippedObjects: 'open' });
+        assert.deepEqual(built.components.schemas['ConvPokemon'], { type: 'object', properties: { species: { type: 'string', maxLength: 20 } }, required: ['species'] });
+    });
+
+    void test('leaves strict and loose objects as they are, and drops what zod restates beside a reference', () => {
+        const Holder = z.strictObject({ strict: z.strictObject({ a: z.string() }), loose: z.looseObject({ a: z.string() }), pokemon: Pokemon.meta({ description: 'The one.' }) }).meta({ id: 'ConvStripHolder' });
+        const built = build([route({ responses: { 200: { description: 'ok', body: Holder } } })], { strippedObjects: 'open' });
+        const holder = built.components.schemas['ConvStripHolder'] as { additionalProperties?: unknown; properties: Record<string, Record<string, unknown>> };
+        assert.equal(holder.additionalProperties, false);
+        assert.equal(holder.properties['strict']['additionalProperties'], false);
+        assert.equal(holder.properties['loose']['additionalProperties'], true);
+        assert.deepEqual(holder.properties['pokemon'], { description: 'The one.', $ref: '#/components/schemas/ConvPokemon' });
+    });
+});
+
 void describe('corrections the converted spec needs', () => {
     const emitted = (schema: z.ZodType) => {
         const built = build([route({ responses: { 200: { description: 'ok', body: z.strictObject({ v: schema }) } } })]);
