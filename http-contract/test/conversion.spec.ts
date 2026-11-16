@@ -47,6 +47,30 @@ void describe('declared components', () => {
     });
 });
 
+void describe('componentIds', () => {
+    void test('name components the schemas themselves do not, as `.meta({ id })` would', () => {
+        const Inner = z.strictObject({ n: z.int() }).meta({ description: 'inner' });
+        const Outer = z.strictObject({ inner: Inner, list: z.array(Inner) });
+        const Lonely = z.enum(['a', 'b']);
+        const componentIds = new Map<z.ZodType, string>([[Inner, 'IdsInner'], [Outer, 'IdsOuter'], [Lonely, 'IdsLonely']]);
+        const built = build([route({ responses: { 200: { description: 'ok', body: Outer } } })], { components: [Lonely], componentIds });
+        assert.deepEqual(built.paths['/x']?.get?.responses['200'], { description: 'ok', content: json({ $ref: '#/components/schemas/IdsOuter' }) });
+        assert.deepEqual(built.components.schemas['IdsOuter'], { type: 'object', properties: {
+            inner: { $ref: '#/components/schemas/IdsInner' }, list: { type: 'array', items: { $ref: '#/components/schemas/IdsInner' } },
+        }, required: ['inner', 'list'], additionalProperties: false });
+        assert.deepEqual(built.components.schemas['IdsInner'], { description: 'inner', type: 'object', properties: { n: { type: 'integer', minimum: -9007199254740991, maximum: 9007199254740991 } }, required: ['n'], additionalProperties: false });
+        assert.deepEqual(built.components.schemas['IdsLonely'], { type: 'string', enum: ['a', 'b'] });
+        // The schemas carry no id, so a tool converting one alone writes it inline.
+        assert.equal(z.globalRegistry.get(Outer)?.id, undefined);
+        assert.equal((z.toJSONSchema(Outer) as { $ref?: string }).$ref, undefined);
+    });
+
+    void test('refuse one id for two schemas', () => {
+        const componentIds = new Map<z.ZodType, string>([[z.string(), 'IdsTwice'], [z.number(), 'IdsTwice']]);
+        assert.throws(() => build([route({})], { componentIds }), /component id IdsTwice names two different schemas/);
+    });
+});
+
 void describe("defaultedProperties: 'optional'", () => {
     const Command = z.strictObject({ action: z.enum(['plan']), prune: z.boolean().default(false) }).meta({ id: 'ConvCommand' });
     const routes = [
@@ -91,6 +115,39 @@ void describe('corrections the converted spec needs', () => {
         assert.deepEqual(emitted(z.looseObject({ a: z.string() })), { type: 'object', properties: { a: { type: 'string' } }, required: ['a'], additionalProperties: true });
         assert.deepEqual(emitted(z.strictObject({ a: z.string() }).nullable()), { type: ['object', 'null'], properties: { a: { type: 'string' } }, required: ['a'], additionalProperties: false });
     });
+
+    void test('a loose object with no properties is a bare object, nullable too', () => {
+        assert.deepEqual(emitted(z.looseObject({})), { type: 'object' });
+        assert.deepEqual(emitted(z.looseObject({}).nullable()), { type: ['object', 'null'] });
+        assert.deepEqual(emitted(z.strictObject({})), { type: 'object', properties: {}, additionalProperties: false });
+        assert.deepEqual(emitted(z.record(z.string(), z.unknown())), { type: 'object', additionalProperties: true });
+    });
+
+    void test('a nullable inline enum is type [T, null] with null among its values, beside its description', () => {
+        assert.deepEqual(emitted(z.enum(['low', 'high']).nullable().meta({ description: 'Effort.' })),
+            { type: ['string', 'null'], enum: ['low', 'high', null], description: 'Effort.' });
+        const Level = z.enum(['low', 'high']).meta({ id: 'ConvLevel' });
+        assert.deepEqual(emitted(Level.nullable()), { oneOf: [{ $ref: '#/components/schemas/ConvLevel' }, { type: 'null' }] });
+    });
+});
+
+void describe('documentRequired', () => {
+    const Sort = z.enum(['date', 'amount']).default('date').meta({ id: 'ConvSort' });
+    const Meta = z.strictObject({
+        column: Sort.meta({ documentRequired: true }),
+        days: z.int().min(1).default(14).meta({ documentRequired: true, description: 'Days.' }),
+        page: z.int().default(1),
+    }).meta({ id: 'ConvSortMeta' });
+
+    void test('keeps a defaulted response property in required, and is not written', () => {
+        const built = build([route({ responses: { 200: { description: 'ok', body: Meta } } })], { defaultedProperties: 'optional' });
+        const meta = built.components.schemas['ConvSortMeta'] as { required: string[]; properties: Record<string, unknown> };
+        assert.deepEqual(meta.required, ['column', 'days']);
+        assert.deepEqual(meta.properties['column'], { $ref: '#/components/schemas/ConvSort' });
+        assert.deepEqual(meta.properties['days'], { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER, default: 14, description: 'Days.' });
+        assert.equal(JSON.stringify(built).includes('documentRequired'), false);
+        assert.deepEqual(Meta.parse({}), { column: 'date', days: 14, page: 1 });
+    });
 });
 
 void describe('parameter codecs', () => {
@@ -103,5 +160,14 @@ void describe('parameter codecs', () => {
         for (const value of ['1e3', '+1', ' 1', '', '0x10', '-1', '1.']) assert.equal(ratio.safeParse(value).success, false, value);
         const built = build([route({ query: z.object({ ratio: numParam(z.number().min(0)).optional() }) })]);
         assert.deepEqual(built.paths['/x']?.get?.parameters, [{ name: 'ratio', in: 'query', required: false, schema: { type: 'number', minimum: 0 } }]);
+    });
+
+    void test('a parameter referencing a component drops the default beside its $ref; an inline one keeps it', () => {
+        const Granularity = z.enum(['day', 'week']).meta({ id: 'Granularity' });
+        const built = build([route({ query: z.object({ granularity: Granularity.default('day'), size: z.enum(['s', 'm']).default('s') }) })]);
+        assert.deepEqual(built.paths['/x']?.get?.parameters, [
+            { name: 'granularity', in: 'query', required: false, schema: { $ref: '#/components/schemas/Granularity' } },
+            { name: 'size', in: 'query', required: false, schema: { type: 'string', enum: ['s', 'm'], default: 's' } },
+        ]);
     });
 });

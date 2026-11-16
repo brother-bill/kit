@@ -68,6 +68,16 @@ tested in `test/conversion.spec.ts`:
   `type: [object, 'null']`; a format beside an author's `.regex()` keeps
   `format` and that `pattern`; and what zod restates beside a `$ref` after a
   correction is dropped.
+- A parameter that references a component carries no `default` beside its
+  `$ref`: the Rust generator names `{ $ref, default }` (and `allOf: [$ref]`
+  with one) `models::models::<Name>`, which does not compile.
+- `componentIds`: a map from schema to component id, for ids kept off the
+  schemas (`.meta({ id })` is still read; a held id wins). zod writes a root
+  that carries an id as a bare `$ref` into `$defs`, and a tool converting one
+  schema alone (nestjs-zod's Swagger cleanup) refuses that, so a library
+  whose schemas consumers wrap one at a time (`libs/contracts`, for
+  api-time's `createZodDto`) holds its ids here. The schemas' other metadata
+  is read from zod's global registry as before.
 
 ## More than one document
 
@@ -77,8 +87,9 @@ so one process can build api-time's, discord-bot's and pmd-world's documents
 side by side (the contract registry does). Two rules follow from zod:
 
 - **A component id is unique in the process**, across every document loaded.
-  Ids live in zod's global registry, and zod lets a second schema take an id
-  silently. The builder refuses a document that reaches two schemas sharing
+  `.meta({ id })` ids live in zod's global registry, and zod lets a second
+  schema take an id silently (`componentIds` refuses one id for two schemas
+  within a document). The builder refuses a document that reaches two schemas sharing
   an id, but it cannot see a clash between documents that never meet, so
   name a service's components for it (`World`, not `Response`).
 - **A schema shared by two documents converts the same in both**, and so may
@@ -90,7 +101,8 @@ A refusal names the document by its `info.title`:
 ## Users
 
 - `libs/contracts`: api-time's routes, components and security schemes
-  (`src/http/`), built into `api.yaml`'s document.
+  (`src/http/`), built into the committed document `openapi/bundled.yaml`
+  (`pnpm run generate:document`), with its ids in `componentIds`.
 - In time `libs/pmd-contracts` (pmd-world's `/worlds`, `/population`,
   `/health`) and discord-bot's `/api/internal/announce` (decision record,
   item 8).

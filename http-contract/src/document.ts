@@ -2,8 +2,8 @@
  * Builds an OpenAPI 3.1 document from route definitions, with `z.toJSONSchema`
  * and nothing else doing the schema work:
  *
- * - Registry form. Every schema with `.meta({ id })` that a route reaches is
- *   a component, named by `uri` (`#/components/schemas/<id>`). Inline route
+ * - Registry form. Every schema with an id (`.meta({ id })`, or held in
+ *   `componentIds`) that a route reaches is a component, named by `uri` (`#/components/schemas/<id>`). Inline route
  *   schemas (a parameter object, an anonymous body) join the same registry
  *   under a reserved slot id, so their `$ref`s resolve the same way, and are
  *   inlined into the operation afterwards.
@@ -48,10 +48,19 @@ export interface DocumentOptions {
     /**
      * Components the document carries whether or not a route reaches them
      * (a document's declared `components.schemas`, which clients generate
-     * models for). Each must have `.meta({ id })`. One no route reaches
-     * converts as a response does.
+     * models for). Each must have an id (`.meta({ id })` or
+     * `componentIds`). One no route reaches converts as a response does.
      */
     readonly components?: readonly z.ZodType[];
+    /**
+     * Component ids kept off the schemas themselves: each schema here is a
+     * component, named by its id, as if it had `.meta({ id })`. zod's own
+     * conversion writes a root that carries an id as a bare `$ref`, which
+     * tools converting one schema alone (nestjs-zod's Swagger cleanup) refuse;
+     * ids held here reach only this builder. An id here wins over a schema's
+     * `.meta({ id })`; the schemas' other metadata is read as before.
+     */
+    readonly componentIds?: ReadonlyMap<z.ZodType, string>;
     /**
      * How a property with a `.default()` is described in a response.
      * `'required'` (the default): as zod's output side has it, always present,
@@ -113,6 +122,8 @@ interface Side { readonly io: Io; readonly defaultedProperties: 'required' | 'op
 // ── corrections ─────────────────────────────────────────────────────────────
 
 const COMPOSITE = ['$ref', 'enum', 'const', 'anyOf', 'oneOf', 'allOf'] as const;
+/** The metadata key that keeps a defaulted response property in `required` (correction 6). */
+const DOCUMENT_REQUIRED = 'documentRequired';
 /** zod's string format names, as JSON Schema's `format`. */
 const JSON_FORMATS: Partial<Record<string, string>> = { datetime: 'date-time', url: 'uri', guid: 'uuid' };
 
@@ -145,11 +156,15 @@ const isNullBranch = (branch: unknown): boolean =>
  *    `additionalProperties: true`.
  * 3. A nullable primitive, array or inline object (or record) is
  *    `type: [T, 'null']` beside its own keywords (`maxLength`, `pattern`,
- *    `format`, `properties`, `description`), not an `anyOf`. Anything else
- *    nullable (a `$ref`, an enum) is `oneOf: [X, { type: 'null' }]`, the
- *    spec's spelling.
+ *    `format`, `properties`, `description`), not an `anyOf`. A nullable
+ *    inline enum is `type: [T, 'null']` with `null` among its `enum`
+ *    values: typescript-angular keeps a description beside it, and drops
+ *    one beside a `oneOf`. Anything else nullable (a `$ref`) is
+ *    `oneOf: [X, { type: 'null' }]`, the spec's spelling.
  * 2b. Any other object open to unknown keys (`z.looseObject`) is
- *    `additionalProperties: true`, not zod's `{}`.
+ *    `additionalProperties: true`, not zod's `{}`; one with no properties
+ *    at all (`z.looseObject({})`) is a bare `type: object`, which says the
+ *    same and is what typescript-angular types as `object`.
  * 4. `z.discriminatedUnion` is a plain `oneOf`, with no `discriminator`.
  *    Each branch already pins the property to its own value, which is all a
  *    validator or generator needs; given a `discriminator`, the Rust
@@ -163,7 +178,10 @@ const isNullBranch = (branch: unknown): boolean =>
  *    (`MinecraftSupportCapabilities`).
  * 6. With `defaultedProperties: 'optional'`, a response object does not
  *    list a property that has a default in `required`, as a request's does
- *    not (zod's output side always lists it).
+ *    not (zod's output side always lists it). A property marked
+ *    `.meta({ documentRequired: true })` is listed all the same: a response
+ *    that always carries a property the validator would default (the spec's
+ *    `required` beside a `default`). The marker itself is not written.
  */
 // Not corrected, on purpose: `.int()` keeps the `minimum`/`maximum` zod
 // writes (±(2^53−1), the range it accepts). typescript-angular ignores them;
@@ -173,11 +191,16 @@ const isNullBranch = (branch: unknown): boolean =>
 function correct(zodSchema: unknown, json: JsonSchema, side: Side): void {
     const zod = internals(zodSchema);
     const def = zod.def;
+    if (DOCUMENT_REQUIRED in json) delete json[DOCUMENT_REQUIRED];
     if ('$ref' in json) return dropRestatements(def, json, side);
 
     if (side.io === 'output' && side.defaultedProperties === 'optional' && def.type === 'object' && Array.isArray(json['required'])) {
         const shape = def.shape ?? {};
-        const required = (json['required'] as string[]).filter(name => (shape[name] === undefined || internals(shape[name]).def.type !== 'default'));
+        const required = (json['required'] as string[]).filter(name => {
+            const property = shape[name];
+            return property === undefined || internals(property).def.type !== 'default'
+                || z.globalRegistry.get(property as unknown as z.ZodType)?.[DOCUMENT_REQUIRED] === true;
+        });
         if (required.length > 0) json['required'] = required;
         else delete json['required'];
     }
@@ -212,6 +235,11 @@ function correct(zodSchema: unknown, json: JsonSchema, side: Side): void {
         const values = json['additionalProperties'];
         if (typeof values === 'object' && values !== null && Object.keys(values).length === 0) json['additionalProperties'] = true;
     }
+    if (def.type === 'object' && json['additionalProperties'] === true && Object.keys(def.shape ?? {}).length === 0
+        && typeof json['properties'] === 'object' && json['properties'] !== null && Object.keys(json['properties']).length === 0) {
+        delete json['properties'];
+        delete json['additionalProperties'];
+    }
 
     if (def.type === 'literal' && def.values !== undefined && def.values.length > 0 && def.values.every(v => typeof v === 'number')) {
         if ('const' in json) {
@@ -228,6 +256,8 @@ function correct(zodSchema: unknown, json: JsonSchema, side: Side): void {
         delete json['anyOf'];
         if (typeof type === 'string' && COMPOSITE.every(key => !(key in inner))) {
             Object.assign(json, { ...inner, ...json, type: [type, 'null'] });
+        } else if (typeof type === 'string' && Array.isArray(inner['enum']) && COMPOSITE.every(key => key === 'enum' || !(key in inner))) {
+            Object.assign(json, { ...inner, ...json, type: [type, 'null'], enum: [...(inner['enum'] as unknown[]), null] });
         } else {
             json['oneOf'] = [inner, { type: 'null' }];
         }
@@ -256,7 +286,34 @@ function dropRestatements(def: ZodInternals['_zod']['def'], json: JsonSchema, si
 
 // ── conversion ──────────────────────────────────────────────────────────────
 
-const componentId = (schema: z.ZodType): string | undefined => z.globalRegistry.get(schema)?.id;
+/** Where a build reads component ids: `componentIds`, then zod's global registry (`.meta({ id })`). */
+interface Ids {
+    of(schema: z.ZodType): string | undefined;
+    schema(id: string): z.ZodType | undefined;
+    /** The metadata zod's conversion reads: the global registry's, with these ids. */
+    readonly metadata: z.core.$ZodRegistry<z.core.GlobalMeta>;
+}
+
+function idsFrom(componentIds: ReadonlyMap<z.ZodType, string> = new Map()): Ids {
+    const byId = new Map<string, z.ZodType>();
+    for (const [schema, id] of componentIds) {
+        const other = byId.get(id);
+        if (other !== undefined && other !== schema) throw duplicateId(id);
+        byId.set(id, schema);
+    }
+    const of = (schema: z.ZodType): string | undefined => componentIds.get(schema) ?? z.globalRegistry.get(schema)?.id;
+    // zod's conversion reads metadata through `get` alone (an id, a
+    // description); everything but a held id comes from the global registry.
+    const metadata = {
+        get(schema: z.ZodType) {
+            const meta = z.globalRegistry.get(schema);
+            const id = componentIds.get(schema);
+            return id === undefined ? meta : { ...meta, id };
+        },
+        has: (schema: z.ZodType) => componentIds.has(schema) || z.globalRegistry.has(schema),
+    } as unknown as z.core.$ZodRegistry<z.core.GlobalMeta>;
+    return { of, schema: id => byId.get(id) ?? (z.globalRegistry._idmap.get(id) as z.ZodType | undefined), metadata };
+}
 
 interface Conversion { readonly root: Map<z.ZodType, JsonSchema>; readonly components: Partial<Record<string, JsonSchema>> }
 
@@ -274,13 +331,13 @@ const duplicateId = (id: string): Error =>
  * rethrown as this builder's. An id the local registry already holds coming
  * back under `__shared` is the same clash, refused rather than looped on.
  */
-function convert(roots: readonly z.ZodType[], side: Side): Conversion {
+function convert(roots: readonly z.ZodType[], side: Side, ids: Ids): Conversion {
     const { io } = side;
     const registry = z.registry<{ id: string }>();
     const slotOf = new Map<z.ZodType, string>();
     for (const root of roots) {
         if (registry.has(root)) continue;
-        const id = componentId(root) ?? `${SLOT}${slotOf.size}`;
+        const id = ids.of(root) ?? `${SLOT}${slotOf.size}`;
         if (id.startsWith(SLOT)) slotOf.set(root, id);
         else if (registry._idmap.has(id)) throw duplicateId(id);
         registry.add(root, { id });
@@ -290,6 +347,7 @@ function convert(roots: readonly z.ZodType[], side: Side): Conversion {
         try {
             ({ schemas } = z.toJSONSchema(registry, {
                 io,
+                metadata: ids.metadata,
                 target: 'draft-2020-12',
                 uri: componentUri,
                 unrepresentable: 'throw',
@@ -311,7 +369,7 @@ function convert(roots: readonly z.ZodType[], side: Side): Conversion {
                 if (!id.startsWith(SLOT)) components[id] = json;
             }
             for (const schema of roots) {
-                const id = componentId(schema);
+                const id = ids.of(schema);
                 if (id !== undefined) {
                     root.set(schema, { $ref: componentUri(id) });
                 } else {
@@ -323,7 +381,7 @@ function convert(roots: readonly z.ZodType[], side: Side): Conversion {
             return { root, components };
         }
         for (const id of Object.keys(shared)) {
-            const schema = z.globalRegistry._idmap.get(id);
+            const schema = ids.schema(id);
             if (schema === undefined) throw new Error(`${ERROR_PREFIX}component ${id} is reached but not registered`);
             if (registry._idmap.has(id)) throw duplicateId(id);
             registry.add(schema, { id });
@@ -392,6 +450,7 @@ export function buildOpenApiDocument(options: DocumentOptions): OpenApiDocument 
 function build(options: DocumentOptions): OpenApiDocument {
     const { routes } = options;
     validate(options);
+    const ids = idsFrom(options.componentIds);
 
     const inputRoots: z.ZodType[] = [];
     const outputRoots: z.ZodType[] = [];
@@ -413,12 +472,12 @@ function build(options: DocumentOptions): OpenApiDocument {
     }
     const declared = options.components ?? [];
     for (const schema of declared) {
-        if (componentId(schema) === undefined) throw new Error(`${ERROR_PREFIX}a declared component has no \`.meta({ id })\``);
+        if (ids.of(schema) === undefined) throw new Error(`${ERROR_PREFIX}a declared component has no id (\`.meta({ id })\` or \`componentIds\`)`);
         outputRoots.push(schema);
     }
     const defaultedProperties = options.defaultedProperties ?? 'required';
-    const input = convert(inputRoots, { io: 'input', defaultedProperties });
-    const output = convert(outputRoots, { io: 'output', defaultedProperties });
+    const input = convert(inputRoots, { io: 'input', defaultedProperties }, ids);
+    const output = convert(outputRoots, { io: 'output', defaultedProperties }, ids);
 
     const paths: OpenApiDocument['paths'] = {};
     const inputSide: JsonSchema[] = [];
@@ -432,7 +491,15 @@ function build(options: DocumentOptions): OpenApiDocument {
             const accepted = input.root.get(object) as JsonSchema;
             const required = new Set((accepted['required'] as string[] | undefined) ?? []);
             for (const [name, property] of Object.entries((decoded['properties'] ?? {}) as Record<string, JsonSchema>)) {
-                const { description, deprecated, ...schema } = property;
+                const { description, deprecated, ...written } = property;
+                // A parameter that references a component carries no `default`
+                // beside its `$ref`: the Rust generator reads `{ $ref, default }`
+                // (or `allOf: [$ref]` with one) as a composed type and names it
+                // `models::models::<Name>`, which does not compile, and the
+                // Angular client is the same either way. The server still applies
+                // the default: the route's zod schema is what validates.
+                const { default: _default, ...referenced } = written;
+                const schema = typeof written['$ref'] === 'string' ? referenced : written;
                 if (location === 'path' && !required.has(name)) throw new Error(`${ERROR_PREFIX}${route.operationId}: path parameter ${name} must be required`);
                 outputSide.push(schema);
                 parameters.push({
