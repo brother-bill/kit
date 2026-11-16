@@ -88,6 +88,16 @@ export const ShapeTokens: Story = {
         const { expect } = await import('storybook/test');
         const radius = (cls: string) =>
             getComputedStyle(canvasElement.querySelector(`.${cls}`)!).borderTopLeftRadius;
+        // The retro look squares every button, the shape token and the icon
+        // circle included: its 0px `--button-radius` is applied `!important`
+        // on purpose (themes/_retro.scss: pixel corners ARE the look). The
+        // theme matrix runs this story there too.
+        if (document.documentElement.classList.contains('look-retro')) {
+            for (const cls of ['default-md', 'default-sm', 'default-fab', 'themed-md', 'themed-sm', 'themed-fab', 'themed-icon']) {
+                await expect(radius(cls)).toBe('0px');
+            }
+            return;
+        }
         // The defaults are `max(<px>, <px/16 rem>)`: the px figure at UI scale
         // 1, growing with the root font past it (VRT also runs at 1.25).
         const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize);

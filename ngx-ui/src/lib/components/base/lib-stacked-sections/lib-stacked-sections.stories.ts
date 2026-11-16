@@ -139,7 +139,7 @@ export const ThreeSections: Story = {
                 ${section('Recent', rows('Recent', 12))}
                 ${section(
                     'Archived',
-                    `<p class="empty" style="margin: 0; padding: 0.5rem 0.75rem; color: var(--ui-on-surface-variant);">Nothing archived yet</p>`,
+                    `<p class="empty" style="margin: 0; padding: 0.5rem 0.75rem; line-height: 1.5rem; color: var(--ui-on-surface-variant);">Nothing archived yet</p>`,
                     '--lib-section-min-rows: 2; --lib-section-row-height: 1.25rem;',
                     'rowSelector=".post"',
                 )}
@@ -164,6 +164,10 @@ export const ThreeSections: Story = {
         await expect(pinned.scrollHeight).toBeLessThanOrEqual(pinned.clientHeight + 1);
 
         // No measurable row: the override is the floor, header + 2 × 1.25rem.
+        // The empty line is exactly that tall in every look (0.5rem padding
+        // twice + a 1.5rem line), so it fits and is no tab stop; left to
+        // the look's line height it fit material's with 0px to spare and
+        // overflowed retro's 1.8 by 2px.
         const header = archived.querySelector<HTMLElement>('.lib-stacked-section__header')!;
         const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
         await expect(parseFloat(getComputedStyle(archived).minHeight)).toBeCloseTo(

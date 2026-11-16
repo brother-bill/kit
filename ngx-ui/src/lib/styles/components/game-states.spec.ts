@@ -90,7 +90,7 @@ describe('game scrollbar and checkbox', () => {
     it('draws a choice row: a 44px target whose ROW is the cursor, the box inside it ringless', () => {
         expect(CHOICE).toContain('min-height: var(--lib-game-choice-min-height, 44px);');
         expect(CHOICE).toMatch(/&:focus-within\s*\{\s*outline: var\(--lib-game-ring-width, 2px\) solid/);
-        expect(CHOICE).toMatch(/\.lib-game-choice__input:focus\s*\{\s*outline: none;/);
+        expect(CHOICE).toMatch(/\.lib-game-choice__input:focus\s*\{\s*outline: none !important;/);
         // A bare input keeps its own ring.
         expect(CHOICE).toMatch(/\.lib-game-checkbox:not\(\.lib-game-choice__input\):focus,[\s\S]*?outline:/);
         // The app-wide ring leaves an in-row input to its row.

@@ -254,9 +254,13 @@ export const LongListAtScale: Story = {
 
         await waitFor(() => expect(row(0)).toBeTruthy());
 
-        // The scale took: a 52px row at the design root is taller here.
+        // The scale took: the row is the stylesheet's `max(52px, 3.25rem)` at
+        // this root — 65px in the material look (16px × 1.25). The retro look's
+        // root is 60% of that (12px), where the 52px floor holds, so the row is
+        // 52 there; the theme matrix runs this story in both.
         const rowHeight = row(0)!.getBoundingClientRect().height;
-        await expect(rowHeight).toBeGreaterThan(52);
+        const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        await expect(rowHeight).toBeCloseTo(Math.max(52, 3.25 * rootPx), 0);
 
         // The scroller's estimate IS the rendered height: the spacer it sizes
         // the scroll range with is rows × that height, within a pixel of

@@ -272,6 +272,15 @@
     padding: calc(var(--calendar-cell-gap) / 2);
 }
 
+// No border, in any look: the retro look rules every `td` of a data table
+// (`html.look-retro table td`, 2px, collapsed into a 1px-taller row), which
+// made each week a pixel taller than the row the fit formula and the virtual
+// scroller size it at, so a fitted month overflowed and scrolling jumped at
+// month edges. Two classes, to out-rank that rule (this file is unencapsulated).
+.lib-grid-calendar .day-cell {
+    border: 0;
+}
+
 .day-button {
     display: flex;
     flex-direction: column;

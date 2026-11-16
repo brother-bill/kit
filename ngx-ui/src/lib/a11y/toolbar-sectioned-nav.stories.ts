@@ -47,6 +47,9 @@ const SECTIONS: ProbeSection[] = [
     },
 ];
 
+// The harness's plain buttons carry the 24px target-size floor (WCAG 2.5.8)
+// themselves: their size is not what this story tests, and the retro look's
+// 0.6rem button type left them 22px tall in the theme matrix's axe pass.
 @Component({
     selector: 'lib-story-toolbar-sectioned',
     imports: [LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibIconComponent],
@@ -70,7 +73,7 @@ const SECTIONS: ProbeSection[] = [
                                     (focus)="active.set(item.label)"
                                     (pointerenter)="active.set(item.label)"
                                     (keydown.tab)="tabIntoPanel($event)"
-                                    style="padding: 8px 12px;">
+                                    style="padding: 8px 12px; min-height: 24px;">
                                     {{ item.label }}
                                 </button>
                             }
@@ -83,7 +86,7 @@ const SECTIONS: ProbeSection[] = [
         <!-- Decoy tab stop between toolbar and panel (mirrors the app's
              scroll buttons): if Tab from an item lands HERE, the
              (keydown.tab) handler did not fire and native order won. -->
-        <button type="button" data-probe-decoy style="margin-top: 8px;">Decoy stop</button>
+        <button type="button" data-probe-decoy style="margin-top: 8px; min-height: 24px;">Decoy stop</button>
 
         <!-- Panel content mirrors the app's category card: focusable
              scrollable transaction region FIRST, then the action buttons. -->
@@ -106,14 +109,14 @@ const SECTIONS: ProbeSection[] = [
                         <div style="padding: 2px 0;">Transaction {{ n }} — $12.{{ n }}0</div>
                     }
                 </div>
-                <button type="button" data-probe-setcap style="display: block; margin-top: 8px;">
+                <button type="button" data-probe-setcap style="display: block; margin-top: 8px; min-height: 24px;">
                     Set cap
                 </button>
                 <button
                     type="button"
                     data-probe-close
                     (click)="closePanel()"
-                    style="display: block; margin-top: 8px;">
+                    style="display: block; margin-top: 8px; min-height: 24px;">
                     Close
                 </button>
             </div>

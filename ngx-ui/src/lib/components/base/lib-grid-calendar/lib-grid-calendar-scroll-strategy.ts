@@ -33,10 +33,11 @@ import type { CalendarMonthBlock } from './lib-grid-calendar.types';
 // ============================================
 
 // The three defaults below are design px at a 16px root: the strategy lays
-// them out through `scaleDesignPx` at the root font size the directive is
-// given, so a 1.25 scale (a 20px root) estimates the rem-sized blocks the
-// stylesheet draws instead of the 16px ones. Below 16px the px figure holds,
-// as it always has.
+// them out at the root font size the directive is given, so a 1.25 scale (a
+// 20px root) estimates the rem-sized blocks the stylesheet draws instead of
+// the 16px ones. The header and row go through `scaleDesignPx`, so below 16px
+// their px figure holds, as it always has; the month gap is a bare rem in the
+// stylesheet, so it is laid out as one (`designRemPx`).
 
 /**
  * Default height for month header (year label + month name + margins).
@@ -59,6 +60,20 @@ const DEFAULT_WEEK_ROW_HEIGHT = 165;
  * Note: getBoundingClientRect doesn't include margins, so we must add this explicitly.
  */
 const DEFAULT_MONTH_PADDING = 32;
+
+/**
+ * A design figure (px at a 16px root) the stylesheet writes as a bare rem,
+ * in px at `rootFontPx`. Unlike `scaleDesignPx` it has no px floor, because
+ * `--calendar-month-gap: 2rem` has none: material's root is 14px at scale 1
+ * and retro's 9.6px, so the gap is 28px and 19.2px there, not 32. Adding 32
+ * to every measured block put each one 4px (material) or 8px (retro at a
+ * 1.25 scale) below where the browser draws it: the scroll jumped at every
+ * month boundary.
+ */
+function designRemPx(designPx: number, rootFontPx: number): number {
+    const px = (designPx / 16) * rootFontPx;
+    return Number.isFinite(px) && px > 0 ? px : designPx;
+}
 
 /** Number of pixels of buffer to render beyond the viewport */
 const BUFFER_PX = 400;
@@ -107,7 +122,7 @@ function designHeightConfig(
     return {
         monthHeaderHeight: scaleDesignPx(monthHeaderHeight, rootFontPx),
         weekRowHeight: scaleDesignPx(weekRowHeight, rootFontPx),
-        monthPadding: scaleDesignPx(DEFAULT_MONTH_PADDING, rootFontPx),
+        monthPadding: designRemPx(DEFAULT_MONTH_PADDING, rootFontPx),
     };
 }
 

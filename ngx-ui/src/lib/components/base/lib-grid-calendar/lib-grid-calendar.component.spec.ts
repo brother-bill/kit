@@ -609,6 +609,24 @@ describe('LibGridCalendarComponent (root font size)', () => {
         expect(directive.getMonthHeight(five)).toBe(70 + 5 * 127 + 40);
     });
 
+    /**
+     * Under a 16px root (material's 14px at scale 1, retro's 9.6px) the
+     * header estimate keeps its px floor, but the month gap is the
+     * stylesheet's bare 2rem — 28px at 14px, not 32 — or every measured block
+     * sits 4px below where the browser draws it and the scroll jumps at each
+     * month boundary. The row: ⌈(908 − 8 − 14 − 7) / 7⌉ + 2 = 128.
+     */
+    it('lays the month gap out as the bare rem the stylesheet draws, under a 16px root', async () => {
+        rootFontPx.set(14);
+        create(false, 908);
+        await settle();
+        const directive = calendar['virtualScrollDirective']()!;
+        const five = calendar.monthBlocks().findIndex(month => month.weeks.length === 5);
+
+        expect(directive.rootFontPx).toBe(14);
+        expect(directive.getMonthHeight(five)).toBe(56 + 5 * 128 + 28);
+    });
+
     it('keeps the last fit sizes in the strategy when the root changes on a zero-width host', async () => {
         const element = create(true, 700);
         await settle();

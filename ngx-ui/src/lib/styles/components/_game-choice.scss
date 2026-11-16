@@ -144,8 +144,11 @@
         }
     }
 
+    // `!important`, like the rings above: the retro look's app-wide
+    // `html.look-retro :focus-visible` dashed ring out-ranks this selector,
+    // and drew a second ring on the box inside the row's.
     .lib-game-choice__input:focus {
-        outline: none;
+        outline: none !important;
     }
 
     // The row already dims a disabled input; once is enough.
