@@ -106,8 +106,11 @@ A refusal names the document by its `info.title`:
 - `libs/contracts` again for discord-bot's announce endpoint and probes
   (`src/discord-bot/`), built into `openapi/discord-bot.yaml` beside
   api-time's, with ids of its own (`DiscordBotHealth`).
-- In time `libs/pmd-contracts` (pmd-world's `/worlds`, `/population`,
-  `/health`) (decision record, item 8).
+- `libs/pmd-contracts` for pmd-world's own HTTP routes (`/worlds`,
+  `/population`, `/health`, `/version`: `src/world-http.ts`), which
+  `libs/contracts` builds into `openapi/pmd-world.yaml`
+  (`src/pmd-world/registry.ts`). pmd-contracts depends on this library, so
+  the pmd-world image builds it first (`Dockerfile.pmd-world.prod`).
 
 ## Checks
 
