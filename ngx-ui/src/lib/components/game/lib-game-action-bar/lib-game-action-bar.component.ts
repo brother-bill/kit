@@ -1,13 +1,10 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    DestroyRef,
     ElementRef,
     ViewEncapsulation,
     afterNextRender,
-    afterRenderEffect,
     booleanAttribute,
-    computed,
     contentChildren,
     effect,
     inject,
@@ -24,13 +21,8 @@ import { LibGamepadService } from '../../../services/gamepad/lib-gamepad.service
 import { LibGamepadButton } from '../../../services/gamepad/lib-gamepad.types';
 import { LibGameScrollStripComponent } from '../lib-game-scroll-strip/lib-game-scroll-strip.component';
 import { LibGameActionBarItemDirective } from './lib-game-action-bar-item.directive';
-import {
-    LIB_GAME_ACTION_BAR_GAP,
-    type LibGameActionBarAnchor,
-    type LibGameActionBarBounds,
-    type LibGameActionBarSize,
-    libGameActionBarPlacement,
-} from './lib-game-action-bar.placement';
+import { libGameAnchoredPosition } from '../shared/lib-game-anchored-position';
+import { LIB_GAME_ACTION_BAR_GAP, type LibGameActionBarAnchor } from './lib-game-action-bar.placement';
 
 /**
  * Action names the bar registers on `LibGamepadService` when its `gamepad`
@@ -208,7 +200,6 @@ export class LibGameActionBarComponent {
     private readonly host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly dir = inject(Directionality, { optional: true });
     private readonly pad = inject(LibGamepadService);
-    private readonly destroyRef = inject(DestroyRef);
 
     /** The toolbar's accessible name. */
     readonly ariaLabel = input.required<string>();
@@ -241,21 +232,13 @@ export class LibGameActionBarComponent {
      */
     readonly activeIndex = this.active.asReadonly();
 
-    private readonly size = signal<LibGameActionBarSize | null>(null);
-    private readonly bounds = signal<LibGameActionBarBounds | null>(null);
     /** Where an anchored bar sits, once it has measured itself and its parent. */
-    protected readonly position = computed(() => {
-        const anchor = this.anchor();
-        const size = this.size();
-        const bounds = this.bounds();
-        return anchor && size && bounds ? libGameActionBarPlacement(anchor, size, bounds, this.gap()) : null;
-    });
+    protected readonly position = libGameAnchoredPosition(this.host, this.anchor, this.gap);
 
     constructor() {
         afterNextRender(() => {
             if (this.active() === -1) this.active.set(this.enabledIndices()[0] ?? -1);
         });
-        this.watchPlacement();
         this.wireGamepad();
     }
 
@@ -318,43 +301,6 @@ export class LibGameActionBarComponent {
             if (item.isEnabled()) indices.push(index);
         });
         return indices;
-    }
-
-    /**
-     * An anchored bar measures its own size and its offset parent's box
-     * after it renders with a new anchor, and again whenever either resizes.
-     */
-    private watchPlacement(): void {
-        let observed: Element | null = null;
-        const observer =
-            typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.measure());
-        if (observer) observer.observe(this.host);
-        this.destroyRef.onDestroy(() => observer?.disconnect());
-
-        afterRenderEffect(() => {
-            if (this.anchor() === null) return;
-            untracked(() => {
-                const parent = this.measure();
-                if (observer && parent !== observed) {
-                    if (observed) observer.unobserve(observed);
-                    if (parent) observer.observe(parent);
-                    observed = parent;
-                }
-            });
-        });
-    }
-
-    /** Read the bar's size and its offset parent's box. Returns that parent. */
-    private measure(): HTMLElement | null {
-        if (this.anchor() === null) return null;
-        const parent = this.host.offsetParent instanceof HTMLElement ? this.host.offsetParent : null;
-        this.size.set({ width: this.host.offsetWidth, height: this.host.offsetHeight });
-        this.bounds.set(
-            parent
-                ? { left: 0, top: 0, width: parent.clientWidth, height: parent.clientHeight }
-                : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight },
-        );
-        return parent;
     }
 
     /** The opt-in pad wiring: registered and listened to only while `gamepad` is on. */
