@@ -26,8 +26,8 @@ import { LibGameScrollStripComponent } from '../lib-game-scroll-strip/lib-game-s
 import { LibGameActionBarItemDirective } from './lib-game-action-bar-item.directive';
 import {
     LIB_GAME_ACTION_BAR_GAP,
+    type LibGameActionBarAnchor,
     type LibGameActionBarBounds,
-    type LibGameActionBarPoint,
     type LibGameActionBarSize,
     libGameActionBarPlacement,
 } from './lib-game-action-bar.placement';
@@ -79,11 +79,13 @@ export const LIB_GAME_ACTION_BAR_ACTIONS = {
  * when it turns on, so the A that opened the bar does not press its first
  * item. Turn it on only while the bar is what the pad drives.
  *
- * **Placement** (optional): bind `anchor` to a point in the coordinates of
- * the bar's offset parent (its nearest positioned ancestor's padding box)
- * and the bar positions itself absolutely, centred above the point, flipped
- * below when there is no room, clamped inside that parent
- * (`libGameActionBarPlacement`). It stays invisible until it has measured.
+ * **Placement** (optional): bind `anchor` to a point, or a box
+ * (`LibGameActionBarRect`, the thing's whole on-screen extent), in the
+ * coordinates of the bar's offset parent (its nearest positioned
+ * ancestor's padding box) and the bar positions itself absolutely, centred
+ * above it, flipped below (a box's bottom) when there is no room, clamped
+ * inside that parent (`libGameActionBarPlacement`). It stays invisible
+ * until it has measured.
  *
  * Look, as custom properties on the host:
  *
@@ -91,7 +93,10 @@ export const LIB_GAME_ACTION_BAR_ACTIONS = {
  *   --lib-game-action-bar-padding     (default 4px)
  *   --lib-game-action-bar-radius      (default 0)
  *   --lib-game-action-bar-gap         (between items; default 4px)
- *   --lib-game-action-bar-item-size   (both sides; floored at 44px)
+ *   --lib-game-action-bar-item-size   (both sides; floored at the item min)
+ *   --lib-game-action-bar-item-min    (the tap-target floor; 44px. Inside a
+ *                                      CSS-zoomed box, restate 44 real px
+ *                                      through the zoom's inverse)
  *   --lib-game-action-bar-icon-size   (the projected img / lib-icon; 28px)
  *   --lib-game-action-bar-icon-rendering (an img's image-rendering; pixelated)
  *
@@ -150,8 +155,14 @@ export const LIB_GAME_ACTION_BAR_ACTIONS = {
         }
         .lib-game-btn.lib-game-action-bar__item {
             box-sizing: border-box;
-            width: max(44px, var(--lib-game-action-bar-item-size, 44px));
-            height: max(44px, var(--lib-game-action-bar-item-size, 44px));
+            width: max(
+                var(--lib-game-action-bar-item-min, 44px),
+                var(--lib-game-action-bar-item-size, var(--lib-game-action-bar-item-min, 44px))
+            );
+            height: max(
+                var(--lib-game-action-bar-item-min, 44px),
+                var(--lib-game-action-bar-item-size, var(--lib-game-action-bar-item-min, 44px))
+            );
             padding: 0;
             justify-content: center;
             align-items: center;
@@ -166,6 +177,15 @@ export const LIB_GAME_ACTION_BAR_ACTIONS = {
             width: var(--lib-game-action-bar-icon-size, 28px);
             height: var(--lib-game-action-bar-icon-size, 28px);
             pointer-events: none;
+        }
+        /* A lib-icon draws its glyph at its own font size (1em), so the
+           size goes there, and its box is 1em of it: an em icon size
+           (resolved against the button's font) then means the same on all
+           three. */
+        .lib-game-action-bar__item > lib-icon {
+            font-size: var(--lib-game-action-bar-icon-size, 28px);
+            width: 1em;
+            height: 1em;
         }
         .lib-game-action-bar__item > img {
             object-fit: contain;
@@ -198,8 +218,12 @@ export class LibGameActionBarComponent {
     readonly nextLabel = input('Scroll on');
     /** Register the bar's own pad actions (see the class doc). Off by default. */
     readonly gamepad = input(false, { transform: booleanAttribute });
-    /** Place the bar above (or below) this point of its offset parent; `null` leaves it in flow. */
-    readonly anchor = input<LibGameActionBarPoint | null>(null);
+    /**
+     * Place the bar above (or below) this point, or this box
+     * (`LibGameActionBarRect`: centred on it, flipped below its bottom), of
+     * its offset parent; `null` leaves it in flow.
+     */
+    readonly anchor = input<LibGameActionBarAnchor | null>(null);
     /** Space between the anchor and the bar, in CSS px. */
     readonly gap = input(LIB_GAME_ACTION_BAR_GAP, { transform: numberAttribute });
 

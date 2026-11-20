@@ -8,7 +8,7 @@ import { LibGamepadService } from '../../../services/gamepad/lib-gamepad.service
 import { LibGamepadButton } from '../../../services/gamepad/lib-gamepad.types';
 import { LibGameActionBarItemDirective } from './lib-game-action-bar-item.directive';
 import { LibGameActionBarComponent } from './lib-game-action-bar.component';
-import { type LibGameActionBarPoint, libGameActionBarPlacement } from './lib-game-action-bar.placement';
+import { type LibGameActionBarPoint, isLibGameActionBarRect, libGameActionBarPlacement } from './lib-game-action-bar.placement';
 
 @Component({
     standalone: true,
@@ -362,5 +362,44 @@ describe('libGameActionBarPlacement', () => {
 
     it('pins a bar wider than the bounds to their start edge', () => {
         expect(libGameActionBarPlacement({ x: 200, y: 150 }, { width: 500, height: 50 }, bounds).left).toBe(0);
+    });
+
+    describe('a box anchor', () => {
+        // A piece 40 px wide standing from y 100 (its top) to y 180 (its base).
+        const piece = { left: 230, top: 100, right: 270, bottom: 180 };
+
+        it('centres on the box and stands a gap above its top', () => {
+            expect(libGameActionBarPlacement(piece, bar, bounds, 8)).toEqual({
+                left: 200,
+                top: 42,
+                side: 'above',
+            });
+        });
+
+        it('flips below its BOTTOM, never over the box itself', () => {
+            const high = { left: 230, top: 30, right: 270, bottom: 110 };
+            expect(libGameActionBarPlacement(high, bar, bounds, 8)).toEqual({
+                left: 200,
+                top: 118,
+                side: 'below',
+            });
+        });
+
+        it('clamps a box at the edge sideways, as a point', () => {
+            const edge = { left: 380, top: 100, right: 420, bottom: 180 };
+            expect(libGameActionBarPlacement(edge, bar, bounds, 8).left).toBe(300);
+        });
+
+        it('is the point anchor when the box has no size', () => {
+            const point = { x: 200, y: 150 };
+            expect(libGameActionBarPlacement({ left: 200, top: 150, right: 200, bottom: 150 }, bar, bounds, 8)).toEqual(
+                libGameActionBarPlacement(point, bar, bounds, 8),
+            );
+        });
+
+        it('tells a box from a point', () => {
+            expect(isLibGameActionBarRect(piece)).toBe(true);
+            expect(isLibGameActionBarRect({ x: 1, y: 2 })).toBe(false);
+        });
     });
 });

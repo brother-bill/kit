@@ -4,6 +4,26 @@ export interface LibGameActionBarPoint {
     readonly y: number;
 }
 
+/**
+ * A box to stand the bar beside (a piece's on-screen extent), in the same
+ * coordinates as the bounds: the bar centres on it, sits above its top, and
+ * flips below its BOTTOM, so a flipped bar never covers the thing it acts on.
+ */
+export interface LibGameActionBarRect {
+    readonly left: number;
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+}
+
+/** What a bar is anchored to: a point, or a box (`LibGameActionBarRect`). */
+export type LibGameActionBarAnchor = LibGameActionBarPoint | LibGameActionBarRect;
+
+/** Is this anchor a box rather than a point? */
+export function isLibGameActionBarRect(anchor: LibGameActionBarAnchor): anchor is LibGameActionBarRect {
+    return 'left' in anchor;
+}
+
 /** A size in CSS px. */
 export interface LibGameActionBarSize {
     readonly width: number;
@@ -34,6 +54,8 @@ export const LIB_GAME_ACTION_BAR_GAP = 8;
  *
  * - **Centred above** the anchor, `gap` px clear of it, when that fits;
  * - **flipped below** it when there is no room above but there is below;
+ *   for a box anchor (`LibGameActionBarRect`) that is below its bottom
+ *   edge, and it centres on the box's middle;
  * - **clamped** inside the bounds either way: sideways always, so a piece at
  *   the edge of the board pulls the bar in rather than pushing it off, and
  *   vertically when it fits on neither side (then it overlaps the anchor
@@ -44,7 +66,7 @@ export const LIB_GAME_ACTION_BAR_GAP = 8;
  * Pure: no DOM, so a canvas game can call it with its own numbers.
  */
 export function libGameActionBarPlacement(
-    anchor: LibGameActionBarPoint,
+    anchor: LibGameActionBarAnchor,
     bar: LibGameActionBarSize,
     bounds: LibGameActionBarBounds,
     gap: number = LIB_GAME_ACTION_BAR_GAP,
@@ -52,14 +74,19 @@ export function libGameActionBarPlacement(
     const right = bounds.left + bounds.width;
     const bottom = bounds.top + bounds.height;
 
-    const above = anchor.y - gap - bar.height;
-    const below = anchor.y + gap;
+    const box = isLibGameActionBarRect(anchor)
+        ? anchor
+        : { left: anchor.x, top: anchor.y, right: anchor.x, bottom: anchor.y };
+    const centre = (box.left + box.right) / 2;
+
+    const above = box.top - gap - bar.height;
+    const below = box.bottom + gap;
     const fitsAbove = above >= bounds.top;
     const fitsBelow = below + bar.height <= bottom;
     const side: LibGameActionBarPosition['side'] = fitsAbove || !fitsBelow ? 'above' : 'below';
 
     return {
-        left: clamp(anchor.x - bar.width / 2, bounds.left, right - bar.width),
+        left: clamp(centre - bar.width / 2, bounds.left, right - bar.width),
         top: clamp(side === 'above' ? above : below, bounds.top, bottom - bar.height),
         side,
     };

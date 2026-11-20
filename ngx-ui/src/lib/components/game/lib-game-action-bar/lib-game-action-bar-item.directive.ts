@@ -5,7 +5,8 @@ import { LibGameButtonDirective } from '../lib-game-button/lib-game-button.direc
 
 /**
  * One button of a `lib-game-action-bar`: a square `libGameBtn` (secondary)
- * holding an icon, at least 44×44 CSS px.
+ * holding an icon, at least 44×44 CSS px (`--lib-game-action-bar-item-min`,
+ * which a host inside a CSS-zoomed box restates as 44 REAL px).
  *
  * - **`label` is its name, said and shown**: it is the button's
  *   `aria-label` AND its `libTooltip`, so a screen reader and a sighted
