@@ -31,6 +31,7 @@
 @use '../components/game-states' as game-states;
 @use '../components/game-range' as game-range;
 @use '../components/game-choice' as game-choice;
+@use '../components/game-stage' as game-stage;
 // Opt-in, app-wide game focus ring: `@include theme.game-focus-ring()`.
 @forward '../components/game-focus' show game-focus-ring, game-focus-roles;
 @forward '../components/game-scrollbar' show game-scrollbar, game-scrollbar-tokens;
@@ -193,6 +194,7 @@
     @include game-states.game-states-component();
     @include game-range.game-range-component();
     @include game-choice.game-choice-component();
+    @include game-stage.game-stage-component();
 
     // The one visually-hidden utility (`.lib-sr-only` and its aliases), at
     // root scope for the same reason.

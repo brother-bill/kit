@@ -1,0 +1,76 @@
+/**
+ * Game Stage styles: the focus ring of `<canvas libGameStage>`.
+ *
+ * `game-focus-ring()` skips every `canvas` (a picture is not a cursor), and
+ * that skip stays. A stage is a canvas the player steers, so it wears this
+ * ring instead, emitted at root scope by both looks.
+ *
+ * Why it is drawn the way it is:
+ *
+ * - `:focus`, not `:focus-visible`: a pad's `element.focus()` carries no
+ *   modality `:focus-visible` recognizes (see _game-button.scss), and the
+ *   stage is the cursor whenever it has focus.
+ * - Two-tone, light over dark: the picture behind it is anything at all, so
+ *   no one color holds 3:1 against it. A light band at the edge with a dark
+ *   band inside it does, whatever the picture (white and black: every color
+ *   is at least 4.5:1 against one of them; WCAG 2.4.7, 1.4.11).
+ * - Inset, for the game ring's reason: an outline outside the box is clipped
+ *   by any `overflow` ancestor, and a stage is usually flush with one.
+ * - A canvas paints its picture over its own background and inset box
+ *   shadow, so only its OUTLINE draws over the picture. The light band is
+ *   that outline; the dark band is the parent's `::after`, which needs the
+ *   parent to wear `.lib-game-stage-frame` and be exactly the canvas's box.
+ * - `!important` on the outline, as on the game ring: a component that
+ *   restyles or removes the cursor is the bug this exists to prevent.
+ *   Restyle it with the tokens.
+ * - Forced colors: the light band is `Highlight`, the dark band `Canvas`, so
+ *   it stays two-tone in the user's own palette.
+ *
+ * Tokens (set on the frame or an ancestor; every one has an inline fallback):
+ *
+ *   --lib-game-ring-stage-width   (each band; default --lib-game-ring-strong-width, 3px)
+ *   --lib-game-ring-stage-light   (the outer band; default #ffffff)
+ *   --lib-game-ring-stage-dark    (the inner band; default #000000)
+ *
+ * An app that overrides the two colors keeps them far apart, or the 3:1
+ * guarantee goes with them. An app inside a scaled box states the width in
+ * its own units (pmd-online: 3px times the dialog zoom's inverse).
+ */
+
+$-width: var(--lib-game-ring-stage-width, var(--lib-game-ring-strong-width, 3px));
+
+@mixin game-stage-component() {
+    // Zero specificity: any rule of the app's wins. Block, so no inline
+    // baseline gap makes the frame taller than the canvas it frames.
+    :where(.lib-game-stage) {
+        display: block;
+    }
+
+    // A containing block for the band, unless the app positions it already.
+    :where(.lib-game-stage-frame) {
+        position: relative;
+    }
+
+    .lib-game-stage:focus {
+        outline: $-width solid var(--lib-game-ring-stage-light, #ffffff) !important;
+        outline-offset: calc(-1 * #{$-width}) !important;
+
+        @media (forced-colors: active) {
+            outline-color: Highlight !important;
+        }
+    }
+
+    // The dark band: one band in from the edge, just inside the light one.
+    .lib-game-stage-frame:has(> .lib-game-stage:focus)::after {
+        content: '';
+        position: absolute;
+        inset: $-width;
+        border: $-width solid var(--lib-game-ring-stage-dark, #000000);
+        pointer-events: none;
+        z-index: 1;
+
+        @media (forced-colors: active) {
+            border-color: Canvas;
+        }
+    }
+}
