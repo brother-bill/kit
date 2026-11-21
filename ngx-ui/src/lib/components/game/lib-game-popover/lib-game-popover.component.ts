@@ -4,7 +4,9 @@ import {
     DOCUMENT,
     DestroyRef,
     ElementRef,
+    Injector,
     ViewEncapsulation,
+    afterNextRender,
     afterRenderEffect,
     booleanAttribute,
     inject,
@@ -21,6 +23,9 @@ import {
     type LibGameActionBarRect,
 } from '../lib-game-action-bar/lib-game-action-bar.placement';
 import { libGameAnchoredPosition } from '../shared/lib-game-anchored-position';
+
+/** How many renders `focusOnOpen` waits for an anchored card to show before giving up. */
+const FOCUS_ON_OPEN_RENDERS = 3;
 
 /** A point to anchor a popover to, in its offset parent's coordinates (the same shape the action bar takes). */
 export type LibGamePopoverPoint = LibGameActionBarPoint;
@@ -230,15 +235,20 @@ export class LibGamePopoverComponent {
         this.opener = active instanceof HTMLElement && active !== this.document.body ? active : null;
 
         // Focus moves in once the card is shown: an anchored card is
-        // visibility: hidden until placed, and nothing in it can take focus
-        // until then.
+        // visibility: hidden until placed, and a browser will not focus
+        // anything in it until then (jsdom will, which hid this). Placement
+        // is measured in an after-render pass, so the pass that first sees
+        // a position still has the hidden style on the host: the binding
+        // that lifts it is only written by the render after. So the move is
+        // made after the NEXT render, and checked against the DOM itself.
+        const injector = inject(Injector);
         let opened = false;
         afterRenderEffect(() => {
             const shown = this.anchor() === null || this.position() !== null;
             if (!shown || opened) return;
             opened = true;
             untracked(() => {
-                if (this.focusOnOpen()) this.focusFirst();
+                if (this.focusOnOpen()) this.focusWhenShown(injector, FOCUS_ON_OPEN_RENDERS);
             });
         });
 
@@ -254,6 +264,22 @@ export class LibGamePopoverComponent {
     focusFirst(): void {
         const first = Array.from(this.host.querySelectorAll<HTMLElement>(FOCUSABLE)).find(isTabbable);
         (first ?? this.host).focus();
+    }
+
+    /**
+     * Focus the first control once the host is no longer hidden, waiting a
+     * render at a time (`renders` at most: a card that never shows takes
+     * no focus rather than waiting forever).
+     */
+    private focusWhenShown(injector: Injector, renders: number): void {
+        afterNextRender(
+            () => {
+                if (!this.host.isConnected) return;
+                if (this.host.style.visibility !== 'hidden') this.focusFirst();
+                else if (renders > 1) this.focusWhenShown(injector, renders - 1);
+            },
+            { injector },
+        );
     }
 
     protected onKeydown(event: KeyboardEvent): void {

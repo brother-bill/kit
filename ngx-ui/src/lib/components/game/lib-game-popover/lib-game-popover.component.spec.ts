@@ -240,7 +240,17 @@ describe('LibGamePopoverComponent', () => {
         it('waits for an anchored card to be placed before moving in', async () => {
             host.focusOnOpen.set(true);
             host.anchor.set({ x: 200, y: 150 });
+            // A browser does not focus inside a visibility: hidden card (jsdom
+            // does), so the card must already be shown when focus() is called:
+            // pmd-online's own card opened from a menu with focus nowhere.
+            const shownAtFocus: string[] = [];
+            const focus = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement) {
+                if (this.classList.contains('first-control')) shownAtFocus.push(card()?.style.visibility ?? 'gone');
+                focus.mockRestore();
+                this.focus();
+            });
             await open();
+            expect(shownAtFocus).toEqual(['']);
             expect(card()!.style.visibility).toBe('');
             expect(document.activeElement).toBe(button('first-control'));
         });
