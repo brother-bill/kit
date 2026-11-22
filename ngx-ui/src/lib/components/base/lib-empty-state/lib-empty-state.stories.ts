@@ -6,7 +6,8 @@ import { LibBtnDirective } from '../lib-button/lib-btn.directive';
 /**
  * `lib-empty-state` is what a list, card or panel shows when it has nothing in
  * it: a decorative icon, a `heading` sentence, an optional `body` line and an
- * `[libEmptyStateAction]` slot. `headingLevel` renders the heading as `<h2>`
+ * `[libEmptyStateAction]` slot. `[libEmptyStateArt]` puts a picture (a
+ * character's portrait) above the words instead of, or before, the icon. `headingLevel` renders the heading as `<h2>`
  * to `<h6>` when it stands in for a section heading. `layout="inline"` is the
  * one-row form for a card that is merely empty for now. It sets no live
  * region; add `role="status"` on the host when it replaces content in
@@ -49,4 +50,19 @@ export const Stacked: Story = {};
 
 export const Inline: Story = {
     args: { layout: 'inline', icon: 'category', heading: 'No spending this month.', body: undefined },
+};
+
+/** A picture in place of the icon: a shopkeeper's portrait over the line. */
+export const WithArt: Story = {
+    args: { icon: undefined, heading: 'Nothing is listed right now.', body: 'Check the other counters.' },
+    render: (args) => ({
+        props: args,
+        template: `
+            <lib-empty-state [icon]="icon" [heading]="heading" [body]="body" [layout]="layout">
+                <span libEmptyStateArt aria-hidden="true"
+                    style="display:block;width:4rem;height:4rem;border-radius:50%;background:var(--ui-surface-container-high, #ccc)"></span>
+                <button libBtn appearance="tonal" libEmptyStateAction type="button">Go to the other counter</button>
+            </lib-empty-state>
+        `,
+    }),
 };

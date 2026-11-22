@@ -20,6 +20,10 @@ function toHeadingLevel(value: number | string | null | undefined): LibEmptyStat
  * - `body`: a second, quieter line ("Payees appear as you add transactions").
  *   Anything projected without a slot attribute renders after it, for copy
  *   that needs markup (a link, emphasis).
+ * - `[libEmptyStateArt]`: a picture in place of the icon (a character's
+ *   portrait, an illustration), drawn above the words. It is decoration like
+ *   the icon: mark it `aria-hidden="true"` and size it on the consumer's side.
+ *   When both are given, the art comes first and the icon after it.
  * - `[libEmptyStateAction]`: the next step, a button or link.
  * - `layout`: `stacked` (default) centres everything in a well-sized block, for
  *   a whole panel or table; `inline` is one row, for a card that is merely
@@ -52,6 +56,7 @@ function toHeadingLevel(value: number | string | null | undefined): LibEmptyStat
         '[attr.data-layout]': 'layout()',
     },
     template: `
+        <ng-content select="[libEmptyStateArt]" />
         @if (icon(); as name) {
             <lib-icon class="lib-empty-state__icon" [name]="name" />
         }

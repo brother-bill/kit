@@ -23,6 +23,9 @@ import {
             @if (action()) {
                 <button libEmptyStateAction type="button">Add a payee</button>
             }
+            @if (art()) {
+                <img libEmptyStateArt class="art" alt="" aria-hidden="true" src="data:," />
+            }
         </lib-empty-state>
     `,
 })
@@ -34,6 +37,7 @@ class HostComponent {
     layout = signal<LibEmptyStateLayout>('stacked');
     extra = signal(false);
     action = signal(false);
+    art = signal(false);
 }
 
 @Component({
@@ -110,6 +114,16 @@ describe('LibEmptyStateComponent', () => {
         expect(q('.lib-empty-state__text .extra a')!.getAttribute('href')).toBe('/help');
         expect(q('.lib-empty-state__actions button')!.textContent!.trim()).toBe('Add a payee');
         expect(q('.lib-empty-state__text button')).toBeNull();
+    });
+
+    it('draws projected art first, above the icon and outside the text column', () => {
+        const { el, q, set } = setup();
+        set((h) => h.art.set(true));
+        const art = q('.art')!;
+        expect(el().firstElementChild).toBe(art);
+        expect(art.nextElementSibling!.tagName.toLowerCase()).toBe('lib-icon');
+        expect(q('.lib-empty-state__text .art')).toBeNull();
+        expect(q('.lib-empty-state__actions .art')).toBeNull();
     });
 
     it('exposes the layout for styling', () => {
