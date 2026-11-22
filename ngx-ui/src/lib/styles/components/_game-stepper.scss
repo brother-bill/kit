@@ -1,0 +1,22 @@
+/**
+ * Game Stepper styles: the focus ring of `lib-game-stepper`'s value.
+ *
+ * The component lays itself out in its own stylesheet; its minus and plus
+ * are `libGameBtn`s and draw the button's ring. Its value (a
+ * `role="spinbutton"` span, or the `editable` field) gets the same game
+ * ring here, from the look, so the component never styles `:focus` itself
+ * and the ring is `--lib-game-ring-*` everywhere: `:focus`, inset and
+ * `!important` for the gamepad reason in _game-button.scss.
+ */
+
+@mixin game-stepper-component() {
+    .lib-game-stepper__value:focus {
+        outline: var(--lib-game-ring-width, 2px) solid
+            var(--lib-game-ring-color, var(--lib-game-btn-focus-ring, currentColor)) !important;
+        outline-offset: var(--lib-game-ring-offset, -3px) !important;
+
+        @media (forced-colors: active) {
+            outline-color: Highlight !important;
+        }
+    }
+}

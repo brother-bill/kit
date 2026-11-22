@@ -30,6 +30,7 @@
 @use '../components/game-button' as game-button;
 @use '../components/game-states' as game-states;
 @use '../components/game-range' as game-range;
+@use '../components/game-stepper' as game-stepper;
 @use '../components/game-choice' as game-choice;
 @use '../components/game-stage' as game-stage;
 // Opt-in, app-wide game focus ring: `@include theme.game-focus-ring()`.
@@ -193,6 +194,7 @@
     @include game-button.game-button-component();
     @include game-states.game-states-component();
     @include game-range.game-range-component();
+    @include game-stepper.game-stepper-component();
     @include game-choice.game-choice-component();
     @include game-stage.game-stage-component();
 
