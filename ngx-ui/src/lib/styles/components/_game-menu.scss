@@ -15,6 +15,7 @@
  *   --lib-game-menu-item-padding
  *   --lib-game-menu-item-content-gap   (between a row template's parts)
  *   --lib-game-menu-item-min-height
+ *   --lib-game-menu-item-line-height   (default `normal`)
  *   --lib-game-menu-item-disabled-color
  *   --lib-game-menu-item-active-bg
  *   --lib-game-menu-item-active-color
@@ -126,6 +127,12 @@
         // scale — the token exists so that correction has somewhere to go
         // that is not a descendant selector reaching into this component.
         min-height: var(--lib-game-menu-item-min-height, 24px);
+        // The row's line box. `normal` (the default) takes each font's own
+        // metrics, so a label with a glyph the menu's font lacks (drawn by a
+        // fallback face) makes that one row taller than the rest. A consumer
+        // that wants every row the same height states a unitless number
+        // here, which every inline run in the row then shares.
+        line-height: var(--lib-game-menu-item-line-height, normal);
         image-rendering: pixelated;
         box-shadow: none !important;
         text-transform: none !important;
