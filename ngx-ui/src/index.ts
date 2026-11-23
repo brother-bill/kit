@@ -181,6 +181,7 @@ export * from './lib/components/game/lib-game-stage/lib-game-stage.directive';
 export * from './lib/components/game/lib-game-scroll-strip/lib-game-scroll-strip.component';
 export * from './lib/components/game/lib-game-action-bar';
 export * from './lib/components/game/lib-game-popover';
+export * from './lib/components/game/lib-game-notice';
 export * from './lib/components/game/lib-game-glyph/lib-game-glyph.component';
 export * from './lib/components/game/lib-game-glyph/lib-game-glyph.tables';
 

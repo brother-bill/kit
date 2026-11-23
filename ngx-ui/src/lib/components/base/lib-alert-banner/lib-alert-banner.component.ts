@@ -139,6 +139,10 @@ export type AlertBannerVariant = 'success' | 'error' | 'warn' | 'info' | 'neutra
 
             .lib-alert-banner-dismiss {
                 opacity: 0.7;
+                /* A host that lets clicks through the banner
+                   (pointer-events: none, lib-connection-health-banner)
+                   still lets this one land. */
+                pointer-events: auto;
             }
 
             .lib-alert-banner-dismiss:hover {

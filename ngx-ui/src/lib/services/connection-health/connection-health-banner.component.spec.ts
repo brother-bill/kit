@@ -36,7 +36,7 @@ describe('LibConnectionHealthBannerComponent — the banner states', () => {
         expect(connectionBannerState('available', 'ok')).toBe('none');
     });
 
-    function render(statusUrl: string | null = '/status.html') {
+    function render(statusUrl: string | null = '/status.html', inputs: Record<string, unknown> = {}) {
         const availability = signal<ApiAvailabilityState>('available');
         const health = signal<'ok' | 'slow' | 'unreachable'>('ok');
         TestBed.configureTestingModule({
@@ -51,6 +51,7 @@ describe('LibConnectionHealthBannerComponent — the banner states', () => {
         });
         TestBed.inject(TranslateService).use('en');
         const fixture = TestBed.createComponent(LibConnectionHealthBannerComponent);
+        for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
         fixture.detectChanges();
         const el = fixture.nativeElement as HTMLElement;
         const show = (a: ApiAvailabilityState, h: 'ok' | 'slow' | 'unreachable') => {
@@ -114,7 +115,8 @@ describe('LibConnectionHealthBannerComponent — the banner states', () => {
             [...rules].find(([selector]) => selector.startsWith(prefix))?.[1] ?? '';
         expect(declarations('[_nghost-')).toMatch(/pointer-events:\s*none/);
         expect(declarations('.lib-connection-health-banner')).not.toMatch(/pointer-events/);
-        expect(declarations('.lib-connection-health-status')).toMatch(/pointer-events:\s*auto/);
+        const link = [...rules].find(([selector]) => selector.includes('.lib-connection-health-status'))?.[1] ?? '';
+        expect(link).toMatch(/pointer-events:\s*auto/);
     });
 
     it('opens the status page for a controller through openStatus()', () => {
@@ -126,5 +128,99 @@ describe('LibConnectionHealthBannerComponent — the banner states', () => {
         fixture.componentInstance.openStatus();
         expect(open).toHaveBeenCalledWith('/status.html', '_blank', 'noopener');
         open.mockRestore();
+    });
+
+    describe('the game look', () => {
+        it('is a lib-game-notice in the state\'s tone, with the same words and link', () => {
+            const { el, show } = render('/status.html', { look: 'game' });
+            show('available', 'slow');
+            const notice = el.querySelector('lib-game-notice');
+            expect(el.querySelector('lib-alert-banner')).toBeNull();
+            expect(notice?.getAttribute('data-tone')).toBe('warn');
+            expect(notice?.getAttribute('data-state')).toBe('slow');
+            expect(notice?.querySelector('[role="alert"]')).not.toBeNull();
+            expect(el.textContent).toContain('Connection to the game servers is slow — retrying');
+            expect(el.textContent).toContain('Slow.');
+            const link = el.querySelector<HTMLAnchorElement>('a.lib-connection-health-status');
+            expect(link?.getAttribute('href')).toBe('/status.html');
+            expect(link?.hasAttribute('libGameNoticeAction')).toBe(true);
+
+            show('available', 'unreachable');
+            expect(el.querySelector('lib-game-notice')?.getAttribute('data-tone')).toBe('error');
+            show('offline', 'ok');
+            expect(el.querySelector('lib-game-notice')?.getAttribute('data-tone')).toBe('info');
+            expect(el.querySelector('a')).toBeNull();
+            show('available', 'ok');
+            expect(el.querySelector('lib-game-notice')).toBeNull();
+        });
+
+        it('has no dismiss button unless asked for one', () => {
+            const { el, show } = render('/status.html', { look: 'game' });
+            show('available', 'slow');
+            expect(el.querySelector('.lib-game-notice__dismiss')).toBeNull();
+        });
+    });
+
+    describe('dismissing', () => {
+        for (const look of ['game', 'alert'] as const) {
+            it(`hides the notice for the state it showed and brings it back when the state changes (${look})`, () => {
+                const { el, show, fixture } = render('/status.html', {
+                    look,
+                    dismissible: true,
+                    dismissLabel: 'Hide this notice',
+                });
+                const dismiss = () => {
+                    const button = el.querySelector<HTMLButtonElement>(
+                        look === 'game' ? '.lib-game-notice__dismiss' : '.lib-alert-banner-dismiss',
+                    );
+                    expect(button, 'a dismiss button').not.toBeNull();
+                    button!.click();
+                    fixture.detectChanges();
+                };
+                const shown = () => el.querySelector('.lib-connection-health-banner') !== null;
+
+                show('available', 'slow');
+                if (look === 'game') {
+                    expect(el.querySelector('.lib-game-notice__dismiss')?.getAttribute('aria-label')).toBe(
+                        'Hide this notice',
+                    );
+                }
+                dismiss();
+                expect(shown()).toBe(false);
+                expect(fixture.componentInstance.visible()).toBe(false);
+
+                // Still slow: still hidden.
+                show('checking', 'slow');
+                expect(shown()).toBe(false);
+
+                // Worse: a new notice.
+                show('available', 'unreachable');
+                expect(shown()).toBe(true);
+                dismiss();
+                expect(shown()).toBe(false);
+
+                // Clear, then slow again: a new notice.
+                show('available', 'ok');
+                show('available', 'slow');
+                expect(shown()).toBe(true);
+            });
+        }
+
+        it('dismiss() with nothing on screen dismisses nothing ahead of time', () => {
+            const { fixture, show, el } = render('/status.html', { look: 'game', dismissible: true });
+            fixture.componentInstance.dismiss();
+            show('available', 'slow');
+            expect(el.querySelector('lib-game-notice')).not.toBeNull();
+        });
+    });
+
+    it('places itself through custom properties, so an app can keep it clear of its own chrome', () => {
+        const css = ((LibConnectionHealthBannerComponent as unknown as { ɵcmp: { styles: string[] } }).ɵcmp
+            .styles).join('\n');
+        const host = /\[_nghost-[^\]]*\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+        for (const token of ['top', 'bottom', 'left', 'right', 'align', 'z']) {
+            expect(host).toContain(`var(--lib-connection-health-banner-${token},`);
+        }
+        expect(css).toContain('var(--lib-connection-health-banner-max-width, 44rem)');
     });
 });
