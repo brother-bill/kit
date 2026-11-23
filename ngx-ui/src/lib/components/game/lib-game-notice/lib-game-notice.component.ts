@@ -56,7 +56,11 @@ export type LibGameNoticeTone = 'info' | 'warn' | 'error';
  *   --lib-game-notice-accent-error  (default #ff8a80)
  *
  * The defaults are a dark panel with light text and accents that hold
- * 4.5:1 on it, so a notice is readable over any scene even unthemed.
+ * 4.5:1 on it, so a notice is readable over any scene even unthemed. Under
+ * a look class the panel is the menu's: `.look-retro`'s is dark and keeps
+ * those accents; `.look-material`'s is `--ui-surface-container`, so there the
+ * accents default to the theme's `--ui-info`, `--ui-warn` and `--ui-error`.
+ * A consumer that sets `--lib-game-notice-bg` sets the accents with it.
  *
  * @example
  * ```html
@@ -122,6 +126,22 @@ export type LibGameNoticeTone = 'info' | 'warn' | 'error';
         }
         .lib-game-notice[data-tone='error'] {
             --lib-game-notice-accent: var(--lib-game-notice-accent-error, #ff8a80);
+        }
+
+        /* Under the material look the panel is the menu's
+           (--ui-surface-container, light in light mode), so the pastel
+           accents above, made for the dark default panel, fall to under 2:1
+           on it, and the accent colors the action link's text. The theme's
+           own tone colors hold 4.5:1 on that surface in every mode and
+           contrast. The retro look's menu panel is dark, so it keeps them. */
+        .look-material .lib-game-notice[data-tone='info'] {
+            --lib-game-notice-accent: var(--lib-game-notice-accent-info, var(--ui-info, #1565c0));
+        }
+        .look-material .lib-game-notice[data-tone='warn'] {
+            --lib-game-notice-accent: var(--lib-game-notice-accent-warn, var(--ui-warn, #b34c00));
+        }
+        .look-material .lib-game-notice[data-tone='error'] {
+            --lib-game-notice-accent: var(--lib-game-notice-accent-error, var(--ui-error, #ba1a1a));
         }
 
         .lib-game-notice__box {
