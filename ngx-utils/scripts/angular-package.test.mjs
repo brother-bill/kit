@@ -11,10 +11,8 @@ const entryPath = resolve(packageRoot, 'src/index.ts');
 const outputRoot = resolve(workspaceRoot, 'dist/libs/ngx-utils');
 const declarationPath = resolve(outputRoot, 'types/singularity-ngx-utils.d.ts');
 const runtimePath = resolve(outputRoot, 'fesm2022/singularity-ngx-utils.mjs');
-const dependencies = {
-    '@singularity/contracts/analytics-events': resolve(workspaceRoot, 'libs/contracts/dist/src/analytics-events.d.ts'),
-    '@singularity/contracts/angular': resolve(workspaceRoot, 'libs/contracts/generated/angular/dist/types/singularity-contracts.d.ts'),
-};
+/** Will be published; the API contract will not (epic 74), so nothing here may reach it. */
+const privateSpecifiers = ['@singularity/contracts', '@singularity/http-contract'];
 
 function readConfig(name) {
     const parsed = ts.getParsedCommandLineOfConfigFile(resolve(packageRoot, name), {}, {
@@ -31,34 +29,31 @@ function assertNoDiagnostics(program) {
     assert.equal(diagnostics.length, 0, ts.formatDiagnosticsWithColorAndContext(diagnostics, ts.createCompilerHost(program.getCompilerOptions())));
 }
 
-test('development source aliases reproduce the package root boundary', () => {
+test('the development program stays inside the package: no workspace library source enters it', () => {
     const config = readConfig('tsconfig.lib.json');
-    const resolved = ts.resolveModuleName('@singularity/contracts/analytics-events', entryPath, config.options, ts.sys).resolvedModule;
-    assert.equal(resolved?.resolvedFileName, resolve(workspaceRoot, 'libs/contracts/src/analytics-events.ts'));
-    // ng-packagr replaces the workspace rootDir with the entry point's src directory.
-    // Plain TypeScript exposes TS6059 instead of crashing on Angular's shim reference.
+    // ng-packagr replaces the workspace rootDir with the entry point's src
+    // directory, so any source from outside it would fail with TS6059.
     const program = ts.createProgram([entryPath], { ...config.options, rootDir: resolve(packageRoot, 'src'), noEmit: true });
-    const diagnostics = ts.getPreEmitDiagnostics(program);
-    assert.ok(diagnostics.some(diagnostic => diagnostic.code === 6059
-        && ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n').includes('libs/contracts/src/analytics-events.ts')));
+    assertNoDiagnostics(program);
+    assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/') && !file.fileName.startsWith(`${packageRoot}`)),
+        'ngx-utils must not compile against another workspace library');
 });
 
 for (const name of ['tsconfig.build.json', 'tsconfig.lib.prod.json']) {
     test(`${name} keeps dependency source and test setup out of the package program`, () => {
         const config = readConfig(name);
         assert.ok(!config.fileNames.some(file => /(?:test-setup|\.spec|\.test)\.ts$/.test(file)));
-        for (const [specifier, expected] of Object.entries(dependencies)) {
-            assert.equal(ts.resolveModuleName(specifier, entryPath, config.options, ts.sys).resolvedModule?.resolvedFileName, expected);
-        }
+        // No `paths` alias leads anywhere private (a stale node_modules link may
+        // still resolve one; the program below proves none is reached).
+        assert.deepEqual(Object.keys(config.options.paths ?? {}).filter(name => privateSpecifiers.some(p => name === p || name.startsWith(`${p}/`))), []);
         const program = ts.createProgram(config.fileNames, { ...config.options, rootDir: resolve(packageRoot, 'src'), noEmit: true });
         assertNoDiagnostics(program);
         const files = program.getSourceFiles();
         assert.ok(files.every(file => file.isDeclarationFile || file.fileName.startsWith(`${resolve(packageRoot, 'src')}/`)));
         assert.ok(!files.some(file => /vitest|test-setup/.test(file.fileName)));
-        assert.ok(program.getSourceFile(dependencies['@singularity/contracts/analytics-events']), 'analytics-events declarations must enter the program');
+        assert.ok(!files.some(file => file.fileName.includes('/libs/contracts/')), 'ngx-utils must not compile against contracts');
         assert.ok(!files.some(file => file.fileName.includes('/ngx-auth/')), 'ngx-utils must not compile against ngx-auth');
         assert.ok(!files.some(file => file.fileName.includes('/ngx-ui/')), 'ngx-utils must not compile against ngx-ui');
-        assert.ok(!program.getSourceFile(dependencies['@singularity/contracts/angular']), 'ngx-utils must not compile against the generated Angular client');
     });
 }
 
@@ -84,12 +79,16 @@ test('the public barrel exports none of the removed helpers and reaches neither 
     assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/ngx-ui/')), 'ngx-utils source must not reach ngx-ui');
     for (const name of ['LIB_STORAGE', 'persistedSignal', 'ApiAvailabilityService', 'apiAvailabilityInterceptor', 'ConnectionQualityService',
         'ConnectionHealthService', 'withChunkLoadRetry', 'ChunkLoadRecoveryService']) assert.ok(exported.includes(name), `${name} is missing`);
-    assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/contracts/generated/angular/')), 'ngx-utils source must not reach the generated Angular client');
+    assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/contracts/')), 'ngx-utils source must not reach contracts');
+    assert.ok(!exported.includes('ClientFunnelEvent'), 'the client funnel events are the app\'s, from its contract');
     const manifest = JSON.parse(readFileSync(resolve(packageRoot, 'package.json'), 'utf8'));
     assert.ok(!Object.hasOwn(manifest.peerDependencies, '@singularity/ngx-auth'), 'ngx-auth is not a peer of ngx-utils');
     assert.ok(!Object.hasOwn(manifest.devDependencies ?? {}, '@singularity/ngx-auth'));
     assert.ok(!Object.hasOwn(manifest.peerDependencies, '@singularity/ngx-ui'), 'ngx-ui is not a peer of ngx-utils (LIB-14)');
     assert.ok(!Object.hasOwn(manifest.devDependencies ?? {}, '@singularity/ngx-ui'));
+    for (const field of ['dependencies', 'peerDependencies', 'devDependencies']) {
+        assert.deepEqual(Object.keys(manifest[field] ?? {}).filter(name => name.startsWith('@singularity/')), [], `${field} names a workspace package`);
+    }
 });
 
 test('public declarations preserve every source export and typecheck for consumers', () => {
@@ -100,8 +99,7 @@ test('public declarations preserve every source export and typecheck for consume
     const exportedNames = file => checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(file))).map(symbol => symbol.name).sort();
     assert.deepEqual(exportedNames(declarationPath), exportedNames(entryPath));
     const declaration = readFileSync(declarationPath, 'utf8');
-    assert.ok(!declaration.includes("'@singularity/contracts/angular'"));
-    assert.ok(declaration.includes("'@singularity/contracts/analytics-events'"));
+    assert.ok(!/['"]@singularity\//.test(declaration), 'the declarations import no workspace package');
     assert.ok(!/libs\/|\.\.\/|vitest|test-setup/.test(declaration));
 
     // No workspace source aliases for the virtual consumer: only built package declarations.
@@ -113,12 +111,24 @@ test('public declarations preserve every source export and typecheck for consume
         assert.ok(resolved, `${name} must have installed declarations`);
         return [name, resolved.resolvedFileName];
     }));
-    const options = { ...config.options, skipLibCheck: false, skipDefaultLibCheck: false, paths: Object.fromEntries(Object.entries({ ...peers, ...dependencies, '@singularity/ngx-utils': declarationPath }).map(([name, file]) => [name, [file]])), noEmit: true };
+    const options = { ...config.options, skipLibCheck: false, skipDefaultLibCheck: false, paths: Object.fromEntries(Object.entries({ ...peers, '@singularity/ngx-utils': declarationPath }).map(([name, file]) => [name, [file]])), noEmit: true };
     const host = ts.createCompilerHost(options);
     const getSourceFile = host.getSourceFile.bind(host);
     host.getSourceFile = (fileName, languageVersion, onError, shouldCreateNewSourceFile) =>
         fileName === consumerPath
-            ? ts.createSourceFile(fileName, "export * from '@singularity/ngx-utils';\nimport { PosthogService, type ClientFunnelEvent } from '@singularity/ngx-utils';\ndeclare const analytics: PosthogService;\nconst event: ClientFunnelEvent = 'bank_link_started';\nanalytics.capture(event, { provider: 'plaid' });\n// @ts-expect-error Server events cannot be captured by the client.\nanalytics.capture('signup_completed', { origin_host: 'example.com' });\n// @ts-expect-error Event properties remain constrained.\nanalytics.capture(event, { provider: 'unknown' });", languageVersion)
+            ? ts.createSourceFile(fileName, [
+                "export * from '@singularity/ngx-utils';",
+                "import { createAttribution, PosthogService, type AnalyticsContract } from '@singularity/ngx-utils';",
+                "interface Events { bank_link_started: { provider: 'plaid' | 'simplefin' } }",
+                'declare const analytics: PosthogService<Events>;',
+                "analytics.capture('bank_link_started', { provider: 'plaid' });",
+                '// @ts-expect-error Events outside the app\'s map cannot be captured.',
+                "analytics.capture('signup_completed', { origin_host: 'example.com' });",
+                '// @ts-expect-error Event properties remain constrained.',
+                "analytics.capture('bank_link_started', { provider: 'unknown' });",
+                "export const contract: AnalyticsContract = { attributionParams: ['utm_source'], distinctId: String };",
+                "export const handoff = createAttribution(['utm_source'] as const);",
+            ].join('\n'), languageVersion)
             : getSourceFile(fileName, languageVersion, onError, shouldCreateNewSourceFile);
     assertNoDiagnostics(ts.createProgram([consumerPath], options, host));
 });
@@ -127,11 +137,9 @@ test('production runtime keeps workspace dependencies external and Angular compi
     const runtime = readFileSync(runtimePath, 'utf8');
     const source = ts.createSourceFile(runtimePath, runtime, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
     const imports = source.statements.filter(ts.isImportDeclaration).map(statement => statement.moduleSpecifier.text);
-    assert.ok(imports.includes('@singularity/contracts/analytics-events'));
-    assert.ok(!imports.includes('@singularity/contracts/angular'), 'ngx-utils must not import the generated Angular client');
+    assert.ok(!imports.some(specifier => specifier.startsWith('@singularity/')), 'ngx-utils must import no workspace package');
     assert.ok(!imports.includes('@singularity/ngx-auth'), 'ngx-utils must not import ngx-auth');
     assert.ok(!imports.includes('@singularity/ngx-ui'), 'ngx-utils must not import ngx-ui');
-    assert.ok(!imports.includes('@singularity/contracts'), 'The contracts root must not enter the runtime');
     assert.ok(!/\b(?:zod|zodios|\w+Schema)\b/.test(runtime), 'Contract schemas must not be bundled');
     assert.ok(imports.every(specifier => !specifier.startsWith('.') && !specifier.includes('/libs/') && !specifier.includes('/dist/')));
     assert.ok(!/class (?:AuthService|FinancialService|FeatureFlagsService)\b/.test(runtime), 'Dependency implementations must not be bundled');
@@ -143,7 +151,7 @@ test('production runtime keeps workspace dependencies external and Angular compi
     assert.ok(!/vitest|test-setup/.test(runtime));
     const manifest = JSON.parse(readFileSync(resolve(outputRoot, 'package.json'), 'utf8'));
     assert.equal(manifest.exports['.'].types, './types/singularity-ngx-utils.d.ts');
-    assert.ok(manifest.peerDependencies['@singularity/contracts']);
+    assert.ok(!Object.keys(manifest.peerDependencies ?? {}).some(name => name.startsWith('@singularity/')), 'ngx-utils peers on no workspace package');
     assert.ok(!manifest.peerDependencies['@singularity/ngx-auth'], 'ngx-auth is not a peer of ngx-utils');
     assert.ok(!manifest.peerDependencies['@singularity/ngx-ui'], 'ngx-ui is not a peer of ngx-utils');
 });

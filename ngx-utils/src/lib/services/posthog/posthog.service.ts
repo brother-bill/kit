@@ -1,20 +1,24 @@
 import { afterNextRender, inject, Injectable, InjectionToken, Injector, isDevMode, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { analyticsDistinctId, ATTRIBUTION_PARAMS } from '@singularity/contracts/analytics-events';
-import type { FUNNEL_EVENTS, FunnelEventProperties } from '@singularity/contracts/analytics-events';
 import type { CaptureResult, PostHogConfig } from 'posthog-js';
 import { UTILS_CONFIG } from '../../utils-config.token';
+import { ANALYTICS_CONTRACT } from './analytics-contract';
 import { analyticsPrivacyOptOut } from './attribution';
 import { setLoadedPosthog } from './posthog-sdk';
 import type { PosthogSdk } from './posthog-sdk';
 
-export type ClientFunnelEvent = Extract<(typeof FUNNEL_EVENTS)[number], { source: 'client' }>['name'];
+/**
+ * The events an app may capture, each with the only properties it allows,
+ * e.g. `{ cta_clicked: { location: string } }`. The default allows none, so
+ * an app captures only through its own map (`PosthogService<Events>`).
+ */
+export type AnalyticsEventMap<Events> = { [E in keyof Events]: Record<string, unknown> };
 
-function sanitiseUrl(value: string): string {
+function sanitiseUrl(value: string, attributionParams: readonly string[]): string {
     try {
         const url = new URL(value);
         for (const key of [...url.searchParams.keys()]) {
-            if (!(ATTRIBUTION_PARAMS as readonly string[]).includes(key)) url.searchParams.delete(key);
+            if (!attributionParams.includes(key)) url.searchParams.delete(key);
         }
         url.hash = '';
         url.username = '';
@@ -26,20 +30,21 @@ function sanitiseUrl(value: string): string {
 }
 
 /** Sanitize nested properties too, including initial person properties in $set_once. */
-function sanitiseProperties(value: unknown): unknown {
-    if (Array.isArray(value)) return value.map(sanitiseProperties);
+function sanitiseProperties(value: unknown, attributionParams: readonly string[]): unknown {
+    if (Array.isArray(value)) return value.map(item => sanitiseProperties(item, attributionParams));
     if (value === null || typeof value !== 'object') return value;
     return Object.fromEntries(Object.entries(value).flatMap(([key, property]) => {
         if (key === '$el_text' || key === '$elements_chain' || key === 'text') return [];
         return [[key, typeof property === 'string' && /(?:url|referrer|href)$/i.test(key)
-            ? sanitiseUrl(property) : sanitiseProperties(property)]];
+            ? sanitiseUrl(property, attributionParams) : sanitiseProperties(property, attributionParams)]];
     }));
 }
 
-export function sanitisePosthogEvent(event: CaptureResult | null): CaptureResult | null {
+/** Drop element text and strip every URL to `attributionParams`, the app's allowlist. */
+export function sanitisePosthogEvent(event: CaptureResult | null, attributionParams: readonly string[]): CaptureResult | null {
     try {
         if (!event) return null;
-        return { ...event, properties: sanitiseProperties(event.properties) as CaptureResult['properties'] };
+        return { ...event, properties: sanitiseProperties(event.properties, attributionParams) as CaptureResult['properties'] };
     } catch {
         return null;
     }
@@ -73,10 +78,17 @@ const MAX_PENDING = 50;
  *
  * `app` (the signed-in product) never records sessions: autocaptured clicks
  * and pageviews only. `marketing` keeps persistence in memory.
+ *
+ * The app provides `ANALYTICS_CONTRACT` (the URL allowlist and the user's
+ * analytics identity) and names its event map in the type it injects:
+ * `const analytics: PosthogService<Events> = inject(PosthogService)`. The
+ * annotation is what types `capture` (a bare `inject` infers `any` for a
+ * generic class); there is one instance whatever the type argument.
  */
 @Injectable({ providedIn: 'root' })
-export class PosthogService {
+export class PosthogService<Events extends AnalyticsEventMap<Events> = Record<never, never>> {
     private config = inject(UTILS_CONFIG);
+    private contract = inject(ANALYTICS_CONTRACT);
     private platformId = inject(PLATFORM_ID);
     private injector = inject(Injector);
     private loadSdk = inject(POSTHOG_SDK_LOADER);
@@ -111,7 +123,7 @@ export class PosthogService {
             // whatever the PostHog project setting says (audit TTB-16).
             ...(marketing ? {} : { disable_session_recording: true }),
             respect_dnt: true,
-            before_send: (event) => analyticsPrivacyOptOut() ? null : sanitisePosthogEvent(event),
+            before_send: (event) => analyticsPrivacyOptOut() ? null : sanitisePosthogEvent(event, this.contract.attributionParams),
             ...(marketing ? { persistence: 'memory' as const } : {}),
             ...(this.config.POSTHOG_BOOTSTRAP_DISTINCT_ID ? {
                 bootstrap: { distinctID: this.config.POSTHOG_BOOTSTRAP_DISTINCT_ID, isIdentifiedID: false },
@@ -146,14 +158,14 @@ export class PosthogService {
     }
 
     identify(userId: number, setOnce?: Record<string, unknown>): void {
-        this.run(sdk => sdk.identify(analyticsDistinctId(userId), undefined, setOnce));
+        this.run(sdk => sdk.identify(this.contract.distinctId(userId), undefined, setOnce));
     }
 
     reset(): void {
         this.run(sdk => sdk.reset());
     }
 
-    capture<E extends ClientFunnelEvent>(event: E, props: FunnelEventProperties[E]): void {
+    capture<E extends keyof Events & string>(event: E, props: Events[E]): void {
         this.run(sdk => sdk.capture(event, props));
     }
 

@@ -119,6 +119,19 @@ library's build scripts (`libs/contracts/scripts/…`) is allowed.
 A package that sets `no-restricted-imports` itself replaces these options;
 spread `libraryBoundaryPatterns` into its own `patterns` to keep them.
 
+## Publishable boundary: `no-private-imports`
+
+A package that will be published (`PUBLISHABLE_PACKAGES` in
+`lib/publishable-boundary.mjs`: libs/ngx-ui and libs/ngx-utils, which
+pmd-online's public GPL-3.0 release compiles in; epic 74) imports nothing
+that stays private: `@singularity/contracts`, `@singularity/http-contract`, or
+any app, by package name or by a path into `apps/` or those libraries. Every
+form is checked, type-only and dynamic included (`import type`, `export … from`,
+`import()`, `typeof import('…')`, `require`). `createAngularConfig` turns it on
+for the listed packages itself, so no package config can leave it out. A value
+such a package needs from the contract is the consuming app's to provide (an
+injection token or provider config; ngx-utils' `ANALYTICS_CONTRACT`).
+
 ## The baseline: `eslint-suppressions.json`
 
 The raw-element rules landed on apps that already had raw buttons and inputs.
@@ -143,7 +156,10 @@ Only `prefer-lib-btn` and `prefer-lib-form-control` are baselined;
 rules, `eslint-plugin/rules/no-fixed-type.test.mjs` for `no-fixed-type`, its
 wiring in the shared base and the allowlist script, and
 `eslint-plugin/lib/library-boundary.test.mjs` for the library boundary and its
-wiring in both shared configs, and `eslint-plugin/app-configs.test.mjs`,
+wiring in both shared configs, `eslint-plugin/rules/no-private-imports.test.mjs`
+and `eslint-plugin/lib/publishable-boundary.test.mjs` for the publishable
+boundary (through each package's own config, and its manifest), and
+`eslint-plugin/app-configs.test.mjs`,
 which pins every in-tree Angular package (not the submodules) to
 `createAngularConfig` with its promise, `no-explicit-any` and strict a11y
 rules on (audit LIB-41). Pre-push runs them when this folder, either shared

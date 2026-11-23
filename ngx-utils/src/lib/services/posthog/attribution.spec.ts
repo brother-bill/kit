@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import posthog from 'posthog-js';
-import { captureAttributionFromUrl, consumeHandoffParams, decorateAppUrl, readAttribution } from './attribution';
+import { createAttribution } from './attribution';
 import { setLoadedPosthog } from './posthog-sdk';
+
+/** A consuming app's allowlist; the library has none of its own. */
+const PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'fbclid', 'msclkid', 'ref'] as const;
+const { captureAttributionFromUrl, consumeHandoffParams, decorateAppUrl, readAttribution } = createAttribution(PARAMS);
 
 const HANDOFF_ID = '019a4b2c-3d4e-7f60-8a1b-2c3d4e5f6a7b';
 
@@ -16,6 +20,15 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('attribution', () => {
+    it('reads, stores, forwards and removes only the allowlist it was given', () => {
+        const referrals = createAttribution(['ref']);
+        referrals.captureAttributionFromUrl('https://example.com/?utm_source=ad&ref=friend');
+        expect(referrals.readAttribution()?.params).toEqual({ ref: 'friend' });
+        expect(Object.fromEntries(new URL(referrals.decorateAppUrl('https://app.example/')).searchParams))
+            .toEqual({ ref: 'friend', ph_did: 'anonymous' });
+        expect(referrals.consumeHandoffParams('https://app.example/?utm_source=ad&ref=friend'))
+            .toBe('https://app.example/?utm_source=ad');
+    });
     it('keeps only the first touch until its 30-day expiry', () => {
         captureAttributionFromUrl('https://example.com/?utm_source=first&token=secret');
         captureAttributionFromUrl('https://example.com/?utm_source=second');

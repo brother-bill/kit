@@ -4,13 +4,26 @@ Shared Angular utilities, including privacy-safe PostHog analytics.
 
 ## Analytics
 
-Analytics contracts come from `@singularity/contracts/analytics-events`; funnel
-event names and property types remain type-only imports. The public ngx-utils
-barrel and `ClientFunnelEvent` API are unchanged. Both package build configurations
-resolve this dependency to `libs/contracts/dist/src/analytics-events.d.ts`,
-keeping dependency source out of ng-packagr.
+ngx-utils will be published and the API contract (`@singularity/contracts`)
+will not, so it imports no contract, no other workspace library and no app
+(`ngx-ui/no-private-imports`, eslint-plugin/lib/publishable-boundary.mjs). The
+app brings its analytics contract:
 
-Provide `UTILS_CONFIG` with `POSTHOG_KEY` and `POSTHOG_HOST`, then call
+- `ANALYTICS_CONTRACT` (no default): `attributionParams`, the only query keys
+  that survive URL sanitising, and `distinctId(userId)`, the signed-in user's
+  analytics identity. tahatime's apps provide `ATTRIBUTION_PARAMS` and
+  `analyticsDistinctId` from `@singularity/contracts/analytics-events`
+  (`src/app/core/analytics/funnel-analytics.ts` in tt-budget and tt-marketing).
+- The event map: `PosthogService<Events>` types `capture(event, props)` by it,
+  e.g. `Pick<FunnelEventProperties, ClientFunnelEvent>`. Name it in the type
+  you inject, `const analytics: PosthogService<Events> = inject(PosthogService)`
+  (a bare `inject` infers `any` for a generic class); without a map, nothing
+  can be captured.
+- `createAttribution(attributionParams)` binds the handoff below to the same
+  allowlist.
+
+Provide `UTILS_CONFIG` with `POSTHOG_KEY` and `POSTHOG_HOST` and
+`ANALYTICS_CONTRACT`, then call
 `inject(PosthogService).initPosthog()` from an app initializer (after any
 consent or opt-out check). Analytics is a no-op
 in development and on the server; SDK failures never interrupt the app.
@@ -20,16 +33,19 @@ in development and on the server; SDK failures never interrupt the app.
 Both modes use `person_profiles: 'identified_only'`, mask all element text
 and attributes, and mask recording inputs and text. Click autocapture remains
 enabled. The send hook strips URL credentials, fragments and query keys outside
-`ATTRIBUTION_PARAMS`, including nested initial URL properties. It removes
+the contract's `attributionParams`, including nested initial URL properties. It removes
 `$el_text`, element text and the entire `$elements_chain` to avoid encoded text leaks.
 
-Use `identify(userId, setOnce?)` after authentication (the shared
-`analyticsDistinctId` matches server identities), `reset()` on sign-out,
+Use `identify(userId, setOnce?)` after authentication (the contract's
+`distinctId` matches server identities), `reset()` on sign-out,
 `capture(event, props)` for typed client funnel events, and `distinctId()` for
 an optional current id. Initialize before calling these methods. Keep sensitive
 information out of event values and identify properties.
 
 ## Attribution handoff
+
+`createAttribution(attributionParams)` returns these, bound to that allowlist;
+a key outside it is never read from a URL, stored or forwarded.
 
 - `captureAttributionFromUrl(url)` stores allowlisted first-touch params in
   localStorage for 30 days. A visit without attribution does not reserve a touch.
@@ -166,23 +182,18 @@ app's `pnpm run seo:check`; its tests are `pnpm run test:seo`).
 
 ## Build and verify
 
-From the repository root, build existing prerequisites in order (no SDK
-regeneration is required):
-
-```bash
-pnpm --filter @singularity/contracts run build
-```
-
-The root target runs those prerequisites through Turbo. Disable cache reads and
-writes to prove all packaging commands execute:
+ngx-utils has no workspace prerequisites to build. Disable Turbo's cache reads
+and writes to prove all packaging commands execute:
 
 ```bash
 pnpm run build:ngx-utils --dry=json
 pnpm run build:ngx-utils --cache=local:,remote:
 ```
 
-The graph is contracts → ngx-utils → ngx-ui, ngx-auth, ngx-sky. ngx-utils
-depends on no other ngx lib, and must not: ngx-ui imports it (audit LIB-14),
+The graph is ngx-utils → ngx-ui, ngx-auth, ngx-sky. ngx-utils
+depends on no workspace library, and must not: it will be published and
+`@singularity/contracts` will not (the consuming app provides the analytics
+contract, above), and ngx-ui imports it (audit LIB-14),
 so an import of ngx-ui here would be a package cycle. ngx-utils does not depend on
 ngx-auth (it dropped that peer with its unused SSE client, audit LIB-03), so a
 consumer needs neither ngx-auth nor its peers. Nor does it read feature flags:
@@ -210,8 +221,7 @@ inputs, dependency declaration resolution, all public exports, consumer
 TypeScript diagnostics (including typed client event capture with declaration
 checking enabled), external imports and partial Angular output. The consumer
 uses only emitted workspace declarations and installed peer declarations.
-Runtime checks require the narrow analytics import and reject contracts-root
-imports, bundled schemas and source/dist-relative dependency specifiers. E2E is
+Runtime checks reject any `@singularity/contracts` import, bundled schemas and source/dist-relative dependency specifiers. E2E is
 left to CI for fleet jobs.
 
 Packaging resolves workspace dependencies to emitted declarations

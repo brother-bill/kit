@@ -6,6 +6,8 @@ import type { CaptureResult, PostHogConfig } from 'posthog-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UTILS_CONFIG } from '../../utils-config.token';
 import type { UtilsConfig } from '../../utils-config.token';
+import { ANALYTICS_CONTRACT } from './analytics-contract';
+import type { AnalyticsContract } from './analytics-contract';
 import { POSTHOG_SDK_LOADER, PosthogService, sanitisePosthogEvent } from './posthog.service';
 import { loadedPosthog, setLoadedPosthog } from './posthog-sdk';
 import type { PosthogSdk } from './posthog-sdk';
@@ -16,13 +18,22 @@ vi.mock('@angular/core', async (original) => ({
 
 const loader = vi.fn<() => Promise<PosthogSdk>>();
 
+/** A consuming app's contract and events; the library has none of its own. */
+const contract: AnalyticsContract = { attributionParams: ['utm_source', 'ref'], distinctId: userId => `user-${userId}` };
+interface TestEvents {
+    signup_started: Record<string, never>;
+    bank_link_started: { provider: 'plaid' | 'simplefin' };
+}
+
 function create(config: Partial<UtilsConfig> = {}, platform = 'browser') {
     TestBed.configureTestingModule({ providers: [
         { provide: UTILS_CONFIG, useValue: { POSTHOG_KEY: 'key', POSTHOG_HOST: 'https://analytics.example', ...config } },
         { provide: PLATFORM_ID, useValue: platform },
         { provide: POSTHOG_SDK_LOADER, useValue: loader },
+        { provide: ANALYTICS_CONTRACT, useValue: contract },
     ] });
-    return TestBed.inject(PosthogService);
+    const service: PosthogService<TestEvents> = TestBed.inject(PosthogService);
+    return service;
 }
 /** The first render, then the SDK chunk's arrival. */
 async function render(): Promise<void> {
@@ -63,6 +74,23 @@ describe('PosthogService', () => {
         expect(loader).toHaveBeenCalledOnce();
         expect(posthog.init).toHaveBeenCalledOnce();
         expect(loadedPosthog()).toBe(posthog);
+    });
+    it('requires the app to provide its analytics contract', () => {
+        TestBed.configureTestingModule({ providers: [
+            { provide: UTILS_CONFIG, useValue: { POSTHOG_KEY: 'key', POSTHOG_HOST: 'https://analytics.example' } },
+        ] });
+        expect(() => TestBed.inject(PosthogService)).toThrow(/ANALYTICS_CONTRACT/);
+    });
+    it('types captured events by the app\'s event map', () => {
+        const service = create();
+        // @ts-expect-error An event outside the map cannot be captured.
+        service.capture('signup_completed', { origin_host: 'example.com' });
+        // @ts-expect-error Event properties remain constrained.
+        service.capture('bank_link_started', { provider: 'unknown' });
+        const untyped: PosthogService = service;
+        // @ts-expect-error Without an event map, nothing can be captured.
+        untyped.capture('signup_started', {});
+        expect(posthog.capture).not.toHaveBeenCalled();
     });
     it('loads posthog-js through a dynamic import by default', async () => {
         TestBed.configureTestingModule({});
@@ -145,7 +173,7 @@ describe('PosthogService', () => {
         expect(service.distinctId()).toBeUndefined();
         expect(posthog.identify).not.toHaveBeenCalled();
         await render();
-        expect(posthog.identify).toHaveBeenCalledWith('42', undefined, { origin_host: 'example.com' });
+        expect(posthog.identify).toHaveBeenCalledWith('user-42', undefined, { origin_host: 'example.com' });
         expect(posthog.capture).toHaveBeenCalledWith('bank_link_started', { provider: 'plaid' });
         expect(posthog.reset).toHaveBeenCalledOnce();
         const order = (fn: unknown) => vi.mocked(fn as () => void).mock.invocationCallOrder[0];
@@ -160,7 +188,7 @@ describe('PosthogService', () => {
         service.identify(42, { origin_host: 'example.com' });
         service.capture('bank_link_started', { provider: 'plaid' });
         service.reset();
-        expect(posthog.identify).toHaveBeenCalledWith('42', undefined, { origin_host: 'example.com' });
+        expect(posthog.identify).toHaveBeenCalledWith('user-42', undefined, { origin_host: 'example.com' });
         expect(posthog.capture).toHaveBeenCalledWith('bank_link_started', { provider: 'plaid' });
         expect(posthog.reset).toHaveBeenCalledOnce();
         expect(service.distinctId()).toBe('anonymous');
@@ -228,7 +256,7 @@ describe('sanitisePosthogEvent', () => {
             $set_once: { $initial_referrer: secret }, $el_text: 'household',
             $elements_chain: 'button:text="private"', $elements: [{ text: 'private', tag_name: 'button' }],
         } } as CaptureResult;
-        const clean = sanitisePosthogEvent(event);
+        const clean = sanitisePosthogEvent(event, contract.attributionParams);
         expect(clean?.properties).toEqual({
             $current_url: 'https://app.example/invite?utm_source=ad',
             $referrer: 'https://app.example/invite?utm_source=ad',
@@ -239,7 +267,11 @@ describe('sanitisePosthogEvent', () => {
         expect(event.properties['$current_url']).toBe(secret);
     });
     it('fails closed for malformed URLs and events', () => {
-        expect(sanitisePosthogEvent({ uuid: 'test', event: 'event', properties: { $current_url: '?token=secret' } } as CaptureResult)?.properties['$current_url']).toBe('');
-        expect(sanitisePosthogEvent(null)).toBeNull();
+        expect(sanitisePosthogEvent({ uuid: 'test', event: 'event', properties: { $current_url: '?token=secret' } } as CaptureResult, contract.attributionParams)?.properties['$current_url']).toBe('');
+        expect(sanitisePosthogEvent(null, contract.attributionParams)).toBeNull();
+    });
+    it('keeps only the allowlist it was given', () => {
+        const event = { uuid: 'test', event: '$pageview', properties: { $current_url: 'https://app.example/?utm_source=ad&ref=friend' } } as CaptureResult;
+        expect(sanitisePosthogEvent(event, ['ref'])?.properties['$current_url']).toBe('https://app.example/?ref=friend');
     });
 });

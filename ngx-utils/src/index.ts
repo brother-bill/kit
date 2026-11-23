@@ -1,6 +1,7 @@
 export * from './lib/utils-config.token';
 export * from './lib/services/translation';
 export * from './lib/services/theme/theme.service';
+export * from './lib/services/posthog/analytics-contract';
 export * from './lib/services/posthog/posthog.service';
 export * from './lib/services/posthog/attribution';
 export * from './lib/services/posthog/posthog-sdk';

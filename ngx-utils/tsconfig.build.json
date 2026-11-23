@@ -1,13 +1,10 @@
 {
     "extends": "./tsconfig.lib.json",
+    // Packaging: ngx-utils depends on no workspace library (it is published,
+    // and @singularity/contracts is not), so the package program resolves
+    // none of them, from source or dist.
     "compilerOptions": {
-        "paths": {
-            "@singularity/contracts": ["libs/contracts/dist/src/index.d.ts"],
-            "@singularity/contracts/analytics-events": ["libs/contracts/dist/src/analytics-events.d.ts"],
-            "@singularity/contracts/angular": ["libs/contracts/generated/angular/dist/types/singularity-contracts.d.ts"],
-            "@singularity/contracts/category-keys": ["libs/contracts/dist/src/category-keys.d.ts"],
-            "@singularity/contracts/assistant-tools": ["libs/contracts/dist/src/assistant-tools.d.ts"]
-        }
+        "paths": {}
     },
     "exclude": [
         "src/**/*.spec.ts",
