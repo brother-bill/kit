@@ -5,7 +5,7 @@ import { TranslateLoader, TranslateModule, TranslateService } from '@ngx-transla
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LibGamepadService } from '../../../services/gamepad/lib-gamepad.service';
-import { LibGamepadButton, LibGamepadInputDevice } from '../../../services/gamepad/lib-gamepad.types';
+import { LibGamepadButton, LibGamepadInputDevice, type LibGamepadDeviceFamily } from '../../../services/gamepad/lib-gamepad.types';
 import { LIB_GAME_GLYPH_DEVICE, LibGameGlyphComponent } from './lib-game-glyph.component';
 import { libGameGlyphFace, libGameGlyphForButton, libGameGlyphForKey } from './lib-game-glyph.tables';
 
@@ -60,6 +60,7 @@ function pressKey(key: string): void {
             [button]="button()"
             [keys]="keys()"
             [buttons]="buttons()"
+            [family]="family()"
             [ariaLabel]="ariaLabel()"
             [decorative]="decorative()"
         />
@@ -70,6 +71,7 @@ class HostComponent {
     readonly button = signal<number | null>(null);
     readonly keys = signal<readonly string[] | null>(null);
     readonly buttons = signal<readonly number[] | null>(null);
+    readonly family = signal<LibGamepadDeviceFamily | null>(null);
     readonly ariaLabel = signal('');
     readonly decorative = signal(false);
 }
@@ -182,6 +184,35 @@ describe('LibGameGlyphComponent — device and family', () => {
         host.button.set(LibGamepadButton.DPAD_LEFT);
         expect(render().textContent.trim()).toBe('←');
         expect(render().dataset['kind']).toBe('dpad');
+    });
+});
+
+describe('LibGameGlyphComponent — `family`', () => {
+    it("draws a pad glyph in the given printing, over the active pad's and the generic diamond", () => {
+        const { host, render } = setup();
+        host.button.set(LibGamepadButton.X);
+        // No pad yet: the core service's family is generic, a position diamond.
+        expect(render().textContent.trim()).toBe('');
+        expect(render().querySelector('.lib-game-glyph__diamond')).not.toBeNull();
+
+        host.family.set('xbox');
+        expect(render().textContent.trim()).toBe('X');
+        expect(render().dataset['family']).toBe('xbox');
+        expect(render().dataset['face']).toBe('west');
+        expect(render().getAttribute('aria-label')).toBe('X button');
+
+        pressPad(DUALSENSE);
+        expect(render().textContent.trim()).toBe('X');
+        host.family.set(null);
+        expect(render().dataset['family']).toBe('playstation');
+    });
+
+    it('leaves a keycap alone', () => {
+        const { host, render } = setup();
+        host.keys.set(['e']);
+        host.family.set('nintendo');
+        expect(render().textContent.trim()).toBe('E');
+        expect(render().hasAttribute('data-family')).toBe(false);
     });
 });
 

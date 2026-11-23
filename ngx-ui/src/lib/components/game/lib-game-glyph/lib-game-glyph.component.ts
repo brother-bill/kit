@@ -14,7 +14,7 @@ import {
 import type { Observable } from 'rxjs';
 import { injectOptionalTranslate } from '../../../providers/optional-translate';
 import { LibGamepadService } from '../../../services/gamepad/lib-gamepad.service';
-import { LibGamepadInputDevice } from '../../../services/gamepad/lib-gamepad.types';
+import { LibGamepadInputDevice, type LibGamepadDeviceFamily } from '../../../services/gamepad/lib-gamepad.types';
 import type { LibGameGlyph, LibGameGlyphPosition } from './lib-game-glyph.tables';
 import { libGameGlyphFace, libGameGlyphForButton, libGameGlyphForKey } from './lib-game-glyph.tables';
 
@@ -52,6 +52,11 @@ const POSITIONS: readonly LibGameGlyphPosition[] = ['north', 'west', 'east', 'so
  * - `button`: a pad button by index (`LibGamepadButton`), always drawn as
  *   a pad glyph in the current family, whatever the last device was: it
  *   names a button, and a button has no key. Wins over everything.
+ * - `family`: the printing a pad glyph is drawn in, over the active pad's
+ *   `deviceFamily`. For a pad that is not the hardware in hand: an app's
+ *   on-screen touch pad lettered A/B/X/Y is `xbox` whatever pad was last
+ *   plugged in, and with none at all the core service says `generic`,
+ *   which draws a position diamond the on-screen buttons do not show.
  *
  * The device is `LibGamepadService.lastDevice`, unless the app provides
  * `LIB_GAME_GLYPH_DEVICE`. A face button carries `data-face` (south, east,
@@ -208,6 +213,12 @@ export class LibGameGlyphComponent {
     /** Pad buttons for an outright route: the first is drawn with a pad. Wins over `action`. */
     readonly buttons = input<readonly number[] | null | undefined>(null);
 
+    /** The printing a pad glyph is drawn in; unset, the active pad's (`deviceFamily`). */
+    readonly family = input<LibGamepadDeviceFamily | null | undefined>(null);
+
+    /** The family pad glyphs are drawn in: `family`, else the active pad's. */
+    private readonly padFamily = computed(() => this.family() ?? this.gamepad.deviceFamily());
+
     /** Overrides the built-in name. Ignored when `decorative`. */
     readonly ariaLabel = input<string>('');
 
@@ -257,7 +268,7 @@ export class LibGameGlyphComponent {
         if (!shown) return null;
         return 'key' in shown
             ? libGameGlyphForKey(shown.key)
-            : libGameGlyphForButton(shown.button, this.gamepad.deviceFamily());
+            : libGameGlyphForButton(shown.button, this.padFamily());
     });
 
     /** A face button's slot, for `data-face`. */
@@ -269,7 +280,7 @@ export class LibGameGlyphComponent {
     /** The pad family a pad glyph is drawn for (null for a keycap or nothing). */
     protected readonly shownFamily = computed(() => {
         const glyph = this.glyph();
-        return glyph && glyph.kind !== 'key' ? this.gamepad.deviceFamily() : null;
+        return glyph && glyph.kind !== 'key' ? this.padFamily() : null;
     });
 
     protected readonly named = computed(() => !!this.glyph() && !this.decorative());
