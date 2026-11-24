@@ -1,13 +1,13 @@
 import { PLATFORM_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient, HttpErrorResponse, provideHttpClient } from '@angular/common/http';
-import type { HttpRequest } from '@angular/common/http';
+import type { HttpContext, HttpRequest } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
-import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
+import { AuthApi } from './auth-api';
 import { ApiAvailabilityService } from '@singularity/ngx-utils';
 import type { ApiAvailabilityState } from '@singularity/ngx-utils';
-import type { AuthIdentity, PendingLink } from '@singularity/contracts';
+import type { AuthIdentity, PendingLink } from '@singularity/auth-contract';
 import type { Observable } from 'rxjs';
 import { firstValueFrom, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
@@ -15,7 +15,7 @@ import { AUTH_CONFIG } from './auth-config.token';
 import { AUTH_BROWSER_REDIRECT } from './auth-redirect.token';
 import { AuthService } from './auth.service';
 import { AuthGuard } from './guards/auth.guard';
-import { SessionStore } from './session-store';
+import { SKIP_SESSION_REFRESH, SessionStore } from './session-store';
 import type { AuthSnapshot, CurrentUser, GoogleSignInAuthResult } from './auth.service';
 
 const USER: CurrentUser = { id: 7, email: 'user@example.com', name: 'User', created_at: '' };
@@ -42,7 +42,7 @@ function harness(platform = 'browser', authentication: Observable<unknown> = of(
             { provide: AUTH_CONFIG, useValue: { apiBaseUrl: '' } },
             { provide: ApiAvailabilityService, useValue: { state } },
             {
-                provide: GeneratedAuthService,
+                provide: AuthApi,
                 useValue: {
                     getCurrentUser,
                     logout: () => of(undefined),
@@ -297,9 +297,7 @@ describe('AuthService restoration', () => {
         await h.auth.initAuth();
         await h.auth.signInWithIdToken('id');
         h.requests[1].next(USER);
-        expect(h.authenticateWithGoogleIdToken).toHaveBeenCalledExactlyOnceWith({
-            googleIdTokenRequest: { idToken: 'id' },
-        });
+        expect(h.authenticateWithGoogleIdToken).toHaveBeenCalledExactlyOnceWith({ idToken: 'id' });
         expect(h.snapshots.at(-1)).toEqual({ isSignedIn: true, user: USER });
         // The session is the httpOnly cookies the API set; the body carries
         // no tokens, and nothing is written to web storage.
@@ -308,14 +306,15 @@ describe('AuthService restoration', () => {
     });
     it('refreshes through the session cookies, sending no token in the body', () => {
         const h = harness();
-        const refreshToken = vi.fn((..._args: unknown[]) => of({}));
-        (TestBed.inject(GeneratedAuthService) as unknown as Record<string, unknown>)[
+        const refreshToken = vi.fn((_context?: HttpContext) => of({}));
+        (TestBed.inject(AuthApi) as unknown as Record<string, unknown>)[
             'refreshToken'
         ] = refreshToken;
         localStorage.setItem('refreshToken', 'left-over');
         h.auth.refreshToken().subscribe();
         expect(refreshToken).toHaveBeenCalledOnce();
-        expect(refreshToken.mock.calls[0][0]).toEqual({});
+        // Marked, so a refused refresh is not answered with another one.
+        expect(refreshToken.mock.calls[0][0]?.get(SKIP_SESSION_REFRESH)).toBe(true);
     });
     it('drops a superseded response', async () => {
         const h = harness();
@@ -407,9 +406,9 @@ describe('AuthService', () => {
         vi.useRealTimers();
     });
 
-    it('should be created with the real generated service', () => {
+    it('should be created with the real auth routes client', () => {
         expect(service).toBeTruthy();
-        expect(TestBed.inject(GeneratedAuthService)).toBeInstanceOf(GeneratedAuthService);
+        expect(TestBed.inject(AuthApi)).toBeInstanceOf(AuthApi);
         http.expectNone(() => true);
     });
 
@@ -428,13 +427,32 @@ describe('AuthService', () => {
         http.expectNone(() => true);
     });
 
+    // The session's default endpoints are api-time's auth routes
+    // (@singularity/auth-contract), at apiBaseUrl.
+    it('refreshes with an empty POST to /auth/refresh, marked for the interceptor', () => {
+        service.refreshToken().subscribe();
+        const refresh = http.expectOne('/api/auth/refresh');
+        expect(refresh.request.method).toBe('POST');
+        expect(refresh.request.body).toEqual({});
+        expect(refresh.request.context.get(SKIP_SESSION_REFRESH)).toBe(true);
+        refresh.flush({});
+    });
+
+    it('logs out with a bodiless POST to /auth/logout', () => {
+        service.logout();
+        const logout = http.expectOne('/api/auth/logout');
+        expect(logout.request.method).toBe('POST');
+        expect(logout.request.body).toBeNull();
+        logout.flush(null, { status: 204, statusText: 'No Content' });
+    });
+
     // NOT uncalled: pmd-online (a submodule, outside this tree's grep) signs
     // in with its Google Identity Services credential through
     // `signInWithIdToken(idToken, { includeAuthResult: true })` and imports
     // `GoogleSignInAuthResult`, in
     // apps/pmd-online/src/app/core/services/auth/pmd-auth.service.ts.
     // #1585 (audit CT-11) removed both as dead code and broke that build.
-    it('signs in with a Google ID token for pmd-online through the real generated client', async () => {
+    it('signs in with a Google ID token for pmd-online through its route', async () => {
         await service.initAuth();
         http.expectOne(request => request.url.endsWith('/auth/current-user')).flush(null, {
             status: 401,
@@ -456,7 +474,7 @@ describe('AuthService', () => {
         expect(sessionStorage.length).toBe(0);
     });
 
-    it('restores through the real generated HTTP client after a sign-in fails', async () => {
+    it('restores through the real HTTP client after a sign-in fails', async () => {
         vi.useFakeTimers();
         await service.initAuth();
         http.expectOne(request => request.url.endsWith('/auth/current-user')).flush(USER);

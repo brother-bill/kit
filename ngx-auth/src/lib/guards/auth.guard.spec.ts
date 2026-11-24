@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideRouter, Router } from '@angular/router';
-import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
+import { AuthApi } from '../auth-api';
 import { ApiAvailabilityService } from '@singularity/ngx-utils';
 import type { ApiAvailabilityState } from '@singularity/ngx-utils';
 import { firstValueFrom, Subject } from 'rxjs';
@@ -34,7 +34,7 @@ describe.each([
                     },
                     { provide: ApiAvailabilityService, useValue: { state } },
                     {
-                        provide: GeneratedAuthService,
+                        provide: AuthApi,
                         useValue: { getCurrentUser: () => (++calls === 1 ? first : retry) },
                     },
                 ],

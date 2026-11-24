@@ -72,6 +72,16 @@ never web storage: the restore reads nothing from `sessionStorage` and
 navigates nowhere on its own. After a logout, `AuthConfig.onLogout` runs in an injection
 context instead of the default `navigate(['/'])`.
 
+### api-time's routes
+
+ngx-auth calls api-time through the route definitions in
+[`@singularity/auth-contract`](../auth-contract/README.md), sent by ngx-utils'
+`callRoute` to `AuthConfig.apiBaseUrl`, where `authInterceptor` sends them
+credentials. It does not use `@singularity/contracts` or its generated client,
+so an app needs no `provideApi(...)` for ngx-auth's sake. A spec that answers
+for the server does it over HTTP (`provideHttpClientTesting`), or swaps the
+session's endpoints with `provideSessionEndpoints`.
+
 ### Another session endpoint
 
 The store asks api-time's `/auth/current-user`, `/auth/refresh` and
@@ -107,18 +117,18 @@ From the repository root, build the library and its workspace prerequisites:
 pnpm run build:ngx-auth
 ```
 
-Turbo's dependency graph builds contracts (including the Angular SDK) and
-ngx-utils before ngx-auth. ngx-utils supplies API availability state for auth
+Turbo's dependency graph builds auth-contract (after the http-contract it
+compiles against) and ngx-utils before ngx-auth. ngx-utils supplies API availability state for auth
 recovery and is declared as both a workspace peer and a development build
 prerequisite. ngx-auth does not depend on ngx-ui (audit LIB-14), so an app
 using it needs none of the UI kit's peers (`@angular/aria`, `@angular/cdk`,
 `@angular/forms`).
 
 Only library packaging uses `tsconfig.build.json` and emitted dependency
-declarations: `libs/contracts/dist/src/*.d.ts`,
-`libs/contracts/generated/angular/dist/types/singularity-contracts.d.ts` and
-`dist/libs/ngx-utils/types/singularity-ngx-utils.d.ts`. These outputs must exist before
-running Angular directly. No SDK regeneration is needed.
+declarations: `libs/auth-contract/dist/index.d.ts` and
+`dist/libs/ngx-utils/types/singularity-ngx-utils.d.ts`. These outputs must
+exist before running Angular directly. No contracts build or SDK generation is
+needed.
 
 After building prerequisites, from `libs/ngx-auth`:
 
@@ -131,11 +141,11 @@ pnpm run test:coverage
 ```
 
 Production packaging uses partial Angular compilation and disables declaration
-maps. Both configurations write to `dist/libs/ngx-auth`. Contracts remain a
-workspace peer dependency and the Angular SDK remains external to the package.
+maps. Both configurations write to `dist/libs/ngx-auth`. auth-contract is a
+workspace peer dependency and remains external to the package.
 
 Application, editor and unit-test checks continue resolving workspace source
-through `tsconfig.lib.json` / `tsconfig.spec.json`; they do not require the packaged
-Angular SDK or ngx-utils outputs. Run `pnpm exec eslint .` and typecheck each of
+through `tsconfig.lib.json` / `tsconfig.spec.json`; they do not require the
+packaged auth-contract or ngx-utils outputs. Run `pnpm exec eslint .` and typecheck each of
 `tsconfig.lib.json`, `tsconfig.build.json`, `tsconfig.lib.prod.json` and
 `tsconfig.spec.json` with `pnpm exec tsc --noEmit -p <config>`.

@@ -1,0 +1,34 @@
+{
+    "name": "@singularity/auth-contract",
+    "version": "0.0.1",
+    "private": true,
+    "description": "api-time's auth routes as zod route definitions (http-contract's format), their components and api-time's error body; framework-free, re-exported by libs/contracts",
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        }
+    },
+    "scripts": {
+        "lint": "eslint .",
+        "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.spec.json",
+        "test": "node ../../scripts/check-library-freshness.mjs --package @singularity/auth-contract && tsc -p tsconfig.spec.json && node --test .test-dist/test/*.spec.js",
+        "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && node ../../scripts/library-build-receipt.mjs build --package @singularity/auth-contract -- tsc -p tsconfig.json",
+        "clean": "rm -rf dist .test-dist"
+    },
+    "dependencies": {
+        "@singularity/http-contract": "workspace:*"
+    },
+    "peerDependencies": {
+        "zod": "catalog:"
+    },
+    "devDependencies": {
+        "@types/node": "^22.0.0",
+        "eslint": "^9.8.0",
+        "typescript": "^5.9.3",
+        "typescript-eslint": "8.47.0"
+    },
+    "sideEffects": false
+}

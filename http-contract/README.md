@@ -133,6 +133,9 @@ A refusal names the document by its `info.title`:
 - `libs/contracts`: api-time's routes, components and security schemes
   (`src/http/`), built into the committed document `openapi/bundled.yaml`
   (`pnpm run generate:document`), with its ids in `componentIds`.
+- `libs/auth-contract` for api-time's auth routes (`/auth/*`), which
+  libs/contracts re-exports into that document and ngx-auth calls through
+  ngx-utils' `callRoute`.
 - `libs/contracts` again for discord-bot's announce endpoint and probes
   (`src/discord-bot/`), built into `openapi/discord-bot.yaml` beside
   api-time's, with ids of its own (`DiscordBotHealth`).

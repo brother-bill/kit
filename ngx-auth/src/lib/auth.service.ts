@@ -10,9 +10,8 @@ import type {
     AuthProvidersResponse,
     GoogleSignInResponse,
     PendingLink,
-} from '@singularity/contracts';
-import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
-import type { AuthProviderName as GeneratedAuthProviderName } from '@singularity/contracts/angular';
+} from '@singularity/auth-contract';
+import { AuthApi } from './auth-api';
 import { AUTH_BROWSER_REDIRECT } from './auth-redirect.token';
 import { SessionStore } from './session-store';
 import type { AuthSnapshot, CurrentUser, LogoutState, SessionStatus } from './session-store';
@@ -58,7 +57,7 @@ export function authProvider() {
 @Injectable({ providedIn: 'root' })
 export class AuthService implements OnDestroy {
     private readonly router = inject(Router);
-    private readonly generatedAuthService = inject(GeneratedAuthService);
+    private readonly api = inject(AuthApi);
     private readonly injector = inject(Injector);
     private readonly store = inject<SessionStore<CurrentUser>>(SessionStore);
 
@@ -119,16 +118,12 @@ export class AuthService implements OnDestroy {
      * whose body is an `UnlinkIdentityConflict`; it is passed through as is.
      */
     unlinkProvider(provider: AuthProviderName): Observable<CurrentUser> {
-        return this.store.updateUser(
-            this.generatedAuthService.unlinkIdentity({
-                provider: provider as GeneratedAuthProviderName,
-            }),
-        );
+        return this.store.updateUser(this.api.unlinkIdentity(provider));
     }
 
     /** Which sign-in providers this server has switched on. Lazy. */
     getAuthProviders(): Observable<AuthProvidersResponse> {
-        return this.generatedAuthService.getAuthProviders();
+        return this.api.getAuthProviders();
     }
 
     /**
@@ -137,7 +132,7 @@ export class AuthService implements OnDestroy {
      * Lazy.
      */
     getPendingLink(): Observable<PendingLink | null> {
-        return this.generatedAuthService
+        return this.api
             .getPendingLink()
             .pipe(catchError((error: unknown) => (isNotFound(error) ? of(null) : throwError(() => error))));
     }
@@ -147,7 +142,7 @@ export class AuthService implements OnDestroy {
      * the outcome asked for, so it completes normally too. Lazy.
      */
     cancelPendingLink(): Observable<void> {
-        return this.generatedAuthService.cancelPendingLink().pipe(
+        return this.api.cancelPendingLink().pipe(
             map(() => undefined),
             catchError((error: unknown) => (isNotFound(error) ? of(undefined) : throwError(() => error))),
         );
@@ -181,9 +176,7 @@ export class AuthService implements OnDestroy {
         const googleIdTokenRequest = options.includeAuthResult
             ? { idToken, includeAuthResult: true }
             : { idToken };
-        const response = await this.store.signIn(
-            this.generatedAuthService.authenticateWithGoogleIdToken({ googleIdTokenRequest }),
-        );
+        const response = await this.store.signIn(this.api.authenticateWithGoogleIdToken(googleIdTokenRequest));
         return options.includeAuthResult ? response.authResult : undefined;
     }
 

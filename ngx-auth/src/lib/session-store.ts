@@ -12,12 +12,12 @@ import { isPlatformBrowser } from '@angular/common';
 import { HttpContext, HttpContextToken, HttpErrorResponse } from '@angular/common/http';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import type { AuthIdentity, UserPublic } from '@singularity/contracts';
-import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
+import type { AuthIdentity, UserPublic } from '@singularity/auth-contract';
 import { ApiAvailabilityService } from '@singularity/ngx-utils';
 import type { Subscription } from 'rxjs';
 import { BehaviorSubject, Observable, Subject, combineLatest, defer, firstValueFrom } from 'rxjs';
 import { filter, finalize, map, shareReplay, tap } from 'rxjs/operators';
+import { AuthApi } from './auth-api';
 import { AUTH_CONFIG } from './auth-config.token';
 
 /** The signed-in user as api-time's `/auth/current-user` answers it. */
@@ -103,8 +103,9 @@ export interface SessionEndpoints<TUser = CurrentUser> {
 export const SKIP_SESSION_REFRESH = new HttpContextToken<boolean>(() => false);
 
 /**
- * The session's endpoints. Defaults to api-time's, through the generated
- * client: `/auth/current-user`, `/auth/refresh`, `/auth/logout`. An app whose
+ * The session's endpoints. Defaults to api-time's, through their route
+ * definitions (`@singularity/auth-contract`) at `AuthConfig.apiBaseUrl`:
+ * `/auth/current-user`, `/auth/refresh`, `/auth/logout`. An app whose
  * session lives elsewhere provides its own with {@link provideSessionEndpoints}.
  */
 export const SESSION_ENDPOINTS = new InjectionToken<SessionEndpoints<unknown>>(
@@ -112,13 +113,10 @@ export const SESSION_ENDPOINTS = new InjectionToken<SessionEndpoints<unknown>>(
     {
         providedIn: 'root',
         factory: (): SessionEndpoints<CurrentUser> => {
-            const api = inject(GeneratedAuthService);
+            const api = inject(AuthApi);
             return {
                 currentUser: () => api.getCurrentUser(),
-                refresh: () =>
-                    api.refreshToken({}, 'body', false, {
-                        context: new HttpContext().set(SKIP_SESSION_REFRESH, true),
-                    }),
+                refresh: () => api.refreshToken(new HttpContext().set(SKIP_SESSION_REFRESH, true)),
                 logout: () => api.logout(),
             };
         },

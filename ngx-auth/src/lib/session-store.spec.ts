@@ -9,7 +9,7 @@ import {
 } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
-import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
+import { AuthApi } from './auth-api';
 import { ApiAvailabilityService } from '@singularity/ngx-utils';
 import type { ApiAvailabilityState } from '@singularity/ngx-utils';
 import { firstValueFrom, of, Subject, throwError } from 'rxjs';
@@ -725,7 +725,7 @@ describe('AuthService over the store', () => {
                 provideRouter([]),
                 { provide: AUTH_CONFIG, useValue: { apiBaseUrl: '' } },
                 {
-                    provide: GeneratedAuthService,
+                    provide: AuthApi,
                     useValue: {
                         authenticateWithGoogleIdToken,
                         getCurrentUser: () => {
@@ -748,9 +748,7 @@ describe('AuthService over the store', () => {
             const result = await h.auth.signInWithIdToken('id', { includeAuthResult: true });
 
             expect(result).toBe(authResult);
-            expect(h.authenticateWithGoogleIdToken).toHaveBeenCalledExactlyOnceWith({
-                googleIdTokenRequest: { idToken: 'id', includeAuthResult: true },
-            });
+            expect(h.authenticateWithGoogleIdToken).toHaveBeenCalledExactlyOnceWith({ idToken: 'id', includeAuthResult: true });
             expect(h.requests).toHaveLength(1);
             expect(localStorage.length).toBe(0);
             expect(sessionStorage.length).toBe(0);
@@ -765,9 +763,7 @@ describe('AuthService over the store', () => {
     it('resolves to undefined, and does not ask, without includeAuthResult', async () => {
         const h = setup(of({ accessToken: 'a', refreshToken: 'r', authResult: 'linked' }));
         expect(await h.auth.signInWithIdToken('id')).toBeUndefined();
-        expect(h.authenticateWithGoogleIdToken).toHaveBeenCalledExactlyOnceWith({
-            googleIdTokenRequest: { idToken: 'id' },
-        });
+        expect(h.authenticateWithGoogleIdToken).toHaveBeenCalledExactlyOnceWith({ idToken: 'id' });
     });
 
     it('shares the store’s state and status', async () => {
