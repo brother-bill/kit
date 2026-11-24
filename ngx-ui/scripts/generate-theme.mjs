@@ -9,9 +9,13 @@
  * `--mat-sys-*` alias layer has been removed — all consumers read `--ui-*`
  * directly.)
  *
- * Run: npm run gen:theme -w @singularity/ngx-ui
+ * Run: pnpm --filter @singularity/ngx-ui run gen:theme
+ *
+ * Also the package's `ngx-ui-gen-theme` bin: an app runs it from its own
+ * `gen:theme` / `gen:theme:check` scripts with paths inside the app, so this
+ * kit never names the apps that consume it.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import {
@@ -30,17 +34,35 @@ const STYLES = resolve(__dirname, '../src/lib/styles');
 // An app owns its own palette by passing its own config and output path — that
 // is what makes two apps on this system look like different products rather
 // than one product with different words in it. Defaults are ngx-ui's, so every
-// existing caller is unaffected.
+// existing caller is unaffected. Paths resolve against the working directory,
+// which for a package script is the app's own directory:
 //
-//   node scripts/generate-theme.mjs \
-//     --config ../../apps/client-time/src/brand.config.json \
-//     --out    ../../apps/client-time/src/generated-colors.scss
+//   "gen:theme":       "ngx-ui-gen-theme --config src/brand.config.json --out src/generated-colors.scss",
+//   "gen:theme:check": "ngx-ui-gen-theme --check --config src/brand.config.json --out src/generated-colors.scss"
 const argOf = flag => {
     const i = process.argv.indexOf(flag);
     return i === -1 ? null : process.argv[i + 1];
 };
 const CONFIG_PATH = resolve(process.cwd(), argOf('--config') ?? resolve(STYLES, 'themes/theme.config.json'));
 const OUT_PATH = resolve(process.cwd(), argOf('--out') ?? resolve(STYLES, 'themes/_generated-colors.scss'));
+
+// The package that owns the output file: the nearest package.json above it.
+// The banner names that package's `gen:theme`, so the header says how to
+// regenerate the file wherever it lives, and it does not depend on the working
+// directory or on how the generator was invoked (pnpm script, bin, plain node).
+function owningPackageName(file) {
+    let dir = dirname(file);
+    for (;;) {
+        const manifest = resolve(dir, 'package.json');
+        if (existsSync(manifest)) {
+            const { name } = JSON.parse(readFileSync(manifest, 'utf8'));
+            if (name) return name;
+        }
+        const parent = dirname(dir);
+        if (parent === dir) return null;
+        dir = parent;
+    }
+}
 
 // --- M3 color roles (camelCase accessor -> kebab token name) ---
 const ROLES = [
@@ -540,6 +562,11 @@ const DECLARE_TOKENS = `
 }
 `;
 
+function regenerateCommand(outPath) {
+    const pkg = owningPackageName(outPath);
+    return pkg ? `pnpm --filter ${pkg} run gen:theme` : 'pnpm run gen:theme';
+}
+
 function main() {
     const checkOnly = process.argv.includes('--check');
     const cfg = JSON.parse(readFileSync(CONFIG_PATH, 'utf8'));
@@ -572,9 +599,7 @@ function main() {
         `// Seed: ${cfg.seed}  Tertiary: ${cfg.tertiary ?? '(derived)'}\n` +
         `// Neutral: ${cfg.neutral ?? '(derived from seed)'}  Contrast: ${cfg.contrast ?? 0}\n` +
         `// Config: ${cfg.name ? cfg.name + ' — ' : ''}${CONFIG_PATH.split('/').slice(-3).join('/')}\n` +
-        `// Regenerate: pnpm --filter @singularity/ngx-ui run gen:theme${
-            argOf('--config') ? ':' + (cfg.name ?? 'app') : ''
-        }\n` +
+        `// Regenerate: ${regenerateCommand(OUT_PATH)}\n` +
         `// ============================================================\n`;
 
     const scss = `${banner}

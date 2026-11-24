@@ -10,21 +10,7 @@
         "test-storybook:dev": "test-storybook --url http://localhost:6006",
         "test-storybook": "concurrently -k -s first -n SB,TEST \"http-server storybook-static -p 6006 --silent\" \"wait-on tcp:127.0.0.1:6006 && test-storybook --url http://localhost:6006 --maxWorkers=4\"",
         "gen:theme": "node scripts/generate-theme.mjs",
-        "gen:theme:client-time": "node scripts/generate-theme.mjs --config ../../apps/client-time/src/brand.config.json --out ../../apps/client-time/src/generated-colors.scss",
-        "gen:theme:tt-marketing": "node scripts/generate-theme.mjs --config ../../apps/tt-marketing/src/brand.config.json --out ../../apps/tt-marketing/src/generated-colors.scss",
-        "gen:theme:tt-budget": "node scripts/generate-theme.mjs --config ../../apps/tt-budget/src/brand.config.json --out ../../apps/tt-budget/src/generated-colors.scss",
-        "gen:theme:mediabot": "node scripts/generate-theme.mjs --config ../../apps/mediabot/renderer/src/brand.config.json --out ../../apps/mediabot/renderer/src/generated-colors.scss",
-        "gen:theme:lainas-list": "node scripts/generate-theme.mjs --config ../../apps/lainas-list/src/brand.config.json --out ../../apps/lainas-list/src/generated-colors.scss",
-        "gen:theme:pmd-online": "node scripts/generate-theme.mjs --config ../../apps/pmd-online/src/brand.config.json --out ../../apps/pmd-online/src/generated-colors.scss",
-        "gen:theme:all": "pnpm run gen:theme && pnpm run gen:theme:client-time && pnpm run gen:theme:tt-marketing && pnpm run gen:theme:tt-budget && pnpm run gen:theme:mediabot && pnpm run gen:theme:lainas-list && pnpm run gen:theme:pmd-online",
         "gen:theme:check": "node scripts/generate-theme.mjs --check",
-        "gen:theme:check:client-time": "node scripts/generate-theme.mjs --check --config ../../apps/client-time/src/brand.config.json --out ../../apps/client-time/src/generated-colors.scss",
-        "gen:theme:check:tt-marketing": "node scripts/generate-theme.mjs --check --config ../../apps/tt-marketing/src/brand.config.json --out ../../apps/tt-marketing/src/generated-colors.scss",
-        "gen:theme:check:tt-budget": "node scripts/generate-theme.mjs --check --config ../../apps/tt-budget/src/brand.config.json --out ../../apps/tt-budget/src/generated-colors.scss",
-        "gen:theme:check:mediabot": "node scripts/generate-theme.mjs --check --config ../../apps/mediabot/renderer/src/brand.config.json --out ../../apps/mediabot/renderer/src/generated-colors.scss",
-        "gen:theme:check:lainas-list": "node scripts/generate-theme.mjs --check --config ../../apps/lainas-list/src/brand.config.json --out ../../apps/lainas-list/src/generated-colors.scss",
-        "gen:theme:check:pmd-online": "node scripts/generate-theme.mjs --check --config ../../apps/pmd-online/src/brand.config.json --out ../../apps/pmd-online/src/generated-colors.scss",
-        "gen:theme:check:all": "pnpm run gen:theme:check && pnpm run gen:theme:check:client-time && pnpm run gen:theme:check:tt-marketing && pnpm run gen:theme:check:tt-budget && pnpm run gen:theme:check:mediabot && pnpm run gen:theme:check:lainas-list && pnpm run gen:theme:check:pmd-online",
         "vrt:check-baselines": "node scripts/check-vrt-baselines.mjs",
         "test-storybook:vrt": "STORYBOOK_VRT=1 concurrently -k -s first -n SB,TEST \"http-server storybook-static -p 6006 --silent\" \"wait-on tcp:127.0.0.1:6006 && for scale in 1 1.25; do echo --- ui scale \\$scale --- && STORYBOOK_UI_SCALE=\\$scale test-storybook --url http://localhost:6006 --maxWorkers=4 || exit 1; done\"",
         "test-storybook:vrt:update": "STORYBOOK_VRT=1 JEST_IMAGE_SNAPSHOT_TRACK_OBSOLETE=1 concurrently -k -s first -n SB,TEST \"http-server storybook-static -p 6006 --silent\" \"wait-on tcp:127.0.0.1:6006 && for scale in 1 1.25; do echo --- ui scale \\$scale --- && STORYBOOK_UI_SCALE=\\$scale test-storybook --url http://localhost:6006 --maxWorkers=4 -u || exit 1; done\"",
@@ -33,9 +19,12 @@
         "test-storybook:text-spacing": "STORYBOOK_TEXT_SPACING=1 pnpm run test-storybook",
         "gen:icons": "node scripts/generate-icon-sprite.mjs",
         "lint": "eslint . && node ../../scripts/lint-colors.mjs libs/ngx-ui/src && node ../../scripts/lint-sr-only.mjs libs/ngx-ui/src && node ../../scripts/lint-motion.mjs libs/ngx-ui/src && node ../../scripts/lint-dead-host.mjs libs/ngx-ui/src",
-        "test": "node ../../scripts/check-library-freshness.mjs --generated-only && node --test scripts/check-vrt-baselines.test.mjs ../../scripts/lint-sr-only.test.mjs ../../scripts/lint-motion.test.mjs ../../scripts/lint-dead-host.test.mjs && ng test --watch=false",
+        "test": "node ../../scripts/check-library-freshness.mjs --generated-only && node --test scripts/check-vrt-baselines.test.mjs scripts/generate-theme.test.mjs ../../scripts/lint-sr-only.test.mjs ../../scripts/lint-motion.test.mjs ../../scripts/lint-dead-host.test.mjs && ng test --watch=false",
         "test:watch": "node ../../scripts/check-library-freshness.mjs --generated-only && ng test --watch",
         "test:coverage": "node ../../scripts/check-library-freshness.mjs --generated-only && bash ../../scripts/test-coverage-or-skip.sh ng test --configuration=coverage"
+    },
+    "bin": {
+        "ngx-ui-gen-theme": "./scripts/generate-theme.mjs"
     },
     "exports": {
         ".": {
