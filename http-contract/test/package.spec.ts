@@ -45,7 +45,7 @@ void test('the compiled entry point exports the API and loads nothing but zod', 
         Module._load = function (id, ...args) { loaded.add(id); return original.call(this, id, ...args); };
         const api = require('@singularity/http-contract');
         assert.ok(require.resolve('@singularity/http-contract').endsWith('/dist/index.js'));
-        for (const name of ['defineRoute', 'requirementsOf', 'routeBody', 'buildOpenApiDocument', 'componentUri', 'intParam', 'boolParam', 'doc']) {
+        for (const name of ['defineRoute', 'requirementsOf', 'routeBody', 'buildOpenApiDocument', 'componentUri', 'intParam', 'boolParam', 'doc', 'routeRequest']) {
             assert.equal(typeof api[name], 'function', name);
         }
         // Relative ids are the package's own files and zod's.

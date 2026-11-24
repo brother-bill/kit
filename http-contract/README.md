@@ -15,6 +15,7 @@ generated clients). Compiled CommonJS and declarations live in `dist/`.
 | `intParam(decoded?)`, `numParam(decoded?)`, `boolParam()` | The strict parameter codecs: `/^-?\d+$/` to a safe integer, a plain decimal to a number (each with its bounds, `intParam(z.int().min(1))`), and exactly `true`/`false`. |
 | `buildOpenApiDocument(options)` | A complete OpenAPI 3.1 document from routes (`z.toJSONSchema`, registry form, with the corrections in `override`). |
 | `doc```, `componentUri` | A description written like a YAML `\|` block; `#/components/schemas/<id>`. |
+| `routeRequest(route, input)`, `RouteRequestInput`, `RouteRequest` | The request a client sends to call a route: method, filled path, query and body ([Calling a route](#calling-a-route)). |
 
 ```ts
 import { buildOpenApiDocument, defineRoute, intParam, requirementsOf } from '@singularity/http-contract';
@@ -78,6 +79,35 @@ tested in `test/conversion.spec.ts`:
   whose schemas consumers wrap one at a time (`libs/contracts`, for
   api-time's `createZodDto`) holds its ids here. The schemas' other metadata
   is read from zod's global registry as before.
+
+## Calling a route
+
+`routeRequest(route, { params, query, body })` is the request that calls a
+route, for any HTTP client (`fetch`; Angular's `HttpClient` through
+ngx-utils' `callRoute`, which applies the same rules):
+
+```ts
+routeRequest(getWorld, { params: { id: '7' } });
+// { method: 'GET', url: '/worlds/7', query: {}, body: undefined, contentType: undefined }
+```
+
+- **Input**: each slot's `z.input`, the wire form. A codec parameter takes
+  its string (`intParam()` takes `'7'`), and a body may leave out what its
+  schema defaults. `params` is required when the route has a template,
+  `query` only when one of its parameters is, `body` unless the route's is
+  optional; a slot the route lacks cannot be given.
+- **Path**: each `{name}` is `encodeURIComponent(params[name])`. A missing,
+  null or empty value throws (`getWorld: path parameter id has no value`).
+- **Query**: only the keys the route's `query` object declares, in its
+  order. An absent or null value is not sent; an array repeats the key
+  (`?tag=a&tag=b`, OpenAPI's default). An object throws.
+- **Body**: only when the route has one, as given, with its media type
+  (`application/json` unless the route says otherwise).
+- `method` is upper case (`fetch` sends a lower-case `patch` as it is), and
+  `url` is relative to the server URL: the caller prefixes its base.
+
+Nothing is validated on the way out (the server validates the request) and
+nothing reads the response: a caller validates what it reads.
 
 ## More than one document
 

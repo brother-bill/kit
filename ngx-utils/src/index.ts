@@ -15,6 +15,9 @@ export * from './lib/sse/resumable-event-source';
 export * from './lib/poll/poll-while-visible';
 export * from './lib/services/seo';
 
+// Typed HTTP calls from zod route definitions (http-contract's format, read by shape).
+export * from './lib/http/call-route';
+
 // Storage: one never-throwing localStorage and signals persisted through it
 // (moved from ngx-ui, audit LIB-14).
 export * from './lib/storage/lib-storage';

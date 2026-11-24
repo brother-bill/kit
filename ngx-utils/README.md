@@ -118,6 +118,39 @@ which re-exports the names it had for one release; import them from here.
   (`ChunkLoadRecoveryService.failedUrl`, `retry()` loads it as a new
   document). Shown by `lib-page-load-error`.
 
+## Calling a route
+
+`callRoute(http, route, input, { context, baseUrl })` calls a route defined
+in `@singularity/http-contract`'s format through `HttpClient`, observing the
+whole response (`Observable<HttpResponse<unknown>>`, a JSON body). It is a
+`send` for pmd-online's `pmdCall`:
+
+```ts
+private readonly http = inject(HttpClient);
+private readonly baseUrl = inject(ROUTE_BASE_URL);
+
+pmdCall(context => callRoute(this.http, pmdGetSave, { query: { slot } }, { context, baseUrl: this.baseUrl }), options);
+```
+
+- `input` is each slot's `z.input`, as http-contract's `routeRequest` types
+  it, and the request follows its rules: the path template filled and
+  encoded, only the declared query keys, a body only when the route has one,
+  with the route's `Content-Type`.
+- `ROUTE_BASE_URL` is where the paths resolve (`/api`,
+  `https://api.example.com/api`). Its default, `''`, is this origin, so a
+  missing provider never sends a request (or a cookie) to another host.
+  callRoute takes it as `baseUrl` rather than reading it: it is called where
+  there is no injection context (`pmdCall` subscribes `send` again after a
+  session renewal), and an interceptor adding it would have to run before
+  every interceptor that decides by URL (credentials, the offline build).
+- Nothing is sent until it is subscribed, each subscription sends again, and
+  a request that cannot be built (a path parameter with no value) errors
+  the observable. Response validation is the caller's.
+- ngx-utils will be published and http-contract stays private for now, so it
+  does not import it: a route is read by its shape (`CallableRoute`, which
+  every `RouteDefinition` has), with zod's types only (`zod` is an optional
+  peer). Change the request rules in both libraries together.
+
 ## Server-sent events
 
 `resumableEventSource({ url, events, staleMs })` is the one SSE client (audit

@@ -20,13 +20,20 @@
         "@ngrx/signals": "catalog:",
         "@ngx-translate/http-loader": "^16.0.0",
         "posthog-js": "^1.379.0",
-        "@sentry/browser": "^10.76.0"
+        "@sentry/browser": "^10.76.0",
+        "zod": "catalog:"
+    },
+    "peerDependenciesMeta": {
+        "zod": {
+            "optional": true
+        }
     },
     "sideEffects": false,
     "devDependencies": {
         "@angular/common": "catalog:",
         "@angular/core": "catalog:",
         "@angular/platform-browser": "catalog:",
-        "@angular/router": "catalog:"
+        "@angular/router": "catalog:",
+        "zod": "catalog:"
     }
 }
