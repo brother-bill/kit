@@ -1,13 +1,15 @@
 /**
  * A typed request built from a route definition, for a client calling the
- * route rather than serving it: `routeRequest(route, { params, query, body })`
- * is the method, the path with its `{id}` template filled, the query and the
- * body, ready to hand to any HTTP client (Angular's `HttpClient` through
+ * route rather than serving it:
+ * `routeRequest(route, { params, query, headers, body })` is the method, the
+ * path with its `{id}` template filled, the query, the request headers the
+ * route declares (an `Idempotency-Key`) and the body, ready to hand to any
+ * HTTP client (Angular's `HttpClient` through
  * ngx-utils' `callRoute`, or `fetch`). Framework-free, like the rest of this
  * library.
  *
  * The input is each slot's `z.input`: the values as they go on the wire, so a
- * path or query parameter is the string a codec decodes (`intParam()` takes
+ * path, query or header parameter is the string a codec decodes (`intParam()` takes
  * `'42'`) and a body may leave out what its schema defaults. Nothing is
  * parsed or validated here: the server validates the request, and a caller
  * validates the response it reads.
@@ -28,11 +30,15 @@ type OptionalWhenUndefined<S extends z.ZodType> = undefined extends z.input<S> ?
 
 /**
  * What a client passes to call route `R`: `params` when the route has a path
- * template (required), `query` (optional unless one of its parameters is
- * required) and `body` (required unless the route's body is optional). A slot
- * the route does not have cannot be given.
+ * template (required), `query` and `headers` (each optional unless one of its
+ * parameters is required: a route requiring `Idempotency-Key` cannot be called
+ * without one) and `body` (required unless the route's body is optional). A
+ * slot the route does not have cannot be given.
  */
-export type RouteRequestInput<R extends RouteDefinition> = SlotInput<'params', R['params']> & SlotInput<'query', R['query']> & BodyInput<R['body']>;
+export type RouteRequestInput<R extends RouteDefinition> = SlotInput<'params', R['params']>
+    & SlotInput<'query', R['query']>
+    & SlotInput<'headers', R['headers']>
+    & BodyInput<R['body']>;
 
 /** A query value on the wire: one string, or one per repetition of the key (`?id=1&id=2`). */
 export type QueryValue = string | readonly string[];
@@ -44,6 +50,12 @@ export interface RouteRequest {
     readonly url: string;
     /** The query parameters the route declares and the input gave, in the route's order. */
     readonly query: Readonly<Record<string, QueryValue>>;
+    /**
+     * The request headers the route declares and the input gave, by the
+     * route's names and in its order. The body's media type is not among
+     * them: it is `contentType`, which a client writes after these.
+     */
+    readonly headers: Readonly<Record<string, string>>;
     /** The body to send. Undefined when the route has none, or it is optional and was not given. */
     readonly body: unknown;
     /** The body's media type (`application/json` unless the route says otherwise). Undefined with no body. */
@@ -62,6 +74,9 @@ const TEMPLATE = /\{([^{}]+)\}/g;
  *   order; a key the input leaves out (or sets to null) is not sent. An
  *   array repeats the key, OpenAPI's default (`form`, exploded) and
  *   `URLSearchParams`'; an empty one sends nothing.
+ * - **Headers**: only the keys the route's `headers` object declares, in its
+ *   order, by its names; one the input leaves out (or sets to null) is not
+ *   sent. A header has one value: an array throws.
  * - **Body**: only when the route has one; `input.body` as given, with the
  *   route's media type.
  *
@@ -71,7 +86,12 @@ const TEMPLATE = /\{([^{}]+)\}/g;
  * would reach the server.
  */
 export function routeRequest<R extends RouteDefinition>(route: R, input: RouteRequestInput<R>): RouteRequest {
-    const given = input as { readonly params?: Readonly<Record<string, unknown>>; readonly query?: Readonly<Record<string, unknown>>; readonly body?: unknown };
+    const given = input as {
+        readonly params?: Readonly<Record<string, unknown>>;
+        readonly query?: Readonly<Record<string, unknown>>;
+        readonly headers?: Readonly<Record<string, unknown>>;
+        readonly body?: unknown;
+    };
     const url = route.path.replace(TEMPLATE, (_, name: string) => {
         const value = given.params?.[name];
         if (value === undefined || value === null || value === '') throw new Error(`${route.operationId}: path parameter ${name} has no value`);
@@ -90,12 +110,20 @@ export function routeRequest<R extends RouteDefinition>(route: R, input: RouteRe
         }
     }
 
+    const headers: Record<string, string> = {};
+    for (const name of Object.keys(route.headers?.shape ?? {})) {
+        const value = given.headers?.[name];
+        if (value === undefined || value === null) continue;
+        headers[name] = scalar(route, name, value);
+    }
+
     const declared = routeBody(route);
     const body = declared === undefined ? undefined : given.body;
     return {
         method: route.method.toUpperCase() as Uppercase<HttpMethod>,
         url,
         query,
+        headers,
         body,
         contentType: declared === undefined || body === undefined ? undefined : (declared.contentType ?? 'application/json'),
     };

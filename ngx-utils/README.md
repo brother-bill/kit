@@ -134,8 +134,9 @@ pmdCall(context => callRoute(this.http, pmdGetSave, { query: { slot } }, { conte
 
 - `input` is each slot's `z.input`, as http-contract's `routeRequest` types
   it, and the request follows its rules: the path template filled and
-  encoded, only the declared query keys, a body only when the route has one,
-  with the route's `Content-Type`.
+  encoded, only the declared query keys and request headers (a route
+  requiring `Idempotency-Key` does not compile without `headers`), a body
+  only when the route has one, with the route's `Content-Type`.
 - `ROUTE_BASE_URL` is where the paths resolve (`/api`,
   `https://api.example.com/api`). Its default, `''`, is this origin, so a
   missing provider never sends a request (or a cookie) to another host.

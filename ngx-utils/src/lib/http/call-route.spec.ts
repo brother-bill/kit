@@ -59,6 +59,32 @@ const putNote = {
 
 const listThings = { operationId: 'listThings', method: 'get', path: '/things', tags: ['T'], summary: 's', responses: ok } as const;
 
+/** A write requiring `Idempotency-Key`, as pmd-contracts' `idempotencyKeyHeader()` declares it. */
+const buyThing = {
+    operationId: 'buyThing',
+    method: 'post',
+    path: '/things/{id}/buy',
+    tags: ['T'],
+    summary: 's',
+    params: z.object({ id: intParam() }),
+    headers: z.object({ 'Idempotency-Key': z.guid(), 'X-Trace': z.string().optional() }),
+    body: z.strictObject({ count: z.int() }),
+    responses: ok,
+} as const;
+
+/** A route whose only header is optional. */
+const traceThings = {
+    operationId: 'traceThings',
+    method: 'get',
+    path: '/things/trace',
+    tags: ['T'],
+    summary: 's',
+    headers: z.object({ 'X-Trace': intParam().optional() }),
+    responses: ok,
+} as const;
+
+const KEY = '1b4e28ba-2fa1-11d2-883f-0016d3cca427'; // gitleaks:allow (a fixed test uuid, not a secret)
+
 const MARK = new HttpContextToken(() => false);
 
 describe('CallRouteInput', () => {
@@ -68,11 +94,17 @@ describe('CallRouteInput', () => {
         expectTypeOf<CallRouteInput<typeof createThing>['query']>().toEqualTypeOf<{ dry: 'true' | 'false' }>();
         expectTypeOf<CallRouteInput<typeof createThing>['body']>().toEqualTypeOf<{ name: string; size?: number | undefined }>();
         expectTypeOf<CallRouteInput<typeof patchThing>['body']>().toEqualTypeOf<string | undefined>();
+        expectTypeOf(buyThing).toExtend<CallableRoute>();
+        expectTypeOf<CallRouteInput<typeof buyThing>['headers']>().toEqualTypeOf<{ 'Idempotency-Key': string; 'X-Trace'?: string | undefined }>();
+        expectTypeOf<CallRouteInput<typeof traceThings>['headers']>().toEqualTypeOf<{ 'X-Trace'?: string | undefined } | undefined>();
+        expectTypeOf<CallRouteInput<typeof listThings>['headers']>().toEqualTypeOf<undefined>();
 
         // Compiled, never run: the refused calls would send requests.
         const calls = (http: HttpClient): Observable<HttpResponse<unknown>>[] => [
             callRoute(http, getThing, { params: { group: 'g', id: '1' } }),
             callRoute(http, listThings, {}),
+            callRoute(http, buyThing, { params: { id: '1' }, headers: { 'Idempotency-Key': KEY }, body: { count: 1 } }),
+            callRoute(http, traceThings, {}),
             // @ts-expect-error: a path parameter is required
             callRoute(http, getThing, {}),
             // @ts-expect-error: the body is required
@@ -81,6 +113,12 @@ describe('CallRouteInput', () => {
             callRoute(http, listThings, { body: {} }),
             // @ts-expect-error: the wire form of intParam() is a string
             callRoute(http, patchThing, { params: { id: 1 } }),
+            // @ts-expect-error: the route requires Idempotency-Key
+            callRoute(http, buyThing, { params: { id: '1' }, body: { count: 1 } }),
+            // @ts-expect-error: the route requires Idempotency-Key, whatever else the headers carry
+            callRoute(http, buyThing, { params: { id: '1' }, headers: { 'X-Trace': 't' }, body: { count: 1 } }),
+            // @ts-expect-error: the route declares no headers
+            callRoute(http, listThings, { headers: { 'Idempotency-Key': KEY } }),
         ];
         expect(typeof calls).toBe('function');
     });
@@ -123,6 +161,37 @@ describe('callRoute', () => {
     it('sends only the query keys the route declares', () => {
         callRoute(http, getThing, { params: { group: 'g', id: '1' }, query: { include: 'false', stray: 'x' } as never }).subscribe();
         expect(backend.expectOne(() => true).request.urlWithParams).toBe('/groups/g/things/1?include=false');
+    });
+
+    it('sends the headers a route requires, beside the body\'s Content-Type', () => {
+        callRoute(http, buyThing, { params: { id: '7' }, headers: { 'Idempotency-Key': KEY }, body: { count: 2 } }).subscribe();
+        const request = backend.expectOne('/things/7/buy').request;
+        expect(request.method).toBe('POST');
+        expect(request.headers.get('Idempotency-Key')).toBe(KEY);
+        expect(request.headers.get('Content-Type')).toBe('application/json');
+        expect(request.headers.keys()).toEqual(['Idempotency-Key', 'Content-Type']);
+        expect(request.body).toEqual({ count: 2 });
+    });
+
+    it('sends only the header keys the route declares, leaving out an absent or null one', () => {
+        callRoute(http, buyThing, {
+            params: { id: '7' },
+            headers: { 'X-Trace': 't', stray: 'x', 'Idempotency-Key': KEY } as never,
+            body: { count: 1 },
+        }).subscribe();
+        expect(backend.expectOne('/things/7/buy').request.headers.keys()).toEqual(['Idempotency-Key', 'X-Trace', 'Content-Type']);
+
+        callRoute(http, traceThings, {}).subscribe();
+        expect(backend.expectOne('/things/trace').request.headers.keys()).toEqual([]);
+        callRoute(http, traceThings, { headers: { 'X-Trace': null } } as never).subscribe();
+        expect(backend.expectOne('/things/trace').request.headers.keys()).toEqual([]);
+        callRoute(http, traceThings, { headers: { 'X-Trace': 3 } } as never).subscribe();
+        expect(backend.expectOne('/things/trace').request.headers.get('X-Trace')).toBe('3');
+    });
+
+    it('leaves a route without headers unchanged', () => {
+        callRoute(http, listThings, { headers: { 'Idempotency-Key': KEY } } as never).subscribe();
+        expect(backend.expectOne('/things').request.headers.keys()).toEqual([]);
     });
 
     it('prefixes the base URL, and the token\'s default keeps the request on this origin', () => {

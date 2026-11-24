@@ -46,6 +46,8 @@ export interface CallableRoute {
     readonly path: `/${string}`;
     readonly params?: z.ZodObject;
     readonly query?: z.ZodObject;
+    /** The request headers the route declares: an `Idempotency-Key`. */
+    readonly headers?: z.ZodObject;
     readonly body?: z.ZodType | CallableRouteBody;
 }
 
@@ -69,11 +71,15 @@ type OptionalWhenUndefined<S extends z.ZodType> = undefined extends z.input<S> ?
 /**
  * What a caller passes for route `R`, each slot's `z.input` (the wire form:
  * `intParam()` takes `'42'`): `params` when the route has a path template,
- * `query` (optional unless one of its parameters is required), `body`
- * (required unless the route's is optional). http-contract's
+ * `query` and `headers` (each optional unless one of its parameters is
+ * required: a route requiring `Idempotency-Key` cannot be called without
+ * one), `body` (required unless the route's is optional). http-contract's
  * `RouteRequestInput`.
  */
-export type CallRouteInput<R extends CallableRoute> = SlotInput<'params', R['params']> & SlotInput<'query', R['query']> & BodyInput<R['body']>;
+export type CallRouteInput<R extends CallableRoute> = SlotInput<'params', R['params']>
+    & SlotInput<'query', R['query']>
+    & SlotInput<'headers', R['headers']>
+    & BodyInput<R['body']>;
 
 export interface CallRouteOptions {
     /** The request's context: `pmdCall` hands one carrying ngx-auth's `SKIP_SESSION_REFRESH`. */
@@ -90,8 +96,9 @@ export interface CallRouteOptions {
  * value) errors the observable rather than throwing.
  *
  * The request follows http-contract's `routeRequest`: the path template
- * filled and encoded, only the query keys the route declares, a body only
- * when the route has one, sent as the route's media type.
+ * filled and encoded, only the query keys and request headers the route
+ * declares, a body only when the route has one, sent as the route's media
+ * type (written after the declared headers).
  */
 export function callRoute<R extends CallableRoute>(
     http: HttpClient,
@@ -105,10 +112,7 @@ export function callRoute<R extends CallableRoute>(
         return http.request<unknown>(request.method, joinUrl(options.baseUrl ?? '', request.url), {
             body: json && typeof request.body === 'string' ? JSON.stringify(request.body) : request.body,
             params: request.query,
-            // The browser writes a multipart type itself, with its boundary.
-            headers: request.contentType !== undefined && !request.contentType.startsWith('multipart/')
-                ? new HttpHeaders({ 'Content-Type': request.contentType })
-                : undefined,
+            headers: requestHeaders(request),
             context: options.context,
             observe: 'response',
             responseType: 'json',
@@ -120,6 +124,7 @@ interface BuiltRequest {
     readonly method: string;
     readonly url: string;
     readonly query: Readonly<Record<string, string | readonly string[]>>;
+    readonly headers: Readonly<Record<string, string>>;
     readonly body: unknown;
     readonly contentType: string | undefined;
 }
@@ -128,7 +133,12 @@ const TEMPLATE = /\{([^{}]+)\}/g;
 
 /** http-contract's `routeRequest`, case for case. */
 function buildRequest(route: CallableRoute, input: object): BuiltRequest {
-    const given = input as { readonly params?: Readonly<Record<string, unknown>>; readonly query?: Readonly<Record<string, unknown>>; readonly body?: unknown };
+    const given = input as {
+        readonly params?: Readonly<Record<string, unknown>>;
+        readonly query?: Readonly<Record<string, unknown>>;
+        readonly headers?: Readonly<Record<string, unknown>>;
+        readonly body?: unknown;
+    };
     const url = route.path.replace(TEMPLATE, (_, name: string) => {
         const value = given.params?.[name];
         if (value === undefined || value === null || value === '') throw new Error(`${route.operationId}: path parameter ${name} has no value`);
@@ -147,12 +157,20 @@ function buildRequest(route: CallableRoute, input: object): BuiltRequest {
         }
     }
 
+    const headers: Record<string, string> = {};
+    for (const name of Object.keys(route.headers?.shape ?? {})) {
+        const value = given.headers?.[name];
+        if (value === undefined || value === null) continue;
+        headers[name] = scalar(route, name, value);
+    }
+
     const declared = route.body === undefined ? undefined : '_zod' in route.body ? { contentType: undefined } : route.body;
     const body = declared === undefined ? undefined : given.body;
     return {
         method: route.method.toUpperCase(),
         url,
         query,
+        headers,
         body,
         contentType: declared === undefined || body === undefined ? undefined : (declared.contentType ?? 'application/json'),
     };
@@ -169,6 +187,17 @@ function scalar(route: CallableRoute, name: string, value: unknown): string {
         default:
             throw new Error(`${route.operationId}: parameter ${name} is a ${typeof value}, not a string, number or boolean`);
     }
+}
+
+/**
+ * The declared headers, then the body's `Content-Type`; none at all leaves
+ * `HttpClient`'s defaults. The browser writes a multipart type itself, with
+ * its boundary.
+ */
+function requestHeaders(request: BuiltRequest): HttpHeaders | undefined {
+    const headers: Record<string, string> = { ...request.headers };
+    if (request.contentType !== undefined && !request.contentType.startsWith('multipart/')) headers['Content-Type'] = request.contentType;
+    return Object.keys(headers).length === 0 ? undefined : new HttpHeaders(headers);
 }
 
 /** `application/json`, or a `+json` type (`application/problem+json`), parameters aside. */
