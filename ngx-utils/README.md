@@ -6,8 +6,8 @@ Shared Angular utilities, including privacy-safe PostHog analytics.
 
 ngx-utils will be published and the API contract (`@singularity/contracts`)
 will not, so it imports no contract, no other workspace library and no app
-(`ngx-ui/no-private-imports`, libs/kit/eslint-config/lib/publishable-boundary.mjs). The
-app brings its analytics contract:
+(`ngx-ui/no-private-imports`, which singularity's shared ESLint base turns on
+for this package). The app brings its analytics contract:
 
 - `ANALYTICS_CONTRACT` (no default): `attributionParams`, the only query keys
   that survive URL sanitising, and `distinctId(userId)`, the signed-in user's

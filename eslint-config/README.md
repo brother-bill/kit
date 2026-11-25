@@ -144,16 +144,38 @@ spread `libraryBoundaryPatterns` into its own `patterns` to keep them.
 
 ## Publishable boundary: `no-private-imports`
 
-A package that will be published (`PUBLISHABLE_PACKAGES` in
-`lib/publishable-boundary.mjs`: libs/kit/ngx-ui and libs/kit/ngx-utils, which
-pmd-online's public GPL-3.0 release compiles in; epic 74) imports nothing
-that stays private: `@singularity/contracts`, `@singularity/http-contract`, or
-any app, by package name or by a path into `apps/` or those libraries. Every
-form is checked, type-only and dynamic included (`import type`, `export … from`,
-`import()`, `typeof import('…')`, `require`). `createAngularConfig` turns it on
-for the listed packages itself, so no package config can leave it out. A value
-such a package needs from the contract is the consuming app's to provide (an
-injection token or provider config; ngx-utils' `ANALYTICS_CONTRACT`).
+A package that will be published imports nothing that stays private: a
+private library or any app, by package name or by a path into one. Every form
+is checked, type-only and dynamic included (`import type`, `export … from`,
+`import()`, `typeof import('…')`, `require`). A value such a package needs from
+a private library is the consuming app's to provide (an injection token or
+provider config; ngx-utils' `ANALYTICS_CONTRACT`).
+
+The kit holds the rule and the factory (`lib/publishable-boundary.mjs`); the
+repository says what is published and what is private, through
+`createAngularConfig`'s `publishableBoundary` option:
+
+```javascript
+createAngularConfig({
+    prefix: 'lib',
+    tsconfigRootDir: import.meta.dirname,
+    publishableBoundary: {
+        root: '/abs/path/to/repo',
+        publishablePackages: ['packages/public-lib'], // directories, relative to root
+        privatePackages: ['@example/private-api'], // names; every subpath too
+        privateDirectories: ['apps', 'private/api'], // relative to root
+    },
+});
+```
+
+A package listed in `publishablePackages` gets `ngx-ui/no-private-imports`
+with those lists; any other package, or a config without the option, gets
+nothing. Pass it from the repository's shared base, ahead of the package's own
+options, so no package config can leave it out. singularity does so in its
+root `eslint.angular-base.config.mjs`, with its lists in
+`scripts/eslint/publishable-boundary.mjs` (libs/kit/ngx-ui and
+libs/kit/ngx-utils, which pmd-online's public GPL-3.0 release compiles in;
+epic 74).
 
 ## The baseline: `eslint-suppressions.json`
 
@@ -180,12 +202,15 @@ This package's `test` (`pnpm exec turbo run test --filter=@singularity/eslint-co
 `no-fixed-type`, its wiring in the shared base and singularity's allowlist
 script, `angular-base.test.mjs` for the inline-template processor, and
 `rules/no-private-imports.test.mjs` and `lib/publishable-boundary.test.mjs`
-for the publishable boundary (through each package's own config, and its
-manifest).
+for the publishable boundary (the rule, the factory and its wiring in the
+shared base, against neutral fixtures).
 
 singularity's `pnpm run test:eslint-plugin` runs those and its own:
 `scripts/eslint/library-boundary.test.mjs` and `contracts-barrel.test.mjs`
-for the monorepo-only blocks and their wiring in both shared configs, and
+for the monorepo-only blocks and their wiring in both shared configs,
+`scripts/eslint/publishable-boundary.test.mjs` for singularity's publishable
+boundary (its lists, including every app's name, each publishable package's
+own config and its manifest), and
 `scripts/eslint/app-configs.test.mjs`, which pins every in-tree Angular
 package (not the submodules) to `createAngularConfig` with its promise,
 `no-explicit-any` and strict a11y rules on (audit LIB-41). Pre-push runs them
@@ -193,10 +218,9 @@ when this folder, `scripts/eslint/`, a shared config or the allowlist script
 changes; `verify.yml` runs the script on every push to `main` (installed
 2026-11-15).
 
-Two singularity scripts are still reached from here by path, to move with the
+One singularity script is still reached from here by path, to move with the
 kit later: `scripts/fixed-type-allowlist.mjs` (the `no-fixed-type` allowlist
-tool, which `rules/no-fixed-type.test.mjs` exercises) and, from the
-publishable boundary, the repository's `apps/` and `libs/contracts` layout.
+tool, which `rules/no-fixed-type.test.mjs` exercises).
 
 ## Adding New Rules
 

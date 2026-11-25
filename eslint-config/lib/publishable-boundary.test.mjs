@@ -1,91 +1,94 @@
-// node --test libs/kit/eslint-config/lib/publishable-boundary.test.mjs (pnpm run test:eslint-plugin)
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { join } from 'node:path';
-import process from 'node:process';
-import {
-    appPackageNames,
-    forbiddenPackages,
-    isPublishable,
-    PRIVATE_LIBRARIES,
-    PUBLISHABLE_PACKAGES,
-    REPO_ROOT,
-} from './publishable-boundary.mjs';
-
-const eslintBin = join(createRequire(import.meta.url).resolve('eslint/package.json'), '../bin/eslint.js');
-
 /**
- * The boundary messages (and any parse failure) the package's own `eslint`
- * run draws for `code` as `<pkg>/src/lib/probe.mjs`. One process per package,
- * as `pnpm exec eslint .` there: typescript-eslint refuses a second package's
- * tsconfigRootDir in the same process. An .mjs probe needs no tsconfig entry,
- * and the rule covers every script extension.
+ * The publishable boundary factory (publishable-boundary.mjs) and its wiring
+ * into `createAngularConfig`, against a neutral fixture repository: the
+ * `public` package will be published, `private/api` is a private library and
+ * `apps/web` an app. The rule itself is rules/no-private-imports.test.mjs.
+ * Run: `pnpm run test:eslint-plugin`.
  */
-function lint(pkg, code) {
-    let output;
-    try {
-        output = execFileSync(process.execPath, [eslintBin, '--stdin', '--stdin-filename', 'src/lib/probe.mjs', '--format', 'json'],
-            { cwd: join(REPO_ROOT, pkg), input: code, encoding: 'utf8' });
-    } catch (error) {
-        // Exit code 1 is "problems found"; anything else is a broken run.
-        if (error.status !== 1) throw error;
-        output = error.stdout;
-    }
-    return JSON.parse(output)[0].messages.filter(message => message.ruleId === 'ngx-ui/no-private-imports' || message.fatal);
-}
+import { after, before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ESLint } from 'eslint';
+import { createAngularConfig } from '../index.mjs';
+import { isPublishable, noPrivateImportsOptions, publishableBoundaryConfig } from './publishable-boundary.mjs';
 
-const probes = [
-    "import { ATTRIBUTION_PARAMS } from '@singularity/contracts/analytics-events';",
-    "export { schemas } from '@singularity/http-contract';",
-    "import { appConfig } from '@singularity/tt-marketing';",
-    "void import('@singularity/contracts');",
-    "import { x } from '../../../../../apps/tt-budget/src/app/app.config';",
-];
+const root = join(tmpdir(), 'publishable-boundary-fixture');
+const boundary = Object.freeze({
+    root,
+    publishablePackages: ['public'],
+    privatePackages: ['@example/private-api', '@example/web'],
+    privateDirectories: ['apps', 'private/api'],
+});
 
-describe('the publishable packages refuse private imports, through their own eslint.config.mjs', () => {
-    for (const pkg of PUBLISHABLE_PACKAGES) {
-        it(pkg, () => {
-            assert.ok(isPublishable(join(REPO_ROOT, pkg)));
-            const messages = lint(pkg, probes.join('\n'));
-            assert.deepEqual(messages.map(message => [message.line, message.ruleId]),
-                probes.map((_, index) => [index + 1, 'ngx-ui/no-private-imports']), JSON.stringify(messages));
+describe('publishableBoundaryConfig', () => {
+    it('lists a publishable package by its directory, relative to the root', () => {
+        assert.ok(isPublishable(join(root, 'public'), boundary));
+        assert.ok(!isPublishable(join(root, 'apps/web'), boundary));
+        assert.ok(!isPublishable(join(root, 'public/src'), boundary));
+        assert.ok(!isPublishable(root, boundary));
+    });
+
+    it('turns the rule on for a publishable package, with the private names and absolute directories', () => {
+        assert.deepEqual(noPrivateImportsOptions(boundary), {
+            packages: ['@example/private-api', '@example/web'],
+            directories: [join(root, 'apps'), join(root, 'private/api')],
         });
-    }
+        const [block, ...rest] = publishableBoundaryConfig(join(root, 'public'), boundary);
+        assert.deepEqual(rest, []);
+        assert.deepEqual(block.rules, { 'ngx-ui/no-private-imports': ['error', noPrivateImportsOptions(boundary)] });
+        assert.ok(block.plugins['ngx-ui'].rules['no-private-imports']);
+    });
 
-    it('an app keeps importing the contracts it owns', () => {
-        assert.ok(!isPublishable(join(REPO_ROOT, 'apps/tt-budget')));
-        const messages = lint('apps/tt-budget', probes[0]);
-        assert.deepEqual(messages, []);
+    it('adds nothing for any other package, or without a boundary', () => {
+        assert.deepEqual(publishableBoundaryConfig(join(root, 'apps/web'), boundary), []);
+        assert.deepEqual(publishableBoundaryConfig(join(root, 'public')), []);
     });
 });
 
-describe('the publishable packages declare nothing private', () => {
-    const forbidden = forbiddenPackages();
-    for (const pkg of PUBLISHABLE_PACKAGES) {
-        it(`${pkg}/package.json`, () => {
-            const manifest = JSON.parse(readFileSync(join(REPO_ROOT, pkg, 'package.json'), 'utf8'));
-            for (const field of ['dependencies', 'peerDependencies', 'devDependencies', 'optionalDependencies']) {
-                const declared = Object.keys(manifest[field] ?? {}).filter(name => forbidden.includes(name));
-                assert.deepEqual(declared, [], `${pkg} ${field} declares a private package`);
-            }
-        });
-    }
-});
+describe('createAngularConfig applies the boundary it is given', () => {
+    let fixture;
+    before(() => {
+        fixture = mkdtempSync(join(tmpdir(), 'publishable-boundary-'));
+        for (const pkg of ['public', 'apps/web']) mkdirSync(join(fixture, pkg, 'src'), { recursive: true });
+    });
+    after(() => rmSync(fixture, { recursive: true, force: true }));
 
-describe('what counts as private', () => {
-    it('both API contract libraries', () => {
-        assert.deepEqual(Object.keys(PRIVATE_LIBRARIES).sort(), ['@singularity/contracts', '@singularity/http-contract']);
+    const probes = [
+        "import { EVENTS } from '@example/private-api/events';",
+        "import { appConfig } from '@example/web';",
+        "void import('@example/private-api');",
+        "import { x } from '../../apps/web/src/app.config.mjs';",
+        "import { y } from '../../private/api/src/index.mjs';",
+    ];
+
+    /**
+     * The boundary messages (and any parse failure) a package's config draws
+     * for the probes as `<pkg>/src/probe.mjs`. An .mjs probe needs no tsconfig.
+     */
+    async function lint(pkg, publishableBoundary) {
+        const tsconfigRootDir = join(fixture, pkg);
+        const eslint = new ESLint({
+            cwd: tsconfigRootDir,
+            overrideConfigFile: true,
+            overrideConfig: createAngularConfig({ prefix: 'lib', tsconfigRootDir, publishableBoundary }),
+        });
+        const [result] = await eslint.lintText(probes.join('\n'), { filePath: join(tsconfigRootDir, 'src/probe.mjs') });
+        return result.messages.filter(message => message.ruleId === 'ngx-ui/no-private-imports' || message.fatal);
+    }
+
+    it('refuses every probe in a publishable package', async () => {
+        const messages = await lint('public', { ...boundary, root: fixture });
+        assert.deepEqual(messages.map(message => [message.line, message.ruleId]),
+            probes.map((_, index) => [index + 1, 'ngx-ui/no-private-imports']), JSON.stringify(messages));
     });
 
-    it('every app, checked out or not', () => {
-        const apps = appPackageNames();
-        // In-tree apps by manifest; submodules by directory, initialised or not.
-        for (const name of ['@singularity/tt-budget', '@singularity/tt-marketing', '@singularity/pmd-online', '@singularity/api-time']) {
-            assert.ok(apps.includes(name), `${name} is missing from ${apps.join(', ')}`);
-        }
-        assert.ok(!apps.some(name => name.startsWith('@singularity/ngx-')), 'a library is not an app');
+    it('leaves an unlisted package alone', async () => {
+        assert.deepEqual(await lint('apps/web', { ...boundary, root: fixture }), []);
+    });
+
+    it('turns nothing on without a boundary', async () => {
+        assert.deepEqual(await lint('public', undefined), []);
     });
 });

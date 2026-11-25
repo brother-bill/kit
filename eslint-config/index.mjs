@@ -97,6 +97,9 @@ export function onPushConfig(tsconfigRootDir) {
  * @param {boolean} [options.includeA11y=false] - Whether to include accessibility config
  * @param {Array} [options.a11yConfig] - Custom accessibility config to merge
  * @param {Array} [options.additionalRules] - Additional custom rules config
+ * @param {import('./lib/publishable-boundary.mjs').PublishableBoundary} [options.publishableBoundary] -
+ *   which packages will be published and what they must not import; the
+ *   repository's shared base passes it for every package (lib/publishable-boundary.mjs)
  * @returns {Array} ESLint configuration array
  */
 export function createAngularConfig({
@@ -105,6 +108,7 @@ export function createAngularConfig({
     includeA11y = false,
     a11yConfig = [],
     additionalRules = [],
+    publishableBoundary,
 }) {
     const config = [
         {
@@ -225,10 +229,9 @@ export function createAngularConfig({
         // Stylesheets and inline component styles: no fixed type
         ...fixedTypeConfig(tsconfigRootDir),
 
-        // A package that will be published (libs/kit/ngx-ui, libs/kit/ngx-utils)
-        // imports no private library and no app
-        // (lib/publishable-boundary.mjs; epic 74).
-        ...publishableBoundaryConfig(tsconfigRootDir),
+        // A package the repository lists as publishable imports nothing it
+        // lists as private (lib/publishable-boundary.mjs).
+        ...publishableBoundaryConfig(tsconfigRootDir, publishableBoundary),
 
         // Custom a11y config if provided
         ...(includeA11y && a11yConfig.length > 0 ? a11yConfig : []),
