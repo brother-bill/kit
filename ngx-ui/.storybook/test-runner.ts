@@ -692,7 +692,7 @@ const config: TestRunnerConfig = {
             const image = await root.screenshot({ animations: 'disabled' });
             expect.extend({ toMatchImageSnapshot });
             expect(image).toMatchImageSnapshot({
-                // cwd is libs/ngx-ui when run via the package scripts.
+                // cwd is libs/kit/ngx-ui when run via the package scripts.
                 customSnapshotsDir: `${process.cwd()}/.storybook/__image_snapshots__/${snapshotSet}`,
                 customSnapshotIdentifier: context.id,
                 // Absorb sub-pixel antialiasing drift without hiding real changes.

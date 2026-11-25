@@ -1,4 +1,4 @@
-// node --test eslint-plugin/lib/publishable-boundary.test.mjs (pnpm run test:eslint-plugin)
+// node --test libs/kit/eslint-config/lib/publishable-boundary.test.mjs (pnpm run test:eslint-plugin)
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -42,7 +42,7 @@ const probes = [
     "export { schemas } from '@singularity/http-contract';",
     "import { appConfig } from '@singularity/tt-marketing';",
     "void import('@singularity/contracts');",
-    "import { x } from '../../../../apps/tt-budget/src/app/app.config';",
+    "import { x } from '../../../../../apps/tt-budget/src/app/app.config';",
 ];
 
 describe('the publishable packages refuse private imports, through their own eslint.config.mjs', () => {

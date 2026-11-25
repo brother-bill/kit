@@ -26,7 +26,7 @@ import { LibExternalLinkDirective } from './lib-external-link/lib-external-link.
  * an `ariaLabel`, which exposes a labeled `role="img"`.
  *
  * Runtime dev validation of icon-button accessible-name wiring is already
- * provided by `iconButtonRule` (see `libs/ngx-ui/src/lib/a11y/`), registered
+ * provided by `iconButtonRule` (see `libs/kit/ngx-ui/src/lib/a11y/`), registered
  * via `provideLibUi({ a11y: { customRules: [iconButtonRule, ...] } })`.
  * That's the right place to add further icon-related checks — as
  * `ValidationRule` entries, not as directives.

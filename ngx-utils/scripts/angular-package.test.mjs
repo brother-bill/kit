@@ -6,9 +6,9 @@ import { fileURLToPath, URL } from 'node:url';
 import ts from 'typescript';
 
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
-const workspaceRoot = resolve(packageRoot, '../..');
+const workspaceRoot = resolve(packageRoot, '../../..');
 const entryPath = resolve(packageRoot, 'src/index.ts');
-const outputRoot = resolve(workspaceRoot, 'dist/libs/ngx-utils');
+const outputRoot = resolve(workspaceRoot, 'dist/libs/kit/ngx-utils');
 const declarationPath = resolve(outputRoot, 'types/singularity-ngx-utils.d.ts');
 const runtimePath = resolve(outputRoot, 'fesm2022/singularity-ngx-utils.mjs');
 /** Will be published; the API contract will not (epic 74), so nothing here may reach it. */
@@ -73,10 +73,10 @@ test('the public barrel exports none of the removed helpers and reaches neither 
     }
     // Audit CT-02: the one sanctioned SSE client is the cookie-based resumableEventSource.
     for (const name of ['formatMoney', 'formatMoneyIn', 'MoneyPipe', 'ThemeService', 'resumableEventSource']) assert.ok(exported.includes(name), `${name} is missing`);
-    assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/ngx-auth/')), 'ngx-utils source must not reach ngx-auth');
+    assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/kit/ngx-auth/')), 'ngx-utils source must not reach ngx-auth');
     // Audit LIB-14: ngx-ui depends on ngx-utils (its banners render these
     // services), so ngx-utils reaching ngx-ui back would be a package cycle.
-    assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/ngx-ui/')), 'ngx-utils source must not reach ngx-ui');
+    assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/kit/ngx-ui/')), 'ngx-utils source must not reach ngx-ui');
     for (const name of ['LIB_STORAGE', 'persistedSignal', 'ApiAvailabilityService', 'apiAvailabilityInterceptor', 'ConnectionQualityService',
         'ConnectionHealthService', 'withChunkLoadRetry', 'ChunkLoadRecoveryService']) assert.ok(exported.includes(name), `${name} is missing`);
     assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/contracts/')), 'ngx-utils source must not reach contracts'); // lib-repos:allow: asserts the dependency is absent

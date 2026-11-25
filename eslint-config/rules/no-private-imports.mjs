@@ -1,7 +1,7 @@
 /**
  * ESLint Rule: no-private-imports
  *
- * A package that will be published (libs/ngx-ui and libs/ngx-utils, compiled
+ * A package that will be published (libs/kit/ngx-ui and libs/kit/ngx-utils, compiled
  * into pmd-online's public GPL-3.0 release; epic 74) imports nothing that
  * stays private: not `@singularity/contracts` or `@singularity/http-contract`
  * (the whole private API), and no app, by package name or by a path into
@@ -15,7 +15,7 @@
  * `typeof import('…')`, `import x = require('…')` and `require('…')`.
  *
  * Options (filled by `publishableBoundaryConfig` in
- * eslint-plugin/lib/publishable-boundary.mjs):
+ * lib/publishable-boundary.mjs):
  * - `packages`: package names; the name itself and every subpath are refused.
  * - `directories`: absolute paths; a relative specifier resolving inside one
  *   is refused.

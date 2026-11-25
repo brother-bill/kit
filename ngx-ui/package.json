@@ -3,10 +3,10 @@
     "version": "1.0.0",
     "private": true,
     "scripts": {
-        "typecheck": "node ../../scripts/check-library-freshness.mjs --generated-only && tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
-        "build": "node ../../scripts/check-library-freshness.mjs --consumer libs/ngx-ui --tsconfig tsconfig.build.json && node ../../scripts/library-build-receipt.mjs build --package @singularity/ngx-ui -- ng-packagr -p ng-package.json -c tsconfig.build.json",
+        "typecheck": "node ../../../scripts/check-library-freshness.mjs --generated-only && tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
+        "build": "node ../../../scripts/check-library-freshness.mjs --consumer libs/kit/ngx-ui --tsconfig tsconfig.build.json && node ../../../scripts/library-build-receipt.mjs build --package @singularity/ngx-ui -- ng-packagr -p ng-package.json -c tsconfig.build.json",
         "storybook": "ng run ngx-ui:storybook",
-        "build-storybook": "node ../../scripts/check-library-freshness.mjs --generated-only && ng run ngx-ui:build-storybook",
+        "build-storybook": "node ../../../scripts/check-library-freshness.mjs --generated-only && ng run ngx-ui:build-storybook",
         "test-storybook:dev": "test-storybook --url http://localhost:6006",
         "test-storybook": "concurrently -k -s first -n SB,TEST \"http-server storybook-static -p 6006 --silent\" \"wait-on tcp:127.0.0.1:6006 && test-storybook --url http://localhost:6006 --maxWorkers=4\"",
         "gen:theme": "node scripts/generate-theme.mjs",
@@ -18,10 +18,10 @@
         "test-storybook:themes": "for look in material retro; do for mode in light dark; do [ \"$look/$mode\" = material/light ] && continue; echo \"--- $look/$mode ---\" && STORYBOOK_LOOK=$look STORYBOOK_MODE=$mode pnpm run test-storybook || exit 1; done; done && for mode in light dark; do echo \"--- material/$mode/high-contrast ---\" && STORYBOOK_LOOK=material STORYBOOK_MODE=$mode STORYBOOK_CONTRAST=high pnpm run test-storybook || exit 1; done",
         "test-storybook:text-spacing": "STORYBOOK_TEXT_SPACING=1 pnpm run test-storybook",
         "gen:icons": "node scripts/generate-icon-sprite.mjs",
-        "lint": "eslint . && node ../../scripts/lint-colors.mjs libs/ngx-ui/src && node ../../scripts/lint-sr-only.mjs libs/ngx-ui/src && node ../../scripts/lint-motion.mjs libs/ngx-ui/src && node ../../scripts/lint-dead-host.mjs libs/ngx-ui/src",
-        "test": "node ../../scripts/check-library-freshness.mjs --generated-only && node --test scripts/check-vrt-baselines.test.mjs scripts/generate-theme.test.mjs ../../scripts/lint-sr-only.test.mjs ../../scripts/lint-motion.test.mjs ../../scripts/lint-dead-host.test.mjs && ng test --watch=false",
-        "test:watch": "node ../../scripts/check-library-freshness.mjs --generated-only && ng test --watch",
-        "test:coverage": "node ../../scripts/check-library-freshness.mjs --generated-only && bash ../../scripts/test-coverage-or-skip.sh ng test --configuration=coverage"
+        "lint": "eslint . && node ../../../scripts/lint-colors.mjs libs/kit/ngx-ui/src && node ../../../scripts/lint-sr-only.mjs libs/kit/ngx-ui/src && node ../../../scripts/lint-motion.mjs libs/kit/ngx-ui/src && node ../../../scripts/lint-dead-host.mjs libs/kit/ngx-ui/src",
+        "test": "node ../../../scripts/check-library-freshness.mjs --generated-only && node --test scripts/check-vrt-baselines.test.mjs scripts/generate-theme.test.mjs ../../../scripts/lint-sr-only.test.mjs ../../../scripts/lint-motion.test.mjs ../../../scripts/lint-dead-host.test.mjs && ng test --watch=false",
+        "test:watch": "node ../../../scripts/check-library-freshness.mjs --generated-only && ng test --watch",
+        "test:coverage": "node ../../../scripts/check-library-freshness.mjs --generated-only && bash ../../../scripts/test-coverage-or-skip.sh ng test --configuration=coverage"
     },
     "bin": {
         "ngx-ui-gen-theme": "./scripts/generate-theme.mjs"

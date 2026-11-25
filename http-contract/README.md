@@ -2,7 +2,7 @@
 
 `@singularity/http-contract` is the route-definition format and the OpenAPI
 3.1 document builder decided in
-[`libs/contracts/docs/zod-source-of-truth.md`](../contracts/docs/zod-source-of-truth.md)
+[`libs/contracts/docs/zod-source-of-truth.md`](../../contracts/docs/zod-source-of-truth.md)
 (item 6, "Where the helpers live"). It is zod-only: `zod` is its one peer, and
 it has no other dependency, so any contract library can describe its
 service's routes with it without loading `@singularity/contracts` (Angular,
@@ -138,7 +138,7 @@ A refusal names the document by its `info.title`:
 - `libs/contracts`: api-time's routes, components and security schemes
   (`src/http/`), built into the committed document `openapi/bundled.yaml`
   (`pnpm run generate:document`), with its ids in `componentIds`.
-- `libs/auth-contract` for api-time's auth routes (`/auth/*`), which
+- `libs/kit/auth-contract` for api-time's auth routes (`/auth/*`), which
   libs/contracts re-exports into that document and ngx-auth calls through
   ngx-utils' `callRoute`.
 - `libs/contracts` again for discord-bot's announce endpoint and probes

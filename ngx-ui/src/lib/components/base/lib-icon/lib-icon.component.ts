@@ -111,7 +111,7 @@ export class LibIconComponent {
                 if (n && !KNOWN_ICONS.has(n)) {
                     console.warn(
                         `[lib-icon] Unknown icon "${n}" — not in the sprite, so it renders nothing. ` +
-                            `Add it to libs/ngx-ui/src/lib/components/base/lib-icon/icon-names.json and run \`gen:icons\`.`,
+                            `Add it to libs/kit/ngx-ui/src/lib/components/base/lib-icon/icon-names.json and run \`gen:icons\`.`,
                     );
                 }
             });

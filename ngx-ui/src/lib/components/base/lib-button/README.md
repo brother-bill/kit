@@ -220,7 +220,7 @@ so the two coexist on one page. Both focus rings read the library's one
 focus-ring token set: `--lib-focus-ring-color` (default `--ui-primary`),
 `--lib-focus-ring-width` (2px) and, for `libBtn`'s ring drawn outside the box,
 `--lib-focus-ring-offset` (2px). See
-[design-tokens.md](../../../../../../../guidelines/frontend/theming/design-tokens.md#focus-ring---lib-focus-ringcolorwidthoffset).
+[design-tokens.md](../../../../../../../../guidelines/frontend/theming/design-tokens.md#focus-ring---lib-focus-ringcolorwidthoffset).
 
 Host directives applied automatically (never use directly):
 - `LibIconBtnDirective` — accessible-name validation for `appearance="icon"` buttons

@@ -21,7 +21,7 @@
         // @singularity/http-contract resolves as a package, to its dist/, as
         // pmd-contracts' does: Turbo's ^build builds it first.
         "paths": {
-            "zod": ["../../node_modules/zod"]
+            "zod": ["../../../node_modules/zod"]
         }
     },
     "include": ["src/**/*.ts"],

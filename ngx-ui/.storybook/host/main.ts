@@ -7,5 +7,5 @@
 // `browserTarget`. @storybook/angular 10 requires a browserTarget whenever
 // `@angular-devkit/build-angular` is resolvable (which it is under pnpm), so a
 // library with no app build target hits AngularLegacyBuildOptionsError without
-// this. See libs/ngx-ui/.storybook/main.ts for the rationale.
+// this. See libs/kit/ngx-ui/.storybook/main.ts for the rationale.
 export {};

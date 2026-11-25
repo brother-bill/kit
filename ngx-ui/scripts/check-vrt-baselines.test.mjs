@@ -8,7 +8,7 @@
  * gate says "all baselined" about a tree it never looked at. Every case below
  * is a shape that would produce exactly that.
  *
- *   node --test libs/ngx-ui/scripts/check-vrt-baselines.test.mjs
+ *   node --test libs/kit/ngx-ui/scripts/check-vrt-baselines.test.mjs
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

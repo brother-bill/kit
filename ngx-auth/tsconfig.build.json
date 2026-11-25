@@ -4,8 +4,8 @@
     // by the build script after Turbo ^build. Application/typecheck configs use source.
     "compilerOptions": {
         "paths": {
-            "@singularity/auth-contract": ["libs/auth-contract/dist/index.d.ts"],
-            "@singularity/ngx-utils": ["dist/libs/ngx-utils/types/singularity-ngx-utils.d.ts"]
+            "@singularity/auth-contract": ["libs/kit/auth-contract/dist/index.d.ts"],
+            "@singularity/ngx-utils": ["dist/libs/kit/ngx-utils/types/singularity-ngx-utils.d.ts"]
         }
     }
 }

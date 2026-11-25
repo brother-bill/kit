@@ -3,8 +3,8 @@
  * pmd-online and the shared libraries it compiles in are prepared for a
  * public GPL-3.0 release; singularity, api-time and their API contract stay
  * private). Enforced by `ngx-ui/no-private-imports`
- * (eslint-plugin/rules/no-private-imports.mjs), which
- * eslint.angular-base.config.mjs turns on for every package listed in
+ * (rules/no-private-imports.mjs), which
+ * the shared base (index.mjs) turns on for every package listed in
  * `PUBLISHABLE_PACKAGES`, so it cannot be dropped from one package's config.
  *
  * Refused: the private libraries (`PRIVATE_LIBRARIES`) and every app, by
@@ -14,17 +14,17 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
-import plugin from '../index.mjs';
+import plugin from '../plugin.mjs';
 
-export const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+export const REPO_ROOT = fileURLToPath(new URL('../../../..', import.meta.url));
 
 /** Workspace packages, relative to the repository root, that will be published. */
-export const PUBLISHABLE_PACKAGES = Object.freeze(['libs/ngx-ui', 'libs/ngx-utils']);
+export const PUBLISHABLE_PACKAGES = Object.freeze(['libs/kit/ngx-ui', 'libs/kit/ngx-utils']);
 
 /** Libraries that describe the private API; they will not be published. */
 export const PRIVATE_LIBRARIES = Object.freeze({
     '@singularity/contracts': 'libs/contracts',
-    '@singularity/http-contract': 'libs/http-contract',
+    '@singularity/http-contract': 'libs/kit/http-contract',
 });
 
 /**

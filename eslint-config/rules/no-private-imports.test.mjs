@@ -1,6 +1,6 @@
 /**
  * `ngx-ui/no-private-imports`. Its wiring into the publishable packages is
- * eslint-plugin/lib/publishable-boundary.test.mjs. Run:
+ * lib/publishable-boundary.test.mjs. Run:
  * `pnpm run test:eslint-plugin`.
  */
 import { describe, it } from 'node:test';
@@ -13,10 +13,10 @@ RuleTester.it = it;
 RuleTester.itOnly = it.only;
 
 const root = '/repo';
-const filename = `${root}/libs/ngx-utils/src/lib/services/posthog/posthog.service.ts`;
+const filename = `${root}/libs/kit/ngx-utils/src/lib/services/posthog/posthog.service.ts`;
 const options = [{
     packages: ['@singularity/contracts', '@singularity/http-contract', '@singularity/tt-budget'],
-    directories: [`${root}/apps`, `${root}/libs/contracts`, `${root}/libs/http-contract`],
+    directories: [`${root}/apps`, `${root}/libs/contracts`, `${root}/libs/kit/http-contract`],
 }];
 
 const tester = new RuleTester({ languageOptions: { parser: tseslint.parser } });
@@ -54,10 +54,10 @@ tester.run('no-private-imports', noPrivateImports, {
         invalid("const contracts = require('@singularity/contracts');"),
         // An app, by package name or by path.
         invalid("import { appConfig } from '@singularity/tt-budget';"),
-        invalid("import { x } from '../../../../../../apps/tt-budget/src/app/app.config';", 'privatePath'),
-        invalid("import { x } from '../../../../../../apps/pmd-online/src/main';", 'privatePath'),
+        invalid("import { x } from '../../../../../../../apps/tt-budget/src/app/app.config';", 'privatePath'),
+        invalid("import { x } from '../../../../../../../apps/pmd-online/src/main';", 'privatePath'),
         // A private library by path (also LIB-02, by the library boundary).
-        invalid("import { x } from '../../../../../contracts/src/analytics-events';", 'privatePath'),
-        invalid("import { x } from '/repo/libs/http-contract/src/index';", 'privatePath'),
+        invalid("import { x } from '../../../../../../contracts/src/analytics-events';", 'privatePath'),
+        invalid("import { x } from '/repo/libs/kit/http-contract/src/index';", 'privatePath'),
     ],
 });

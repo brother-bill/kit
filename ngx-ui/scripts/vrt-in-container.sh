@@ -2,8 +2,8 @@
 # Run ngx-ui VRT — or rebaseline with `update` — inside the canonical
 # rendering container.
 #
-#   libs/ngx-ui/scripts/vrt-in-container.sh          # verify
-#   libs/ngx-ui/scripts/vrt-in-container.sh update   # re-capture baselines
+#   libs/kit/ngx-ui/scripts/vrt-in-container.sh          # verify
+#   libs/kit/ngx-ui/scripts/vrt-in-container.sh update   # re-capture baselines
 #
 # Image snapshots are only comparable on a matching rasterization stack, and
 # the committed baselines are canonical for exactly one: node:22-bookworm +
@@ -17,7 +17,7 @@
 # your other caches, and chowns what the container wrote back to you.
 set -euo pipefail
 
-cd "$(dirname "$0")/../../.."
+cd "$(dirname "$0")/../../../.."
 MODE="${1:-verify}"
 SCRIPT="test-storybook:vrt"
 [ "$MODE" = "update" ] && SCRIPT="test-storybook:vrt:update"
@@ -32,7 +32,7 @@ docker run --rm --ipc=host \
     -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     -v "$PWD":/workspace \
     -v "$BROWSER_CACHE":/vrt-browsers \
-    -w /workspace/libs/ngx-ui \
+    -w /workspace/libs/kit/ngx-ui \
     -e PLAYWRIGHT_BROWSERS_PATH=/vrt-browsers \
     -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
     node:22-bookworm bash -ec "

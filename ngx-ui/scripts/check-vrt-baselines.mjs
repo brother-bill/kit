@@ -45,7 +45,7 @@
  * failure. The vendored fallback exists only so the pull-request job can skip
  * `pnpm install`; everywhere else keeps it honest.
  *
- *   node libs/ngx-ui/scripts/check-vrt-baselines.mjs
+ *   node libs/kit/ngx-ui/scripts/check-vrt-baselines.mjs
  *   pnpm --filter @singularity/ngx-ui run vrt:check-baselines
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -435,7 +435,7 @@ async function main() {
             '\n  VRT runs with --ci, which refuses to write a new snapshot — so this fails the' +
                 '\n  release rather than blessing a render nobody looked at. Capture it in the' +
                 '\n  canonical container, LOOK AT THE IMAGE, then commit only the new file:' +
-                '\n      libs/ngx-ui/scripts/vrt-in-container.sh update' +
+                '\n      libs/kit/ngx-ui/scripts/vrt-in-container.sh update' +
                 '\n  No docker? Dispatch .github/workflows/vrt.yml with update_baselines=true and' +
                 '\n  take the new PNG out of the `vrt-baselines` artifact.' +
                 '\n  A story that should never be screenshotted (an animation, a live clock) opts' +

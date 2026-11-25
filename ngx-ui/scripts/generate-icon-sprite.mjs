@@ -25,8 +25,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const iconDir = join(here, '../src/lib/components/base/lib-icon');
 
 // Resolve the package via Node's resolver rather than a hardcoded relative
-// path: under pnpm the dependency lives in libs/ngx-ui/node_modules (not the
-// repo root), so `../../../node_modules` silently resolves to nothing and the
+// path: under pnpm the dependency lives in libs/kit/ngx-ui/node_modules (not the
+// repo root), so `../../../../node_modules` silently resolves to nothing and the
 // sprite regenerates empty. createRequire walks node_modules correctly.
 const require = createRequire(import.meta.url);
 const pkgRoot = dirname(require.resolve('@material-symbols/svg-400/package.json'));

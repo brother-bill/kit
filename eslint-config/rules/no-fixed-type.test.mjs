@@ -11,9 +11,9 @@ import { RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
 import noFixedType, { checkFixedType, fixedUnit, shorthandSize } from './no-fixed-type.mjs';
 import { plainTextParser } from '../lib/css.mjs';
-import plugin from '../index.mjs';
-import { FIXED_TYPE_ALLOWLIST, fixedTypeConfig } from '../../eslint.angular-base.config.mjs';
-import { nextAllowlist } from '../../scripts/fixed-type-allowlist.mjs';
+import plugin from '../plugin.mjs';
+import { FIXED_TYPE_ALLOWLIST, fixedTypeConfig } from '../index.mjs';
+import { nextAllowlist } from '../../../../scripts/fixed-type-allowlist.mjs';
 
 RuleTester.describe = describe;
 RuleTester.it = it;
@@ -219,7 +219,7 @@ describe('the plugin', () => {
         assert.equal(plugin.rules['no-fixed-type'], noFixedType));
 });
 
-describe('fixedTypeConfig (eslint.angular-base.config.mjs)', () => {
+describe('fixedTypeConfig (index.mjs)', () => {
     const dirs = [];
     after(() => dirs.forEach(d => rmSync(d, { recursive: true, force: true })));
     const pkg = ({ git = false, allowlist } = {}) => {

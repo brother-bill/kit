@@ -3,7 +3,7 @@
 // =============================================================================
 //
 // Keep these values in lockstep with
-// `libs/ngx-ui/src/lib/services/breakpoint/breakpoint.service.ts`. Two layers
+// `libs/kit/ngx-ui/src/lib/services/breakpoint/breakpoint.service.ts`. Two layers
 // share this contract:
 //
 //   1. TypeScript: `BreakpointService.isPhone()`, `isCompact()`, `isDesktop()` …

@@ -6,7 +6,7 @@ Shared Angular utilities, including privacy-safe PostHog analytics.
 
 ngx-utils will be published and the API contract (`@singularity/contracts`)
 will not, so it imports no contract, no other workspace library and no app
-(`ngx-ui/no-private-imports`, eslint-plugin/lib/publishable-boundary.mjs). The
+(`ngx-ui/no-private-imports`, libs/kit/eslint-config/lib/publishable-boundary.mjs). The
 app brings its analytics contract:
 
 - `ANALYTICS_CONTRACT` (no default): `attributionParams`, the only query keys
@@ -232,8 +232,8 @@ so an import of ngx-ui here would be a package cycle. ngx-utils does not depend 
 ngx-auth (it dropped that peer with its unused SSE client, audit LIB-03), so a
 consumer needs neither ngx-auth nor its peers. Nor does it read feature flags:
 its unused `FlagsService` went in the same audit, so the first frontend that
-needs a runtime flag adds a `GET /flags` reader. Artifacts live in `dist/libs/ngx-utils` at the workspace
-root. From `libs/ngx-utils`:
+needs a runtime flag adds a `GET /flags` reader. Artifacts live in `dist/libs/kit/ngx-utils` at the workspace
+root. From `libs/kit/ngx-utils`:
 
 ```bash
 pnpm run build

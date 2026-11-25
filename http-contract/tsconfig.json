@@ -19,7 +19,7 @@
         // The one zod (pnpm-workspace.yaml: public-hoisted, a singleton), as
         // libs/contracts resolves it: component ids live in its global registry.
         "paths": {
-            "zod": ["../../node_modules/zod"]
+            "zod": ["../../../node_modules/zod"]
         }
     },
     "include": ["src/**/*.ts"],

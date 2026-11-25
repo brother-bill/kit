@@ -1,8 +1,8 @@
 /**
- * The shared base (`createAngularConfig` in eslint.angular-base.config.mjs)
+ * The shared base (`createAngularConfig` in index.mjs)
  * hands every component's inline `template:` to the template, a11y and ngx-ui
  * rules, which are all scoped to `**\/*.html` (audit LIB-40: in most packages
- * the inline templates are the majority). Run: `pnpm run test:eslint-plugin`.
+ * the inline templates are the majority). Run: `pnpm run test:eslint-plugin` (or this package's `test`).
  *
  * Lints real files through the real config, so it fails if the processor is
  * dropped, scoped away from components, or stops reaching a rule family.
@@ -13,9 +13,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ESLint } from 'eslint';
-import { createAngularConfig } from '../eslint.angular-base.config.mjs';
-import a11yConfig from '../eslint.angular-a11y.config.mjs';
-import ngxUiPlugin from './index.mjs';
+import { createAngularConfig } from './index.mjs';
+import a11yConfig from './a11y.mjs';
+import ngxUiPlugin from './plugin.mjs';
 
 /** A component whose inline template breaks one rule of each family. */
 const component = `declare function Component(meta: unknown): ClassDecorator;

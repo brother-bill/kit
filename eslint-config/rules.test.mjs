@@ -1,4 +1,4 @@
-// node --test eslint-plugin/rules.test.mjs (pnpm run test:eslint-plugin)
+// node --test libs/kit/eslint-config/rules.test.mjs (pnpm run test:eslint-plugin)
 import { describe, it } from 'node:test';
 import { RuleTester } from 'eslint';
 import angular from 'angular-eslint';

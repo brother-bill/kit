@@ -125,12 +125,12 @@ using it needs none of the UI kit's peers (`@angular/aria`, `@angular/cdk`,
 `@angular/forms`).
 
 Only library packaging uses `tsconfig.build.json` and emitted dependency
-declarations: `libs/auth-contract/dist/index.d.ts` and
-`dist/libs/ngx-utils/types/singularity-ngx-utils.d.ts`. These outputs must
+declarations: `libs/kit/auth-contract/dist/index.d.ts` and
+`dist/libs/kit/ngx-utils/types/singularity-ngx-utils.d.ts`. These outputs must
 exist before running Angular directly. No contracts build or SDK generation is
 needed.
 
-After building prerequisites, from `libs/ngx-auth`:
+After building prerequisites, from `libs/kit/ngx-auth`:
 
 ```bash
 pnpm run build
@@ -141,7 +141,7 @@ pnpm run test:coverage
 ```
 
 Production packaging uses partial Angular compilation and disables declaration
-maps. Both configurations write to `dist/libs/ngx-auth`. auth-contract is a
+maps. Both configurations write to `dist/libs/kit/ngx-auth`. auth-contract is a
 workspace peer dependency and remains external to the package.
 
 Application, editor and unit-test checks continue resolving workspace source

@@ -1,6 +1,6 @@
-import { createAngularConfig } from '../../eslint.angular-base.config.mjs';
-import a11yConfig from '../../eslint.angular-a11y.config.mjs';
-import ngxUiPlugin from '../../eslint-plugin/index.mjs';
+import { createAngularConfig } from '../eslint.angular.config.mjs';
+import a11yConfig from '../eslint-config/a11y.mjs';
+import ngxUiPlugin from '../eslint-config/plugin.mjs';
 
 const config = createAngularConfig({
     prefix: 'lib',

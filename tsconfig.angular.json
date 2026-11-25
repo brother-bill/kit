@@ -1,0 +1,44 @@
+{
+  // The kit's Angular compiler base: every option its Angular libraries
+  // (ngx-ui, ngx-utils, ngx-auth, ngx-sky) compile, typecheck and test with,
+  // held here rather than inherited, so the kit does not depend on
+  // singularity's tsconfig.angular.json for them.
+  //
+  // The one thing it still takes from the superproject is where each
+  // `@singularity/*` library's source is (`baseUrl` and `paths` in
+  // tsconfig.base.json, which every app here resolves through too). Once the
+  // kit moves to its own repository (epic 74), that `extends` gives way to
+  // the kit's own `baseUrl`/`paths`.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Emit and module shape
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2020", "dom", "DOM.Iterable"],
+    "sourceMap": true,
+    "declaration": true,
+    "declarationMap": true,
+    "importHelpers": true,
+    "experimentalDecorators": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "skipDefaultLibCheck": true,
+
+    // Strict type checking (Angular best practices)
+    "strict": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "angularCompilerOptions": {
+    // Angular strict template checking
+    "enableI18nLegacyMessageIdFormat": false,
+    "strictInjectionParameters": true,
+    "strictInputAccessModifiers": true,
+    "strictTemplates": true
+  }
+}

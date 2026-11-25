@@ -69,9 +69,9 @@ bundled, so a consumer has to copy it into its own output. In `angular.json`:
 }
 ```
 
-**Through `node_modules`, not `../../libs/ngx-sky/assets/sky`.** Each app here
+**Through `node_modules`, not `../../libs/kit/ngx-sky/assets/sky`.** Each app here
 is its own Angular workspace rooted at `apps/<app>`, and the builder rejects an
-asset input that escapes it — `The ../../libs/ngx-sky/assets/sky asset path
+asset input that escapes it — `The ../../libs/kit/ngx-sky/assets/sky asset path
 must be within the workspace root`. The package name resolves through the
 workspace symlink pnpm already creates, so it works from any app and does not
 encode how deep that app is nested.

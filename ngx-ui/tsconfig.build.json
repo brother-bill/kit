@@ -7,7 +7,7 @@
     // networking services there; ngx-utils must never import ngx-ui back.
     "compilerOptions": {
         "paths": {
-            "@singularity/ngx-utils": ["dist/libs/ngx-utils/types/singularity-ngx-utils.d.ts"]
+            "@singularity/ngx-utils": ["dist/libs/kit/ngx-utils/types/singularity-ngx-utils.d.ts"]
         }
     },
     "exclude": [

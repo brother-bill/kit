@@ -37,7 +37,7 @@ import { injectLibText } from '../../../providers/lib-default-strings';
  * The handle is appended to the host element by the directive itself (no consumer
  * markup required) and styled via the `.lib-resize-handle` class — see the host's
  * stylesheet for visual treatment, or use the bundled
- * `libs/ngx-ui/src/lib/components/base/lib-resizable/lib-resizable.scss`.
+ * `libs/kit/ngx-ui/src/lib/components/base/lib-resizable/lib-resizable.scss`.
  */
 @Directive({
     selector: '[libResizable]',

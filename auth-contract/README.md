@@ -32,7 +32,7 @@ library that moves out of contracts imports it from here.
 ## Users
 
 - `libs/contracts`: api-time's document and `httpRoutes.auth`, re-exported.
-- `libs/ngx-auth`: the session's requests (current user, refresh, logout) and
+- `libs/kit/ngx-auth`: the session's requests (current user, refresh, logout) and
   the sign-in and identity calls, sent through ngx-utils' `callRoute` to
   `AuthConfig.apiBaseUrl`.
 

@@ -1,7 +1,7 @@
 {
     "extends": "./tsconfig.json",
     "compilerOptions": {
-        "outDir": "../../dist/libs/ngx-utils",
+        "outDir": "../../../dist/libs/kit/ngx-sky",
         "declaration": true,
         "declarationMap": true,
         "inlineSources": true,

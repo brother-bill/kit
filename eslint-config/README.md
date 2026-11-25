@@ -1,15 +1,36 @@
-# ESLint Plugin - ngx-ui template rules
+# `@singularity/eslint-config`: the kit's shared ESLint
 
-Shared ESLint plugin that keeps Angular templates on the `libs/ngx-ui`
+The workspace package `libs/kit/eslint-config`, the kit's own ESLint:
+
+| Entry | File | What |
+|---|---|---|
+| `@singularity/eslint-config` | `index.mjs` | `createAngularConfig`, the shared Angular base (type-aware TypeScript, Angular, template a11y, OnPush, `no-fixed-type`, the publishable boundary) |
+| `@singularity/eslint-config/a11y` | `a11y.mjs` | the strict WCAG AA template rules |
+| `@singularity/eslint-config/plugin` | `plugin.mjs` | the ngx-ui plugin below |
+
+A package outside singularity's tree (pmd-online, as a workspace
+devDependency) imports it by name. Inside singularity every app keeps
+importing the root `eslint.angular-base.config.mjs` and
+`eslint.angular-a11y.config.mjs`: those re-export this package, and the base
+adds singularity's two monorepo-only blocks as `additionalRules` ahead of the
+package's own (the library boundary and the contracts barrel, in
+`scripts/eslint/`; see below). The kit's Angular libraries read the base
+through the kit root's `eslint.angular.config.mjs`, its framework-free ones
+`libs/kit/eslint.config.mjs`.
+
+## The ngx-ui plugin
+
+Shared ESLint plugin that keeps Angular templates on the `libs/kit/ngx-ui`
 primitives and gives every icon button an accessible name, and keeps every
 Angular package's type sizes relative (`no-fixed-type`).
 
-## Usage
+### Usage
 
-Spread one of the plugin's configs into the app's `eslint.config.mjs`:
+Spread one of the plugin's configs into the app's `eslint.config.mjs` (outside singularity: `import { createAngularConfig, ngxUiPlugin } from '@singularity/eslint-config'`):
 
 ```javascript
-import ngxUiPlugin from '../../eslint-plugin/index.mjs';
+import { createAngularConfig, ngxUiPlugin } from '../../eslint.angular-base.config.mjs';
+import a11yConfig from '../../eslint.angular-a11y.config.mjs';
 
 export default createAngularConfig({
     prefix: 'app',
@@ -23,7 +44,7 @@ export default createAngularConfig({
 | Config | Rules | Used by |
 |---|---|---|
 | `recommended` | all three, as errors | every Angular app on ngx-ui: tt-budget, client-time, lainas-list, mediabot, tt-marketing |
-| `accessibility` | `icon-button-label` only | lepapiyon (no ngx-ui, so a raw button is all it has) and `libs/ngx-ui` (its primitives are the raw elements) |
+| `accessibility` | `icon-button-label` only | lepapiyon (no ngx-ui, so a raw button is all it has) and `libs/kit/ngx-ui` (its primitives are the raw elements) |
 
 Both cover `**/*.html` except the host `index.html`, and that includes
 inline `template:` strings: `createAngularConfig` runs
@@ -71,7 +92,7 @@ have no ngx-ui primitive and are left alone. Takes `allow` like
 
 ### `no-fixed-type`
 Type is sized in `rem` or a type token, never an absolute unit
-([`responsive.md`](../guidelines/frontend/responsive.md#type-scales-with-the-user-not-with-the-viewport),
+([`responsive.md`](../../../guidelines/frontend/responsive.md#type-scales-with-the-user-not-with-the-viewport),
 WCAG 2.2 SC 1.4.4). Reports a bare `px`/`pt`/… size (no `rem`, `em`, `%`,
 `var()` beside it) in `font-size`, a `--…font-size` custom property, or the
 size of a `font` shorthand, in `.scss`/`.css` files and in a component's
@@ -79,7 +100,7 @@ inline `styles`. `max(14px, 0.875rem)` and `var(--x, 12px)` pass. Template
 `style` attributes and `[style.font-size.px]` bindings are not read.
 
 **Every Angular package gets it from the shared base**
-(`createAngularConfig` in `eslint.angular-base.config.mjs`); nothing to add to
+(`createAngularConfig` in `index.mjs`); nothing to add to
 an app's config. Existing violations live in the package's
 `fixed-type-allowlist.json`, `{ "<package-relative path>": count }`, a
 counted list that **only shrinks**: a file over its count reports every
@@ -105,11 +126,13 @@ The CSS reader (`lib/css.mjs`) is pmd-online's from
 `pmd/no-component-interaction-styles`, lifted here so every package can lint
 its styles.
 
-## Library boundary: `lib/library-boundary.mjs`
+## Library boundary: singularity's `scripts/eslint/library-boundary.mjs`
 
-Not a plugin rule: a core `no-restricted-imports` block that both shared
-configs spread (`eslint.config.mjs` for Node/Nest packages,
-`eslint.angular-base.config.mjs` for Angular ones). A workspace library is
+Not part of this package: a monorepo-only core `no-restricted-imports` block
+that both of singularity's shared configs apply (`eslint.config.mjs` for
+Node/Nest packages, `eslint.angular-base.config.mjs` for Angular ones, which
+passes it to `createAngularConfig` as `additionalRules`, with the contracts
+barrel, `scripts/eslint/contracts-barrel.mjs`). A workspace library is
 imported by package name (`@singularity/ngx-auth`), never by a relative path
 into `libs/<name>/src` or `libs/<name>/generated`, nor a deep
 `@singularity/<name>/src/…`. If the library does not export what you need,
@@ -122,7 +145,7 @@ spread `libraryBoundaryPatterns` into its own `patterns` to keep them.
 ## Publishable boundary: `no-private-imports`
 
 A package that will be published (`PUBLISHABLE_PACKAGES` in
-`lib/publishable-boundary.mjs`: libs/ngx-ui and libs/ngx-utils, which
+`lib/publishable-boundary.mjs`: libs/kit/ngx-ui and libs/kit/ngx-utils, which
 pmd-online's public GPL-3.0 release compiles in; epic 74) imports nothing
 that stays private: `@singularity/contracts`, `@singularity/http-contract`, or
 any app, by package name or by a path into `apps/` or those libraries. Every
@@ -152,25 +175,34 @@ Only `prefer-lib-btn` and `prefer-lib-form-control` are baselined;
 
 ## Tests
 
-`pnpm run test:eslint-plugin`: `eslint-plugin/rules.test.mjs` for the template
-rules, `eslint-plugin/rules/no-fixed-type.test.mjs` for `no-fixed-type`, its
-wiring in the shared base and the allowlist script, and
-`eslint-plugin/lib/library-boundary.test.mjs` for the library boundary and its
-wiring in both shared configs, `eslint-plugin/rules/no-private-imports.test.mjs`
-and `eslint-plugin/lib/publishable-boundary.test.mjs` for the publishable
-boundary (through each package's own config, and its manifest), and
-`eslint-plugin/app-configs.test.mjs`,
-which pins every in-tree Angular package (not the submodules) to
-`createAngularConfig` with its promise, `no-explicit-any` and strict a11y
-rules on (audit LIB-41). Pre-push runs them when this folder, either shared
-config or the allowlist script changes; `verify.yml` runs the script on every
-push to `main` (installed 2026-11-15).
+This package's `test` (`pnpm exec turbo run test --filter=@singularity/eslint-config`):
+`rules.test.mjs` for the template rules, `rules/no-fixed-type.test.mjs` for
+`no-fixed-type`, its wiring in the shared base and singularity's allowlist
+script, `angular-base.test.mjs` for the inline-template processor, and
+`rules/no-private-imports.test.mjs` and `lib/publishable-boundary.test.mjs`
+for the publishable boundary (through each package's own config, and its
+manifest).
+
+singularity's `pnpm run test:eslint-plugin` runs those and its own:
+`scripts/eslint/library-boundary.test.mjs` and `contracts-barrel.test.mjs`
+for the monorepo-only blocks and their wiring in both shared configs, and
+`scripts/eslint/app-configs.test.mjs`, which pins every in-tree Angular
+package (not the submodules) to `createAngularConfig` with its promise,
+`no-explicit-any` and strict a11y rules on (audit LIB-41). Pre-push runs them
+when this folder, `scripts/eslint/`, a shared config or the allowlist script
+changes; `verify.yml` runs the script on every push to `main` (installed
+2026-11-15).
+
+Two singularity scripts are still reached from here by path, to move with the
+kit later: `scripts/fixed-type-allowlist.mjs` (the `no-fixed-type` allowlist
+tool, which `rules/no-fixed-type.test.mjs` exercises) and, from the
+publishable boundary, the repository's `apps/` and `libs/contracts` layout.
 
 ## Adding New Rules
 
-1. Create `eslint-plugin/rules/my-rule.mjs` (template helpers in
+1. Create `rules/my-rule.mjs` (template helpers in
    `template-utils.mjs`, the CSS reader in `lib/css.mjs`)
-2. Register it in `eslint-plugin/index.mjs` and add it to a config, or to
+2. Register it in `plugin.mjs` and add it to a config, or to
    `createAngularConfig` for every package (the plugin is vendored with the
    base into client sites: `scripts/new-site/vendor.mjs`, `site-tools`)
 3. Add cases to `rules.test.mjs`, or to a `rules/my-rule.test.mjs` beside it

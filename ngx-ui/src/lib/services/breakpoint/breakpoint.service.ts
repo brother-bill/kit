@@ -11,7 +11,7 @@ import { distinctUntilChanged, map, shareReplay } from 'rxjs';
  * a 320×256 viewport without two-dimensional scrolling. Every UI component must
  * remain functional and readable at `xs`.
  *
- * Mirrored at the CSS layer in `libs/ngx-ui/src/lib/styles/_breakpoints.scss` —
+ * Mirrored at the CSS layer in `libs/kit/ngx-ui/src/lib/styles/_breakpoints.scss` —
  * keep the two in lockstep when adjusting values.
  */
 export const LIB_BREAKPOINTS = {

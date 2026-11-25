@@ -1,0 +1,39 @@
+{
+    "name": "@singularity/eslint-config",
+    "version": "0.0.1",
+    "private": true,
+    "type": "module",
+    "description": "The kit's shared ESLint: the Angular base config (createAngularConfig), the WCAG AA template rules, and the ngx-ui plugin (README.md)",
+    "main": "index.mjs",
+    "exports": {
+        ".": "./index.mjs",
+        "./a11y": "./a11y.mjs",
+        "./plugin": "./plugin.mjs",
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "index.mjs",
+        "a11y.mjs",
+        "plugin.mjs",
+        "lib/*.mjs",
+        "rules/*.mjs",
+        "!**/*.test.mjs"
+    ],
+    "scripts": {
+        "lint": "eslint .",
+        "test": "node --test rules.test.mjs angular-base.test.mjs rules/*.test.mjs lib/*.test.mjs"
+    },
+    "dependencies": {
+        "@eslint/js": "^9.8.0",
+        "angular-eslint": "20.6.0",
+        "eslint-config-prettier": "^10.0.1",
+        "typescript-eslint": "8.47.0"
+    },
+    "peerDependencies": {
+        "eslint": "^9.8.0"
+    },
+    "devDependencies": {
+        "eslint": "^9.8.0",
+        "typescript": "^5.9.3"
+    }
+}

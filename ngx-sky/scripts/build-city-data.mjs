@@ -2,7 +2,7 @@
 /**
  * Pack a REAL skyline into one small binary.
  *
- *   node libs/ngx-sky/scripts/build-city-data.mjs
+ *   node libs/kit/ngx-sky/scripts/build-city-data.mjs
  *
  * Downloads building footprints and heights from OpenStreetMap and writes
  * `assets/sky/city.bin`. The output is committed; this script exists to

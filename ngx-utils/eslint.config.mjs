@@ -1,4 +1,4 @@
-import { createAngularConfig, restrictedTypeImports } from '../../eslint.angular-base.config.mjs';
+import { createAngularConfig, restrictedTypeImports } from '../eslint.angular.config.mjs';
 
 export default createAngularConfig({
     prefix: 'lib',

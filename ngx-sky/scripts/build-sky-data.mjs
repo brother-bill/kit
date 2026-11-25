@@ -2,7 +2,7 @@
 /**
  * Pack the real sky into two small binaries.
  *
- *   node libs/ngx-sky/scripts/build-sky-data.mjs
+ *   node libs/kit/ngx-sky/scripts/build-sky-data.mjs
  *
  * Downloads the HYG star database and d3-celestial's constellation figures,
  * filters to the naked-eye sky, and writes `assets/sky/{stars,constellations}.bin`.

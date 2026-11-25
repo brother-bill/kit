@@ -19,9 +19,9 @@ void describe('authRoutes', () => {
 // builds them by routeRequest's rules).
 void describe('the session requests', () => {
     void test('restore, refresh and logout', () => {
-        assert.deepEqual(routeRequest(getCurrentUser, {}), { method: 'GET', url: '/auth/current-user', query: {}, body: undefined, contentType: undefined });
-        assert.deepEqual(routeRequest(refreshToken, { body: {} }), { method: 'POST', url: '/auth/refresh', query: {}, body: {}, contentType: 'application/json' });
-        assert.deepEqual(routeRequest(logout, {}), { method: 'POST', url: '/auth/logout', query: {}, body: undefined, contentType: undefined });
+        assert.deepEqual(routeRequest(getCurrentUser, {}), { method: 'GET', url: '/auth/current-user', query: {}, headers: {}, body: undefined, contentType: undefined });
+        assert.deepEqual(routeRequest(refreshToken, { body: {} }), { method: 'POST', url: '/auth/refresh', query: {}, headers: {}, body: {}, contentType: 'application/json' });
+        assert.deepEqual(routeRequest(logout, {}), { method: 'POST', url: '/auth/logout', query: {}, headers: {}, body: undefined, contentType: undefined });
     });
 
     void test('unlink names the provider in the path', () => {
