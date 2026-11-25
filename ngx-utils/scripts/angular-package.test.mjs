@@ -12,7 +12,7 @@ const outputRoot = resolve(workspaceRoot, 'dist/libs/ngx-utils');
 const declarationPath = resolve(outputRoot, 'types/singularity-ngx-utils.d.ts');
 const runtimePath = resolve(outputRoot, 'fesm2022/singularity-ngx-utils.mjs');
 /** Will be published; the API contract will not (epic 74), so nothing here may reach it. */
-const privateSpecifiers = ['@singularity/contracts', '@singularity/http-contract'];
+const privateSpecifiers = ['@singularity/contracts', '@singularity/http-contract']; // lib-repos:allow: asserts the dependency is absent
 
 function readConfig(name) {
     const parsed = ts.getParsedCommandLineOfConfigFile(resolve(packageRoot, name), {}, {
@@ -51,7 +51,7 @@ for (const name of ['tsconfig.build.json', 'tsconfig.lib.prod.json']) {
         const files = program.getSourceFiles();
         assert.ok(files.every(file => file.isDeclarationFile || file.fileName.startsWith(`${resolve(packageRoot, 'src')}/`)));
         assert.ok(!files.some(file => /vitest|test-setup/.test(file.fileName)));
-        assert.ok(!files.some(file => file.fileName.includes('/libs/contracts/')), 'ngx-utils must not compile against contracts');
+        assert.ok(!files.some(file => file.fileName.includes('/libs/contracts/')), 'ngx-utils must not compile against contracts'); // lib-repos:allow: asserts the dependency is absent
         assert.ok(!files.some(file => file.fileName.includes('/ngx-auth/')), 'ngx-utils must not compile against ngx-auth');
         assert.ok(!files.some(file => file.fileName.includes('/ngx-ui/')), 'ngx-utils must not compile against ngx-ui');
     });
@@ -79,7 +79,7 @@ test('the public barrel exports none of the removed helpers and reaches neither 
     assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/ngx-ui/')), 'ngx-utils source must not reach ngx-ui');
     for (const name of ['LIB_STORAGE', 'persistedSignal', 'ApiAvailabilityService', 'apiAvailabilityInterceptor', 'ConnectionQualityService',
         'ConnectionHealthService', 'withChunkLoadRetry', 'ChunkLoadRecoveryService']) assert.ok(exported.includes(name), `${name} is missing`);
-    assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/contracts/')), 'ngx-utils source must not reach contracts');
+    assert.ok(!program.getSourceFiles().some(file => file.fileName.includes('/libs/contracts/')), 'ngx-utils source must not reach contracts'); // lib-repos:allow: asserts the dependency is absent
     assert.ok(!exported.includes('ClientFunnelEvent'), 'the client funnel events are the app\'s, from its contract');
     const manifest = JSON.parse(readFileSync(resolve(packageRoot, 'package.json'), 'utf8'));
     assert.ok(!Object.hasOwn(manifest.peerDependencies, '@singularity/ngx-auth'), 'ngx-auth is not a peer of ngx-utils');
