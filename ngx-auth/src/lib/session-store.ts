@@ -103,8 +103,9 @@ export interface SessionEndpoints<TUser = CurrentUser> {
 export const SKIP_SESSION_REFRESH = new HttpContextToken<boolean>(() => false);
 
 /**
- * The session's endpoints. Defaults to api-time's, through their route
- * definitions (`@singularity/auth-contract`) at `AuthConfig.apiBaseUrl`:
+ * The session's endpoints. Defaults to api-time's, through ngx-auth's
+ * zod-free copies of `@singularity/auth-contract`'s route definitions
+ * (`auth-routes.ts`) at `AuthConfig.apiBaseUrl`:
  * `/auth/current-user`, `/auth/refresh`, `/auth/logout`. An app whose
  * session lives elsewhere provides its own with {@link provideSessionEndpoints}.
  */
