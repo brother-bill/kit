@@ -427,8 +427,8 @@ describe('AuthService', () => {
         http.expectNone(() => true);
     });
 
-    // The session's default endpoints are api-time's auth routes
-    // (@singularity/auth-contract), at apiBaseUrl.
+    // The session's default endpoints are api-time's auth routes (ngx-auth's
+    // copies of @singularity/auth-contract's, auth-routes.ts), at apiBaseUrl.
     it('refreshes with an empty POST to /auth/refresh, marked for the interceptor', () => {
         service.refreshToken().subscribe();
         const refresh = http.expectOne('/api/auth/refresh');

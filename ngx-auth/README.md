@@ -74,13 +74,30 @@ context instead of the default `navigate(['/'])`.
 
 ### api-time's routes
 
-ngx-auth calls api-time through the route definitions in
-[`@singularity/auth-contract`](../auth-contract/README.md), sent by ngx-utils'
-`callRoute` to `AuthConfig.apiBaseUrl`, where `authInterceptor` sends them
-credentials. It does not use `@singularity/contracts` or its generated client,
-so an app needs no `provideApi(...)` for ngx-auth's sake. A spec that answers
-for the server does it over HTTP (`provideHttpClientTesting`), or swaps the
-session's endpoints with `provideSessionEndpoints`.
+ngx-auth calls api-time's auth routes through ngx-utils' `callRoute`, sent to
+`AuthConfig.apiBaseUrl`, where `authInterceptor` sends them credentials. The
+routes it calls are a small zod-free table in `src/lib/auth-routes.ts`:
+each route's operation id, method, path and body media type, copied from
+[`@singularity/auth-contract`](../auth-contract/README.md)'s definitions.
+`auth-routes.ts` also lists the `AuthFlowResult` values that
+`readAuthFlowResult` accepts. From the contract, ngx-auth's source takes
+**types only** (`import type`).
+
+That keeps zod out of every app's initial bundle. An app loads ngx-auth at
+startup (`authProvider`, `AuthService`, `SessionStore`'s default endpoints),
+and the contract builds its routes from zod schemas when it loads, so one value
+import from it puts zod and every auth route and schema in the initial chunk.
+That happened in #1778, which took client-time's initial bundle from 806 kB to
+1.27 MB, past its 1.05 MB budget. `eslint.config.mjs` rejects a value import of
+`@singularity/auth-contract` or `zod` outside specs. `auth-routes.spec.ts`, which
+is not bundled, holds the table to the contract (operation id, method, path,
+body, the enum's values), so a contract change fails a test rather than a
+request. A route ngx-auth newly calls goes in that table and that spec.
+
+ngx-auth does not use `@singularity/contracts` or its generated client, so an
+app needs no `provideApi(...)` for ngx-auth's sake. A spec that answers for the
+server does it over HTTP (`provideHttpClientTesting`), or swaps the session's
+endpoints with `provideSessionEndpoints`.
 
 ### Another session endpoint
 

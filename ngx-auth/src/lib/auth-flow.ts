@@ -1,13 +1,12 @@
 import type { Router } from '@angular/router';
-import { AuthFlowResult as AuthFlowResults } from '@singularity/auth-contract';
 import type { AuthFlowResult } from '@singularity/auth-contract';
+import { AUTH_FLOW_RESULTS } from './auth-routes';
 
 /** The query parameter a browser-redirect auth flow returns its result in. */
 export const AUTH_FLOW_PARAM = 'auth';
 
-// The contract's enum, in spec order. Its zod schemas are in the bundle
-// already: the session's requests are built from the same package's routes.
-const RESULTS: ReadonlySet<string> = new Set(AuthFlowResults.options);
+// The contract's results, as a zod-free list (auth-routes.ts says why).
+const RESULTS: ReadonlySet<string> = new Set(AUTH_FLOW_RESULTS);
 
 /**
  * Reads the `?auth=<AuthFlowResult>` a browser-redirect flow (sign-in,
