@@ -42,6 +42,17 @@ export type LibGamepadInput =
     | { kind: 'button'; button: number }
     | { kind: 'stick'; stick: LibGamepadStickDirection };
 
+/**
+ * What is held right now, by source (`LibGamepadService.heldInputs`): key
+ * tokens (`KeyboardEvent.key`, lower-cased), pad button indices and stick
+ * directions, from any pad or on-screen control.
+ */
+export interface LibGamepadHeldInputs {
+    keys: ReadonlySet<string>;
+    buttons: ReadonlySet<number>;
+    sticks: ReadonlySet<LibGamepadStickDirection>;
+}
+
 /** A held input's auto-repeat: the first repeat after `delayMs`, then every `intervalMs`. */
 export interface LibGamepadRepeat {
     delayMs: number;

@@ -31,6 +31,7 @@ export const LIB_DEFAULT_STRINGS: Readonly<Partial<Record<string, string>>> = {
     'a11y.go_to_today': 'Go to today',
     'a11y.change_calendar_view': 'Change view',
     'a11y.choose_date': 'Choose date',
+    'a11y.move_panel': 'Move panel',
     'a11y.resize_panel': 'Resize panel',
     'a11y.cancel': 'Cancel',
     'a11y.confirm': 'Confirm',

@@ -11,7 +11,9 @@
  * bound, `[attr.aria-label]` included), from text inside it (a visually
  * hidden `<span>` counts), or from `libTooltip` on a `libBtn appearance="icon"`
  * button, whose host `libIconBtn` turns the tooltip into the label. On any
- * other button `libTooltip` is only a description, not a name.
+ * other button `libTooltip` is only a description, not a name. A
+ * `libGameDragHandle` button names itself ("Move panel" / "Resize panel",
+ * translated through ngx-ui's `a11y.*` keys) unless given an `aria-label`.
  *
  * Content it cannot see into (`<ng-content>`, a component other than an icon,
  * `[innerHTML]`) is assumed to carry text. An element with no children at all
@@ -124,6 +126,8 @@ export default {
                     hasAttr(node, 'libBtn') &&
                     staticAttr(node, 'appearance') === 'icon';
                 if (tooltipNames) return;
+                // ngx-ui's drag handle binds its own default aria-label.
+                if (hasAttr(node, 'libGameDragHandle')) return;
                 if (hasText(node.children)) return;
                 context.report({ node, messageId: 'missingName' });
             },

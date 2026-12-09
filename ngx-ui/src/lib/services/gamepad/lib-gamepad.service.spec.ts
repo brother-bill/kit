@@ -401,6 +401,34 @@ describe('LibGamepadService — signals mirror the streams', () => {
         expect(service.heldActions().size).toBe(0);
     });
 
+    it('heldInputs lists every held input by source, registered or not, intercepted included', () => {
+        pads = [pad()];
+        const { service } = setup();
+        frame();
+        const held = () => {
+            const { keys, buttons, sticks } = service.heldInputs();
+            return { keys: [...keys], buttons: [...buttons], sticks: [...sticks] };
+        };
+        expect(held()).toEqual({ keys: [], buttons: [], sticks: [] });
+
+        const stop = service.interceptPresses(() => true, { graceMs: 0 });
+        key('keydown', 'Q');
+        pads = [pad({ pressed: [LibGamepadButton.DPAD_UP], axes: [0.9, 0, 0, 0] })];
+        frame();
+        expect(held()).toEqual({ keys: ['q'], buttons: [LibGamepadButton.DPAD_UP], sticks: ['left-right'] });
+
+        key('keyup', 'Q');
+        pads = [pad()];
+        frame();
+        expect(held()).toEqual({ keys: [], buttons: [], sticks: [] });
+        stop();
+
+        service.setVirtualButton(LibGamepadButton.B, true);
+        expect(held().buttons).toEqual([LibGamepadButton.B]);
+        service.setVirtualButton(LibGamepadButton.B, false);
+        expect(held().buttons).toEqual([]);
+    });
+
     it('heldActions keeps its identity when nothing changed', () => {
         pads = [pad({ pressed: [0] })];
         const { service } = setup();
