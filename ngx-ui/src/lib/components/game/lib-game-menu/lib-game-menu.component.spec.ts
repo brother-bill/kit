@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { config as rxjsConfig } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pressActivationKey } from '../../../a11y/lib-key-activation';
 import { LibGamepadService } from '../../../services/gamepad/lib-gamepad.service';
@@ -230,7 +231,24 @@ class PadHostComponent {
 describe('LibGameMenuComponent — on a pad', () => {
     afterEach(() => {
         vi.useRealTimers();
+        rxjsConfig.onUnhandledError = null;
     });
+
+    /**
+     * What a button-event subscriber threw. RxJS does not throw it into the
+     * press: it reports it to the global handler from a timeout, so read
+     * them through `thrown()`, which lets that timeout run first.
+     */
+    function watchSubscriberErrors(): { thrown: () => Promise<unknown[]> } {
+        const errors: unknown[] = [];
+        rxjsConfig.onUnhandledError = error => errors.push(error);
+        return {
+            thrown: async () => {
+                await new Promise(resolve => setTimeout(resolve));
+                return errors;
+            },
+        };
+    }
 
     async function padMenu() {
         const pad = TestBed.inject(LibGamepadService);
@@ -289,6 +307,49 @@ describe('LibGameMenuComponent — on a pad', () => {
         expect(host.picks).toEqual(['Fight']);
         press(pad, LibGamepadButton.A);
         expect(host.picks).toEqual(['Fight', 'Yes']);
+    });
+
+    it('ignores a press that reaches it before its inputs are bound, and answers once they are', async () => {
+        const pad = TestBed.inject(LibGamepadService);
+        const { thrown } = watchSubscriberErrors();
+        // Constructed (so subscribed, with confirm registered), never checked:
+        // [options] is not bound yet.
+        const fixture = TestBed.createComponent(LibGameMenuComponent<string>);
+        const picks: string[] = [];
+        fixture.componentInstance.selected.subscribe(event => picks.push(event.option.label));
+        press(pad, LibGamepadButton.A);
+        expect(picks).toEqual([]);
+
+        // Bound before anything awaits: a zoneless fixture checks itself.
+        fixture.componentRef.setInput('options', [{ label: 'Fight' }, { label: 'Bag' }]);
+        fixture.componentRef.setInput('soundsEnabled', false);
+        expect(await thrown()).toEqual([]);
+        fixture.detectChanges();
+        press(pad, LibGamepadButton.A);
+        expect(await thrown()).toEqual([]);
+        expect(picks).toEqual(['Fight']);
+    });
+
+    it('does not pick on the press whose subscriber opened it (NG0950 options)', async () => {
+        const pad = TestBed.inject(LibGamepadService);
+        const { thrown } = watchSubscriberErrors();
+        // A screen action on A, registered before any menu: its subscriber
+        // opens a menu synchronously, as a dialog does. The menu registers
+        // confirm on A mid-press, and the press loop still reaches it.
+        pad.registerAction('test.open', { gamepad: { buttons: [LibGamepadButton.A] } });
+        let opened: ReturnType<typeof TestBed.createComponent<PadHostComponent>> | undefined;
+        pad.onAction('test.open').subscribe(() => {
+            opened ??= TestBed.createComponent(PadHostComponent);
+        });
+        press(pad, LibGamepadButton.A);
+        expect(opened).toBeDefined();
+        expect(await thrown()).toEqual([]);
+        expect(opened?.componentInstance.picks).toEqual([]);
+
+        opened?.detectChanges();
+        press(pad, LibGamepadButton.A);
+        expect(await thrown()).toEqual([]);
+        expect(opened?.componentInstance.picks).toEqual(['Fight']);
     });
 
     it('moves the cursor with the left stick, like the d-pad', async () => {

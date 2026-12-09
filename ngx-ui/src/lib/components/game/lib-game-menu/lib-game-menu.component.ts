@@ -68,7 +68,9 @@ let nextId = 0;
  * whose answer brought in the new options, does nothing here until it is
  * let go and pressed again; nor does an Escape or B still held from the
  * screen before. With `confirmGraceMs` set (`provideLibGamepad`), a fresh
- * press in that window is held off too.
+ * press in that window is held off too. Before its first check with its
+ * inputs bound, the menu ignores every pad and key event: the press whose
+ * subscriber opened it (a dialog, mid-dispatch) is not a press in it.
  *
  * Left/right alias up/down so a vertical menu is fully navigable from
  * either d-pad axis — controllers and one-handed keyboard users shouldn't
@@ -216,6 +218,15 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
 
     private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
 
+    /**
+     * Has the menu been checked with its inputs bound? A menu is constructed
+     * (subscribed, confirm registered) before its inputs are set, and a
+     * press can reach it in between: a subscriber of an earlier action on
+     * that same press that opens a dialog holding this menu, or a parent
+     * whose first check threw. Until then it ignores every button event.
+     */
+    private bound = false;
+
     constructor() {
         this.registerDefaultActions();
 
@@ -273,9 +284,13 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
         // A that picked the row whose answer swapped these options in, is
         // still down, and its auto-repeat would pick here. Keyboard
         // Enter/Space confirm is the native click (see
-        // registerDefaultActions), so it is untouched.
+        // registerDefaultActions), so it is untouched. The first run is
+        // also where the menu starts hearing the pad (see `bound`): a
+        // component's effects run once its inputs are set, so the press
+        // that opened a menu never picks in it, even mid-dispatch.
         effect(() => {
             this.options();
+            this.bound = true;
             untracked(() =>
                 this.gamepad.armConfirmGrace([
                     LIB_GAME_MENU_ACTIONS.CONFIRM,
@@ -288,6 +303,7 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
             .buttonEvents()
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(event => {
+                if (!this.bound) return;
                 if (event.type !== 'down') return;
                 if (
                     event.device === LibGamepadInputDevice.GAMEPAD &&
