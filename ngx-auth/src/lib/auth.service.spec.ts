@@ -590,6 +590,7 @@ describe('AuthService identities', () => {
         ['signInWithGoogle', () => service.signInWithGoogle(), '/api/auth/google'],
         ['linkProvider(twitch)', () => service.linkProvider('twitch'), '/api/auth/twitch/link'],
         ['linkProvider(google)', () => service.linkProvider('google'), '/api/auth/google/link'],
+        ['linkProvider(discord)', () => service.linkProvider('discord'), '/api/auth/discord/link'],
     ])('%s leaves for the flow with origin and the current route', async (_, start, path) => {
         await router.navigateByUrl('/settings?tab=sign-in');
 

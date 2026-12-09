@@ -47,6 +47,20 @@ void describe('UserPublic.identities', () => {
         assert.deepEqual(UserPublic.parse(linked), linked);
     });
 
+    void test('accepts a Discord identity, with or without an email', () => {
+        const discord: AuthIdentity = {
+            provider: 'discord',
+            displayName: 'Bro',
+            email: 'bro@example.com',
+            emailVerified: true,
+            linkedAt: '2026-12-09T09:00:00.000Z',
+        };
+        assert.deepEqual(AuthIdentity.parse(discord), discord);
+        const noEmail: AuthIdentity = { ...discord, email: null, emailVerified: false };
+        assert.deepEqual(AuthIdentity.parse(noEmail), noEmail);
+        assert.equal(AuthIdentity.safeParse({ ...discord, discordId: '80351110224678912' }).success, false);
+    });
+
     for (const [name, identity] of [
         ['unknown provider', { ...twitch, provider: 'github' }],
         ['missing email', { ...twitch, email: undefined }],
@@ -68,6 +82,17 @@ void describe('AuthProvidersResponse', () => {
         });
         assert.equal(AuthProvidersResponse.safeParse({ google: true }).success, false);
     });
+
+    void test('takes an optional Discord flag that reads as false when absent', () => {
+        const legacy = AuthProvidersResponse.parse({ google: true, twitch: true });
+        assert.equal('discord' in legacy, false);
+        assert.equal(legacy.discord ?? false, false);
+        for (const discord of [false, true]) {
+            const payload = { google: true, twitch: false, discord };
+            assert.deepEqual(AuthProvidersResponse.parse(payload), payload);
+        }
+        assert.equal(AuthProvidersResponse.safeParse({ google: true, twitch: true, discord: 'yes' }).success, false);
+    });
 });
 
 void describe('PendingLink', () => {
@@ -87,6 +112,11 @@ void describe('PendingLink', () => {
         for (const field of ['targetUserId', 'providerSubject']) {
             assert.equal(PendingLink.safeParse({ ...pending, [field]: '42' }).success, false);
         }
+    });
+
+    void test('accepts a pending Discord sign-in matched to a Google and Twitch account', () => {
+        const discord: PendingLink = { ...pending, provider: 'discord', existingProviders: ['google', 'twitch'] };
+        assert.deepEqual(PendingLink.parse(discord), discord);
     });
 
     void test('rejects one with no existing provider to confirm it', () => {
@@ -122,7 +152,7 @@ void describe('AuthFlowRefusal', () => {
 
 void describe('enum catalogues', () => {
     void test('list the providers and ?auth= codes in spec order', () => {
-        assert.deepEqual(AuthProviderName.options, ['google', 'twitch']);
+        assert.deepEqual(AuthProviderName.options, ['google', 'twitch', 'discord']);
         assert.deepEqual(AuthFlowResult.options, [
             'signed_in',
             'linked',
