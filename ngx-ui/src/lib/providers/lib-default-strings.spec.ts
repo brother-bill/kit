@@ -31,6 +31,9 @@ describe('resolveLibText', () => {
     it('falls back to the English default without ngx-translate, interpolating params', () => {
         expect(resolveLibText(null, 'a11y.cancel')).toBe('Cancel');
         expect(resolveLibText(null, 'a11y.previous_years', { count: 24 })).toBe('Previous 24 years');
+        // libGameDragHandle's default names, by mode.
+        expect(resolveLibText(null, 'a11y.move_panel')).toBe('Move panel');
+        expect(resolveLibText(null, 'a11y.resize_panel')).toBe('Resize panel');
     });
 
     it('passes an unknown key (a consumer plain label) through unchanged', () => {

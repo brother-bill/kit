@@ -80,7 +80,8 @@ no text and which has no `aria-label`, `aria-labelledby` or `title`, static or
 bound. `<lib-icon>` is aria-hidden unless given `ariaLabel`, so an icon-only
 button announces as just "button". `libTooltip` names a button only on
 `libBtn appearance="icon"`, where `libIconBtn` turns the tooltip into the
-label; elsewhere it is a description.
+label; elsewhere it is a description. A `libGameDragHandle` button passes:
+the directive binds its own default name.
 
 ### `prefer-lib-form-control`
 Flags `<select>` (use `<lib-select>`), a text-like `<input>` or a `<textarea>`

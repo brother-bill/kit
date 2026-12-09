@@ -184,6 +184,7 @@ export * from './lib/components/game/lib-game-popover';
 export * from './lib/components/game/lib-game-notice';
 export * from './lib/components/game/lib-game-glyph/lib-game-glyph.component';
 export * from './lib/components/game/lib-game-glyph/lib-game-glyph.tables';
+export * from './lib/components/game/lib-game-drag-handle/lib-game-drag-handle.directive';
 
 // ========================================
 // Gamepad and sound services. The rule (audit LIB-14): ngx-ui holds what

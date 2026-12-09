@@ -11,6 +11,7 @@ import type {
     LibGamepadActionMapping,
     LibGamepadButtonEvent,
     LibGamepadDeviceFamily,
+    LibGamepadHeldInputs,
     LibGamepadInput,
     LibGamepadStick,
     LibGamepadStickDirection,
@@ -32,13 +33,6 @@ interface PadFrame {
 }
 
 type StickDirections = readonly [LibGamepadStickDirection | null, LibGamepadStickDirection | null];
-
-/** What is held right now, by source: keyboard tokens, pad buttons and stick directions (any pad, or on-screen). */
-interface HeldInputs {
-    keys: ReadonlySet<string>;
-    buttons: ReadonlySet<number>;
-    sticks: ReadonlySet<LibGamepadStickDirection>;
-}
 
 /**
  * One physical input, as the action map sees it. `source` names it for the
@@ -141,7 +135,7 @@ export class LibGamepadService implements OnDestroy {
     private readonly activePadIndexState = signal<number | null>(null);
     private readonly activePadId = signal<string | null>(null);
     private readonly analogSnapshot = signal<LibAnalogState>(NEUTRAL_ANALOG);
-    private readonly held = signal<HeldInputs>({ keys: new Set(), buttons: new Set(), sticks: new Set() });
+    private readonly held = signal<LibGamepadHeldInputs>({ keys: new Set(), buttons: new Set(), sticks: new Set() });
     private readonly bindingsState = signal<ReadonlyMap<string, Readonly<LibGamepadActionMapping>>>(new Map());
 
     private readonly activePadIndexView = this.activePadIndexState.asReadonly();
@@ -150,6 +144,7 @@ export class LibGamepadService implements OnDestroy {
         return id === null ? 'generic' : libGamepadDeviceFamily(id);
     });
     private readonly analogView = this.analogSnapshot.asReadonly();
+    private readonly heldView = this.held.asReadonly();
     private readonly heldActionsView = computed<ReadonlySet<string>>(
         () => {
             const { keys, buttons, sticks } = this.held();
@@ -228,6 +223,18 @@ export class LibGamepadService implements OnDestroy {
     get heldActions(): Signal<ReadonlySet<string>> {
         this.ensureStarted();
         return this.heldActionsView;
+    }
+
+    /**
+     * Every input held right now, registered or not: key tokens (lower-cased,
+     * as matched), pad buttons and stick directions, from any pad or
+     * on-screen control. An intercepted press counts while it is held, which
+     * is how an interceptor that repeats on its own (`libGameDragHandle`'s
+     * grab mode) learns that the input it claimed was let go.
+     */
+    get heldInputs(): Signal<LibGamepadHeldInputs> {
+        this.ensureStarted();
+        return this.heldView;
     }
 
     /** The registered action → keys/buttons map (keys lower-cased, as matched). */
@@ -718,7 +725,7 @@ export class LibGamepadService implements OnDestroy {
         this.bindingsState.set(new Map(this.actions));
     }
 
-    private currentHeld(): HeldInputs {
+    private currentHeld(): LibGamepadHeldInputs {
         const keys = new Set(this.heldKeys.values());
         const buttons = new Set(this.heldVirtualButtons);
         const sticks = new Set<LibGamepadStickDirection>();

@@ -1,0 +1,30 @@
+/**
+ * Game Drag Handle styles.
+ *
+ * Drives `<button libGameBtn libGameDragHandle>`: the game button supplies
+ * the look and the focus ring; this adds only the pointer affordance. The
+ * directive itself sets `touch-action: none` and `user-select: none`
+ * inline, so a drag works without the theme. Tokens, with inline fallbacks:
+ *
+ *   --lib-game-drag-handle-move-cursor     (default: grab, grabbing while dragged)
+ *   --lib-game-drag-handle-resize-cursor   (default: nwse-resize, for a
+ *                                           bottom-right corner handle)
+ */
+
+@mixin game-drag-handle-component() {
+    .lib-game-drag-handle--move {
+        cursor: var(--lib-game-drag-handle-move-cursor, grab);
+
+        &.lib-game-drag-handle--dragging {
+            cursor: var(--lib-game-drag-handle-move-cursor, grabbing);
+        }
+    }
+
+    .lib-game-drag-handle--resize {
+        cursor: var(--lib-game-drag-handle-resize-cursor, nwse-resize);
+    }
+
+    .lib-game-drag-handle[aria-disabled='true'] {
+        cursor: not-allowed;
+    }
+}

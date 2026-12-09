@@ -73,6 +73,11 @@ tester.run('icon-button-label', iconButtonLabel, {
             code: '<button libBtn appearance="icon" aria-labelledby="t"><lib-icon name="close" /></button>',
         },
         { filename: file, code: '<button title="Close"><lib-icon name="close" /></button>' },
+        // ngx-ui's drag handle names itself.
+        {
+            filename: file,
+            code: '<button libGameBtn libGameDragHandle type="button"><lib-icon name="drag_indicator" /></button>',
+        },
         // Visually hidden text names it.
         {
             filename: file,
