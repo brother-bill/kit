@@ -4,6 +4,7 @@ import {
     AuthFlowRefusal,
     AuthProvidersResponse,
     BrowserAuthCompleteRequest,
+    DiscordLinkStartResponse,
     GoogleIdTokenRequest,
     GoogleLinkStartResponse,
     GoogleSignInResponse,
@@ -118,5 +119,12 @@ void describe('Google ID-token compatibility', () => {
     void test('provides an authenticated Google JSON link-start URL', () => {
         const response: GoogleLinkStartResponse = { url: 'https://accounts.google.com/o/oauth2/v2/auth' };
         assert.deepEqual(GoogleLinkStartResponse.parse(response), response);
+    });
+
+    void test('provides an authenticated Discord JSON link-start URL, and nothing more', () => {
+        const response: DiscordLinkStartResponse = { url: 'https://discord.com/oauth2/authorize' };
+        assert.deepEqual(DiscordLinkStartResponse.parse(response), response);
+        assert.equal(DiscordLinkStartResponse.safeParse({ url: 'not a url' }).success, false);
+        assert.equal(DiscordLinkStartResponse.safeParse({ ...response, discordId: '42' }).success, false);
     });
 });
