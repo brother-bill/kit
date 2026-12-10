@@ -21,6 +21,7 @@
 @use '../components/game-range' as game-range;
 @use '../components/game-drag-handle' as game-drag-handle;
 @use '../components/game-stepper' as game-stepper;
+@use '../components/game-search' as game-search;
 @use '../components/game-choice' as game-choice;
 @use '../components/game-stage' as game-stage;
 // Opt-in, app-wide game focus ring: `@include theme.game-focus-ring()`.
@@ -361,6 +362,7 @@
     @include game-range.game-range-component();
     @include game-drag-handle.game-drag-handle-component();
     @include game-stepper.game-stepper-component();
+    @include game-search.game-search-component();
     @include game-choice.game-choice-component();
     @include game-stage.game-stage-component();
 
