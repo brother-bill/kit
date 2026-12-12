@@ -109,10 +109,18 @@ export class LibRovingToolbarDirective {
         let target: HTMLElement | undefined;
         switch (event.key) {
             case forward:
-                target = wrap ? items[(index + 1) % items.length] : items[index + 1];
+                target = wrap
+                    ? items[(index + 1) % items.length]
+                    : index + 1 < items.length
+                      ? items[index + 1]
+                      : undefined;
                 break;
             case backward:
-                target = wrap ? items[(index - 1 + items.length) % items.length] : items[index - 1];
+                target = wrap
+                    ? items[(index - 1 + items.length) % items.length]
+                    : index > 0
+                      ? items[index - 1]
+                      : undefined;
                 break;
             case 'Home':
                 target = items[0];
