@@ -177,6 +177,7 @@ export * from './lib/components/game/lib-game-button/lib-game-button.directive';
 export * from './lib/components/game/lib-game-range/lib-game-range.directive';
 export * from './lib/components/game/lib-game-stepper';
 export * from './lib/components/game/lib-game-search';
+export * from './lib/components/game/lib-game-count';
 export * from './lib/components/game/lib-game-choice/lib-game-choice.directive';
 export * from './lib/components/game/lib-game-stage/lib-game-stage.directive';
 export * from './lib/components/game/lib-game-scroll-strip/lib-game-scroll-strip.component';
