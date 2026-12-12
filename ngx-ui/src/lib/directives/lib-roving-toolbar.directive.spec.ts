@@ -96,3 +96,70 @@ describe('LibRovingToolbarDirective', () => {
         expect(document.activeElement?.id).toBe('fast-food');
     });
 });
+
+@Component({
+    imports: [LibRovingToolbarDirective, LibRovingToolbarItemDirective],
+    template: `
+        <div libRovingToolbar orientation="vertical" [wrap]="false" aria-label="Column">
+            <button libRovingToolbarItem type="button" id="first">First</button>
+            <div class="card">
+                <button libRovingToolbarItem type="button" id="second">Second</button>
+            </div>
+            <button libRovingToolbarItem type="button" id="third">Third</button>
+        </div>
+    `,
+})
+class VerticalHostComponent {}
+
+describe('LibRovingToolbarDirective, vertical and unwrapped', () => {
+    let fixture: ComponentFixture<VerticalHostComponent>;
+
+    const el = (id: string): HTMLButtonElement =>
+        fixture.nativeElement.querySelector(`#${id}`) as HTMLButtonElement;
+
+    /** Press `key` on the focused element; true when the toolbar took it. */
+    const press = (key: string): boolean => {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        (document.activeElement as HTMLElement).dispatchEvent(event);
+        return event.defaultPrevented;
+    };
+
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({ imports: [VerticalHostComponent] }).compileComponents();
+        fixture = TestBed.createComponent(VerticalHostComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        document.body.appendChild(fixture.nativeElement);
+    });
+
+    it('says its orientation and keeps one tab stop', () => {
+        const toolbar = fixture.nativeElement.querySelector('[libRovingToolbar]');
+        expect(toolbar?.getAttribute('aria-orientation')).toBe('vertical');
+        expect([el('first'), el('second'), el('third')].map(b => b.tabIndex)).toEqual([0, -1, -1]);
+    });
+
+    it('steps with ArrowUp and ArrowDown, and leaves Left and Right alone', () => {
+        el('first').focus();
+        expect(press('ArrowDown')).toBe(true);
+        expect(document.activeElement?.id).toBe('second');
+        expect(el('second').tabIndex).toBe(0);
+        expect(press('ArrowRight')).toBe(false);
+        expect(press('ArrowLeft')).toBe(false);
+        expect(document.activeElement?.id).toBe('second');
+        expect(press('ArrowUp')).toBe(true);
+        expect(document.activeElement?.id).toBe('first');
+    });
+
+    it('stops at the ends without wrapping, and leaves that arrow unhandled', () => {
+        el('first').focus();
+        expect(press('ArrowUp')).toBe(false);
+        expect(document.activeElement?.id).toBe('first');
+        el('third').focus();
+        expect(press('ArrowDown')).toBe(false);
+        expect(document.activeElement?.id).toBe('third');
+        expect(press('Home')).toBe(true);
+        expect(document.activeElement?.id).toBe('first');
+        expect(press('End')).toBe(true);
+        expect(document.activeElement?.id).toBe('third');
+    });
+});
