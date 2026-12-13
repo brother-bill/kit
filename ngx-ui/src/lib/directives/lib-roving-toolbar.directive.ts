@@ -109,10 +109,12 @@ export class LibRovingToolbarDirective {
         let target: HTMLElement | undefined;
         switch (event.key) {
             case forward:
-                target = wrap ? items[(index + 1) % items.length] : items[index + 1];
+                target = wrap ? items[(index + 1) % items.length] : this.itemAt(items, index + 1);
                 break;
             case backward:
-                target = wrap ? items[(index - 1 + items.length) % items.length] : items[index - 1];
+                target = wrap
+                    ? items[(index - 1 + items.length) % items.length]
+                    : this.itemAt(items, index - 1);
                 break;
             case 'Home':
                 target = items[0];
@@ -129,6 +131,11 @@ export class LibRovingToolbarDirective {
         event.preventDefault();
         this.applyTabindexes(target);
         target.focus();
+    }
+
+    /** The item at `index`, or undefined past either end (typed so, unlike `items[index]`). */
+    private itemAt(items: readonly HTMLElement[], index: number): HTMLElement | undefined {
+        return index >= 0 && index < items.length ? items[index] : undefined;
     }
 
     private itemOf(target: EventTarget | null): HTMLElement | null {
