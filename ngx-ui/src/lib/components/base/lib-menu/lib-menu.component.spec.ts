@@ -3,7 +3,7 @@ import { Component, signal, type WritableSignal } from '@angular/core';
 import { describe, it, expect } from 'vitest';
 import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
 import { of } from 'rxjs';
-import { LibMenuComponent } from './lib-menu.component';
+import { LibMenuComponent, LibMenuTrigger } from './lib-menu.component';
 import type { LibMenuItem, LibMenuClickEvent } from './lib-menu.types';
 
 class FakeLoader {
@@ -27,6 +27,19 @@ class HostComponent {
     onClick(e: LibMenuClickEvent) {
         this.events.push(e);
     }
+}
+
+@Component({
+    standalone: true,
+    imports: [LibMenuComponent, LibMenuTrigger],
+    template: `
+        <button type="button" ngMenuTrigger [menu]="menu.menu">Actions</button>
+        <lib-menu #menu [items]="items" (itemClick)="events.push($event.item.label)" />
+    `,
+})
+class TriggeredHostComponent {
+    items: LibMenuItem[] = [{ label: 'Edit' }, { label: 'Delete' }];
+    events: string[] = [];
 }
 
 const setup = () =>
@@ -188,6 +201,72 @@ describe('LibMenuComponent', () => {
             expect(menu.contextMenuOpen()).toBe(false);
             expect(document.activeElement).toBe(anchor);
             anchor.remove();
+        });
+    });
+
+    /**
+     * Opened by its `ngMenuTrigger`: one report per choice, and focus back on
+     * the trigger before it is made (a click once reported twice, through
+     * Aria's `itemSelected` as well, and Enter left focus on `<body>`).
+     */
+    describe('opened by its trigger', () => {
+        const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+
+        async function openTriggered() {
+            TestBed.configureTestingModule({
+                imports: [
+                    TriggeredHostComponent,
+                    TranslateModule.forRoot({ loader: { provide: TranslateLoader, useClass: FakeLoader } }),
+                ],
+            });
+            const fixture = TestBed.createComponent(TriggeredHostComponent);
+            document.body.appendChild(fixture.nativeElement);
+            fixture.detectChanges();
+            const trigger = (fixture.nativeElement as HTMLElement).querySelector('button')!;
+            trigger.focus();
+            trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+            for (let i = 0; i < 3; i++) {
+                fixture.detectChanges();
+                await nextFrame();
+            }
+            const items = Array.from(document.querySelectorAll<HTMLElement>('.lib-menu-item'));
+            return { fixture, trigger, items };
+        }
+
+        it('lifts into the overlay with focus on the first item', async () => {
+            const { fixture, items } = await openTriggered();
+
+            expect(document.activeElement).toBe(items[0]);
+            fixture.destroy();
+        });
+
+        it('a click reports the item once and puts focus back on the trigger first', async () => {
+            const { fixture, trigger, items } = await openTriggered();
+            let focusedAtEmit: Element | null = null;
+            const menu = fixture.debugElement.query(({ name }) => name === 'lib-menu')
+                .componentInstance as LibMenuComponent;
+            menu.itemClick.subscribe(() => (focusedAtEmit = document.activeElement));
+
+            items[1].click();
+            fixture.detectChanges();
+
+            expect(fixture.componentInstance.events).toEqual(['Delete']);
+            expect(focusedAtEmit).toBe(trigger);
+            expect(trigger.getAttribute('aria-expanded')).toBe('false');
+            fixture.destroy();
+        });
+
+        it.each(['Enter', ' '])('%j reports the item once and returns focus to the trigger', async key => {
+            const { fixture, trigger, items } = await openTriggered();
+
+            items[0].dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+            fixture.detectChanges();
+            await nextFrame();
+
+            expect(fixture.componentInstance.events).toEqual(['Edit']);
+            expect(document.activeElement).toBe(trigger);
+            expect(trigger.getAttribute('aria-expanded')).toBe('false');
+            fixture.destroy();
         });
     });
 });
