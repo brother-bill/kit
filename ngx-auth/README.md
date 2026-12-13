@@ -72,6 +72,77 @@ never web storage: the restore reads nothing from `sessionStorage` and
 navigates nowhere on its own. After a logout, `AuthConfig.onLogout` runs in an injection
 context instead of the default `navigate(['/'])`.
 
+### Accounts: who is signed in, switching, another tab's change
+
+The behaviour half of the shared account menu (#6529; the design is
+singularity's `guidelines/platform/account-management.md`). The
+visible menu is ngx-ui's; ngx-auth does not depend on ngx-ui, so an app wires
+the two together.
+
+- **`account`** (on `AuthService` and `SessionStore`) is a signal of who is
+  signed in, `{ id, name, email }`, or `null`. It follows the published user
+  (a profile change too), and an outage keeps the account published before.
+  Read it instead of re-deriving it from `currentUser$`. A user type of an
+  app's own endpoints is read the same way (`sessionAccountOf`): `name` or
+  `email` it lacks is `null`, and a user with no `id` has no account.
+- **Google's account chooser.** `signInWithGoogle(returnUrl, { chooser: true })`
+  adds `prompt=select_account` to the start,
+  `/api/auth/google?origin=…&returnUrl=…&prompt=select_account`. Without it
+  (the default) nothing changes, and Google reuses the account its own
+  browser session prefers, often with no screen at all, which is why clearing
+  our cookies does not change the account. api-time's `GET /auth/google`
+  honours `prompt=select_account` (that one value; any other is ignored, never
+  forwarded to Google) and carries it through the cross-origin bounce. Until
+  an api-time with it is deployed, the parameter is sent and ignored: harmless,
+  but Google may still pick the same account. It is not an
+  `@singularity/auth-contract` route: the start is a browser navigation.
+- **`switchAccount(returnUrl?)`** ends this app's session, then signs in again
+  with the chooser. It does not sign the user out of Google and touches no
+  other host's session.
+  1. It logs out through the store (`SessionStore.logoutThen`), so the old
+     session's refresh token is revoked: a new sign-in over it would leave
+     that token valid.
+  2. Only once the server confirmed it (a success, or a 401, as `logout()`
+     treats them) it calls `signInWithGoogle(returnUrl, { chooser: true })`.
+     `returnUrl` defaults to the current route.
+  3. **`AuthConfig.onLogout` and the default `navigate(['/'])` do not run in
+     between**: on admin.tahatime.com `/` is the guarded console, which would
+     sign straight back in with Google's preferred account.
+  4. A failed logout navigates nowhere: the user is still signed in and
+     `logoutState` is `failed`, for the app to show as for `logout()`.
+
+  A user who cancels at Google comes back signed out with `?auth=denied`.
+  **An app whose sign-in is not the redirect flow** sets
+  `AuthConfig.onSwitchAccount(returnUrl)`: it runs, in an injection context,
+  after the confirmed logout instead of leaving for Google. pmd-online signs in
+  through Google Identity Services, so its hook calls
+  `google.accounts.id.disableAutoSelect()` and opens its own sign-in dialog,
+  whose button opens Google's account picker.
+- **Another tab's change.** Every tab on a host shares one cookie jar, so when
+  tab B signs in as someone else or signs out, tab A's requests already go out
+  under B's session. The store keeps one localStorage key per origin,
+  `SESSION_ACCOUNT_KEY` (`singularity-auth:session-account`), holding
+  `{"id":<account id>}` and nothing else (never a credential, an email or a
+  name). A tab writes it whenever it publishes a definitive answer and removes
+  it when the answer is signed out; an outage writes nothing. The browser
+  fires `storage` only in the other tabs. A tab whose key now names another
+  account than the one it holds (or none, or whose storage was cleared)
+  restores: `status` is `restoring` and guards wait, then the answer is
+  published. **An outage still never publishes signed out**: the restore
+  turns `unreachable`, the old account stays, and the retry ladder goes on.
+  Then **`accountChanged$`** (on both) emits `{ previous, account }`, after
+  the new user is published and `authResolved$` has settled, so a listener
+  reads the new state. It also emits when an app's own `restore()` (a
+  re-check: pmd-online's save answers naming another account) finds another
+  account. It never emits for the first restore or for this page's own
+  sign-in, logout or expiry. Act on it: client-time re-reads permissions and
+  re-runs the guard on the current URL; pmd-online reloads saves. Say what
+  happened in a polite status message ("You're now signed in as … (changed in
+  another tab)", "You were signed out in another tab"), and navigate only off
+  a page now closed to the account. The event can arrive a round trip late,
+  so data that belongs to one account still checks every answer (as
+  pmd-online's saves do) rather than trusting it to arrive first.
+
 ### api-time's routes
 
 ngx-auth calls api-time's auth routes through ngx-utils' `callRoute`, sent to
