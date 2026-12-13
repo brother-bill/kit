@@ -34,6 +34,11 @@ import type { LibMenuItem, LibMenuClickEvent } from './lib-menu.types';
  *     [items]="menuItems"
  *     (itemClick)="onMenuAction($event)" />
  * ```
+ *
+ * An element marked `libMenuHeader` is projected at the top of the panel, above
+ * the items. It is text, not a menu item: arrow keys skip it. Point
+ * `ariaDescribedBy` at it when a screen reader should hear it on opening
+ * (lib-account-menu's "Signed in as" header does).
  */
 @Component({
     selector: 'lib-menu',
@@ -53,6 +58,15 @@ export class LibMenuComponent {
     // Inputs
     readonly items = input.required<LibMenuItem[]>();
 
+    /** Accessible name of the menu panel (`aria-label` on `role="menu"`). */
+    readonly ariaLabel = input<string | null>(null);
+
+    /**
+     * Id(s) of the element(s) describing the menu (`aria-describedby`), e.g. a
+     * projected `[libMenuHeader]`, so a screen reader hears it on opening.
+     */
+    readonly ariaDescribedBy = input<string | null>(null);
+
     // Outputs
     readonly itemClick = output<LibMenuClickEvent>();
 
@@ -65,6 +79,13 @@ export class LibMenuComponent {
     private readonly overlay = createLibOverlay({
         panelClass: 'lib-menu-overlay',
         restoreFocus: false,
+        // Aria's roving target: the first item, or the last when ArrowUp
+        // opened the menu. Named directly rather than found as the pane's
+        // first tabbable, which needs layout to judge visibility.
+        initialFocus: () =>
+            this.menuElementRef().nativeElement.querySelector<HTMLElement>(
+                '.lib-menu-item[tabindex="0"]',
+            ),
         onClosed: () => {
             // The element is back inline: hide it again and sync Aria.
             this.menuElementRef().nativeElement.classList.remove('lib-menu-portaled');
@@ -219,13 +240,16 @@ export class LibMenuComponent {
             this.selectFromContextMenu(event, item);
             return;
         }
+        if (this.menuRef().parent()) {
+            this.selectFromTriggeredMenu(event, item);
+            return;
+        }
         if (!item.disabled) {
             this.itemClick.emit({
                 item,
                 data: item.data,
             });
         }
-        // Don't stop propagation - let Angular Aria handle menu closing
     }
 
     /**
@@ -237,6 +261,11 @@ export class LibMenuComponent {
         if (this.contextOverlay.isOpen()) {
             event.preventDefault();
             this.selectFromContextMenu(event, item);
+            return;
+        }
+        if (this.menuRef().parent()) {
+            event.preventDefault();
+            this.selectFromTriggeredMenu(event, item);
             return;
         }
         if (!item.disabled) {
@@ -262,6 +291,26 @@ export class LibMenuComponent {
         event.stopPropagation();
         if (item.disabled) return;
         this.contextOverlay.close();
+        this.itemClick.emit({ item, data: item.data });
+    }
+
+    /**
+     * The same contract for a menu opened by its `ngMenuTrigger`: close,
+     * put focus back on the trigger, THEN emit, once.
+     *
+     * The event stops at the item. Left to bubble, Aria's menu handled it
+     * too and reported the choice a second time through `itemSelected` (a
+     * click emitted `itemClick` twice), and Enter / Space closed the menu
+     * without refocusing, dropping focus to `<body>` (WCAG 2.4.3).
+     */
+    private selectFromTriggeredMenu(event: Event, item: LibMenuItem): void {
+        event.stopPropagation();
+        if (item.disabled) return;
+        const trigger = this.menuRef().parent()?.element as HTMLElement | undefined;
+        // Focus out first: closing lifts the panel out of the overlay, and a
+        // focused item going with it would leave focus nowhere.
+        trigger?.focus();
+        this.menuRef().close();
         this.itemClick.emit({ item, data: item.data });
     }
 }

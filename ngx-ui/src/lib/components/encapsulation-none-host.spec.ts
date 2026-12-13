@@ -7,6 +7,7 @@ import { LibDateCellComponent } from './base/lib-editable-cell/lib-date-cell.com
 import { LibObjectCellComponent } from './base/lib-editable-cell/lib-object-cell.component';
 import { LibSidenavComponent } from './base/lib-sidenav/lib-sidenav.component';
 import { LibCategoryChipComponent } from './patterns/finance/lib-category-chip.component';
+import { LibAccountMenuComponent } from './patterns/lib-account-menu/lib-account-menu.component';
 
 /**
  * Audit LIB-28: these components are ViewEncapsulation.None, where Angular
@@ -25,6 +26,7 @@ import { LibCategoryChipComponent } from './patterns/finance/lib-category-chip.c
         LibObjectCellComponent,
         LibCategoryChipComponent,
         LibSidenavComponent,
+        LibAccountMenuComponent,
     ],
     template: `
         <lib-currency-cell [value]="12.5" [readonly]="true" />
@@ -32,6 +34,7 @@ import { LibCategoryChipComponent } from './patterns/finance/lib-category-chip.c
         <lib-object-cell label="Payee" displayText="Coffee" [readonly]="true" />
         <lib-category-chip category="FOOD_AND_DRINK_COFFEE" />
         <lib-sidenav />
+        <lib-account-menu name="Ada Lovelace" email="ada@example.com" />
     `,
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -65,5 +68,10 @@ describe('host display under ViewEncapsulation.None (LIB-28)', () => {
     it('the sidenav host is a block', () => {
         // An unstyled custom element computes to inline (what it was).
         expect(style('lib-sidenav').display).toBe('block');
+    });
+
+    it('the account menu host is inline-flex and may shrink, so a long name truncates', () => {
+        expect(style('lib-account-menu').display).toBe('inline-flex');
+        expect(parseFloat(style('lib-account-menu').minWidth)).toBe(0);
     });
 });
