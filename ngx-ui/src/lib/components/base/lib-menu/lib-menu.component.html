@@ -3,7 +3,10 @@
     #menu="ngMenu"
     #menuElement
     (itemSelected)="onItemSelect($event)"
+    [attr.aria-label]="ariaLabel() || null"
+    [attr.aria-describedby]="ariaDescribedBy() || null"
     class="lib-menu-panel">
+    <ng-content select="[libMenuHeader]" />
     @for (item of items(); track $index) { @if (item.separator) {
     <div class="lib-menu-separator" role="separator"></div>
     } @else {

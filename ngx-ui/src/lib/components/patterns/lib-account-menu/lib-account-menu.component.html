@@ -1,0 +1,37 @@
+<button
+    type="button"
+    class="lib-account-menu__trigger"
+    ngMenuTrigger
+    [menu]="menu.menu"
+    [attr.aria-label]="triggerAccessibleName()"
+    [attr.aria-describedby]="failed() ? statusId : null">
+    <lib-icon class="lib-account-menu__avatar" name="account_circle" />
+    <span class="lib-account-menu__trigger-text">{{ triggerText() }}</span>
+    @if (failed()) {
+    <lib-icon class="lib-account-menu__alert" name="error" />
+    }
+    <lib-icon class="lib-account-menu__caret" name="arrow_drop_down" />
+</button>
+
+<lib-menu
+    #menu="libMenu"
+    [items]="items()"
+    [ariaLabel]="accountLabel()"
+    [ariaDescribedBy]="headerId"
+    (itemClick)="onItemClick($event)">
+    <div libMenuHeader class="lib-account-menu__header" [id]="headerId">
+        <span class="lib-account-menu__signed-in-as">{{ signedInAsLabel() }}</span>
+        @if (displayName(); as displayName) {
+        <span class="lib-account-menu__name">{{ displayName }}</span>
+        }
+        <span class="lib-account-menu__email">{{ email() }}</span>
+        @if (failed()) {
+        <span class="lib-account-menu__failed">
+            <lib-icon class="lib-account-menu__failed-icon" name="error" />
+            <span>{{ signOutFailedLabel() }}</span>
+        </span>
+        }
+    </div>
+</lib-menu>
+
+<span class="lib-sr-only" role="status" [id]="statusId">{{ statusMessage() }}</span>

@@ -1,0 +1,136 @@
+// ============================================================================
+// LIB-ACCOUNT-MENU
+// The trigger sits in an app's header, whose surface the library does not
+// know (client-time's top bar, pmd-online's game chrome), so it takes the
+// header's text color and draws its states in currentColor. The panel is
+// lib-menu's, lifted into the CDK overlay; the header rules below are scoped
+// to it.
+// ============================================================================
+
+lib-account-menu {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.lib-account-menu__trigger {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    max-width: max(240px, 15rem);
+    // A 40px target, as lib-btn (WCAG 2.5.8 asks for 24).
+    height: max(40px, 2.5rem);
+    padding: 0 0.5rem 0 0.375rem;
+    border: none;
+    border-radius: var(--lib-btn-radius, max(20px, 1.25rem));
+    background: transparent;
+    color: inherit;
+    font: 500 0.875rem / 1.25rem inherit;
+    cursor: pointer;
+    position: relative;
+    -webkit-tap-highlight-color: transparent;
+
+    // State layer, as lib-btn: currentColor reads on any header surface.
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: currentColor;
+        opacity: 0;
+        transition: opacity var(--ui-motion-state);
+        pointer-events: none;
+    }
+    &:hover::before {
+        opacity: 0.08;
+    }
+    &:active::before,
+    &[aria-expanded='true']::before {
+        opacity: 0.12;
+    }
+
+    &:focus-visible {
+        outline: var(--lib-focus-ring-width, 2px) solid var(--lib-focus-ring-color, var(--ui-primary));
+        outline-offset: var(--lib-focus-ring-offset, 2px);
+    }
+
+    > lib-icon {
+        flex-shrink: 0;
+    }
+}
+
+.lib-account-menu__avatar {
+    font-size: var(--lib-icon-size-lg, max(24px, 1.5rem));
+}
+
+.lib-account-menu__alert,
+.lib-account-menu__caret {
+    font-size: var(--lib-icon-size-md, max(18px, 1.125rem));
+}
+
+// A long name truncates; the full name stays in the accessible name and the
+// open menu's header.
+.lib-account-menu__trigger-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+// --- The open panel's header ------------------------------------------------
+
+.lib-menu-panel.lib-menu-portaled .lib-account-menu__header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    // Lined up with the items' text, which starts after a 0.75rem pad.
+    padding: 0.5rem 0.75rem 0.625rem;
+    margin-bottom: 0.25rem;
+    border-bottom: 1px solid var(--ui-outline-variant);
+    color: var(--ui-on-surface);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    // The panel sizes to max-content up to its max-width: let a long email
+    // wrap there rather than widen it.
+    white-space: normal;
+}
+
+.lib-account-menu__signed-in-as {
+    color: var(--ui-on-surface-variant);
+    font-size: 0.75rem;
+    line-height: 1rem;
+}
+
+.lib-account-menu__name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.lib-account-menu__email {
+    color: var(--ui-on-surface-variant);
+    overflow-wrap: anywhere;
+}
+
+.lib-account-menu__failed {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.375rem;
+    margin-top: 0.5rem;
+    padding: 0.5rem;
+    border-radius: 0.25rem;
+    background: var(--ui-error-container);
+    color: var(--ui-on-error-container);
+}
+
+.lib-account-menu__failed-icon {
+    flex-shrink: 0;
+    font-size: var(--lib-icon-size-md, max(18px, 1.125rem));
+}
+
+@media (prefers-contrast: more) {
+    .lib-account-menu__trigger:focus-visible {
+        outline-width: 3px;
+    }
+}

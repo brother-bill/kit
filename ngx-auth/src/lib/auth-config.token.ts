@@ -34,6 +34,21 @@ export interface AuthConfig {
      * to send the user elsewhere, or leave it empty to stay on the page.
      */
     onLogout?: () => void;
+    /**
+     * For an app whose sign-in is not the browser-redirect flow
+     * (pmd-online's Google Identity Services button): runs, in an injection
+     * context, after the logout {@link AuthService.switchAccount} started was
+     * confirmed by the server, INSTEAD of leaving for Google with its account
+     * chooser. Open the app's own sign-in from it (pmd-online: call
+     * `google.accounts.id.disableAutoSelect()`, then show the dialog whose
+     * button opens Google's account picker). `returnUrl` is the one
+     * `switchAccount` was given, else the route it was called on.
+     *
+     * Neither `onLogout` nor the default navigation to `/` runs on the way.
+     * Unset by default: `switchAccount` starts `signInWithGoogle` with
+     * `{ chooser: true }`.
+     */
+    onSwitchAccount?: (returnUrl: string) => void;
 }
 
 export const AUTH_CONFIG = new InjectionToken<AuthConfig>('AUTH_CONFIG');

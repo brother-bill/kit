@@ -103,19 +103,21 @@ lib-menu {
         text-overflow: ellipsis;
     }
 
-    .lib-menu-separator {
-        height: 1px;
-        margin: 0.25rem 0;
-        background: var(--ui-outline-variant);
-    }
-
-    .lib-menu-item.danger-item {
+    &.danger-item {
         color: var(--ui-error);
 
         .lib-menu-item-icon {
             color: var(--ui-error);
         }
     }
+}
+
+// The separator is a sibling of the items, not inside one: nested under
+// `.lib-menu-item` (as it once was) it matched nothing and rendered 0px tall.
+.lib-menu-panel.lib-menu-portaled .lib-menu-separator {
+    height: 1px;
+    margin: 0.25rem 0;
+    background: var(--ui-outline-variant);
 }
 
 // ============================================================================

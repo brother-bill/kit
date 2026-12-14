@@ -15,7 +15,7 @@ import { AUTH_CONFIG } from './auth-config.token';
 import { AUTH_BROWSER_REDIRECT } from './auth-redirect.token';
 import { AuthService } from './auth.service';
 import { AuthGuard } from './guards/auth.guard';
-import { SKIP_SESSION_REFRESH, SessionStore } from './session-store';
+import { SESSION_ACCOUNT_KEY, SKIP_SESSION_REFRESH, SessionStore } from './session-store';
 import type { AuthSnapshot, CurrentUser, GoogleSignInAuthResult } from './auth.service';
 
 const USER: CurrentUser = { id: 7, email: 'user@example.com', name: 'User', created_at: '' };
@@ -61,6 +61,18 @@ function harness(platform = 'browser', authentication: Observable<unknown> = of(
 const fail = (request: Subject<CurrentUser>, status: number) =>
     request.error(new HttpErrorResponse({ status }));
 const flush = () => TestBed.tick();
+
+/** Everything in web storage, to show it holds no credential. */
+function webStorage() {
+    const read = (storage: Storage) =>
+        Object.fromEntries(
+            Array.from({ length: storage.length }, (_, i) => storage.key(i) as string).map(key => [
+                key,
+                storage.getItem(key),
+            ]),
+        );
+    return { local: read(localStorage), session: read(sessionStorage) };
+}
 
 describe('AuthService restoration', () => {
     beforeEach(() => {
@@ -300,9 +312,9 @@ describe('AuthService restoration', () => {
         expect(h.authenticateWithGoogleIdToken).toHaveBeenCalledExactlyOnceWith({ idToken: 'id' });
         expect(h.snapshots.at(-1)).toEqual({ isSignedIn: true, user: USER });
         // The session is the httpOnly cookies the API set; the body carries
-        // no tokens, and nothing is written to web storage.
-        expect(localStorage.length).toBe(0);
-        expect(sessionStorage.length).toBe(0);
+        // no tokens. Web storage holds the account's id for the other tabs
+        // and nothing else.
+        expect(webStorage()).toEqual({ local: { [SESSION_ACCOUNT_KEY]: '{"id":7}' }, session: {} });
     });
     it('refreshes through the session cookies, sending no token in the body', () => {
         const h = harness();
@@ -388,6 +400,9 @@ describe('AuthService', () => {
     let http: HttpTestingController;
 
     beforeEach(() => {
+        // An earlier spec's signed-in session leaves its account id behind.
+        localStorage.clear();
+        sessionStorage.clear();
         TestBed.configureTestingModule({
             providers: [
                 provideHttpClient(),
@@ -470,8 +485,7 @@ describe('AuthService', () => {
             http.expectOne(request => request.url.endsWith('/auth/current-user')).flush(USER),
         );
         expect(await result).toBe('linked');
-        expect(localStorage.length).toBe(0);
-        expect(sessionStorage.length).toBe(0);
+        expect(webStorage()).toEqual({ local: { [SESSION_ACCOUNT_KEY]: '{"id":7}' }, session: {} });
     });
 
     it('restores through the real HTTP client after a sign-in fails', async () => {

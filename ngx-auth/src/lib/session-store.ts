@@ -75,6 +75,28 @@ export type LogoutState = 'idle' | 'signing-out' | 'failed';
 export type SessionEndReason = 'logout' | 'expired';
 
 /**
+ * Who is signed in, as an account menu shows it: the published user's `id`,
+ * `name` and `email`, read once by the store so menus do not each re-derive
+ * it. api-time's {@link CurrentUser} carries all three. A user type that
+ * lacks `name` or `email` (or holds something other than a string there)
+ * gets `null` for it.
+ */
+export interface SessionAccount {
+    readonly id: number | string;
+    readonly name: string | null;
+    readonly email: string | null;
+}
+
+/**
+ * What {@link SessionStore.accountChanged$} emits: the account this page held
+ * before (null: nobody) and the one the server named now (null: signed out).
+ */
+export interface SessionAccountChange {
+    readonly previous: SessionAccount | null;
+    readonly account: SessionAccount | null;
+}
+
+/**
  * The requests a cookie session is built on. Each is lazy (nothing is sent
  * until subscribed) and the session itself travels as httpOnly cookies: no
  * call takes or returns a credential the store keeps.
@@ -179,6 +201,63 @@ function stampRefreshed(): void {
     }
 }
 
+/**
+ * localStorage: the account the origin's shared cookies were last answered
+ * for, as `{"id":<id>}` (removed: signed out). Written by whichever tab
+ * publishes a definitive answer, never on an outage, and read by the others
+ * through the `storage` event (see {@link SessionStore.accountChanged$}).
+ * An account id, never a credential, an email or a name.
+ */
+export const SESSION_ACCOUNT_KEY = 'singularity-auth:session-account';
+
+type AccountId = SessionAccount['id'] | null;
+
+/** The account id the key names; null when it names nobody or is unreadable. */
+function storedAccountId(): AccountId {
+    try {
+        const raw = localStorage.getItem(SESSION_ACCOUNT_KEY);
+        if (!raw) return null;
+        const { id } = JSON.parse(raw) as { id?: unknown };
+        return isAccountId(id) ? id : null;
+    } catch {
+        return null;
+    }
+}
+
+function storeAccountId(account: SessionAccount | null): void {
+    try {
+        // Setting the value it already holds fires no `storage` event elsewhere.
+        if (account) localStorage.setItem(SESSION_ACCOUNT_KEY, JSON.stringify({ id: account.id }));
+        else localStorage.removeItem(SESSION_ACCOUNT_KEY);
+    } catch {
+        /* storage unavailable: other tabs notice at their next answer instead */
+    }
+}
+
+function isAccountId(id: unknown): id is SessionAccount['id'] {
+    return (typeof id === 'number' && Number.isFinite(id)) || (typeof id === 'string' && id !== '');
+}
+
+/**
+ * Reads a published user's account (see {@link SessionAccount}). A user with
+ * no usable `id` has no account to tell apart from another: null.
+ */
+export function sessionAccountOf(user: unknown): SessionAccount | null {
+    if (typeof user !== 'object' || user === null) return null;
+    const { id, name, email } = user as { id?: unknown; name?: unknown; email?: unknown };
+    if (!isAccountId(id)) return null;
+    return {
+        id,
+        name: typeof name === 'string' ? name : null,
+        email: typeof email === 'string' ? email : null,
+    };
+}
+
+function sameAccount(a: SessionAccount | null, b: SessionAccount | null): boolean {
+    if (a === null || b === null) return a === b;
+    return a.id === b.id && a.name === b.name && a.email === b.email;
+}
+
 /** How long to wait between retries of a failed restore while the API looks up. */
 const RETRY_DELAYS_MS = [5_000, 15_000, 30_000, 60_000];
 
@@ -210,6 +289,8 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
     private readonly statusSignal = signal<SessionStatus>('restoring');
     private readonly logoutStateSignal = signal<LogoutState>('idle');
     private readonly sessionEndedSubject = new Subject<SessionEndReason>();
+    private readonly accountSignal = signal<SessionAccount | null>(null, { equal: sameAccount });
+    private readonly accountChangedSubject = new Subject<SessionAccountChange>();
 
     /** True once the first restore has settled; stays true. */
     readonly isInitialized$ = new BehaviorSubject(false);
@@ -234,6 +315,19 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
     private refreshInFlight: Observable<unknown> | undefined;
     private restoreSubscription: Subscription | undefined;
     private availabilitySubscription: Subscription | undefined;
+    private listeningForStorage = false;
+    /**
+     * The account this page held when a restore it did not start for its own
+     * sign-in began (another tab's change, an app's {@link restore}), kept
+     * until that restore's answer is published and compared with it there.
+     * Undefined while no such restore is waiting for an answer.
+     */
+    private accountBefore: { account: SessionAccount | null } | undefined;
+    /**
+     * The restore version a sign-in owns, from its request until its restore
+     * publishes an answer; see {@link onStorage}.
+     */
+    private signInVersion: number | undefined;
 
     /** See {@link SessionStatus}. */
     readonly status: Signal<SessionStatus> = this.statusSignal.asReadonly();
@@ -241,6 +335,26 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
     readonly logoutState: Signal<LogoutState> = this.logoutStateSignal.asReadonly();
     readonly currentUser$ = this.currentUserSubject.asObservable();
     readonly isSignedIn$ = this.isSignedInSubject.asObservable();
+
+    /**
+     * Who is signed in (see {@link SessionAccount}), or null. Follows the
+     * published user: it changes when `currentUser$` does, and an outage
+     * (`unreachable`) keeps the account published before.
+     */
+    readonly account: Signal<SessionAccount | null> = this.accountSignal.asReadonly();
+
+    /**
+     * Emits when a restore this page did not start for its own sign-in or
+     * logout published another account than the one it held: another tab of
+     * this origin signed in as someone else or signed out (they share one
+     * cookie jar), or an app's {@link restore} found the cookies belong to
+     * someone else now. It emits after the new user is published and
+     * `authResolved$` has settled, so a listener reads the new state. Act on
+     * it: re-read permissions, reload the account's data, leave a page now
+     * closed to the account, say "changed in another tab". An outage never
+     * emits: it publishes nothing.
+     */
+    readonly accountChanged$: Observable<SessionAccountChange> = this.accountChangedSubject.asObservable();
 
     /**
      * Emits, synchronously, when credentials derived from the session must be
@@ -292,6 +406,10 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
         }
 
         if (this.destroyed) return;
+        if (!this.listeningForStorage && typeof window !== 'undefined') {
+            window.addEventListener('storage', this.onStorage);
+            this.listeningForStorage = true;
+        }
         if (!this.availabilitySubscription) {
             let previous = this.availability.state();
             this.availabilitySubscription = toObservable(this.availability.state, {
@@ -315,10 +433,14 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
         this.restore();
     }
 
-    /** Starts a new restore, superseding any still running. */
+    /**
+     * Starts a new restore, superseding any still running. Once the first
+     * restore has settled, an answer naming another account than the one
+     * published is announced on {@link accountChanged$}.
+     */
     restore(): void {
-        this.beginRestore();
-        this.requestCurrentUser(this.restoreVersion);
+        if (this.isInitialized$.value) this.accountBefore ??= { account: this.accountSignal() };
+        this.restoreSession();
     }
 
     /**
@@ -334,13 +456,16 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
     async signIn<T>(request: Observable<T>): Promise<T> {
         this.beginRestore();
         const version = this.restoreVersion;
+        // This page's own sign-in owns whatever account it lands on.
+        this.accountBefore = undefined;
+        this.signInVersion = version;
         const result = await firstValueFrom(request).catch((error: unknown) => {
             // The failed attempt superseded any previous restoration. Ask for
             // the actual session again rather than leaving guards stranded.
-            if (this.isCurrent(version)) this.restore();
+            if (this.isCurrent(version)) this.restoreAfterSignIn();
             throw error;
         });
-        if (this.isCurrent(version)) this.restore();
+        if (this.isCurrent(version)) this.restoreAfterSignIn();
         return result;
     }
 
@@ -354,7 +479,7 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
             const version = this.restoreVersion;
             return request.pipe(
                 tap(user => {
-                    if (this.isCurrent(version)) this.currentUserSubject.next(user);
+                    if (this.isCurrent(version)) this.publishUser(user);
                 }),
             );
         });
@@ -431,20 +556,29 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
      *   the user back in.
      */
     logout(): void {
-        if (this.destroyed) return;
-        this.logoutStateSignal.set('signing-out');
-        this.endpoints.logout().subscribe({
-            next: () => this.completeLogout(),
-            error: (error: unknown) => {
-                if (this.destroyed) return;
-                if (isUnauthorized(error)) this.completeLogout();
-                else this.logoutStateSignal.set('failed');
-            },
+        this.endSession(() => {
+            const onLogout = this.authConfig.onLogout;
+            if (onLogout) runInInjectionContext(this.injector, onLogout);
+            else void this.router.navigate(['/']);
         });
+    }
+
+    /**
+     * Logs out exactly as {@link logout} does, except for what follows a
+     * logout the server confirmed: `next` runs, in an injection context,
+     * INSTEAD of `AuthConfig.onLogout` and the default navigation to `/`.
+     * `AuthService.switchAccount` starts the next sign-in from it, where a
+     * navigation to `/` would land on a guarded page that signs straight back
+     * in. A failed logout runs nothing and leaves `logoutState` `failed`.
+     */
+    logoutThen(next: () => void): void {
+        this.endSession(next);
     }
 
     ngOnDestroy(): void {
         this.destroyed = true;
+        if (this.listeningForStorage) window.removeEventListener('storage', this.onStorage);
+        this.listeningForStorage = false;
         this.cancelRestore();
         this.availabilitySubscription?.unsubscribe();
         this.availabilitySubscription = undefined;
@@ -528,16 +662,59 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
         });
     }
 
+    /** See {@link logout}: `after` is what follows a logout the server confirmed. */
+    private endSession(after: () => void): void {
+        if (this.destroyed) return;
+        this.logoutStateSignal.set('signing-out');
+        this.endpoints.logout().subscribe({
+            next: () => this.completeLogout(after),
+            error: (error: unknown) => {
+                if (this.destroyed) return;
+                if (isUnauthorized(error)) this.completeLogout(after);
+                else this.logoutStateSignal.set('failed');
+            },
+        });
+    }
+
     /** A logout the server has answered: the session is over here too. */
-    private completeLogout(): void {
+    private completeLogout(after: () => void): void {
         if (this.destroyed) return;
         this.publishSignedOut();
         this.clearKeepAlive();
         this.sessionEndedSubject.next('logout');
+        runInInjectionContext(this.injector, after);
+    }
 
-        const onLogout = this.authConfig.onLogout;
-        if (onLogout) runInInjectionContext(this.injector, onLogout);
-        else void this.router.navigate(['/']);
+    /**
+     * Another tab wrote {@link SESSION_ACCOUNT_KEY} (the `storage` event
+     * never fires in the tab that wrote), or cleared the storage (`key`
+     * null). A key naming the account this page holds is that tab restoring
+     * the same session, and changes nothing. Anything else means the shared
+     * cookies are no longer this page's session: ask the server whose they
+     * are, and announce the answer on {@link accountChanged$}.
+     */
+    private readonly onStorage = (event: StorageEvent): void => {
+        if (this.destroyed || (event.key !== SESSION_ACCOUNT_KEY && event.key !== null)) return;
+        // This page's own sign-in is running: its restore asks the server
+        // whose the cookies are anyway, and superseding it would lose the
+        // restore it owes once its request answers.
+        if (this.signInVersion === this.restoreVersion) return;
+        if (storedAccountId() === (this.accountSignal()?.id ?? null)) return;
+        this.restore();
+    };
+
+    /** A restore, with no account change to announce for its own sake. */
+    private restoreSession(): void {
+        this.beginRestore();
+        this.requestCurrentUser(this.restoreVersion);
+    }
+
+    /** The restore a sign-in's request owes once it has answered. */
+    private restoreAfterSignIn(): void {
+        this.beginRestore();
+        // Before the request: an endpoint may answer synchronously.
+        this.signInVersion = this.restoreVersion;
+        this.requestCurrentUser(this.restoreVersion);
     }
 
     private isCurrent(version: number): boolean {
@@ -620,13 +797,30 @@ export class SessionStore<TUser = CurrentUser> implements OnDestroy {
         if (!user) this.logoutStateSignal.set('idle');
         else this.startKeepAlive();
         // Publish identity before waking guards waiting for a settled session.
-        this.currentUserSubject.next(user);
+        this.publishUser(user);
         this.isSignedInSubject.next(!!user);
+        // A definitive answer: tell the other tabs whose the cookies are.
+        const account = this.accountSignal();
+        if (isPlatformBrowser(this.platformId) && (account || !user)) storeAccountId(account);
+        const before = this.accountBefore;
+        this.accountBefore = undefined;
+        this.signInVersion = undefined;
         this.settleSessionRestore();
+        if (before && before.account?.id !== account?.id) {
+            this.accountChangedSubject.next({ previous: before.account, account });
+        }
+    }
+
+    /** Publishes `user` and the account read from it. */
+    private publishUser(user: TUser | null): void {
+        this.accountSignal.set(sessionAccountOf(user));
+        this.currentUserSubject.next(user);
     }
 
     /** Ends the session locally, superseding any restore still running. */
     private publishSignedOut(): void {
+        // This page's own logout or expiry, not a change to announce.
+        this.accountBefore = undefined;
         this.cancelRestore();
         this.isRestoringSession$.next(true);
         this.publishAnswer(null);
