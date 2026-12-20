@@ -120,3 +120,118 @@ export const ShapeTokens: Story = {
         await expect(getComputedStyle(buttons[3]).outlineColor).toBe('rgb(123, 45, 67)');
     },
 };
+
+// Game UI sits on the game-menu backdrop, as libGameBtn's stories do: the
+// game tokens' text and edge colors are coupled to it (retro fixes them at
+// white), so the raw catalog page is unrepresentative and fails axe there.
+const onGamePanel = (body: string) => `
+    <div style="background: var(--lib-game-menu-bg, #1a1a2e); padding: 1.5rem; display: inline-grid; gap: 1rem; justify-items: start;">
+        ${body}
+    </div>
+`;
+
+/**
+ * `variant="game"` draws each option as a game button from the
+ * `--lib-game-btn-*` tokens (styles/components/_game-toggle.scss): the
+ * selected option is the `aria-pressed` `libGameBtn` look, focus is the game
+ * ring on `:focus`. The second group is a compact panel
+ * (`--lib-game-btn-min-height: 0px`, a tight padding) with a disabled option:
+ * its options still keep the 24px target floor (WCAG 2.2 SC 2.5.8).
+ *
+ * Best viewed with the **retro** look from the toolbar.
+ */
+export const Game: Story = {
+    render: () => ({
+        template: onGamePanel(`
+            <lib-button-toggle-group variant="game" value="town" aria-label="Chat channel">
+                <lib-button-toggle value="team">Team</lib-button-toggle>
+                <lib-button-toggle value="town">Town</lib-button-toggle>
+                <lib-button-toggle value="friends">Friends</lib-button-toggle>
+            </lib-button-toggle-group>
+            <div style="--lib-game-btn-min-height: 0px; --lib-game-toggle-padding: 0 6px; font-size: 12px;">
+                <lib-button-toggle-group variant="game" value="team" aria-label="Compact chat channel">
+                    <lib-button-toggle value="team">Team</lib-button-toggle>
+                    <lib-button-toggle value="town">Town</lib-button-toggle>
+                    <lib-button-toggle value="friends" disabled>Friends</lib-button-toggle>
+                </lib-button-toggle-group>
+            </div>
+        `),
+    }),
+};
+
+/**
+ * The resting chat panel: `tabindex="-1"` on the group reaches every option,
+ * so Tab passes over them, while focus moved from code (a gamepad, or the
+ * panel waking) still gets the game ring, the arrows still move the
+ * selection, and Enter and Space still press. Asserted in a real browser
+ * (jsdom has no `:focus` styles and does not click a button on Enter); it
+ * ends with focus inside the group, so no VRT baseline.
+ */
+export const GameKeyboard: Story = {
+    parameters: { playGate: true, vrt: { disable: true } },
+    render: () => ({
+        template: onGamePanel(`
+            <button type="button" class="before">Before</button>
+            <lib-button-toggle-group variant="game" value="team" tabindex="-1" aria-label="Chat channel">
+                <lib-button-toggle value="team">Team</lib-button-toggle>
+                <lib-button-toggle value="town">Town</lib-button-toggle>
+                <lib-button-toggle value="friends">Friends</lib-button-toggle>
+            </lib-button-toggle-group>
+            <button type="button" class="after">After</button>
+            <div style="--lib-game-btn-min-height: 0px; --lib-game-toggle-padding: 0px; font-size: 8px;">
+                <lib-button-toggle-group variant="game" value="a" aria-label="Tiny">
+                    <lib-button-toggle value="a">A</lib-button-toggle>
+                    <lib-button-toggle value="b">B</lib-button-toggle>
+                </lib-button-toggle-group>
+            </div>
+        `),
+    }),
+    play: async ({ canvasElement }) => {
+        const { expect, userEvent } = await import('storybook/test');
+        const [group, tiny] = Array.from(canvasElement.querySelectorAll<HTMLElement>('lib-button-toggle-group'));
+        const [team, town, friends] = Array.from(group.querySelectorAll<HTMLButtonElement>('.lib-button-toggle__btn'));
+        const checked = () =>
+            [team, town, friends].map(button => button.getAttribute('aria-checked'));
+
+        // The target floor holds with no min-height and no padding.
+        for (const button of Array.from(tiny.querySelectorAll<HTMLButtonElement>('.lib-button-toggle__btn'))) {
+            const box = button.getBoundingClientRect();
+            await expect(box.height).toBeGreaterThanOrEqual(24);
+            await expect(box.width).toBeGreaterThanOrEqual(24);
+        }
+
+        // Selected is the selected fill AND edge, not the resting ones.
+        const rest = getComputedStyle(town);
+        const picked = getComputedStyle(team);
+        await expect(picked.backgroundColor).not.toBe(rest.backgroundColor);
+        await expect(picked.borderTopColor).not.toBe(rest.borderTopColor);
+        await expect(picked.borderTopStyle).toBe('solid');
+
+        // Out of the tab order: Tab goes from Before straight to After.
+        canvasElement.querySelector<HTMLButtonElement>('.before')!.focus();
+        await userEvent.tab();
+        await expect(canvasElement.querySelector('.after')).toHaveFocus();
+        await expect(group).not.toHaveAttribute('tabindex');
+
+        // Focus from code paints the game ring, inset.
+        team.focus();
+        await expect(getComputedStyle(team).outlineStyle).toBe('solid');
+        await expect(getComputedStyle(team).outlineOffset).toBe('-3px');
+
+        // The arrows move focus and the selection.
+        await userEvent.keyboard('{ArrowRight}');
+        await expect(town).toHaveFocus();
+        await expect(checked()).toEqual(['false', 'true', 'false']);
+
+        // Enter and Space press the focused option.
+        friends.focus();
+        await userEvent.keyboard('{Enter}');
+        await expect(checked()).toEqual(['false', 'false', 'true']);
+        team.focus();
+        await userEvent.keyboard(' ');
+        await expect(checked()).toEqual(['true', 'false', 'false']);
+        for (const button of [team, town, friends]) {
+            await expect(button.tabIndex).toBe(-1);
+        }
+    },
+};

@@ -1,7 +1,18 @@
 // Segmented button-toggle — --ui-* tokens, Material-free.
+//
+// The look below is the default variant's. `variant="game"` draws from the
+// game tokens instead (styles/components/_game-toggle.scss, emitted by both
+// themes), so every rule that paints is scoped to a group that is NOT the
+// game variant. The scope is `:where()`-wrapped: it adds no specificity, so
+// these rules weigh exactly what they did before the variant existed.
+$default: ':where(.lib-button-toggle-group:not(.lib-button-toggle-group--game))';
 
 .lib-button-toggle-group {
     display: inline-flex;
+}
+
+// The group's own rule keeps its one class of weight.
+.lib-button-toggle-group:where(:not(.lib-button-toggle-group--game)) {
     border: 1px solid var(--ui-outline);
     // Shape token (see design-tokens.md); the fallback is today's corner.
     border-radius: var(--lib-button-toggle-radius, 8px);
@@ -10,22 +21,25 @@
 
 .lib-button-toggle {
     display: inline-flex;
+}
 
-    & + .lib-button-toggle .lib-button-toggle__btn {
-        border-left: 1px solid var(--ui-outline);
-    }
+#{$default} .lib-button-toggle + .lib-button-toggle .lib-button-toggle__btn {
+    border-left: 1px solid var(--ui-outline);
 }
 
 .lib-button-toggle__btn {
     appearance: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+#{$default} .lib-button-toggle__btn {
     border: none;
     background: transparent;
     color: var(--ui-on-surface);
-    font: inherit;
     padding: 0.5rem 1rem;
     // Hit target: px floor (WCAG 2.2 SC 2.5.8), rem growth with --lib-ui-scale.
     min-height: max(40px, 2.5rem);
-    cursor: pointer;
     transition: background-color var(--ui-motion-state), color var(--ui-motion-state);
 
     &:hover:not(:disabled):not(.is-selected) {
@@ -54,6 +68,6 @@
 // Outrank retro's button focus shorthand for color only; its dashed outline
 // and positive offset remain intact, as does unselected focus. Retro's ring
 // sits outside the fill, on the surface, so primary stays its visible default.
-html.look-retro .lib-button-toggle__btn.is-selected:focus-visible {
+html.look-retro #{$default} .lib-button-toggle__btn.is-selected:focus-visible {
     outline-color: var(--lib-button-toggle-selected-focus-color, var(--ui-primary));
 }

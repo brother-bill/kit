@@ -1,0 +1,144 @@
+/**
+ * Game toggle styles: `<lib-button-toggle-group variant="game">`.
+ *
+ * The group stays what it is (`role="radiogroup"`, native buttons with
+ * `role="radio"`, the arrows and Home/End); this only draws it. Each option
+ * is a game button, read from the same `--lib-game-btn-*` tokens as
+ * `libGameBtn` (_game-button.scss), so an app's game theme reaches it with
+ * no tokens of its own:
+ *
+ *   rest      --lib-game-btn-bg, -color, -border-color, -border-width, -radius
+ *   text      --lib-game-btn-font-family, -font-size, -line-height
+ *   hover     --lib-game-btn-bg-hover, -border-color-hover
+ *   pressed   --lib-game-btn-bg-active, -active-x, -active-y
+ *   selected  --lib-game-btn-bg-selected, -border-color-selected,
+ *             -color-selected, -bg-selected-hover; selected AND hovered adds
+ *             the leading stripe (--lib-game-selected-hover-stripe,
+ *             --lib-game-btn-selected-stripe-color). This is the
+ *             `aria-pressed="true"` libGameBtn look, keyed here on
+ *             `aria-checked="true"` (a radio says checked, not pressed).
+ *   disabled  dimmed and `not-allowed`, no hover or press
+ *   focus     the game ring (--lib-game-ring-*, --lib-game-btn-focus-ring) on
+ *             `:focus`, inset and `!important`: the same declaration as the
+ *             app-wide `game-focus-ring()` (_game-focus.scss), so a gamepad's
+ *             programmatic focus paints it, and nothing here removes it.
+ *
+ * Its own tokens:
+ *
+ *   --lib-game-toggle-gap         (between options; default 4px)
+ *   --lib-game-toggle-padding     (default --lib-game-btn-padding)
+ *   --lib-game-toggle-min-height  (default --lib-game-btn-min-height, 44px; a
+ *                                  LENGTH, `0px` not `0`, as that token is)
+ *
+ * Target size: whatever the tokens say, an option is never under 24 x 24 CSS
+ * px (WCAG 2.2 SC 2.5.8), so a compact panel (pmd-online sets
+ * `--lib-game-btn-min-height: 0px`) keeps the floor. On a coarse pointer the
+ * floor is `--lib-game-btn-touch-target` (44px), as for every game button.
+ *
+ * The selectors carry three classes so they out-rank the retro look's
+ * app-wide `button:not(:disabled)` rule (its shadow and `border: none`);
+ * its `!important` font, radius and casing are beaten in the retro block, as
+ * _game-button.scss does for `libGameBtn`.
+ */
+
+$-btn: '.lib-button-toggle-group--game .lib-button-toggle .lib-button-toggle__btn';
+$-min-height: var(--lib-game-toggle-min-height, var(--lib-game-btn-min-height, 44px));
+
+@mixin game-toggle-component() {
+    .lib-button-toggle-group.lib-button-toggle-group--game {
+        gap: var(--lib-game-toggle-gap, 4px);
+    }
+
+    #{$-btn} {
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        min-height: max(24px, #{$-min-height});
+        @media (pointer: coarse) {
+            min-width: max(24px, var(--lib-game-btn-touch-target, 44px));
+            min-height: max(24px, #{$-min-height}, var(--lib-game-btn-touch-target, 44px));
+        }
+        padding: var(--lib-game-toggle-padding, var(--lib-game-btn-padding, 10px 16px));
+        font-family: var(--lib-game-btn-font-family, inherit);
+        font-size: var(--lib-game-btn-font-size, inherit);
+        font-weight: inherit;
+        font-style: inherit;
+        line-height: var(--lib-game-btn-line-height, inherit);
+        text-align: center;
+        background: var(--lib-game-btn-bg, transparent);
+        color: var(--lib-game-btn-color, currentColor);
+        border: var(--lib-game-btn-border-width, 2px) solid var(--lib-game-btn-border-color, currentColor);
+        border-radius: var(--lib-game-btn-radius, 0);
+        box-shadow: none;
+        -webkit-tap-highlight-color: transparent;
+        transition: transform var(--ui-motion-state), opacity var(--ui-motion-state);
+        image-rendering: pixelated;
+
+        &:hover:not(:disabled) {
+            background: var(--lib-game-btn-bg-hover, var(--lib-game-btn-bg, transparent));
+            border-color: var(--lib-game-btn-border-color-hover, var(--lib-game-btn-border-color, currentColor));
+        }
+
+        &:active:not(:disabled) {
+            background: var(
+                --lib-game-btn-bg-active,
+                var(--lib-game-btn-bg-hover, var(--lib-game-btn-bg, transparent))
+            );
+            // The retro look's pressed shadow belongs to its own buttons.
+            box-shadow: none;
+            // Two axes, each scaled by --ui-motion-shift, as libGameBtn's.
+            transform: translate(
+                calc(var(--lib-game-btn-active-x, 1px) * var(--ui-motion-shift, 1)),
+                calc(var(--lib-game-btn-active-y, 1px) * var(--ui-motion-shift, 1))
+            );
+        }
+
+        &:focus {
+            outline: var(--lib-game-ring-width, 2px) solid
+                var(--lib-game-ring-color, var(--lib-game-btn-focus-ring, currentColor)) !important;
+            outline-offset: var(--lib-game-ring-offset, -3px) !important;
+
+            @media (forced-colors: active) {
+                outline-color: Highlight !important;
+            }
+        }
+
+        &:disabled {
+            cursor: not-allowed;
+            opacity: 0.45;
+        }
+
+        // Selected: a border AND a fill (never color alone, 1.4.1), apart
+        // from the focus ring, which is a separate inset line.
+        &[aria-checked='true'] {
+            background: var(--lib-game-btn-bg-selected, var(--lib-game-btn-bg-primary, currentColor));
+            border-color: var(--lib-game-btn-border-color-selected, var(--lib-game-btn-focus-ring, currentColor));
+            color: var(--lib-game-btn-color-selected, var(--lib-game-btn-color-primary, currentColor));
+
+            &:hover:not(:disabled) {
+                background: var(
+                    --lib-game-btn-bg-selected-hover,
+                    var(--lib-game-btn-bg-selected, var(--lib-game-btn-bg-primary, currentColor))
+                );
+                border-color: var(--lib-game-btn-border-color-selected, var(--lib-game-btn-focus-ring, currentColor));
+                box-shadow: inset var(--lib-game-selected-hover-stripe, 3px) 0 0
+                    var(
+                        --lib-game-btn-selected-stripe-color,
+                        var(--lib-game-btn-color-selected, var(--lib-game-btn-color-primary, currentColor))
+                    );
+            }
+        }
+    }
+
+    // The retro look restyles every `button` with `!important` (font, radius)
+    // and sets its casing and tracking; a game toggle reads the game tokens.
+    .look-retro #{$-btn} {
+        font-family: var(--lib-game-btn-font-family, inherit) !important;
+        font-size: var(--lib-game-btn-font-size, inherit) !important;
+        border-radius: var(--lib-game-btn-radius, 0) !important;
+        text-transform: none !important;
+        letter-spacing: normal !important;
+    }
+}
