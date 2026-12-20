@@ -9,6 +9,7 @@ import {
     effect,
     inject,
     input,
+    numberAttribute,
     output,
     signal,
 } from '@angular/core';
@@ -19,7 +20,16 @@ import { Directionality } from '@angular/cdk/bidi';
 export interface LibButtonToggleGroup {
     isSelected(value: unknown): boolean;
     select(value: unknown): void;
+    /** The `tabindex` every option's button carries; null leaves the native default. */
+    optionTabIndex(): number | null;
 }
+
+/**
+ * `default` draws with the look's `--ui-*` tokens (an outlined segmented
+ * control); `game` draws each option as a game button from the
+ * `--lib-game-btn-*` tokens (styles/components/_game-toggle.scss).
+ */
+export type LibButtonToggleVariant = 'default' | 'game';
 
 export const LIB_BUTTON_TOGGLE_GROUP = new InjectionToken<LibButtonToggleGroup>(
     'LIB_BUTTON_TOGGLE_GROUP',
@@ -35,6 +45,14 @@ export const LIB_BUTTON_TOGGLE_GROUP = new InjectionToken<LibButtonToggleGroup>(
  * adjacent enabled option and select it, as a radio group does, wrapping at
  * either end and RTL-aware. Every option stays a tab stop on purpose: the
  * group sits inside forms and panels whose keyboard flows tab through it.
+ * A panel that rests out of the tab order passes `tabindex="-1"` to the group,
+ * which gives it to every option (the group element itself never takes one):
+ * Tab skips them, and focus moved from code, Space, Enter and the arrows work
+ * as before.
+ *
+ * `variant="game"` draws the options as game buttons (the selected one in the
+ * `aria-pressed` `libGameBtn` look, focus the game ring on `:focus`), for a
+ * game panel; the default draws with the look's tokens.
  *
  * @example
  * ```html
@@ -55,7 +73,11 @@ export const LIB_BUTTON_TOGGLE_GROUP = new InjectionToken<LibButtonToggleGroup>(
     host: {
         class: 'lib-button-toggle-group',
         role: 'radiogroup',
+        '[class.lib-button-toggle-group--game]': "variant() === 'game'",
         '[attr.aria-label]': 'ariaLabel() || null',
+        // The `tabindex` input is for the options: a static `tabindex="-1"`
+        // would otherwise also land on this element and make it focusable.
+        '[attr.tabindex]': 'null',
         '(keydown)': 'onKeydown($event)',
     },
     providers: [
@@ -71,6 +93,21 @@ export class LibButtonToggleGroupComponent implements ControlValueAccessor, LibB
     // eslint-disable-next-line @angular-eslint/no-input-rename -- established public binding name
     readonly valueInput = input<unknown>(undefined, { alias: 'value' });
     readonly ariaLabel = input<string>('', { alias: 'aria-label' });
+    /** `game` draws the options as game buttons; see {@link LibButtonToggleVariant}. */
+    readonly variant = input<LibButtonToggleVariant>('default');
+    /**
+     * Given to every option's button, so a resting panel can take the whole
+     * group out of the tab order with `tabindex="-1"`. Unset (the default),
+     * each option keeps the native button's tab stop.
+     */
+    readonly tabIndex = input(null, {
+        // eslint-disable-next-line @angular-eslint/no-input-rename -- the native attribute name, as lib-checkbox's
+        alias: 'tabindex',
+        transform: (value: unknown): number | null => {
+            const index = value == null ? NaN : numberAttribute(value);
+            return Number.isNaN(index) ? null : index;
+        },
+    });
 
     readonly valueChange = output<unknown>();
 
@@ -94,6 +131,10 @@ export class LibButtonToggleGroupComponent implements ControlValueAccessor, LibB
 
     isSelected(value: unknown): boolean {
         return this.value() === value;
+    }
+
+    optionTabIndex(): number | null {
+        return this.tabIndex();
     }
 
     select(value: unknown): void {
@@ -171,6 +212,7 @@ export class LibButtonToggleGroupComponent implements ControlValueAccessor, LibB
             role="radio"
             [attr.aria-checked]="selected()"
             [class.is-selected]="selected()"
+            [attr.tabindex]="tabIndex()"
             [disabled]="disabled()"
             (click)="select()">
             <ng-content />
@@ -185,6 +227,7 @@ export class LibButtonToggleComponent {
     readonly disabled = input(false, { transform: booleanAttribute });
 
     protected readonly selected = computed(() => this.group.isSelected(this.value()));
+    protected readonly tabIndex = computed(() => this.group.optionTabIndex());
 
     protected select(): void {
         if (!this.disabled()) {
