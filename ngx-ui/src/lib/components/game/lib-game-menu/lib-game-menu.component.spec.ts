@@ -24,6 +24,7 @@ const OPTIONS: LibGameMenuOption<{ count: number }>[] = [
         <lib-game-menu
             [options]="options"
             [crossAxisNav]="crossAxis()"
+            [activeDescribedBy]="describedBy()"
             [gamepadEnabled]="false"
             [soundsEnabled]="false"
             [(activeIndex)]="active"
@@ -41,6 +42,7 @@ class HostComponent {
     readonly options = OPTIONS;
     readonly crossAxis = signal(true);
     readonly rich = signal(true);
+    readonly describedBy = signal<string | null>(null);
     active = 0;
     readonly picks: LibGameMenuSelectEvent<{ count: number }>[] = [];
 }
@@ -83,6 +85,30 @@ describe('LibGameMenuComponent', () => {
         const { rows } = await setup();
         expect(rows()[2].getAttribute('aria-label')).toBe('Sticky Orb, stuck');
         expect(rows()[0].hasAttribute('aria-label')).toBe(false);
+    });
+
+    it('describes the active row, and only it, by activeDescribedBy', async () => {
+        const { rows, host, settle } = await setup(h => h.describedBy.set('item-box'));
+        const described = () => rows().map(row => row.getAttribute('aria-describedby'));
+        expect(described()).toEqual(['item-box', null, null, null]);
+
+        // It follows the cursor, onto a refused row too
+        key(rows()[0], 'ArrowDown');
+        await settle();
+        expect(described()).toEqual([null, 'item-box', null, null]);
+        key(rows()[1], 'ArrowDown');
+        await settle();
+        expect(described()).toEqual([null, null, 'item-box', null]);
+
+        // No description to point at: no attribute, never an empty one
+        host.describedBy.set('');
+        await settle();
+        expect(described()).toEqual([null, null, null, null]);
+    });
+
+    it('sets no aria-describedby by default', async () => {
+        const { rows } = await setup();
+        expect(rows().some(row => row.hasAttribute('aria-describedby'))).toBe(false);
     });
 
     it('passes a refused row on, aria-disabled, while a disabled row is swallowed', async () => {

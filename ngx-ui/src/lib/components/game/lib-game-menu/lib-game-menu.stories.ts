@@ -35,6 +35,10 @@ const meta: Meta<LibGameMenuComponent> = {
     ],
     argTypes: {
         ariaLabel: { control: 'text', description: 'Accessible name for the menu panel' },
+        activeDescribedBy: {
+            control: 'text',
+            description: "Id of the element describing the active row (that row's aria-describedby)",
+        },
         soundsEnabled: { control: 'boolean' },
         gamepadEnabled: { control: 'boolean' },
         keyboardEnabled: { control: 'boolean' },
@@ -115,4 +119,40 @@ export const RichRows: Story = {
             </lib-game-menu>
         `,
     }),
+};
+
+/**
+ * An info line under the list that follows the cursor. Its id goes in as
+ * `activeDescribedBy`, so the active row (and only it) is described by it
+ * and a screen reader hears the line along with the row.
+ */
+export const DescribedActiveRow: Story = {
+    args: { ariaLabel: 'Main menu' },
+    // No baseline yet, as for RichRows.
+    parameters: { vrt: { disable: true } },
+    render: (args) => ({
+        props: { ...args, options: OPTIONS, active: 0 },
+        template: `
+            <lib-game-menu
+                [options]="options"
+                [ariaLabel]="ariaLabel"
+                [autoFocus]="autoFocus"
+                activeDescribedBy="game-menu-story-info"
+                [(activeIndex)]="active"
+                (selected)="selected($event)" />
+            <p id="game-menu-story-info">{{ options[active].description }}</p>
+        `,
+    }),
+    play: async ({ canvasElement }) => {
+        const { expect, userEvent, waitFor } = await import('storybook/test');
+        const rows = Array.from(canvasElement.querySelectorAll<HTMLElement>('.lib-game-menu-item'));
+        const info = canvasElement.querySelector<HTMLElement>('#game-menu-story-info')!;
+        await expect(rows[0].getAttribute('aria-describedby')).toBe(info.id);
+
+        rows[0].focus();
+        await userEvent.keyboard('{ArrowDown}');
+        await waitFor(() => expect(rows[1].getAttribute('aria-describedby')).toBe(info.id));
+        await expect(rows[0].hasAttribute('aria-describedby')).toBe(false);
+        await expect(info.textContent).toBe('Start from the beginning');
+    },
 };

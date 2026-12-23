@@ -104,6 +104,11 @@ let nextId = 0;
  * `followCursor` also by moving the cursor onto it from the keyboard or the
  * pad (the radio group's own read), never by a pointer hovering over it.
  *
+ * A host that shows more about the cursor's row elsewhere (an item box or
+ * info line under the list) gives that element an id and passes it as
+ * `activeDescribedBy`: the active row, and only it, is then
+ * `aria-describedby` that element, so its words are read out with the row.
+ *
  * @example
  * ```html
  * <lib-game-menu
@@ -146,6 +151,7 @@ let nextId = 0;
                     [class.active]="i === activeIndex()"
                     [disabled]="!!(option.disabled || option.refused)"
                     [attr.aria-label]="option.ariaLabel ?? null"
+                    [attr.aria-describedby]="i === activeIndex() ? activeDescribedBy() || null : null"
                     (focus)="onItemFocus(i)"
                     (mouseenter)="setActive(i, true)"
                     (click)="confirm(i)">
@@ -182,6 +188,12 @@ export class LibGameMenuComponent<T = unknown> implements AfterViewInit {
     readonly autoFocus = input(true, { transform: booleanAttribute });
     /** Do ArrowLeft/Right and A/D step the cursor too? (See the class doc.) */
     readonly crossAxisNav = input(true, { transform: booleanAttribute });
+    /**
+     * Id (or space-separated ids) of the element describing the active row,
+     * set as that row's `aria-describedby`; null or empty for none. The
+     * element is the host's, and must be in the DOM while its id is passed.
+     */
+    readonly activeDescribedBy = input<string | null>(null);
 
     readonly selected = output<LibGameMenuSelectEvent<T>>();
     readonly back = output<void>();
