@@ -45,6 +45,13 @@ class DelayedHostComponent {}
 })
 class PlainHostComponent {}
 
+@Component({
+    standalone: true,
+    imports: [LibToolTipDirective],
+    template: `<button type="button" libTooltip="Over a game" libTooltipPassEscape>Trigger</button>`,
+})
+class PassingHostComponent {}
+
 const bubble = () => document.querySelector('lib-tooltip-content') as HTMLElement | null;
 
 /** The CDK overlay pane holding the bubble (the element the pointer lands on). */
@@ -249,5 +256,48 @@ describe('LibToolTipDirective', () => {
         // CDK overlay portal; tick() flushes its change detection so text() renders.
         TestBed.inject(ApplicationRef).tick();
         expect(overlayText()).toBe('Delete item');
+    });
+
+    it('goes away on a press and stays away until the pointer comes back', () => {
+        const { fixture, button } = setup();
+        button.dispatchEvent(new Event('mouseenter'));
+        fixture.detectChanges();
+        expect(overlayText()).toBe('Delete item');
+        button.dispatchEvent(new Event('pointerdown'));
+        button.dispatchEvent(new Event('focus'));
+        expect(bubble()).toBeNull();
+        button.dispatchEvent(new Event('mouseleave'));
+        button.dispatchEvent(new Event('mouseenter'));
+        fixture.detectChanges();
+        expect(overlayText()).toBe('Delete item');
+    });
+
+    it('does not open from a tap, whose hover and focus follow the press', () => {
+        const { button } = setup();
+        for (const type of ['pointerdown', 'mouseenter', 'focus']) button.dispatchEvent(new Event(type));
+        expect(bubble()).toBeNull();
+    });
+
+    it('opens from a press on a control that refuses it, to say why', () => {
+        const { fixture, button } = setup();
+        button.setAttribute('aria-disabled', 'true');
+        for (const type of ['pointerdown', 'focus']) button.dispatchEvent(new Event(type));
+        fixture.detectChanges();
+        expect(overlayText()).toBe('Delete item');
+    });
+
+    it('lets Escape through to the page when asked, and still goes away', () => {
+        TestBed.configureTestingModule({ imports: [PassingHostComponent] });
+        const fixture = TestBed.createComponent(PassingHostComponent);
+        fixture.detectChanges();
+        const heard = vi.fn();
+        document.addEventListener('keydown', heard);
+        const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+        button.dispatchEvent(new Event('mouseenter'));
+        expect(bubble()).not.toBeNull();
+        pressEscape(document.body);
+        document.removeEventListener('keydown', heard);
+        expect(bubble()).toBeNull();
+        expect(heard).toHaveBeenCalledOnce();
     });
 });

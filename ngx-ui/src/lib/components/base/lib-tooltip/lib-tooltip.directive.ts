@@ -32,6 +32,10 @@ const DEFAULT_HIDE_DELAY = 100;
  * Accessible tooltip directive built on CDK Overlay + `AriaDescriber`.
  *
  * - Shows on hover and keyboard focus; hides on blur, mouse-leave, or Escape.
+ * - A press puts it away: the label has done its job, and a tap must not leave
+ *   a bubble over a phone's screen. It shows again once the pointer or the
+ *   focus has left and come back. A control that refuses its press
+ *   (`aria-disabled="true"`) keeps it, since the bubble says why.
  * - Meets WCAG 1.4.13 (content on hover or focus):
  *   - **Hoverable**: the pointer can travel from the trigger onto the bubble
  *     and stay there; the hide waits `libTooltipHideDelay` (100 ms by
@@ -53,9 +57,10 @@ const DEFAULT_HIDE_DELAY = 100;
     exportAs: 'libTooltip',
     host: {
         '(mouseenter)': 'show()',
-        '(mouseleave)': 'hide()',
+        '(mouseleave)': 'onLeave()',
         '(focus)': 'show()',
-        '(blur)': 'hide(0)',
+        '(blur)': 'onBlur()',
+        '(pointerdown)': 'onPress()',
         // Escape on an OPEN bubble is handled by the overlay's keydownEvents
         // (see ensureOverlay); this only cancels a show still waiting on its delay.
         '(keydown.escape)': 'cancelPendingShow()',
@@ -87,6 +92,14 @@ export class LibToolTipDirective {
         transform: coerceNumberProperty,
     });
 
+    /**
+     * Escape puts the bubble away AND still reaches the page. For a control
+     * over a game or a canvas, where Escape has a job of its own (leave the
+     * HUD, open the menu) that a hint must not use up. In a dialog leave it
+     * off: there one Escape closes one thing.
+     */
+    libTooltipPassEscape = input<boolean, BooleanInput>(false, { transform: coerceBooleanProperty });
+
     /** Extra class(es) applied to the overlay panel. */
     libTooltipClass = input<string | string[]>('');
 
@@ -108,6 +121,8 @@ export class LibToolTipDirective {
     private showTimeout?: ReturnType<typeof setTimeout>;
     private hideTimeout?: ReturnType<typeof setTimeout>;
     private describedMessage: string | null = null;
+    /** Pressed since the pointer or focus last came: no bubble until it leaves. */
+    private pressed = false;
 
     constructor() {
         // Keep the persistent screen-reader description (aria-describedby) in sync
@@ -127,7 +142,7 @@ export class LibToolTipDirective {
     }
 
     protected show(delay = this.libTooltipShowDelay()): void {
-        if (this.libTooltipDisabled() || !this.libTooltip()) {
+        if (this.pressed || this.libTooltipDisabled() || !this.libTooltip()) {
             return;
         }
         this.clearTimeout('hide');
@@ -158,6 +173,22 @@ export class LibToolTipDirective {
         this.overlayRef.detach();
     }
 
+    protected onPress(): void {
+        if (this.elementRef.nativeElement.getAttribute('aria-disabled') === 'true') return;
+        this.pressed = true;
+        this.hide(0);
+    }
+
+    protected onLeave(): void {
+        this.pressed = false;
+        this.hide();
+    }
+
+    protected onBlur(): void {
+        this.pressed = false;
+        this.hide(0);
+    }
+
     protected cancelPendingShow(): void {
         if (!this.overlayRef?.hasAttached()) {
             this.clearTimeout('show');
@@ -181,8 +212,10 @@ export class LibToolTipDirective {
         // its own Escape. The stream completes when the overlay is disposed.
         overlayRef.keydownEvents().subscribe(event => {
             if (event.key === 'Escape' && !hasModifierKey(event)) {
-                event.preventDefault();
-                event.stopPropagation();
+                if (!this.libTooltipPassEscape()) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                }
                 this.hide(0);
             }
         });
