@@ -130,7 +130,7 @@ describe('ApiAvailabilityService', () => {
         expect(service.state()).toBe('available');
     });
 
-    it('ignores an aborted old probe without clearing a replacement probe timeout', async () => {
+    it('ignores a dropped old probe without clearing a replacement probe timeout', async () => {
         vi.useFakeTimers();
         const rejectors: ((reason: Error) => void)[] = [];
         const fetchMock = vi.fn(() => new Promise((_resolve, reject) => rejectors.push(reject)));
@@ -140,7 +140,7 @@ describe('ApiAvailabilityService', () => {
         service.recordResponse(200);
         service.recordResponse(503);
         expect(fetchMock).toHaveBeenCalledTimes(2);
-        rejectors[0](new Error('Old request aborted'));
+        rejectors[0](new Error('Old request failed'));
         await Promise.resolve();
         await Promise.resolve();
         await Promise.resolve();
@@ -148,10 +148,39 @@ describe('ApiAvailabilityService', () => {
         expect(service.state()).toBe('checking');
         expect(vi.getTimerCount()).toBe(1);
         TestBed.resetTestingModule();
-        rejectors[1](new Error('Destroyed request aborted'));
+        rejectors[1](new Error('Destroyed request failed'));
         await Promise.resolve();
         await Promise.resolve();
         await Promise.resolve();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it.each([
+        ['an outage answer', () => Promise.resolve({ status: 503 })],
+        ['a network failure', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ])('neither aborts a probe that is no longer needed nor acts on %s arriving late', async (_name, answer) => {
+        vi.useFakeTimers();
+        let finishProbe!: (value: Promise<{ status: number }>) => void;
+        const fetchMock = vi.fn(
+            (_url: string, _init: RequestInit) =>
+                new Promise<{ status: number }>(resolve => (finishProbe = resolve)),
+        );
+        const service = setup(fetchMock);
+
+        service.recordResponse(503);
+        const signal = fetchMock.mock.calls[0][1].signal;
+        expect(service.state()).toBe('checking');
+
+        service.recordResponse(200);
+        expect(service.state()).toBe('available');
+
+        finishProbe(answer());
+        // Past the probe timeout too: it must not abort the dropped probe either.
+        await vi.advanceTimersByTimeAsync(2_000);
+
+        expect(signal?.aborted).toBe(false);
+        expect(service.state()).toBe('available');
+        expect(fetchMock).toHaveBeenCalledTimes(1);
         expect(vi.getTimerCount()).toBe(0);
     });
 
