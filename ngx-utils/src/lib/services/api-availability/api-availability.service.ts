@@ -298,7 +298,8 @@ export class ApiAvailabilityService {
         this.retryTimer = undefined;
         if (this.probeTimeout) clearTimeout(this.probeTimeout);
         this.probeTimeout = undefined;
-        this.probeAbort?.abort();
+        // Dropped, not aborted: a late answer is ignored once this reference is
+        // gone, and scripts that wrap fetch turn an abort into an unhandled error.
         this.probeAbort = undefined;
     }
 
