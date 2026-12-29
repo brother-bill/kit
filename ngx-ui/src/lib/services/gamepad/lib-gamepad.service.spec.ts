@@ -14,7 +14,7 @@ const DUALSENSE = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c 
 /**
  * A synthetic W3C standard-mapping `Gamepad`: jsdom has no Gamepad API.
  * `pressed` lists the buttons down; `values` sets a button's travel (the
- * triggers).
+ * triggers); `count` is how many buttons it reports.
  */
 function pad({
     index = 0,
@@ -22,14 +22,16 @@ function pad({
     pressed = [],
     axes = [0, 0, 0, 0],
     values = {},
+    count = 17,
 }: {
     index?: number;
     id?: string;
     pressed?: number[];
     axes?: number[];
     values?: Record<number, number>;
+    count?: number;
 } = {}): Gamepad {
-    const buttons = Array.from({ length: 17 }, (_, i) => {
+    const buttons = Array.from({ length: count }, (_, i) => {
         const down = pressed.includes(i);
         return { pressed: down, touched: down, value: values[i] ?? (down ? 1 : 0) };
     });
@@ -506,6 +508,50 @@ describe('LibGamepadService — the v1 API, as before', () => {
         vi.advanceTimersByTime(1000);
         expect(downs('confirm')).toBe(3);
         expect(events.at(-1)).toMatchObject({ type: 'up', button: 0 });
+    });
+
+    it('lets go of a held button the pad stops reporting, once, and stops its repeat', () => {
+        pads = [pad({ pressed: [LibGamepadButton.DPAD_UP] })];
+        const { service, listen, events, downs } = setup();
+        listen();
+        service.registerAction('up', { gamepad: { buttons: [LibGamepadButton.DPAD_UP] } });
+        frame();
+        vi.advanceTimersByTime(500);
+        expect(downs('up')).toBe(3);
+
+        // Same id, same slot, fewer buttons.
+        pads = [pad({ count: 4 })];
+        frame();
+        frame();
+        vi.advanceTimersByTime(1000);
+        expect(downs('up')).toBe(3);
+        expect(events.filter(e => e.type === 'up')).toEqual([
+            expect.objectContaining({ action: 'up', button: LibGamepadButton.DPAD_UP }),
+        ]);
+        expect(service.heldActions().size).toBe(0);
+        expect(service.heldInputs().buttons.size).toBe(0);
+    });
+
+    it('presses a button the pad starts reporting, and leaves the ones it already held alone', () => {
+        pads = [pad({ count: 4, pressed: [0] })];
+        const { service, listen, events } = setup();
+        listen();
+        service.registerAction('confirm', { gamepad: { buttons: [0] } });
+        service.registerAction('up', { gamepad: { buttons: [LibGamepadButton.DPAD_UP] } });
+        frame();
+        pads = [pad({ pressed: [0] })];
+        frame();
+        expect(events.map(e => [e.action, e.type])).toEqual([['confirm', 'down']]);
+        pads = [pad({ pressed: [0, LibGamepadButton.DPAD_UP] })];
+        frame();
+        pads = [pad()];
+        frame();
+        expect(events.map(e => [e.action, e.type])).toEqual([
+            ['confirm', 'down'],
+            ['up', 'down'],
+            ['confirm', 'up'],
+            ['up', 'up'],
+        ]);
     });
 
     it('counts a button already down on the first frame as a press', () => {
