@@ -482,8 +482,11 @@ export class LibGamepadService implements OnDestroy {
             }
 
             const pressed = pad.buttons.map(b => b.pressed);
-            for (let i = 0; i < pressed.length; i++) {
-                const isPressed = pressed[i];
+            // A pad can report fewer buttons than last frame under the same id:
+            // one it no longer reports is not pressed, so a held one is let go.
+            const count = Math.max(pressed.length, prev?.pressed.length ?? 0);
+            for (let i = 0; i < count; i++) {
+                const isPressed = pressed[i] ?? false;
                 const wasPressed = prev?.pressed[i] ?? false;
                 if (isPressed && !wasPressed) {
                     touched = pad.index;
