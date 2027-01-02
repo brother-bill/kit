@@ -72,3 +72,38 @@ test('--check passes on a fresh partial and fails on a stale one, without writin
     assert.match(r.stderr, /stale/);
     assert.equal(readFileSync(out, 'utf8'), stale);
 });
+
+/** A game palette whose primary button reads on a dark panel by its edge, not by its fill. */
+const GAME = {
+    backdrops: ['#0e152c'],
+    ring: { color: '#ffd76a' },
+    button: { primary: { bg: '#7a4a16', bgHover: '#8f5a1d', border: '#e8b84a', borderHover: '#ffd76a', text: '#ffffff' } },
+};
+
+/** The generator's run over the fixture app with `game` in its config. */
+function runWithGame(t, game) {
+    const app = fixtureApp(t);
+    const config = join(app, 'src/brand.config.json');
+    writeFileSync(config, JSON.stringify({ ...JSON.parse(readFileSync(config, 'utf8')), game }));
+    return run(APP_ARGS, app);
+}
+
+test('the primary button passes on a panel its fill or its edge stands out from', t => {
+    const r = runWithGame(t, GAME);
+    assert.equal(r.status, 0, r.stderr);
+});
+
+test('a panel that gets a background the primary button cannot be seen on is refused', t => {
+    // The button itself is unchanged: only what is behind it moved.
+    const r = runWithGame(t, { ...GAME, backdrops: ['#0e152c', '#c89a3c'] });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /primary button \(its fill or its edge\) against the panel #c89a3c = 2\.\d\d:1 \(need 3:1\)/);
+    assert.doesNotMatch(r.stderr, /against the panel #0e152c/);
+});
+
+test('a primary button with no edge has to stand out by its fill', t => {
+    const { border: _border, borderHover: _hover, ...bare } = GAME.button.primary;
+    const r = runWithGame(t, { ...GAME, button: { primary: bare } });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /primary button \(its fill or its edge\) against the panel #0e152c = 2\.43:1/);
+});
