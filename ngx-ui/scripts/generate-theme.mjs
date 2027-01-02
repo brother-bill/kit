@@ -262,7 +262,8 @@ function brandTokens(cfg) {
 // here instead of hand-setting them, so they pass the same contrast gate as
 // its palette. Every key is optional; an omitted one keeps the library's
 // neutral default. Colors are hex or rgba(); a translucent fill is checked
-// composited over each of `backdrops` (what the game's panels sit on).
+// composited over each of `backdrops`: what the buttons stand on, so every
+// background a panel or a dialog paints is named there.
 //
 //   "game": {
 //     "backdrops": ["#000000"],
@@ -355,7 +356,9 @@ function over(value, underHex) {
  * gate does: text 4.5:1 on every fill it sits on (1.4.3), and 3:1 for the
  * non-text cues a player steers by (1.4.11, 2.4.11) — the focus ring on every
  * button fill, the selected stripe on the selected fill, the range accent on
- * the backdrop. Fills are composited over each backdrop.
+ * the backdrop, and the primary button itself on the backdrop, by its fill or
+ * by its edge. Fills are composited over each backdrop, so a panel that gets
+ * another background fails here until its button reads on it.
  */
 function validateGame(cfg) {
     const game = cfg.game;
@@ -390,6 +393,17 @@ function validateGame(cfg) {
         if (sel.stripe != null && sel.bg != null) {
             const fill = over(sel.bg, backdrop);
             check(`selected stripe on the selected fill over ${backdrop}`, over(sel.stripe, fill), fill, 3);
+        }
+        for (const [name, bg, border] of [
+            ['primary', pri.bg, pri.border],
+            ['primary hover', pri.bgHover ?? pri.bg, pri.borderHover ?? pri.border],
+        ]) {
+            if (bg == null) continue;
+            // The edge is painted over the button's own fill.
+            const fill = over(bg, backdrop);
+            const parts = [fill, ...(border != null ? [over(border, fill)] : [])];
+            const best = parts.reduce((a, b) => (contrastRatio(a, backdrop) >= contrastRatio(b, backdrop) ? a : b));
+            check(`${name} button (its fill or its edge) against the panel ${backdrop}`, best, backdrop, 3);
         }
         if (game.range?.accent != null) check(`range accent on ${backdrop}`, over(game.range.accent, backdrop), backdrop, 3);
     }
@@ -591,7 +605,7 @@ function main() {
         process.exit(1);
     }
     console.log('contrast gate: all color/on-color pairs pass WCAG AA (4.5:1)');
-    if (cfg.game) console.log('contrast gate: game text 4.5:1, ring/stripe/accent 3:1 on every fill and backdrop');
+    if (cfg.game) console.log('contrast gate: game text 4.5:1, ring/stripe/accent and the primary button 3:1 on every fill and backdrop');
 
     const banner =
         `// ============================================================\n` +
